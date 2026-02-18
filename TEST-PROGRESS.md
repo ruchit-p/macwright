@@ -29,7 +29,7 @@
 - [x] PR7: Screenshot optimization - JPEG default + maxWidth=1280 (11.8MB->131KB) - iteration 1
 - [x] PR8: Error messages - Accessibility permission guidance in errors - iteration 3
 - [x] PR9: Screenshot default 1280px - 139KB vs 11.8MB default - iteration 4
-- [x] PR10: Final verification - ALL 18/18 tools PASS - iteration 5
+- [x] PR10: Final verification - 20/20 calls PASS (18 tools + region screenshot + JXA) - iteration 6
 
 ## Setup Requirements
 1. `npm install && npm run build`
@@ -44,6 +44,13 @@
 4. cliclick not installed. Fix: brew install cliclick.
 5. Screenshot too large (11.8MB). Fix: JPEG format + maxWidth downscaling. 131KB at 1280px. Commit f180f80.
 6. Keyboard shortcuts (Cmd+C etc) failed without Accessibility. Fix: AppleScript System Events as primary, cliclick fallback, clear error messages. Commit 39e7ae2.
+
+## New Features Added During Testing
+7. Screenshot region capture (-R flag): x, y, width, height params for focused areas
+8. Screenshot default maxWidth=1280: 139KB vs 11.8MB default
+9. Multi-line AppleScript: temp file approach avoids escaping issues
+10. JXA (JavaScript for Automation): language param on run_applescript
+11. AppleScript-first keyboard: more reliable modifier key combos
 
 ## Known Limitations
 - Keyboard tools (type_text, press_key) require Accessibility permissions for terminal app
@@ -73,4 +80,4 @@
 | run_applescript | 228ms | - | osascript |
 | wait | 190ms overhead | - | setTimeout + server overhead |
 
-## Iteration Count: 5
+## Iteration Count: 6
