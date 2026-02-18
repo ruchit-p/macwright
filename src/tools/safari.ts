@@ -1095,6 +1095,40 @@ end tell`;
   );
 
   server.registerTool(
+    "page_snapshot",
+    {
+      title: "Page Snapshot",
+      description:
+        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, and image count. Use at the start of automation to understand what page is loaded.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const jsCode = `(function(){
+  var url=window.location.href;
+  var title=document.title;
+  var h1=document.querySelector("h1")?.textContent?.replace(/\\s+/g," ").trim()||null;
+  var desc=(document.querySelector('meta[name="description"]')||document.querySelector('meta[property="og:description"]'))?.getAttribute("content")||null;
+  var textSample=(document.body?.innerText||"").replace(/\\s+/g," ").trim().slice(0,300);
+  var linkCount=document.querySelectorAll("a[href]").length;
+  var formFields=document.querySelectorAll("input:not([type=hidden]),textarea,select").length;
+  var imgCount=document.querySelectorAll("img").length;
+  var readyState=document.readyState;
+  return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,readyState});
+})()`;
+      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 10000 });
+      if (result.exitCode !== 0) {
+        // Fallback to AppleScript for basic info
+        const urlScript = `tell application "Safari" to get URL of current tab of window 1`;
+        const urlResult = await execCommand("/usr/bin/osascript", ["-e", urlScript], { timeout: 3000 });
+        return { content: [{ type: "text", text: JSON.stringify({ url: urlResult.stdout.trim(), title: null, error: result.stderr }) }] };
+      }
+      return { content: [{ type: "text", text: result.stdout.trim() }] };
+    }
+  );
+
+  server.registerTool(
     "wait_for_text",
     {
       title: "Wait for Text on Page",
