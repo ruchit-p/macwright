@@ -661,4 +661,40 @@ end tell`;
       };
     }
   );
+
+  server.registerTool(
+    "get_element_attr",
+    {
+      title: "Get Element Attribute",
+      description:
+        "Get an attribute or property of a DOM element in Safari. Use to check form field values, checkbox state, element existence, disabled state, href, src, etc. Returns null if element or attribute not found.",
+      inputSchema: z.object({
+        selector: z.string().describe("CSS selector for the element"),
+        attribute: z
+          .string()
+          .describe("Attribute or property name (e.g. 'value', 'checked', 'disabled', 'href', 'src', 'textContent', 'innerHTML', 'type', 'placeholder')"),
+      }),
+    },
+    async ({ selector, attribute }) => {
+      const sel = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const attr = attribute.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      // Try property first (for value, checked, etc.), then getAttribute for HTML attributes
+      const jsCode = `(function() {
+  var el = document.querySelector("${sel}");
+  if (!el) return JSON.stringify({found: false, selector: "${sel}"});
+  var val;
+  // Check as property first (handles value, checked, disabled, etc.)
+  if ("${attr}" in el) { val = el["${attr}"]; }
+  else { val = el.getAttribute("${attr}"); }
+  return JSON.stringify({found: true, value: val === undefined ? null : val});
+})()`;
+      const escaped = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 10000 });
+      if (result.exitCode !== 0) {
+        return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      }
+      return { content: [{ type: "text", text: result.stdout.trim() }] };
+    }
+  );
 }

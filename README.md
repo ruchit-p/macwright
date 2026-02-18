@@ -1,6 +1,6 @@
 # MacWright
 
-MCP server for macOS desktop control. 21 tools for screenshots, mouse, keyboard, clipboard, windows, Safari, and more — all tested on real hardware with measured timing.
+MCP server for macOS desktop control. 32 tools for screenshots, mouse, keyboard, clipboard, windows, Safari, and more — all tested on real hardware with measured timing.
 
 ## Installation
 
@@ -138,10 +138,80 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 {}
 ```
 
-**`safari_js`** — Execute JavaScript in the current Safari tab. Requires "Allow JavaScript from Apple Events" in Safari Developer settings. Avg: ~350ms.
+**`safari_js`** — Execute JavaScript in the current Safari tab. Requires "Allow JavaScript from Apple Events" in Safari Developer settings. Multi-line code with `return` is auto-wrapped in an IIFE. Avg: ~350ms.
 ```json
 { "code": "document.title" }
 { "code": "window.scrollY" }
+{ "code": "(function(){ const x = 42; return x; })()" }
+```
+
+**`safari_navigate_back`** — Go back in Safari history (equivalent to pressing the back button).
+```json
+{ "wait": 1000, "screenshot": true }
+```
+
+**`safari_tabs`** — Manage Safari tabs: list, open, close, or switch.
+```json
+{ "action": "list" }
+{ "action": "new", "url": "https://example.com" }
+{ "action": "select", "index": 2 }
+{ "action": "close" }
+```
+
+**`scroll_page`** — Scroll the current Safari page via `window.scrollBy()`. Focus-free — works without making Safari frontmost. Returns new scroll position. Prefer over `scroll` for web page content.
+```json
+{ "y": 500 }
+{ "x": 300, "y": 0 }
+```
+
+**`find_element`** — Resolve a CSS selector to screen coordinates using the viewport formula. Returns center point ready for `click()`.
+```json
+{ "selector": "[name='custname']" }
+{ "selector": "button.submit", "all": true }
+```
+
+**`click_element`** — Click a DOM element by CSS selector in one step (combines find_element + click). The most common web automation pattern.
+```json
+{ "selector": "a.btn-primary", "wait": 1000 }
+{ "selector": "button[type='submit']", "screenshot": true }
+```
+
+**`wait_for_element`** — Wait until a CSS selector appears in the DOM. Useful after navigation or AJAX calls.
+```json
+{ "selector": "#results", "timeout": 5000 }
+```
+
+**`get_page_text`** — Extract clean visible text from the page (strips scripts/styles/nav). Optionally scoped to a CSS selector.
+```json
+{ }
+{ "selector": "article", "maxLength": 2000 }
+```
+
+**`fill_form`** — Fill multiple form fields at once using CSS selectors. Supports text, checkbox, radio, and select. Triggers input/change events for React/Vue compatibility.
+```json
+{
+  "fields": [
+    { "selector": "[name='custname']", "value": "Alice" },
+    { "selector": "[name='size']", "value": "large", "type": "select" },
+    { "selector": "[name='topping']", "value": "true", "type": "checkbox" }
+  ]
+}
+```
+
+**`get_element_attr`** — Get a property or attribute of a DOM element. Useful for reading current field values, checking checkbox state, reading href/src, etc.
+```json
+{ "selector": "input[name='q']", "attribute": "value" }
+{ "selector": "#submit", "attribute": "disabled" }
+{ "selector": "a.link", "attribute": "href" }
+```
+
+---
+
+### Window Management
+
+**`resize_window`** — Resize and/or move an application window.
+```json
+{ "app": "Safari", "x": 100, "y": 100, "width": 1200, "height": 800 }
 ```
 
 ---
@@ -239,3 +309,22 @@ npm test   # runs smoke suite (all 21 tools)
 ```
 
 All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
+
+## New in Loop-5 through Loop-22
+
+Tools added via iterative self-improvement:
+- `scroll_page` — focus-free web scrolling via window.scrollBy()
+- `find_element` — CSS selector → screen coordinates (viewport formula)
+- `resize_window` — move/resize app windows
+- `safari_navigate_back` — history.back()
+- `safari_tabs` — tab management (list/new/close/select)
+- `click_element` — CSS selector → click in one step
+- `wait_for_element` — poll DOM until selector appears
+- `get_page_text` — clean text extraction from page/element
+- `fill_form` — multi-field form filling with framework event support
+- `get_element_attr` — read element properties/attributes
+
+Bug fixes:
+- `scroll`: CGScrollEventUnit fixed (was pixels, now lines — 50 lines = ~11000px not 50px)
+- `type_text`: emoji/Unicode now uses clipboard paste (was silently garbled)
+- `safari_js`: auto-wraps top-level `return` in IIFE (was silent no-op)
