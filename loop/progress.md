@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 32
+## Current Iteration: 33
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -104,6 +104,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 32 | safari.ts | **FEAT**: wait_for_text supports `selector` scoping | ✓ |
 | 32 | safari.ts | **FIX**: fill_form select now throws on no-match instead of silent no-op | ✓ |
 | 32 | workflow | **TESTED**: GitHub trending data pipeline — safari_js + run_shell python3 | Unicode stars (⭐) work ✓ |
+| 33 | README | **UPDATED**: Added 7 missing tools from loop 31-32 (get_page_info, get_form_fields, etc.) | ✓ |
+| 33 | safari.ts | **NEW TOOL**: scroll_element — scroll overflow div containers by CSS selector | ✓ |
+| 33 | safari.ts | **NEW TOOL**: drag_element — drag-and-drop between CSS selector elements | ✓ |
+| 33 | workflow | **TESTED**: Wikipedia outline extraction (h2/h3 headings) + run_shell formatting | ✓ |
 | 27 | MEMORY.md | **UPDATED**: Global MEMORY.md with all loop-27 improvements and new patterns | ✓ |
 
 ## Session Summary (loops 10-25)
