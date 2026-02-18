@@ -199,7 +199,24 @@ end tell`;
       // Two paths: code with explicit `return` needs inner IIFE; expressions use `return (CODE)`.
       // Smart result serializer: JSON for objects/arrays, String for primitives, error prefix for exceptions
       const ser = `function __s(v){if(v===undefined)return"(no return value)";if(v===null||typeof v==="boolean"||typeof v==="number")return String(v);if(typeof v==="string")return v;try{return JSON.stringify(v)}catch(e2){return String(v)}}`;
-      const hasReturn = /\breturn\b/.test(trimmed) && !/^\s*\(function/.test(trimmed);
+      // Detect top-level `return` (not inside nested functions/arrow functions/brackets)
+      // by tracking brace depth — `return` at depth 0 means the code needs IIFE wrapping
+      function hasTopLevelReturn(s: string): boolean {
+        let depth = 0;
+        for (let i = 0; i < s.length; i++) {
+          const ch = s[i];
+          if (ch === "{" || ch === "(" || ch === "[") { depth++; continue; }
+          if (ch === "}" || ch === ")" || ch === "]") { depth--; continue; }
+          if (depth === 0 && s.slice(i).match(/^return[\s;(]/)) return true;
+          // Skip single-quoted strings
+          if (ch === "'") { i++; while (i < s.length && s[i] !== "'") { if (s[i] === "\\") i++; i++; } continue; }
+          if (ch === "`") { i++; while (i < s.length && s[i] !== "`") { if (s[i] === "\\") i++; i++; } continue; }
+          // Skip double-quoted strings (already replaced by escaping but be safe)
+          if (ch === '"') { i++; while (i < s.length && s[i] !== '"') { if (s[i] === "\\") i++; i++; } continue; }
+        }
+        return false;
+      }
+      const hasReturn = hasTopLevelReturn(trimmed) && !/^\s*\(function/.test(trimmed);
       const processedCode = hasReturn
         ? `(function(){${ser};try{return __s((function(){${trimmed}})())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
         : `(function(){${ser};try{return __s(${trimmed})}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
