@@ -110,9 +110,11 @@ type_text(text: "replacement")           // replace
 ## Scroll Pitfalls
 
 - **`scroll` requires frontmost app**: Call `focus_window` or `click` first, or it silently no-ops
-- **`scroll_page` is focus-free**: Always prefer for Safari/web content
+- **`scroll_page` is focus-free**: Prefer for Safari page-level scrolling (uses `window.scrollBy`)
+- **`scroll_page` only scrolls `window`**: Does NOT scroll custom overflow divs — use `scroll` for those
+- **`scroll` scrolls element under cursor**: CGEvents reach whatever element the mouse is over — use viewport formula to aim coords at the scrollable div
 - **Amount unit**: `scroll` amount is in LINES (not pixels). 10 lines ≈ 2200px scroll.
-- **Verify scroll**: `safari_js(code: "window.scrollY")` confirms the page actually scrolled
+- **Verify scroll**: `safari_js(code: "window.scrollY")` confirms page scroll; `element.scrollTop` for custom containers
 - **Horizontal scroll in Safari**: Use `scroll_page(x: 300)` — `scroll(horizontalAmount)` sends CGWheel events that browsers don't apply to web scrollX
 
 ## Focus & Click Pitfalls

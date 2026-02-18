@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 15
+## Current Iteration: 16
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -42,6 +42,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 14 | Finder | **VERIFIED**: click file → Cmd+I info panel → AppleScript `Finder selection` → filename | Full workflow ✓ |
 | 15 | scroll_page | **VERIFIED**: horizontal scroll via scroll_page(x:300) → scrollX=300 ✓ | Works for web content ✓ |
 | 15 | scroll | **FINDING**: horizontalAmount CGEvents don't move web scrollX in Safari | scroll_page is better for web ✓ |
+| 16 | scroll | **KEY FINDING**: scroll(coords inside div) → scrolls the div! boxScrollTop=200 after 5 lines | CGEvents scroll element under cursor ✓ |
+| 16 | scroll_page | **CONFIRMED**: scroll_page only scrolls window (not custom containers) | Use scroll for divs ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -55,6 +57,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - safari_js click() on links works for navigation even when screen coordinate clicks miss
 - **scroll BUG**: CGScrollEventUnit=0 means pixels, not lines — fixed to =1 (line). 50 "lines" was 50px!
 - **scroll horizontal**: `scroll(horizontalAmount)` sends CGEvents but browsers don't move web scrollX — use `scroll_page(x: N)` for web horizontal scrolling instead
+- **scroll vs scroll_page for custom containers**: `scroll_page` ONLY scrolls `window`; `scroll(coords inside div)` scrolls whatever element is under the cursor — use `scroll` for custom scroll containers (overflow:auto divs)
+- **Scroll tool coordinate key**: target coords must land INSIDE the scrollable element — use viewport formula to convert element position to screen coords first
 - **scroll FOCUS**: CGEventPost scroll goes to frontmost app, not just window under cursor — must focus_window or click first
 - Verifying scroll with `window.scrollY` via safari_js is the reliable way to confirm scroll happened
 - **type_text BUG**: AppleScript `keystroke` silently corrupts non-ASCII — 🎉 typed as 'a'. Fix: pbcopy+Cmd+V
@@ -113,7 +117,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [x] Improvement: add `resize_window` tool using AppleScript bounds setter → DONE ✓
 - [x] Test: press_key with shift modifier to type uppercase vs type_text reliability → DONE ✓ (both work, prefer type_text for strings)
 - [x] Workflow: Finder file selection — click file, Cmd+I for info, read name from clipboard → DONE ✓ (used AppleScript `Finder selection` for name)
-- [ ] Test: scroll_page on a page that uses custom scroll containers (not window scroll)
+- [x] Test: scroll_page on a page that uses custom scroll containers → DONE ✓ (scroll_page doesn't scroll divs; use scroll() with coords inside div instead)
 - [x] Improvement: add `find_element` tool — CSS selector → screen coords via viewport formula → DONE ✓
 - [x] Test: drag to select text in TextEdit (click-drag from start to end of word) → DONE ✓ (selected "World TestWord ")
 - [x] Workflow: Safari tab management — open new tab, navigate, switch between tabs via AppleScript → DONE ✓ (safari_tabs tool added)

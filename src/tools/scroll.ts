@@ -9,7 +9,7 @@ export function registerScrollTools(server: McpServer) {
     {
       title: "Scroll",
       description:
-        "Scroll at the specified screen coordinates. Positive amount scrolls down, negative scrolls up. Optionally scroll horizontally. Moves the mouse to the target position first, then performs the scroll. NOTE: The target app must be frontmost for scroll events to reach it — use focus_window or click first if needed. For web page scrolling in Safari, prefer scroll_page which uses window.scrollBy() — horizontalAmount may not move web content since browsers intercept wheel events differently.",
+        "Scroll at the specified screen coordinates. Positive amount scrolls down, negative scrolls up. Optionally scroll horizontally. Moves the mouse to the target position first, then performs the scroll. NOTE: The target app must be frontmost for scroll events to reach it — use focus_window or click first if needed. CGEvents scroll whatever element is under the cursor — use this to scroll custom overflow containers in web pages by aiming coordinates inside the scrollable div. For page-level (window) scrolling in Safari, prefer scroll_page. horizontalAmount may not move web scrollX since browsers intercept horizontal wheel events differently.",
       inputSchema: z.object({
         x: z.number().describe("X coordinate to scroll at"),
         y: z.number().describe("Y coordinate to scroll at"),
