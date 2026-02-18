@@ -53,6 +53,10 @@
 11. AppleScript-first keyboard: more reliable modifier key combos
 12. get_mouse_position: returns cursor coordinates as JSON {x, y}
 13. Smart downscaling: only resample if image wider than maxWidth
+14. send_notification: macOS notification banners, no permissions needed
+15. Window titles: get_frontmost_app and list_windows return document/URL/session names
+16. Window bounds in list_windows: JSON with per-app position and size
+17. Single AppleScript call for title+bounds: faster window info retrieval
 
 ## Known Limitations
 - Keyboard tools (type_text, press_key) require Accessibility permissions for terminal app
@@ -86,4 +90,4 @@
 ## Final Status
 19 tools, all passing. 6 bugs fixed, 13 improvements made across 7 iterations.
 
-## Iteration Count: 7
+## Iteration Count: 9
