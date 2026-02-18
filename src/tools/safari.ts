@@ -830,6 +830,45 @@ end tell`;
   );
 
   server.registerTool(
+    "get_form_fields",
+    {
+      title: "Get Form Fields",
+      description:
+        "Discover all form fields (inputs, textareas, selects) on the current Safari page. Returns each field's tag, type, name, id, placeholder, and current value. Useful for understanding a form's structure before using fill_form.",
+      inputSchema: z.object({
+        selector: z.string().optional().describe("CSS selector to scope the search (e.g. 'form', '#login-form'). Default: entire page."),
+      }),
+    },
+    async ({ selector }) => {
+      const scope = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document`;
+      const jsCode = `(function() {
+  var root = ${scope};
+  if (!root) return JSON.stringify({error: "Scope not found: " + ${JSON.stringify(selector || "document")}});
+  var fields = Array.from(root.querySelectorAll("input,textarea,select,button")).map(function(el) {
+    var obj = {tag: el.tagName.toLowerCase(), type: el.type || null, name: el.name || null, id: el.id || null, placeholder: el.placeholder || null};
+    if (el.tagName === "SELECT") {
+      obj.options = Array.from(el.options).map(function(o){return {value:o.value,text:o.text.trim()};});
+      obj.value = el.value;
+    } else if (el.type === "checkbox" || el.type === "radio") {
+      obj.value = el.value; obj.checked = el.checked;
+    } else if (el.tagName !== "BUTTON") {
+      obj.value = el.value || null;
+    } else {
+      obj.text = el.textContent.trim().slice(0,50);
+    }
+    return obj;
+  });
+  return JSON.stringify({count: fields.length, fields: fields});
+})()`;
+      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 10000 });
+      if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      return { content: [{ type: "text", text: result.stdout.trim() }] };
+    }
+  );
+
+  server.registerTool(
     "get_page_info",
     {
       title: "Get Page Info",
