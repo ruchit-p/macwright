@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 10
+## Current Iteration: 11
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -33,6 +33,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 10 | safari_js | **BUG FIX**: auto-wrap top-level `return` in IIFE (bare return = SyntaxError, fails silently) | `const x=1; return x;` now works ✓ |
 | 10 | AppleScript | **BUG**: `result` var inside `tell application "Safari"` shadows Safari's result property → empty | Use `tabOutput` or any non-Safari-property name ✓ |
 | 10 | AppleScript | **BUG**: list-to-string with `set text item delimiters` + dynamically-built list returns empty in some contexts | Use direct string concatenation instead ✓ |
+| 11 | double_click | **VERIFIED**: word selection in TextEdit — double_click(345,217) on "TestWord" → clipboard="TestWord" | Precise coordinate calc required ✓ |
+| 11 | drag | **VERIFIED**: text selection via drag in TextEdit — drag(284→370, y=217) → clipboard="World TestWord " | Works correctly ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -65,6 +67,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **AppleScript list-to-string**: setting `text item delimiters` then `list as string` is unreliable for dynamically-built lists — use direct string concatenation with `&` operator instead
 - **AppleScript newline**: use `(ASCII character 10)` not literal newline for reliable multi-line string building
 - **Web table scraping**: use safari_js IIFE to query DOM and return JSON — `(function(){ const rows=...; return JSON.stringify(data); })()`
+- **Screenshot → screen coordinate conversion**: screen_x = screenshot_x / 0.741 (for 1728×952 screen). NEVER use screenshot coords directly for clicks.
+- **TextEdit text position**: window.y + ~80px (titlebar + format bar + ruler) = text y. Text starts at window.x + ~20px margin.
+- **double_click word selection**: works reliably when coordinates land on the target word (not on space between words)
+- **drag text selection**: works correctly — drag from start to end of desired range
 
 ## Phase B Tasks (Real Workflows) - ALL COMPLETE ✓
 
@@ -84,7 +90,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [x] Test rapid sequences: click + type without waiting - VERIFIED RELIABLE ✓
 - [x] Add window resize/move capabilities → DONE: resize_window tool ✓
 - [ ] Test with retina coordinate mapping - verify HiDPI screens work correctly
-- [ ] Test double_click word selection in controlled single-word environment
+- [x] Test double_click word selection in controlled single-word environment → DONE ✓ (TextEdit, selected "TestWord")
 - [ ] Investigate: press_key arrow keys in Terminal while running - cursor navigation
 - [ ] Test drag workflow: drag a file in Finder to another location
 - [x] Test: set_clipboard / get_clipboard round-trip with emoji → VERIFIED: 🎉🚀✅ 日本語 preserved ✓
@@ -95,7 +101,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [ ] Workflow: Finder file selection — click file, Cmd+I for info, read name from clipboard
 - [ ] Test: scroll_page on a page that uses custom scroll containers (not window scroll)
 - [x] Improvement: add `find_element` tool — CSS selector → screen coords via viewport formula → DONE ✓
-- [ ] Test: drag to select text in TextEdit (click-drag from start to end of word)
+- [x] Test: drag to select text in TextEdit (click-drag from start to end of word) → DONE ✓ (selected "World TestWord ")
 - [x] Workflow: Safari tab management — open new tab, navigate, switch between tabs via AppleScript → DONE ✓ (safari_tabs tool added)
 - [x] Workflow: screenshot + extract text via safari_js to scrape a web table → DONE ✓ (Wikipedia population table extracted)
 - [ ] Test auto-IIFE fix: verify `const x=1; return x;` now works after MCP restart
