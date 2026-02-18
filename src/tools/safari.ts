@@ -197,10 +197,12 @@ end tell`;
       const trimmed = code.trim();
       // Wrap in try/catch so runtime exceptions are surfaced instead of returning empty.
       // Two paths: code with explicit `return` needs inner IIFE; expressions use `return (CODE)`.
+      // Smart result serializer: JSON for objects/arrays, String for primitives, error prefix for exceptions
+      const ser = `function __s(v){if(v===undefined)return"(no return value)";if(v===null||typeof v==="boolean"||typeof v==="number")return String(v);if(typeof v==="string")return v;try{return JSON.stringify(v)}catch(e2){return String(v)}}`;
       const hasReturn = /\breturn\b/.test(trimmed) && !/^\s*\(function/.test(trimmed);
       const processedCode = hasReturn
-        ? `(function(){try{var __r=(function(){${trimmed}})();return __r===undefined?"(no return value)":String(__r)}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
-        : `(function(){try{return String((${trimmed}))}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
+        ? `(function(){${ser};try{return __s((function(){${trimmed}})())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
+        : `(function(){${ser};try{return __s(${trimmed})}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
       const escaped = processedCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
