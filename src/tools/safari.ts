@@ -725,12 +725,18 @@ end tell`;
         }
       });
 
-      const jsCode = ops.join(";");
+      // Wrap all ops in try/catch — 'do JavaScript' silently swallows JS exceptions (exit 0)
+      const innerCode = ops.join(";");
+      const jsCode = `(function(){try{${innerCode};return "ok"}catch(e){return "error:"+e.message}})()`;
       const escaped = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
       if (result.exitCode !== 0) {
         return { content: [{ type: "text", text: `Fill failed: ${result.stderr}` }], isError: true };
+      }
+      const jsResult = result.stdout.trim();
+      if (jsResult.startsWith("error:")) {
+        return { content: [{ type: "text", text: `Fill JS error: ${jsResult.slice(6)}` }], isError: true };
       }
       const extra = await afterAction(undefined, screenshot);
       return {
