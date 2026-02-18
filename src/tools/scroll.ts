@@ -9,7 +9,7 @@ export function registerScrollTools(server: McpServer) {
     {
       title: "Scroll",
       description:
-        "Scroll at the specified screen coordinates. Positive amount scrolls down, negative scrolls up. Optionally scroll horizontally. Moves the mouse to the target position first, then performs the scroll.",
+        "Scroll at the specified screen coordinates. Positive amount scrolls down, negative scrolls up. Optionally scroll horizontally. Moves the mouse to the target position first, then performs the scroll. NOTE: The target app must be frontmost for scroll events to reach it — use focus_window or click first if needed.",
       inputSchema: z.object({
         x: z.number().describe("X coordinate to scroll at"),
         y: z.number().describe("Y coordinate to scroll at"),
@@ -52,7 +52,7 @@ export function registerScrollTools(server: McpServer) {
       const hAmount = horizontalAmount ?? 0;
       const script = `
 ObjC.import('CoreGraphics');
-var event = $.CGEventCreateScrollWheelEvent(null, 0, 2, ${-amount}, ${-hAmount});
+var event = $.CGEventCreateScrollWheelEvent(null, 1, 2, ${-amount}, ${-hAmount});
 $.CGEventPost($.kCGHIDEventTap, event);
 `;
       const scrollResult = await execCommand(
