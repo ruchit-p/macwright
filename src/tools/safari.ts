@@ -3,6 +3,52 @@ import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
+// Shared helper: resolve CSS selector to screen center coordinates in Safari
+async function findElementScreenCoords(selector: string): Promise<
+  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; text: string } | { error: string }
+> {
+  const boundsScript = `tell application "Safari"
+set b to bounds of window 1
+return (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b)
+end tell`;
+  const boundsResult = await execCommand("/usr/bin/osascript", ["-e", boundsScript], { timeout: 3000 });
+  if (boundsResult.exitCode !== 0) return { error: `Failed to get Safari window bounds: ${boundsResult.stderr}` };
+
+  const rawParts = boundsResult.stdout.trim().replace(/\s/g, "").split(",").map(Number);
+  if (rawParts.length !== 4 || rawParts.some(isNaN)) return { error: `Unexpected Safari bounds: ${boundsResult.stdout}` };
+  const [, , winRight, winBottom] = rawParts;
+
+  const escapedSelector = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const jsCode = `(function() {
+  const el = document.querySelector("${escapedSelector}");
+  if (!el) return JSON.stringify({error: "No element found for: ${escapedSelector}"});
+  const r = el.getBoundingClientRect();
+  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||'').trim().slice(0,50)});
+})()`;
+
+  const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+  const jsResult = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 10000 });
+  if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
+
+  let data: { error?: string; innerWidth?: number; innerHeight?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+  try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { error: `Failed to parse: ${jsResult.stdout}` }; }
+  if (data.error) return { error: data.error };
+
+  const { innerWidth, innerHeight } = data as { innerWidth: number; innerHeight: number };
+  const viewportLeft = winRight - innerWidth;
+  const viewportTop = winBottom - innerHeight;
+  const rect = (data as { rect: { left: number; top: number; width: number; height: number }; text: string }).rect;
+  const screenLeft = viewportLeft + rect.left;
+  const screenTop = viewportTop + rect.top;
+  return {
+    x: screenLeft + Math.round(rect.width / 2),
+    y: screenTop + Math.round(rect.height / 2),
+    bounds: { left: screenLeft, top: screenTop, width: rect.width, height: rect.height },
+    text: (data as { text: string }).text,
+  };
+}
+
 export function registerSafariTools(server: McpServer) {
   server.registerTool(
     "safari_url",
@@ -407,6 +453,96 @@ end tell`;
       }
 
       return { content: [{ type: "text", text: result.stdout.trim() }] };
+    }
+  );
+
+  server.registerTool(
+    "click_element",
+    {
+      title: "Click Element in Safari",
+      description:
+        "Click a DOM element in Safari by CSS selector. Combines find_element + click in one step — the most common web automation pattern. Use this instead of find_element followed by click().",
+      inputSchema: z.object({
+        selector: z
+          .string()
+          .describe("CSS selector for the element to click (e.g. '#submit', 'button[type=\"submit\"]', '.btn-primary', 'a[href=\"/\"]')"),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after clicking. Useful for navigation or animations."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture screenshot after click."),
+      }),
+    },
+    async ({ selector, wait, screenshot }) => {
+      const result = await findElementScreenCoords(selector);
+      if ("error" in result) {
+        return { content: [{ type: "text", text: result.error }], isError: true };
+      }
+      // Use cliclick to click at the computed screen coordinates
+      const clickResult = await execCommand("cliclick", [`c:${result.x},${result.y}`]);
+      if (clickResult.exitCode !== 0) {
+        return { content: [{ type: "text", text: `Click failed: ${clickResult.stderr}` }], isError: true };
+      }
+      const extra = await afterAction(wait, screenshot);
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              clicked: selector,
+              at: { x: result.x, y: result.y },
+              text: result.text,
+            }),
+          },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
+    "wait_for_element",
+    {
+      title: "Wait for DOM Element",
+      description:
+        "Wait until a CSS selector exists in the current Safari page's DOM. Useful after navigation or AJAX calls when elements appear asynchronously. Returns when element is found or times out.",
+      inputSchema: z.object({
+        selector: z
+          .string()
+          .describe("CSS selector to wait for (e.g. '#result', '.loaded', '[data-ready]')"),
+        timeout: z
+          .number()
+          .optional()
+          .describe("Max milliseconds to wait. Default 5000."),
+        pollInterval: z
+          .number()
+          .optional()
+          .describe("How often to check in ms. Default 200."),
+      }),
+    },
+    async ({ selector, timeout = 5000, pollInterval = 200 }) => {
+      const start = Date.now();
+      const escapedSelector = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const jsCode = `document.querySelector("${escapedSelector}") ? "found" : "not found"`;
+      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+
+      while (Date.now() - start < timeout) {
+        const result = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 3000 });
+        if (result.exitCode === 0 && result.stdout.trim() === "found") {
+          const elapsed = Date.now() - start;
+          return { content: [{ type: "text", text: `Element "${selector}" found after ${elapsed}ms` }] };
+        }
+        await new Promise(res => setTimeout(res, pollInterval));
+      }
+
+      return {
+        content: [{ type: "text", text: `Timeout: element "${selector}" not found after ${timeout}ms` }],
+        isError: true,
+      };
     }
   );
 }

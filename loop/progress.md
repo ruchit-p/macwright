@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 17
+## Current Iteration: 18
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -45,6 +45,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 16 | scroll | **KEY FINDING**: scroll(coords inside div) → scrolls the div! boxScrollTop=200 after 5 lines | CGEvents scroll element under cursor ✓ |
 | 16 | scroll_page | **CONFIRMED**: scroll_page only scrolls window (not custom containers) | Use scroll for divs ✓ |
 | 17 | drag | **VERIFIED**: drag file in Finder from Desktop to Documents sidebar → file moved ✓ | First attempt missed (screen vs screenshot coords); second succeeded |
+| 18 | safari.ts | **NEW TOOL**: click_element — CSS selector → screen coords → click in one step | Tested: example.com 'a' link → IANA page loaded ✓ |
+| 18 | safari.ts | **NEW TOOL**: wait_for_element — polls DOM until selector exists or timeout | Logic verified via code review |
+| 18 | safari.ts | **REFACTOR**: extracted findElementScreenCoords() helper used by both find_element and click_element | DRY ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
