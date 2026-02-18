@@ -275,7 +275,7 @@ end tell`;
     {
       title: "Scroll Web Page",
       description:
-        "Scroll the current Safari page using JavaScript window.scrollBy(). Works regardless of which app is frontmost — no focus required. Use this instead of scroll for web pages. Returns new scroll position.",
+        "Scroll the current Safari page using JavaScript window.scrollBy() or scrollTo(). Works regardless of which app is frontmost — no focus required. Use this instead of scroll for web pages. Returns new scroll position.",
       inputSchema: z.object({
         x: z
           .number()
@@ -1131,7 +1131,7 @@ end tell`;
         if (type === "checkbox" || type === "radio") {
           return `(function(){var el=document.querySelector(${selJson});if(el){el.checked=${f.value === "true"};el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
         } else if (type === "select") {
-          return `(function(){var el=document.querySelector(${selJson});if(el){var v=${valJson};var opts=el.options;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;break;}}el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
+          return `(function(){var el=document.querySelector(${selJson});if(!el)throw new Error("Element not found: "+${selJson});var v=${valJson};var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found)throw new Error("No option matching "+JSON.stringify(v)+" in "+${selJson});el.dispatchEvent(new Event("change",{bubbles:true}));})()`;
         } else {
           // Use native prototype setter so React/Vue detect the change; support both input and textarea
           return `(function(){var el=document.querySelector(${selJson});if(el){var v=${valJson};var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
