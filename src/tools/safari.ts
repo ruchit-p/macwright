@@ -754,6 +754,42 @@ end tell`;
   );
 
   server.registerTool(
+    "wait_for_function",
+    {
+      title: "Wait for JavaScript Condition",
+      description:
+        "Poll a JavaScript expression in Safari until it returns a truthy value, or until timeout. The most flexible wait tool — use when wait_for_element and wait_for_text don't cover your use case.",
+      inputSchema: z.object({
+        expression: z.string().describe("JavaScript expression to evaluate. Should return truthy when condition is met. Examples: \"document.readyState === 'complete'\", \"document.querySelectorAll('.item').length > 5\", \"!!window.appReady\""),
+        timeout: z.number().optional().describe("Max milliseconds to wait. Default 5000."),
+        pollInterval: z.number().optional().describe("How often to check in ms. Default 200."),
+        screenshot: z.boolean().optional().describe("If true, capture screenshot when condition is met."),
+      }),
+    },
+    async ({ expression, timeout = 5000, pollInterval = 200, screenshot }) => {
+      const start = Date.now();
+      const jsCode = `!!(${expression})`;
+      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+
+      while (Date.now() - start < timeout) {
+        const result = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 3000 });
+        if (result.exitCode === 0 && result.stdout.trim() === "true") {
+          const elapsed = Date.now() - start;
+          const extra = await afterAction(undefined, screenshot);
+          return { content: [{ type: "text", text: `Condition met after ${elapsed}ms: ${expression}` }, ...extra] };
+        }
+        await new Promise(res => setTimeout(res, pollInterval));
+      }
+
+      return {
+        content: [{ type: "text", text: `Timeout: condition not met after ${timeout}ms: ${expression}` }],
+        isError: true,
+      };
+    }
+  );
+
+  server.registerTool(
     "wait_for_url",
     {
       title: "Wait for URL Change",
