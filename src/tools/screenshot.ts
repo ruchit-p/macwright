@@ -11,36 +11,47 @@ export function registerScreenshotTools(server: McpServer) {
     {
       title: "Screenshot",
       description:
-        "Capture a screenshot of the entire screen. Returns a base64-encoded image. By default captures as JPEG (much smaller than PNG on retina displays). Use format='png' only when you need pixel-perfect accuracy.",
+        "Capture a screenshot of the screen or a region. Returns a base64-encoded image. Defaults to JPEG at 1280px width for fast, compact results. Use region params (x, y, width, height) to capture just part of the screen - much faster and smaller for focused areas.",
       inputSchema: z.object({
         format: z
           .enum(["png", "jpg"])
           .optional()
           .default("jpg")
-          .describe("Image format. 'jpg' is ~10x smaller than 'png' on retina displays."),
+          .describe("Image format. 'jpg' is ~10x smaller than 'png' on retina."),
         maxWidth: z
           .number()
           .optional()
           .default(1280)
-          .describe("Maximum width in pixels. Defaults to 1280 for fast, compact images. Set higher (e.g. 2560) for more detail, or 0 to disable downscaling."),
+          .describe("Max width in pixels. Defaults to 1280. Set 0 for full resolution."),
+        x: z.number().optional().describe("Region capture: X origin (top-left)"),
+        y: z.number().optional().describe("Region capture: Y origin (top-left)"),
+        width: z.number().optional().describe("Region capture: width in pixels"),
+        height: z.number().optional().describe("Region capture: height in pixels"),
       }),
     },
-    async ({ format, maxWidth }) => {
+    async ({ format, maxWidth, x, y, width, height }) => {
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
-        const result = await execCommand(
-          "/usr/sbin/screencapture",
-          ["-x", "-t", ext, tmpFile],
-          { timeout: 15000 }
-        );
+        const args = ["-x", "-t", ext];
+        // Region capture if all 4 params provided
+        if (
+          x !== undefined &&
+          y !== undefined &&
+          width !== undefined &&
+          height !== undefined
+        ) {
+          args.push("-R", `${x},${y},${width},${height}`);
+        }
+        args.push(tmpFile);
+
+        const result = await execCommand("/usr/sbin/screencapture", args, {
+          timeout: 15000,
+        });
         if (result.exitCode !== 0) {
           return {
             content: [
-              {
-                type: "text",
-                text: `Screenshot failed: ${result.stderr}`,
-              },
+              { type: "text", text: `Screenshot failed: ${result.stderr}` },
             ],
             isError: true,
           };
