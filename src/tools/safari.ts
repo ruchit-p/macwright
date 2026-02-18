@@ -75,7 +75,7 @@ export function registerSafariTools(server: McpServer) {
     {
       title: "Safari Execute JavaScript",
       description:
-        "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari Develop menu enabled, then Develop > Developer Settings > Allow JavaScript from Apple Events (macOS Sonoma+). If you get a permission error, use run_applescript to open Developer Settings via the Develop menu.",
+        "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari Develop menu enabled, then Develop > Developer Settings > Allow JavaScript from Apple Events (macOS Sonoma+). If you get a permission error, use run_applescript to open Developer Settings via the Develop menu. Code can be a single expression (`document.title`) or multi-line with return statements — top-level `return` is auto-wrapped in an IIFE. For complex code, use `(function() { ... return value; })()` pattern explicitly.",
       inputSchema: z.object({
         code: z.string().describe("JavaScript code to execute in the page"),
         wait: z
@@ -89,7 +89,12 @@ export function registerSafariTools(server: McpServer) {
       }),
     },
     async ({ code, wait, screenshot }) => {
-      const escaped = code.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      // Auto-wrap in IIFE if top-level `return` is detected (bare return is a SyntaxError in JS scripts)
+      const trimmed = code.trim();
+      const processedCode = /\breturn\b/.test(trimmed) && !/^\s*\(function/.test(trimmed)
+        ? `(function() { ${trimmed} })()`
+        : trimmed;
+      const escaped = processedCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
         timeout: 15000,
@@ -299,6 +304,109 @@ end tell`;
           },
         ],
       };
+    }
+  );
+
+  server.registerTool(
+    "safari_tabs",
+    {
+      title: "Safari Tab Management",
+      description:
+        "List, create, close, or select a browser tab.",
+      inputSchema: z.object({
+        action: z
+          .enum(["list", "new", "close", "select"])
+          .describe("Operation to perform"),
+        index: z
+          .number()
+          .optional()
+          .describe("Tab index, used for close/select. If omitted for close, current tab is closed."),
+        url: z
+          .string()
+          .optional()
+          .describe("URL for new tab. If omitted, opens blank tab."),
+      }),
+    },
+    async ({ action, index, url }) => {
+      let script: string;
+
+      if (action === "list") {
+        // NOTE: avoid variable name "result" inside tell block — conflicts with Safari's result property
+        script = `set tabOutput to ""
+set currentIdx to 0
+tell application "Safari"
+  set tabCount to count tabs of window 1
+  set ct to current tab of window 1
+  repeat with i from 1 to tabCount
+    set t to tab i of window 1
+    if t is ct then set currentIdx to i
+    set tabOutput to tabOutput & (i as string) & "|" & (name of t) & "|" & (URL of t) & (ASCII character 10)
+  end repeat
+end tell
+return "current:" & currentIdx & (ASCII character 10) & tabOutput`;
+      } else if (action === "new") {
+        const targetURL = url ? url.replace(/\\/g, "\\\\").replace(/"/g, '\\"') : "about:blank";
+        script = `tell application "Safari"
+  tell window 1
+    set newTab to make new tab with properties {URL: "${targetURL}"}
+    set current tab to newTab
+  end tell
+  set newIdx to count tabs of window 1
+  return "Opened new tab " & newIdx & " with URL: ${targetURL}"
+end tell`;
+      } else if (action === "close") {
+        if (index !== undefined) {
+          script = `tell application "Safari"
+  tell window 1
+    close tab ${index}
+  end tell
+  return "Closed tab ${index}. Now " & (count tabs of window 1) & " tabs."
+end tell`;
+        } else {
+          script = `tell application "Safari"
+  tell window 1
+    close current tab
+  end tell
+  return "Closed current tab. Now " & (count tabs of window 1) & " tabs."
+end tell`;
+        }
+      } else if (action === "select") {
+        if (index === undefined) {
+          return { content: [{ type: "text", text: "index is required for select action" }], isError: true };
+        }
+        script = `tell application "Safari"
+  tell window 1
+    set current tab to tab ${index}
+  end tell
+  return "Switched to tab ${index}: " & (URL of current tab of window 1)
+end tell`;
+      } else {
+        return { content: [{ type: "text", text: `Unknown action: ${action}` }], isError: true };
+      }
+
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode !== 0) {
+        const stderr = result.stderr;
+        let message = `Tab operation failed: ${stderr}`;
+        if (stderr.includes("Can't get window 1") || stderr.includes("Invalid index")) {
+          message = "Safari is not running or has no open windows. Use open_app(name: 'Safari') first.";
+        }
+        return { content: [{ type: "text", text: message }], isError: true };
+      }
+
+      if (action === "list") {
+        const lines = result.stdout.trim().split("\n");
+        const currentLine = lines[0]; // "current:N"
+        const currentIdx = parseInt(currentLine.split(":")[1], 10);
+        const tabs = lines.slice(1).map(line => {
+          const parts = line.split("|");
+          const idx = parseInt(parts[0], 10);
+          return { index: idx, title: parts[1] || "", url: parts[2] || "", current: idx === currentIdx };
+        });
+        return { content: [{ type: "text", text: JSON.stringify({ count: tabs.length, currentIndex: currentIdx, tabs }) }] };
+      }
+
+      return { content: [{ type: "text", text: result.stdout.trim() }] };
     }
   );
 }

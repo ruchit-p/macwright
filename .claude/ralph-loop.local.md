@@ -3,7 +3,7 @@ active: true
 iteration: 1
 max_iterations: 25
 completion_promise: null
-started_at: "2026-02-18T08:09:05Z"
+started_at: "2026-02-18T08:33:47Z"
 ---
 
 You are running the MacWright self-improvement loop.
@@ -25,6 +25,8 @@ THEN: Commit any code changes with: git add -A && git commit -m '[loop-N] area: 
 
 THEN: Update loop/progress.md with the new iteration number, what you did, what you learned, and check off completed tasks.
 
+Create skills as you go along (on different insights workflows, etc, things tht would help you in the future) - add them to the repo .claude folder so you pick them up and can use them.  
+
 Rules:
 - You must allow be observing the tools' outputs and usefulness to find insights on how to improve the mcp server. 
 - The goal is to make the tools more useful and reliable over time, not just to complete tasks. Focus on learning and improving, not just checking boxes.
@@ -35,4 +37,4 @@ Rules:
 - If stuck on a task for 2 attempts, skip it and try the next
 - Commit after each successful change
 
-Your completion condition: Output LOOP_COMPLETE only when ALL Phase B tasks are verified AND at least 3 Phase C improvements are committed.
+You must keep recursively improving and iterating until max iterations is reached.
