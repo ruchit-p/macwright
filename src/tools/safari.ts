@@ -78,7 +78,11 @@ export function registerSafariTools(server: McpServer) {
     },
     async ({ url, wait, screenshot }) => {
       if (url) {
-        const script = `tell application "Safari" to set URL of current tab of window 1 to "${url.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+        // Navigate and bring Safari to front (so screenshots show Safari, not the calling app)
+        const script = `tell application "Safari"
+set URL of current tab of window 1 to "${url.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"
+activate
+end tell`;
         const result = await execCommand("/usr/bin/osascript", ["-e", script], {
           timeout: 5000,
         });
