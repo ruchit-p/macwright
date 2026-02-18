@@ -619,6 +619,29 @@ end tell`;
   );
 
   server.registerTool(
+    "focus_element",
+    {
+      title: "Focus DOM Element",
+      description:
+        "Focus a DOM element in Safari by CSS selector — triggers the focus event which can reveal dropdowns, enable keyboard input, or activate UI components. Unlike click, focus does not generate a click event.",
+      inputSchema: z.object({
+        selector: z.string().describe("CSS selector for the element to focus"),
+        wait: z.number().optional().describe("Milliseconds to wait after focusing."),
+        screenshot: z.boolean().optional().describe("If true, capture screenshot after focusing."),
+      }),
+    },
+    async ({ selector, wait, screenshot }) => {
+      const jsCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.focus();return JSON.stringify({focused:true,tag:el.tagName.toLowerCase(),name:el.name||el.id||null});})()`;
+      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      const extra = await afterAction(wait, screenshot);
+      return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
+    }
+  );
+
+  server.registerTool(
     "scroll_to_element",
     {
       title: "Scroll to Element",
