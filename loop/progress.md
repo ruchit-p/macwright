@@ -67,6 +67,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 26 | capture.ts | **BUG FIX**: screenshot returned black when display sleeping → add caffeinate -u -t 1 before screencapture | Verified: 1.6MB image after wake ✓ |
 | 26 | workflow | **TESTED**: fill_form with text+radio+checkbox on httpbin.org pizza form | All 6 fields filled correctly ✓ |
 | 26 | safari_js | **VERIFIED**: exception wrapper correct → null.prop → clear error via run_applescript test ✓ | Needs server restart to activate |
+| 26 | capture.ts | **FIX**: add caffeinate to screenshot.ts and screenshot_element direct screencapture calls | All 3 paths covered ✓ |
+| 26 | safari.ts | **FEAT**: safari_url/navigate_back/reload now `activate` Safari → no more VS Code screenshots | ✓ |
 
 ## Session Summary (loops 10-25)
 
