@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 26
+## Current Iteration: 27
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -69,6 +69,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 26 | safari_js | **VERIFIED**: exception wrapper correct → null.prop → clear error via run_applescript test ✓ | Needs server restart to activate |
 | 26 | capture.ts | **FIX**: add caffeinate to screenshot.ts and screenshot_element direct screencapture calls | All 3 paths covered ✓ |
 | 26 | safari.ts | **FEAT**: safari_url/navigate_back/reload now `activate` Safari → no more VS Code screenshots | ✓ |
+| 27 | shell.ts | **BUG FIX**: run_shell stdin not working — exec ignores `input` option, rewrote using spawn() | stdin now pipes correctly ✓ |
+| 27 | shell.ts | **IMPROVEMENT**: isError only on timeout, not non-zero exit — grep/diff/test return 1 for valid reasons | ✓ |
+| 27 | safari.ts | **IMPROVEMENT**: safari_url auto-launches Safari when not running, retries nav after 2s wait | No more "use open_app first" errors ✓ |
+| 27 | keyboard.ts | **NEW FEATURE**: `slowly` param on type_text — chars typed one-by-one with 50ms delay | Verified: triggers autocomplete/keystroke handlers ✓ |
+| 27 | workflow | **TESTED**: HN scraping pipeline — safari_js extract → run_shell python3 process → formatted output | Full pipeline working ✓ |
+| 27 | workflow | **TESTED**: System monitoring — run_shell cpu/mem/disk/top-procs in one call | run_shell is a swiss army knife ✓ |
+| 27 | skills | **UPDATED**: macwright-dev skill with all loop-26/27 tools and bug fixes | ✓ |
 
 ## Session Summary (loops 10-25)
 
@@ -179,3 +186,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [x] Workflow: Safari tab management — open new tab, navigate, switch between tabs via AppleScript → DONE ✓ (safari_tabs tool added)
 - [x] Workflow: screenshot + extract text via safari_js to scrape a web table → DONE ✓ (Wikipedia population table extracted)
 - [x] Test auto-IIFE fix: verified in code — auto-wraps code containing `return` in IIFE (server restart needed to test live)
+- [x] Verify run_shell and safari_reload (loop-26 additions) → VERIFIED WORKING ✓
+- [x] Fix run_shell stdin support (exec ignores `input` → rewrite with spawn) → DONE ✓
+- [x] Fix run_shell isError to not flag non-zero exits → DONE ✓
+- [x] Add slowly param to type_text for autocomplete triggering → DONE ✓ (verified char-by-char via AppleScript)
+- [x] Auto-open Safari in safari_url when not running → DONE ✓
+- [x] Workflow: HN scraping pipeline (safari_js + run_shell python3) → VERIFIED ✓
