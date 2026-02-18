@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 13
+## Current Iteration: 14
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -39,6 +39,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 12 | type_text | **VERIFIED**: uppercase ASCII in type_text — type_text(" WORLD") → " WORLD" in TextEdit | Both methods work ✓ |
 | 13 | press_key | **VERIFIED**: arrow-left cursor navigation in Terminal — 5× arrow-left then insert = correct in-place edit | Works ✓ |
 | 13 | press_key | **VERIFIED**: arrow-up history recall in Terminal — recalled previous command correctly | Works ✓ |
+| 14 | Finder | **VERIFIED**: click file → Cmd+I info panel → AppleScript `Finder selection` → filename | Full workflow ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -79,6 +80,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Coordinate precision matters**: click(400, 250) in TextEdit missed text area; always calculate from window bounds: text_y = window.y + 80, text_x = window.x + 20
 - **arrow keys in Terminal**: arrow-left/right move cursor for in-place edits; arrow-up/down navigate history — all work correctly
 - **Ctrl+C in Terminal**: press_key("c", modifiers=["ctrl"]) sends interrupt signal correctly
+- **Finder file selection**: click icon at computed coords → file selects; `Finder selection` AppleScript reads name; Cmd+I opens Get Info panel
+- **Finder Get Info**: Cmd+I opens info panel showing kind, size, location, dates; title bar says "filename Info"
 
 ## Phase B Tasks (Real Workflows) - ALL COMPLETE ✓
 
@@ -106,7 +109,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [ ] Workflow: screenshot + extract text via safari_js to scrape a web table
 - [x] Improvement: add `resize_window` tool using AppleScript bounds setter → DONE ✓
 - [x] Test: press_key with shift modifier to type uppercase vs type_text reliability → DONE ✓ (both work, prefer type_text for strings)
-- [ ] Workflow: Finder file selection — click file, Cmd+I for info, read name from clipboard
+- [x] Workflow: Finder file selection — click file, Cmd+I for info, read name from clipboard → DONE ✓ (used AppleScript `Finder selection` for name)
 - [ ] Test: scroll_page on a page that uses custom scroll containers (not window scroll)
 - [x] Improvement: add `find_element` tool — CSS selector → screen coords via viewport formula → DONE ✓
 - [x] Test: drag to select text in TextEdit (click-drag from start to end of word) → DONE ✓ (selected "World TestWord ")
