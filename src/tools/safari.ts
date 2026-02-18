@@ -600,6 +600,40 @@ end tell`;
   );
 
   server.registerTool(
+    "hover_element",
+    {
+      title: "Hover Over Element in Safari",
+      description:
+        "Hover over a DOM element in Safari by CSS selector. Moves the mouse over the element without clicking — useful for triggering hover states, showing dropdown menus, revealing tooltips, or testing CSS :hover effects.",
+      inputSchema: z.object({
+        selector: z.string().describe("CSS selector for the element to hover over"),
+        wait: z.number().optional().describe("Milliseconds to wait after hovering. Useful for dropdown animations."),
+        screenshot: z.boolean().optional().describe("If true, capture screenshot after hover."),
+      }),
+    },
+    async ({ selector, wait, screenshot }) => {
+      // Scroll element into view, get its screen coords, move mouse over it
+      const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
+      await execCommand("/usr/bin/osascript", ["-e", `tell application "Safari" to do JavaScript "${scrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" in current tab of window 1`], { timeout: 5000 });
+      await new Promise(r => setTimeout(r, 150));
+
+      const result = await findElementScreenCoords(selector);
+      if ("error" in result) return { content: [{ type: "text", text: result.error }], isError: true };
+
+      const hoverResult = await execCommand("cliclick", [`m:${result.x},${result.y}`]);
+      if (hoverResult.exitCode !== 0) return { content: [{ type: "text", text: `Hover failed: ${hoverResult.stderr}` }], isError: true };
+
+      const extra = await afterAction(wait, screenshot);
+      return {
+        content: [
+          { type: "text", text: JSON.stringify({ hovered: selector, at: { x: result.x, y: result.y }, text: result.text }) },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
     "click_text",
     {
       title: "Click Element by Text",
