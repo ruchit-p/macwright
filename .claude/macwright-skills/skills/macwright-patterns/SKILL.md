@@ -34,6 +34,7 @@ This collapses 3 tool calls into 1. Use it to verify actions immediately.
 | Wait for DOM element | `wait_for_element` | After navigation/AJAX |
 | Scroll web page (relative) | `scroll_page(y: 500)` | Focus-free, returns position |
 | Scroll web page (absolute) | `scroll_page(y: 0, absolute: true)` | Jump to exact position (e.g. top) |
+| Scroll overflow div element | `scroll_element(selector, y: 200)` | Scroll a specific DOM container |
 | Scroll native app | `scroll` + `focus_window` first | App must be frontmost |
 | Type ASCII | `type_text` | Direct AppleScript |
 | Type emoji/Unicode | `type_text` | Auto-detects, uses clipboard |
@@ -193,7 +194,7 @@ type_text(text: "replacement")           // replace
 
 - **`scroll` requires frontmost app**: Call `focus_window` or `click` first, or it silently no-ops
 - **`scroll_page` is focus-free**: Prefer for Safari page-level scrolling (uses `window.scrollBy`)
-- **`scroll_page` only scrolls `window`**: Does NOT scroll custom overflow divs — use `scroll` for those
+- **`scroll_page` only scrolls `window`**: Does NOT scroll custom overflow divs — use `scroll_element(selector)` for those
 - **`scroll` scrolls element under cursor**: CGEvents reach whatever element the mouse is over — use viewport formula to aim coords at the scrollable div
 - **Amount unit**: `scroll` amount is in LINES (not pixels). 10 lines ≈ 2200px scroll.
 - **Verify scroll**: `safari_js(code: "window.scrollY")` confirms page scroll; `element.scrollTop` for custom containers
