@@ -1031,15 +1031,17 @@ end tell`;
       description:
         "Wait until specific text appears in the page body. Unlike wait_for_element (CSS selector), this waits for visible text content — useful for checking AJAX responses, form submission results, error messages, or any dynamic text.",
       inputSchema: z.object({
-        text: z.string().describe("Text to wait for on the page (substring match in document.body.textContent)"),
+        text: z.string().describe("Text to wait for on the page (substring match)"),
+        selector: z.string().optional().describe("CSS selector to scope the search (default: document.body)"),
         timeout: z.number().optional().describe("Max milliseconds to wait. Default 5000."),
         pollInterval: z.number().optional().describe("How often to check in ms. Default 200."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot when text is found."),
       }),
     },
-    async ({ text, timeout = 5000, pollInterval = 200, screenshot }) => {
+    async ({ text, selector, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
-      const jsCode = `document.body.textContent.includes(${JSON.stringify(text)}) ? "found" : "not found"`;
+      const root = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
+      const jsCode = `(function(){var el=${root};return el&&el.textContent.includes(${JSON.stringify(text)})?"found":"not found"})()`;
       const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
 
