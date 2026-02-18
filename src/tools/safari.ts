@@ -336,12 +336,12 @@ end tell`;
       }
       const [, , winRight, winBottom] = rawParts;
 
-      // Get viewport dimensions and element rect via JS
-      const escapedSelector = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      // Get viewport dimensions and element rect via JS (JSON.stringify for safe selector escaping)
+      const selJson = JSON.stringify(selector);
       const jsCode = all
         ? `(function() {
-  const els = document.querySelectorAll("${escapedSelector}");
-  if (!els.length) return JSON.stringify({error: "No elements found for selector: ${escapedSelector}"});
+  const els = document.querySelectorAll(${selJson});
+  if (!els.length) return JSON.stringify({error: "No elements found for selector: " + ${selJson}});
   const vw = window.innerWidth; const vh = window.innerHeight;
   const results = Array.from(els).map(el => {
     const r = el.getBoundingClientRect();
@@ -350,8 +350,8 @@ end tell`;
   return JSON.stringify({innerWidth: vw, innerHeight: vh, elements: results});
 })()`
         : `(function() {
-  const el = document.querySelector("${escapedSelector}");
-  if (!el) return JSON.stringify({error: "No element found for selector: ${escapedSelector}"});
+  const el = document.querySelector(${selJson});
+  if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}});
   const r = el.getBoundingClientRect();
   const vw = window.innerWidth; const vh = window.innerHeight;
   return JSON.stringify({innerWidth: vw, innerHeight: vh, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||'').trim().slice(0,50)});
