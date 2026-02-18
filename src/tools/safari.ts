@@ -569,9 +569,13 @@ end tell`;
           .number()
           .optional()
           .describe("How often to check in ms. Default 200."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot when the element is found."),
       }),
     },
-    async ({ selector, timeout = 5000, pollInterval = 200 }) => {
+    async ({ selector, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
       const escapedSelector = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const jsCode = `document.querySelector("${escapedSelector}") ? "found" : "not found"`;
@@ -582,7 +586,8 @@ end tell`;
         const result = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 3000 });
         if (result.exitCode === 0 && result.stdout.trim() === "found") {
           const elapsed = Date.now() - start;
-          return { content: [{ type: "text", text: `Element "${selector}" found after ${elapsed}ms` }] };
+          const extra = await afterAction(undefined, screenshot);
+          return { content: [{ type: "text", text: `Element "${selector}" found after ${elapsed}ms` }, ...extra] };
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
