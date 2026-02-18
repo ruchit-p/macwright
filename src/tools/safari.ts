@@ -21,10 +21,10 @@ end tell`;
   if (rawParts.length !== 4 || rawParts.some(isNaN)) return { error: `Unexpected Safari bounds: ${boundsResult.stdout}` };
   const [, , winRight, winBottom] = rawParts;
 
-  const escapedSelector = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const selectorJson = JSON.stringify(selector);
   const jsCode = `(function() {
-  const el = document.querySelector("${escapedSelector}");
-  if (!el) return JSON.stringify({error: "No element found for: ${escapedSelector}"});
+  const el = document.querySelector(${selectorJson});
+  if (!el) return JSON.stringify({error: "No element found for: " + ${selectorJson}});
   const r = el.getBoundingClientRect();
   return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||'').trim().slice(0,50)});
 })()`;
@@ -625,8 +625,7 @@ end tell`;
     },
     async ({ selector, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
-      const escapedSelector = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const jsCode = `document.querySelector("${escapedSelector}") ? "found" : "not found"`;
+      const jsCode = `document.querySelector(${JSON.stringify(selector)}) ? "found" : "not found"`;
       const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
 
@@ -665,12 +664,11 @@ end tell`;
       }),
     },
     async ({ selector, maxLength = 5000 }) => {
-      const target = selector
-        ? `document.querySelector("${selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}")`
-        : `document.body`;
+      const target = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
+      const errMsg = selector ? `"No element found for selector: " + ${JSON.stringify(selector)}` : '"No body element"';
       const jsCode = `(function() {
   const el = ${target};
-  if (!el) return JSON.stringify({error: "No element found for selector: ${(selector ?? "").replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"});
+  if (!el) return JSON.stringify({error: ${errMsg}});
   // Clone and remove scripts/styles
   const clone = el.cloneNode(true);
   clone.querySelectorAll('script, style, noscript').forEach(e => e.remove());
@@ -758,16 +756,15 @@ end tell`;
       }),
     },
     async ({ selector, attribute }) => {
-      const sel = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const attr = attribute.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      // Try property first (for value, checked, etc.), then getAttribute for HTML attributes
+      // Use JSON.stringify for correct escaping of selectors/attributes with special chars
       const jsCode = `(function() {
-  var el = document.querySelector("${sel}");
-  if (!el) return JSON.stringify({found: false, selector: "${sel}"});
+  var el = document.querySelector(${JSON.stringify(selector)});
+  if (!el) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}});
+  var attr = ${JSON.stringify(attribute)};
   var val;
   // Check as property first (handles value, checked, disabled, etc.)
-  if ("${attr}" in el) { val = el["${attr}"]; }
-  else { val = el.getAttribute("${attr}"); }
+  if (attr in el) { val = el[attr]; }
+  else { val = el.getAttribute(attr); }
   return JSON.stringify({found: true, value: val === undefined ? null : val});
 })()`;
       const escaped = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
