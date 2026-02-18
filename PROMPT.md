@@ -1,174 +1,103 @@
-# MacWright - Ralph Loop Build Prompt
+## MacWright - Test, Use, and Improve Loop
 
-You are building **MacWright**, a TypeScript MCP server that gives Claude full desktop control on macOS. You are in a Ralph Loop - this same prompt will be fed to you repeatedly. Your previous work persists in files and git history.
+You have built MacWright, an MCP server with 18 tools for macOS desktop control. Now you must USE it, TEST every tool for real, measure results, find problems, and fix them. Each iteration: pick a test, run it, log results, fix any issues, commit improvements.
 
-## First: Assess Current State
+## First: Check State
 
-Before doing ANYTHING, run these checks:
+Read TEST-PROGRESS.md to see what has been tested and what is next. If it does not exist, create it and start from the top of the test plan.
 
-```bash
-# 1. What iteration am I on?
-cat PROGRESS.md 2>/dev/null || echo "NO_PROGRESS_FILE"
+Run: npm run build 2>&1 | tail -3
 
-# 2. Does it build?
-npm run build 2>&1 | tail -5
-
-# 3. What tools are registered? (if built)
-echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}
-{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | node dist/index.js 2>/dev/null | grep -o '"name":"[^"]*"' | sort
-```
-
-Read `PROGRESS.md` to understand what's been done. If it doesn't exist, you're on iteration 1.
+If build fails, fix it first.
 
 ## The Rules
 
-1. **Fix before advance.** If `npm run build` fails, fix the build errors before doing anything else.
-2. **One task per iteration.** Complete one task, test it, commit it, update PROGRESS.md, then exit.
-3. **Always test.** After every change, run `npm run build`. After adding a tool, verify it appears in `tools/list`.
-4. **Always commit.** Every iteration that changes code must end with a git commit.
-5. **Update PROGRESS.md last.** After committing code, update PROGRESS.md with what you did and what's next.
+1. One test scenario per iteration. Run it for real, log the result, fix issues if found.
+2. Every tool call goes through the actual MCP server via the JSON-RPC protocol or direct node invocation.
+3. Log timing for every operation (use time or Date.now wrappers).
+4. If a tool fails or behaves unexpectedly, fix it in the source, rebuild, retest, commit.
+5. After testing, improve tool descriptions, defaults, error messages based on what you learned.
+6. Commit all changes. Update TEST-PROGRESS.md last.
 
-## Task Priority Order
+## How to Call Tools for Testing
 
-Work through these in order. Skip tasks already marked done in PROGRESS.md.
+To invoke a tool directly against the running server:
 
-### Phase 1: Foundation
-- [ ] **T1: Scaffold** - Create package.json, tsconfig.json, .gitignore, src/index.ts with empty McpServer. Run `npm install && npm run build`. Verify it compiles.
-- [ ] **T2: Exec utility** - Create src/utils/exec.ts with `execCommand()` using `execFile` (NOT exec). Build.
+node -e "
+const start = Date.now();
+const {execFileSync} = require('child_process');
+const input = JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'test',version:'1.0'}}}) + '\n' + JSON.stringify({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'TOOL_NAME',arguments:{ARGS}}}) + '\n';
+const out = execFileSync('node', ['dist/index.js'], {input, timeout:15000}).toString();
+const elapsed = Date.now() - start;
+const lines = out.trim().split('\n');
+console.log('Time: ' + elapsed + 'ms');
+lines.forEach(l => { try { const j=JSON.parse(l); if(j.id===2) console.log(JSON.stringify(j,null,2)); } catch(e){} });
+"
 
-### Phase 2: Core Tools (each is one task)
-- [ ] **T3: screenshot** - src/tools/screenshot.ts. Uses `/usr/sbin/screencapture -x -t png`. Returns base64 image content. Register in index.ts.
-- [ ] **T4: click** - src/tools/mouse.ts. Uses `cliclick c:x,y`. Register click in index.ts.
-- [ ] **T5: double_click, right_click, move_mouse, drag** - Add to mouse.ts. `cliclick dc:`, `rc:`, `m:`, `dd:/du:`. Register all in index.ts.
-- [ ] **T6: type_text** - src/tools/keyboard.ts. Uses `cliclick t:"text"`. Register in index.ts.
-- [ ] **T7: press_key** - Add to keyboard.ts. Maps named keys (return, tab, escape, arrows, f1-f12) and modifiers (cmd, ctrl, alt, shift) to cliclick `kd:/kp:/ku:` commands. Register in index.ts.
-- [ ] **T8: scroll** - src/tools/scroll.ts. Move mouse with cliclick, then JXA `CGEventCreateScrollWheelEvent` via osascript. Register in index.ts.
+## Test Plan (work through in order)
 
-### Phase 3: Management Tools
-- [ ] **T9: open_app** - src/tools/window.ts. Uses `/usr/bin/open -a`. Register in index.ts.
-- [ ] **T10: focus_window, list_windows, get_frontmost_app** - Add to window.ts. Uses AppleScript via osascript. Register all in index.ts.
-- [ ] **T11: get_screen_size** - src/tools/screen.ts. JXA with NSScreen. Register in index.ts.
-- [ ] **T12: get_clipboard, set_clipboard** - src/tools/clipboard.ts. Uses pbpaste/pbcopy. Register in index.ts.
-- [ ] **T13: run_applescript** - src/tools/applescript.ts. Uses osascript -e. Register in index.ts.
-- [ ] **T14: wait** - src/tools/wait.ts. Simple setTimeout promise. Register in index.ts.
+### Phase 1: Basic Tool Smoke Tests
+Each tool must execute without error and return a sensible result.
 
-### Phase 4: Verification
-- [ ] **T15: Full smoke test** - Verify all 18 tools appear in tools/list output. Fix any that are missing.
-- [ ] **T16: MCP Inspector test** - Run `npx @modelcontextprotocol/inspector node dist/index.js` and document the result.
+- ST1: screenshot - capture screen, verify base64 PNG returned, log size and time
+- ST2: get_screen_size - verify returns valid width/height JSON
+- ST3: get_frontmost_app - verify returns an app name
+- ST4: list_windows - verify returns window list with app names and bounds
+- ST5: get_clipboard / set_clipboard - set text, read it back, verify roundtrip
+- ST6: click - click at screen center (use get_screen_size first), verify no error
+- ST7: move_mouse - move to several coordinates, verify no error
+- ST8: type_text - open TextEdit, type some text (use open_app + click + type_text)
+- ST9: press_key - press Cmd+A then Cmd+C, verify clipboard has the typed text
+- ST10: double_click / right_click - test both at screen center
+- ST11: drag - drag from one point to another
+- ST12: scroll - scroll at screen center, both up and down
+- ST13: open_app / focus_window - open Safari, then focus Finder, verify frontmost changes
+- ST14: run_applescript - run a simple script like 'return "hello"'
+- ST15: wait - wait 500ms, verify timing is approximately correct
 
-## Architecture Reference
+### Phase 2: Real-World Workflows
+Combine multiple tools to accomplish actual tasks.
 
-```
-src/
-  index.ts              # McpServer setup, all tool registrations
-  tools/
-    screenshot.ts       # screencapture wrapper -> base64 PNG image
-    mouse.ts            # click, double_click, right_click, move_mouse, drag
-    keyboard.ts         # type_text, press_key
-    scroll.ts           # scroll via JXA CGEvent
-    window.ts           # open_app, focus_window, list_windows, get_frontmost_app
-    screen.ts           # get_screen_size
-    clipboard.ts        # get_clipboard, set_clipboard
-    applescript.ts      # run_applescript
-    wait.ts             # wait N ms
-  utils/
-    exec.ts             # execFile wrapper (NEVER use exec)
-```
+- WF1: Screenshot-and-navigate - take screenshot, open Safari, take another screenshot, compare sizes
+- WF2: Text editing workflow - open TextEdit, create new doc, type text, select all, copy, verify clipboard
+- WF3: Window management - list windows, open 2 apps, verify they appear in list, focus each one
+- WF4: Clipboard pipeline - set clipboard to URL, open Safari, Cmd+L to focus address bar, Cmd+V to paste, Enter
 
-**MCP SDK pattern:**
-```typescript
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { z } from "zod";
+### Phase 3: Performance and Reliability
+- PR1: Screenshot speed - take 5 screenshots in sequence, log each time, compute average
+- PR2: Rapid clicking - click 10 different positions rapidly, verify all succeed
+- PR3: Long text typing - type a 500-char paragraph, verify via clipboard
+- PR4: Error handling - call tools with invalid args, verify graceful error messages
+- PR5: Concurrent safety - verify tools handle rapid sequential calls correctly
 
-const server = new McpServer({ name: "macwright", version: "0.1.0" });
+### Phase 4: Improvements
+Based on test results, improve:
+- PR6: Tool descriptions - update based on real usage patterns and gotchas discovered
+- PR7: Timeouts - adjust defaults based on measured performance
+- PR8: Error messages - make failures actionable based on errors encountered
+- PR9: New helpers - add any convenience tools discovered as needed during testing
+- PR10: Final documentation - update README with real usage examples and timing data
 
-server.registerTool("tool_name", {
-  title: "Tool Name",
-  description: "What this tool does and when to use it.",
-  inputSchema: z.object({ param: z.string() }),
-}, async ({ param }) => {
-  return { content: [{ type: "text", text: "result" }] };
-});
+## TEST-PROGRESS.md Format
 
-const transport = new StdioServerTransport();
-await server.connect(transport);
-```
+# MacWright Test Progress
 
-**For images (screenshot):**
-```typescript
-return {
-  content: [
-    { type: "image", data: base64String, mimeType: "image/png" },
-    { type: "text", text: "Screenshot captured" },
-  ],
-};
-```
+## Results
+- [x] ST1: screenshot - PASS - 850ms, 2.1MB base64 PNG - iteration 1
+- [x] ST2: get_screen_size - PASS - 120ms - {width:1920,height:1080} - iteration 1
+- [ ] ST3: get_frontmost_app
 
-**exec.ts pattern (MUST use execFile, NOT exec):**
-```typescript
-import { execFile as execFileCb } from "node:child_process";
-import { promisify } from "node:util";
-const execFileAsync = promisify(execFileCb);
+## Issues Found and Fixed
+- Issue: screenshot timeout too low for retina displays. Fixed: increased to 15s. Commit abc123.
 
-export async function execCommand(cmd: string, args: string[], opts?: { timeout?: number; input?: string }) {
-  try {
-    const { stdout, stderr } = await execFileAsync(cmd, args, {
-      timeout: opts?.timeout ?? 10000,
-      maxBuffer: 50 * 1024 * 1024,
-      ...(opts?.input !== undefined ? { input: opts.input } : {}),
-    });
-    return { stdout, stderr, exitCode: 0 };
-  } catch (err: unknown) {
-    const e = err as { stdout?: string; stderr?: string; code?: number | string };
-    return { stdout: e.stdout ?? "", stderr: e.stderr ?? String(err), exitCode: typeof e.code === "number" ? e.code : 1 };
-  }
-}
-```
+## Performance Log
+| Tool | Avg Time | Notes |
+|------|----------|-------|
+| screenshot | 850ms | retina 5K display |
+| get_screen_size | 120ms | via JXA |
 
-**Tool descriptions should be optimized for Claude as the user.** Be specific about what each tool does, what parameters mean, and when to use it.
-
-## cliclick Reference
-
-```bash
-cliclick c:x,y        # left click
-cliclick dc:x,y       # double click
-cliclick rc:x,y       # right click
-cliclick m:x,y        # move mouse
-cliclick dd:x1,y1 du:x2,y2  # drag
-cliclick t:"text"     # type text
-cliclick kp:return    # press key
-cliclick kd:cmd kp:c ku:cmd  # Cmd+C
-```
-
-Named keys: `return`, `tab`, `esc`, `delete`, `fwd-delete`, `space`, `arrow-up`, `arrow-down`, `arrow-left`, `arrow-right`, `home`, `end`, `page-up`, `page-down`, `f1`-`f12`
-Modifiers: `cmd`, `ctrl`, `alt`, `shift`, `fn`
+## Iteration Count: 1
 
 ## Completion
 
-When ALL of these are true:
-- `npm run build` succeeds
-- tools/list returns exactly 18 tools
-- All tasks T1-T16 are marked done in PROGRESS.md
-
-Then output: `<promise>MACWRIGHT COMPLETE</promise>`
-
-Until then, keep iterating. One task per iteration. Fix before advance.
-
-## PROGRESS.md Format
-
-```markdown
-# MacWright Build Progress
-
-## Completed
-- [x] T1: Scaffold - iteration 1
-- [x] T2: Exec utility - iteration 2
-
-## Current
-- [ ] T3: screenshot
-
-## Issues
-- (any problems encountered and how they were resolved)
-
-## Iteration Count: 2
-```
+This is an open-ended improvement loop. There is no completion promise. Keep testing, finding issues, and improving until the max iteration limit is reached. Every iteration should leave MacWright measurably better than before.
