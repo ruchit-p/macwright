@@ -830,6 +830,43 @@ end tell`;
   );
 
   server.registerTool(
+    "get_page_info",
+    {
+      title: "Get Page Info",
+      description:
+        "Get the current Safari page's title, URL, and document ready state in one call. Useful for verifying navigation, checking page state, or quickly identifying what's loaded.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const urlScript = `tell application "Safari" to get URL of current tab of window 1`;
+      const urlResult = await execCommand("/usr/bin/osascript", ["-e", urlScript], { timeout: 3000 });
+
+      const jsCode = `JSON.stringify({title: document.title, readyState: document.readyState, url: window.location.href})`;
+      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+      const jsResult = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 5000 });
+
+      const appleScriptUrl = urlResult.exitCode === 0 ? urlResult.stdout.trim() : null;
+
+      if (jsResult.exitCode === 0) {
+        try {
+          const data = JSON.parse(jsResult.stdout.trim()) as { title: string; readyState: string; url: string };
+          return { content: [{ type: "text", text: JSON.stringify({ url: data.url || appleScriptUrl, title: data.title, readyState: data.readyState }) }] };
+        } catch { /* fall through */ }
+      }
+
+      // Fallback: AppleScript URL only
+      if (appleScriptUrl) {
+        const titleScript = `tell application "Safari" to get name of current tab of window 1`;
+        const titleResult = await execCommand("/usr/bin/osascript", ["-e", titleScript], { timeout: 3000 });
+        return { content: [{ type: "text", text: JSON.stringify({ url: appleScriptUrl, title: titleResult.stdout.trim() || null, readyState: null }) }] };
+      }
+
+      return { content: [{ type: "text", text: `Failed to get page info` }], isError: true };
+    }
+  );
+
+  server.registerTool(
     "wait_for_text",
     {
       title: "Wait for Text on Page",
