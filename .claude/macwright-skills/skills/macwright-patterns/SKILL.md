@@ -47,8 +47,37 @@ This collapses 3 tool calls into 1. Use it to verify actions immediately.
 | List all windows | `list_windows` | JSON array of apps+bounds |
 | Dismiss menus | `press_key(key: "esc")` | Works for context menus too |
 | Window positioning | `resize_window` | Set exact x,y,width,height |
+| Current page info | `get_page_info()` | URL, title, readyState in one call |
+| Discover form fields | `get_form_fields()` | All inputs/selects/buttons with types/names |
+| Extract all links | `get_links(filter: '/blog')` | Links with text+href, filterable by URL |
+| Scroll to element | `scroll_to_element(selector)` | scrollIntoView with alignment |
+| Focus element | `focus_element(selector)` | Trigger focus event (no click) |
+| Navigate forward | `safari_navigate_forward` | History.forward() |
+| Wait for condition | `wait_for_function(expr)` | Most flexible wait — any JS expression |
+| Wait for text | `wait_for_text("Success")` | Page body textContent check |
+| Wait for URL | `wait_for_url("/dashboard")` | URL contains pattern |
+
+## Wait Tool Decision Guide
+
+| Situation | Use |
+|-----------|-----|
+| Waiting for an element to appear (by CSS) | `wait_for_element(selector)` |
+| Waiting for text to appear on page | `wait_for_text("text")` |
+| Waiting for URL to change after navigation | `wait_for_url("/path")` |
+| Waiting for complex conditions | `wait_for_function("expr")` |
+| Waiting for page to fully load | `wait_for_function("document.readyState === 'complete'")` |
+| Waiting for N items to load | `wait_for_function("querySelectorAll('.item').length >= 5")` |
 
 ## Common Workflows
+
+### Page Exploration (First Visit to Unknown Page)
+```
+safari_url(url: "https://example.com", wait: 2000)
+get_page_info()                    // → {url, title, readyState}
+get_form_fields()                  // → {count, fields: [{tag, type, name, value}]}
+get_links(selector: "nav")         // → {count, links: [{text, href}]}
+// Now you know the page structure — proceed with fill_form, click_text, etc.
+```
 
 ### Shell Command → Capture Output (preferred, fast)
 ```
