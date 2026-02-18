@@ -249,6 +249,10 @@ end tell`;
           .boolean()
           .optional()
           .describe("Use smooth scrolling animation. Default false (instant)."),
+        absolute: z
+          .boolean()
+          .optional()
+          .describe("If true, scroll to absolute position (scrollTo) instead of relative (scrollBy). Default false."),
         wait: z
           .number()
           .optional()
@@ -259,11 +263,12 @@ end tell`;
           .describe("If true, capture a screenshot after scrolling."),
       }),
     },
-    async ({ x, y, smooth, wait, screenshot }) => {
-      const dx = x ?? 0;
-      const dy = y ?? 0;
+    async ({ x, y, smooth, absolute, wait, screenshot }) => {
+      const px = x ?? 0;
+      const py = y ?? 0;
       const behavior = smooth ? "smooth" : "instant";
-      const code = `window.scrollBy({ top: ${dy}, left: ${dx}, behavior: '${behavior}' }); [window.scrollX, window.scrollY].join(',')`;
+      const fn = absolute ? "scrollTo" : "scrollBy";
+      const code = `window.${fn}({ top: ${py}, left: ${px}, behavior: '${behavior}' }); [window.scrollX, window.scrollY].join(',')`;
       const escaped = code.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
@@ -285,7 +290,7 @@ end tell`;
         content: [
           {
             type: "text",
-            text: `Scrolled page by (${dx}px, ${dy}px). New position: scrollX=${scrollX}, scrollY=${scrollY}`,
+            text: `Scrolled page ${absolute ? "to" : "by"} (${px}px, ${py}px). New position: scrollX=${scrollX}, scrollY=${scrollY}`,
           },
           ...extra,
         ],
