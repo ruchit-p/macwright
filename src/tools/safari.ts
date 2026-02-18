@@ -614,7 +614,9 @@ end tell`;
       }),
     },
     async ({ text, elementType, exact, wait, screenshot }) => {
-      const tag = elementType || "*";
+      // Default: search common clickable/interactive elements for more accurate text matching
+      // (searching all * matches parent containers before leaf nodes)
+      const tag = elementType || "a,button,input[type='submit'],input[type='button'],label,li,td,th,h1,h2,h3,h4,span,div";
       const textJson = JSON.stringify(text);
       const matchExpr = exact
         ? `el.textContent.trim() === ${textJson}`
