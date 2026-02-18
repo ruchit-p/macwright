@@ -600,6 +600,75 @@ end tell`;
   );
 
   server.registerTool(
+    "click_text",
+    {
+      title: "Click Element by Text",
+      description:
+        "Click a visible element in Safari by its text content. Finds the first element containing the specified text and clicks it. Useful when you don't know the CSS selector but know the button/link text (e.g., 'Submit', 'Learn more', 'Sign in').",
+      inputSchema: z.object({
+        text: z.string().describe("The visible text content to find and click (case-sensitive, substring match)"),
+        elementType: z.string().optional().describe("Optional element tag to search within (e.g. 'button', 'a', 'li'). Default: any visible element."),
+        exact: z.boolean().optional().describe("If true, match exact text instead of substring. Default: false (substring)."),
+        wait: z.number().optional().describe("Milliseconds to wait after clicking."),
+        screenshot: z.boolean().optional().describe("If true, capture screenshot after click."),
+      }),
+    },
+    async ({ text, elementType, exact, wait, screenshot }) => {
+      const tag = elementType || "*";
+      const textJson = JSON.stringify(text);
+      const matchExpr = exact
+        ? `el.textContent.trim() === ${textJson}`
+        : `el.textContent.includes(${textJson})`;
+      const jsCode = `(function() {
+  var els = Array.from(document.querySelectorAll(${JSON.stringify(tag)}));
+  var el = els.find(function(el) { return ${matchExpr} && el.offsetParent !== null; });
+  if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
+  el.scrollIntoView({block:'center',behavior:'instant'});
+  var r = el.getBoundingClientRect();
+  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.trim().slice(0,50)});
+})()`;
+      const boundsScript = `tell application "Safari"
+set b to bounds of window 1
+return ((item 1 of b) as string) & "," & ((item 2 of b) as string) & "," & ((item 3 of b) as string) & "," & ((item 4 of b) as string)
+end tell`;
+      const boundsResult = await execCommand("/usr/bin/osascript", ["-e", boundsScript], { timeout: 3000 });
+      if (boundsResult.exitCode !== 0) return { content: [{ type: "text", text: `Failed to get Safari bounds: ${boundsResult.stderr}` }], isError: true };
+      const rawParts = boundsResult.stdout.trim().replace(/\s/g, "").split(",").map(Number);
+      if (rawParts.length !== 4 || rawParts.some(isNaN)) return { content: [{ type: "text", text: `Unexpected bounds: ${boundsResult.stdout}` }], isError: true };
+      const [, , winRight, winBottom] = rawParts;
+
+      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+      const jsResult = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 10000 });
+      if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
+
+      let data: { error?: string; innerWidth?: number; innerHeight?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+      try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
+      if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
+
+      const { innerWidth, innerHeight } = data as { innerWidth: number; innerHeight: number };
+      const viewportLeft = winRight - innerWidth;
+      const viewportTop = winBottom - innerHeight;
+      const rect = (data as { rect: { left: number; top: number; width: number; height: number }; text: string }).rect;
+      const x = viewportLeft + rect.left + Math.round(rect.width / 2);
+      const y = viewportTop + rect.top + Math.round(rect.height / 2);
+
+      // Wait 150ms after scrollIntoView before clicking
+      await new Promise(r => setTimeout(r, 150));
+      const clickResult = await execCommand("cliclick", [`c:${x},${y}`]);
+      if (clickResult.exitCode !== 0) return { content: [{ type: "text", text: `Click failed: ${clickResult.stderr}` }], isError: true };
+
+      const extra = await afterAction(wait, screenshot);
+      return {
+        content: [
+          { type: "text", text: JSON.stringify({ clicked_text: text, at: { x, y }, element_text: (data as { text: string }).text }) },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
     "wait_for_element",
     {
       title: "Wait for DOM Element",
