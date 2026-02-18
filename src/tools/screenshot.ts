@@ -11,15 +11,26 @@ export function registerScreenshotTools(server: McpServer) {
     {
       title: "Screenshot",
       description:
-        "Capture a screenshot of the entire screen. Returns the image as base64-encoded PNG. Use this to see what's currently displayed on screen before taking actions.",
-      inputSchema: z.object({}),
+        "Capture a screenshot of the entire screen. Returns a base64-encoded image. By default captures as JPEG (much smaller than PNG on retina displays). Use format='png' only when you need pixel-perfect accuracy.",
+      inputSchema: z.object({
+        format: z
+          .enum(["png", "jpg"])
+          .optional()
+          .default("jpg")
+          .describe("Image format. 'jpg' is ~10x smaller than 'png' on retina displays."),
+        maxWidth: z
+          .number()
+          .optional()
+          .describe("Maximum width in pixels. Image will be downscaled proportionally if larger. Useful for reducing size on retina displays. Try 1280 for a good balance."),
+      }),
     },
-    async () => {
-      const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.png`);
+    async ({ format, maxWidth }) => {
+      const ext = format === "png" ? "png" : "jpg";
+      const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
         const result = await execCommand(
           "/usr/sbin/screencapture",
-          ["-x", "-t", "png", tmpFile],
+          ["-x", "-t", ext, tmpFile],
           { timeout: 15000 }
         );
         if (result.exitCode !== 0) {
@@ -33,12 +44,23 @@ export function registerScreenshotTools(server: McpServer) {
             isError: true,
           };
         }
+        // Optionally downscale
+        if (maxWidth) {
+          await execCommand(
+            "/usr/bin/sips",
+            ["--resampleWidth", String(maxWidth), tmpFile],
+            { timeout: 10000 }
+          );
+        }
+
         const imageBuffer = await readFile(tmpFile);
         const base64String = imageBuffer.toString("base64");
+        const mimeType = format === "png" ? "image/png" : "image/jpeg";
+        const sizeKB = Math.round(imageBuffer.length / 1024);
         return {
           content: [
-            { type: "image", data: base64String, mimeType: "image/png" },
-            { type: "text", text: "Screenshot captured" },
+            { type: "image", data: base64String, mimeType },
+            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext})` },
           ],
         };
       } finally {
