@@ -645,6 +645,36 @@ end tell`;
   );
 
   server.registerTool(
+    "get_links",
+    {
+      title: "Get Page Links",
+      description:
+        "Extract all links (anchor tags with href) from the current Safari page. Returns each link's text and URL. Useful for understanding page navigation, finding specific links, or scraping link lists.",
+      inputSchema: z.object({
+        selector: z.string().optional().describe("CSS selector to scope the search (e.g. 'nav', 'main'). Default: entire page."),
+        filter: z.string().optional().describe("Only include links whose URL contains this string (e.g. '/blog', 'github.com')."),
+        maxResults: z.number().optional().describe("Maximum number of links to return. Default: 50."),
+      }),
+    },
+    async ({ selector, filter, maxResults = 50 }) => {
+      const scope = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document`;
+      const jsCode = `(function(){
+  var root=${scope};
+  if(!root)return JSON.stringify({error:"Scope not found"});
+  var links=Array.from(root.querySelectorAll("a[href]")).map(function(a){return{text:a.textContent.trim().replace(/\\s+/g," ").slice(0,80),href:a.href,title:a.title||null};}).filter(function(l){return l.href&&!l.href.startsWith("javascript:");});
+  ${filter ? `links=links.filter(function(l){return l.href.includes(${JSON.stringify(filter)});});` : ""}
+  links=links.slice(0,${maxResults});
+  return JSON.stringify({count:links.length,links:links});
+})()`;
+      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 10000 });
+      if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      return { content: [{ type: "text", text: result.stdout.trim() }] };
+    }
+  );
+
+  server.registerTool(
     "hover_element",
     {
       title: "Hover Over Element in Safari",
