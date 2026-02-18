@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 18
+## Current Iteration: 19
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -48,6 +48,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 18 | safari.ts | **NEW TOOL**: click_element — CSS selector → screen coords → click in one step | Tested: example.com 'a' link → IANA page loaded ✓ |
 | 18 | safari.ts | **NEW TOOL**: wait_for_element — polls DOM until selector exists or timeout | Logic verified via code review |
 | 18 | safari.ts | **REFACTOR**: extracted findElementScreenCoords() helper used by both find_element and click_element | DRY ✓ |
+| 19 | safari.ts | **NEW TOOL**: get_page_text — extract clean visible text from page or CSS selector | Verified: IANA page text extraction ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -113,7 +114,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [x] Test horizontal scroll with horizontalAmount parameter → DONE ✓ (scroll_page(x:300)=scrollX 300; scroll(horizontalAmount) sends CGEvents but doesn't move web scrollX)
 - [x] Test rapid sequences: click + type without waiting - VERIFIED RELIABLE ✓
 - [x] Add window resize/move capabilities → DONE: resize_window tool ✓
-- [ ] Test with retina coordinate mapping - verify HiDPI screens work correctly
+- [x] Test with retina coordinate mapping → DONE ✓ (verified through find_element, drag, click tests: CSS px = logical px, no DPR multiplication needed)
 - [x] Test double_click word selection in controlled single-word environment → DONE ✓ (TextEdit, selected "TestWord")
 - [x] Investigate: press_key arrow keys in Terminal while running - cursor navigation → DONE ✓ (arrow-left/right edit cursor; arrow-up recalls history)
 - [x] Test drag workflow: drag a file in Finder to another location → DONE ✓ (Desktop→Documents via sidebar drag)

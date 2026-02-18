@@ -545,4 +545,45 @@ end tell`;
       };
     }
   );
+
+  server.registerTool(
+    "get_page_text",
+    {
+      title: "Get Page Text",
+      description:
+        "Extract visible text content from the current Safari page, or from a specific CSS selector. Returns clean text stripped of scripts/styles. Useful for reading article content, scraping data, or verifying page state without needing complex safari_js code.",
+      inputSchema: z.object({
+        selector: z
+          .string()
+          .optional()
+          .describe("CSS selector to extract text from (e.g. 'h1', '.article-body', '#main'). If omitted, extracts from entire page body."),
+        maxLength: z
+          .number()
+          .optional()
+          .describe("Max characters to return. Default 5000."),
+      }),
+    },
+    async ({ selector, maxLength = 5000 }) => {
+      const target = selector
+        ? `document.querySelector("${selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}")`
+        : `document.body`;
+      const jsCode = `(function() {
+  const el = ${target};
+  if (!el) return "Element not found";
+  // Clone and remove scripts/styles
+  const clone = el.cloneNode(true);
+  clone.querySelectorAll('script, style, noscript, nav, header, footer').forEach(e => e.remove());
+  const text = clone.innerText || clone.textContent || "";
+  return text.replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
+})()`;
+      const escaped = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+      if (result.exitCode !== 0) {
+        return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+      }
+      const text = result.stdout.trim() || "(no text)";
+      return { content: [{ type: "text", text }] };
+    }
+  );
 }
