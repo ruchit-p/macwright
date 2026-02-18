@@ -5,25 +5,46 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 
-async function getAppBounds(
-  appName: string
-): Promise<{ x: number; y: number; width: number; height: number } | null> {
-  const script = `tell application "${appName}" to get bounds of window 1`;
+async function getAppWindowInfo(appName: string): Promise<{
+  title?: string;
+  bounds?: { x: number; y: number; width: number; height: number };
+}> {
+  const info: {
+    title?: string;
+    bounds?: { x: number; y: number; width: number; height: number };
+  } = {};
+
+  // Try to get window title and bounds in one call
+  const script = `tell application "${appName}"
+try
+set w to window 1
+set t to name of w
+set b to bounds of w
+return t & "|" & (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b)
+end try
+end tell`;
   const result = await execCommand("/usr/bin/osascript", ["-e", script], {
     timeout: 1000,
   });
+
   if (result.exitCode === 0 && result.stdout.trim()) {
-    const parts = result.stdout.trim().split(", ").map(Number);
-    if (parts.length === 4 && parts.every((n) => !isNaN(n))) {
-      return {
-        x: parts[0],
-        y: parts[1],
-        width: parts[2] - parts[0],
-        height: parts[3] - parts[1],
-      };
+    const output = result.stdout.trim();
+    const pipeIdx = output.lastIndexOf("|");
+    if (pipeIdx !== -1) {
+      info.title = output.substring(0, pipeIdx);
+      const parts = output.substring(pipeIdx + 1).split(",").map(Number);
+      if (parts.length === 4 && parts.every((n) => !isNaN(n))) {
+        info.bounds = {
+          x: parts[0],
+          y: parts[1],
+          width: parts[2] - parts[0],
+          height: parts[3] - parts[1],
+        };
+      }
     }
   }
-  return null;
+
+  return info;
 }
 
 export function registerWindowTools(server: McpServer) {
@@ -91,7 +112,7 @@ export function registerWindowTools(server: McpServer) {
     {
       title: "List Windows",
       description:
-        "List all visible applications with window bounds where available. Returns JSON array of {app, bounds?}. Use this to see what apps are running and where their windows are positioned.",
+        "List all visible applications with window titles and bounds where available. Returns JSON array of {app, title?, bounds?}. Titles show current document, URL, etc.",
       inputSchema: z.object({}),
     },
     async () => {
@@ -114,11 +135,11 @@ export function registerWindowTools(server: McpServer) {
         .split(", ")
         .filter((n) => n.length > 0);
 
-      // Try to get bounds for each app (with tight timeout per app)
+      // Try to get window info for each app (with tight timeout per app)
       const apps = await Promise.all(
         appNames.map(async (app) => {
-          const bounds = await getAppBounds(app);
-          return bounds ? { app, bounds } : { app };
+          const win = await getAppWindowInfo(app);
+          return { app, ...win };
         })
       );
 
@@ -133,7 +154,7 @@ export function registerWindowTools(server: McpServer) {
     {
       title: "Get Frontmost App",
       description:
-        "Get the name and window bounds of the currently active (frontmost) application. Returns JSON with app name and bounds {x, y, width, height} if available.",
+        "Get the name, window title, and bounds of the currently active (frontmost) application. Returns JSON with app name, window title, and bounds {x, y, width, height} when available. Window title shows current document, URL, etc.",
       inputSchema: z.object({}),
     },
     async () => {
@@ -152,9 +173,9 @@ export function registerWindowTools(server: McpServer) {
         };
       }
       const appName = result.stdout.trim();
-      const bounds = await getAppBounds(appName);
+      const win = await getAppWindowInfo(appName);
 
-      const info = bounds ? { app: appName, bounds } : { app: appName };
+      const info = { app: appName, ...win };
       return {
         content: [{ type: "text", text: JSON.stringify(info) }],
       };
