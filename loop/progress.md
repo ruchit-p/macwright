@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 20
+## Current Iteration: 21
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -50,6 +50,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 18 | safari.ts | **REFACTOR**: extracted findElementScreenCoords() helper used by both find_element and click_element | DRY ✓ |
 | 19 | safari.ts | **NEW TOOL**: get_page_text — extract clean visible text from page or CSS selector | Verified: IANA page text extraction ✓ |
 | 20 | safari.ts | **NEW TOOL**: safari_navigate_back — history.back() via AppleScript | Verified: IANA→example.com ✓ |
+| 21 | safari.ts | **NEW TOOL**: fill_form — fill multiple fields at once with native setter + event dispatch | Verified: httpbin.org custname/tel/email ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)

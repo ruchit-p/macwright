@@ -611,4 +611,54 @@ end tell`;
       return { content: [{ type: "text", text }] };
     }
   );
+
+  server.registerTool(
+    "fill_form",
+    {
+      title: "Fill Form Fields in Safari",
+      description:
+        "Fill multiple form fields in the current Safari page at once using CSS selectors. Supports text inputs, checkboxes, radio buttons, and select dropdowns. Triggers input/change events so frameworks (React, Vue, etc.) detect the changes. Much faster than filling fields one-by-one.",
+      inputSchema: z.object({
+        fields: z
+          .array(
+            z.object({
+              selector: z.string().describe("CSS selector for the field"),
+              value: z.string().describe("Value to set. For checkboxes: 'true'/'false'. For selects: the option value or text."),
+              type: z.enum(["text", "checkbox", "radio", "select"]).optional().describe("Field type. Default: text"),
+            })
+          )
+          .describe("Array of fields to fill"),
+        screenshot: z.boolean().optional().describe("If true, capture screenshot after filling."),
+      }),
+    },
+    async ({ fields, screenshot }) => {
+      const ops = fields.map(f => {
+        const sel = f.selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        const type = f.type || "text";
+        const val = f.value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
+        if (type === "checkbox" || type === "radio") {
+          return `(function(){var el=document.querySelector("${sel}");if(el){el.checked=${f.value === "true"};el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
+        } else if (type === "select") {
+          return `(function(){var el=document.querySelector("${sel}");if(el){var opts=el.options;for(var i=0;i<opts.length;i++){if(opts[i].value==="${val}"||opts[i].text==="${val}"){el.value=opts[i].value;break;}}el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
+        } else {
+          return `(function(){var el=document.querySelector("${sel}");if(el){var nativeInputValueSetter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value");if(nativeInputValueSetter){nativeInputValueSetter.set.call(el,"${val}");}else{el.value="${val}";}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
+        }
+      });
+
+      const jsCode = ops.join(";");
+      const escaped = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+      if (result.exitCode !== 0) {
+        return { content: [{ type: "text", text: `Fill failed: ${result.stderr}` }], isError: true };
+      }
+      const extra = await afterAction(undefined, screenshot);
+      return {
+        content: [
+          { type: "text", text: `Filled ${fields.length} field(s): ${fields.map(f => f.selector).join(", ")}` },
+          ...extra,
+        ],
+      };
+    }
+  );
 }
