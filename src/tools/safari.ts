@@ -184,11 +184,13 @@ export function registerSafariTools(server: McpServer) {
       }),
     },
     async ({ code, wait, screenshot }) => {
-      // Auto-wrap in IIFE if top-level `return` is detected (bare return is a SyntaxError in JS scripts)
       const trimmed = code.trim();
-      const processedCode = /\breturn\b/.test(trimmed) && !/^\s*\(function/.test(trimmed)
-        ? `(function() { ${trimmed} })()`
-        : trimmed;
+      // Wrap in try/catch so runtime exceptions are surfaced instead of returning empty.
+      // Two paths: code with explicit `return` needs inner IIFE; expressions use `return (CODE)`.
+      const hasReturn = /\breturn\b/.test(trimmed) && !/^\s*\(function/.test(trimmed);
+      const processedCode = hasReturn
+        ? `(function(){try{var __r=(function(){${trimmed}})();return __r===undefined?"(no return value)":String(__r)}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
+        : `(function(){try{return String((${trimmed}))}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
       const escaped = processedCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
@@ -207,9 +209,13 @@ export function registerSafariTools(server: McpServer) {
           isError: true,
         };
       }
+      const output = result.stdout.trim();
+      if (output.startsWith("__safari_js_error__: ")) {
+        return { content: [{ type: "text", text: `JavaScript error: ${output.slice(21)}` }], isError: true };
+      }
       const extra = await afterAction(wait, screenshot);
       return {
-        content: [{ type: "text", text: result.stdout || "(no output)" }, ...extra],
+        content: [{ type: "text", text: output || "(no output)" }, ...extra],
       };
     }
   );
