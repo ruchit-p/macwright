@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 28
+## Current Iteration: 29
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -83,6 +83,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 28 | safari.ts | **BUG FIX**: fill_form escaping bug — manual .replace() chain breaks when value ends in backslash | Fixed with JSON.stringify for all values ✓ |
 | 28 | safari.ts | **BUG FIX**: Systematic fix — ALL selector/attribute embedding in safari.ts now uses JSON.stringify | findElementScreenCoords, get_page_text, wait_for_element, get_element_attr ✓ |
 | 28 | finding | **KEY INSIGHT**: `do JavaScript` in AppleScript silently swallows JS exceptions (exit 0) | fill_form "succeeded" even when JS threw — need to wrap JS in try/catch to detect ✓ |
+| 29 | safari.ts | **FIX**: find_element also migrated to JSON.stringify for selector (missed in loop-28) | ✓ |
+| 29 | keyboard.ts | **FEAT**: `submit` param on type_text — presses Enter after typing (like Playwright) | Verified: DuckDuckGo search submitted ✓ |
+| 29 | safari.ts | **NEW TOOL**: click_text — click visible elements by their text content | find/scroll/click by text not CSS selector ✓ |
+| 29 | workflow | **TESTED**: Wikipedia data pipeline — safari_js extract links + run_shell python3 process | Unicode (Æ, Æ) handled correctly ✓ |
 | 27 | MEMORY.md | **UPDATED**: Global MEMORY.md with all loop-27 improvements and new patterns | ✓ |
 
 ## Session Summary (loops 10-25)
