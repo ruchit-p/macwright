@@ -90,7 +90,7 @@ export function registerWindowTools(server: McpServer) {
     {
       title: "Focus Window",
       description:
-        "Bring a specific application's window to the front and give it focus.",
+        "Bring a specific application's window to the front and give it focus. Note: this focuses the app window but does NOT focus a specific text input field. After focus_window, use click() on a text field before type_text() to ensure keystrokes go to the right input.",
       inputSchema: z.object({
         app: z
           .string()

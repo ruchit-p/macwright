@@ -34,13 +34,13 @@ export function registerSafariTools(server: McpServer) {
           timeout: 5000,
         });
         if (result.exitCode !== 0) {
+          const stderr = result.stderr;
+          let message = `Failed to navigate: ${stderr}`;
+          if (stderr.includes("Invalid index") || stderr.includes("Can't get window 1")) {
+            message = "Safari is not running or has no open windows. Use open_app(name: 'Safari') first, then retry safari_url.";
+          }
           return {
-            content: [
-              {
-                type: "text",
-                text: `Failed to navigate: ${result.stderr}`,
-              },
-            ],
+            content: [{ type: "text", text: message }],
             isError: true,
           };
         }
@@ -75,7 +75,7 @@ export function registerSafariTools(server: McpServer) {
     {
       title: "Safari Execute JavaScript",
       description:
-        "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari > Settings > Advanced > Show features for web developers, then Safari > Develop > Allow JavaScript from Apple Events.",
+        "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari Develop menu enabled, then Develop > Developer Settings > Allow JavaScript from Apple Events (macOS Sonoma+). If you get a permission error, use run_applescript to open Developer Settings via the Develop menu.",
       inputSchema: z.object({
         code: z.string().describe("JavaScript code to execute in the page"),
         wait: z
@@ -95,10 +95,15 @@ export function registerSafariTools(server: McpServer) {
         timeout: 15000,
       });
       if (result.exitCode !== 0) {
+        const stderr = result.stderr;
+        let message = `JavaScript error: ${stderr}`;
+        if (stderr.includes("Allow JavaScript from Apple Events")) {
+          message = "Safari JavaScript blocked: 'Allow JavaScript from Apple Events' is not enabled.\n\nTo enable (macOS Sonoma+): Use run_applescript to click menu item \"Developer Settings…\" of menu \"Develop\" of menu bar 1 in Safari, then check 'Allow JavaScript from Apple Events'.\n\nOriginal error: " + stderr;
+        } else if (stderr.includes("Invalid index") || stderr.includes("Can't get window 1")) {
+          message = "Safari is not running or has no open windows. Use open_app(name: 'Safari') first.";
+        }
         return {
-          content: [
-            { type: "text", text: `JavaScript error: ${result.stderr}` },
-          ],
+          content: [{ type: "text", text: message }],
           isError: true,
         };
       }
