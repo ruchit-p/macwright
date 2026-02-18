@@ -1,6 +1,6 @@
 # MacWright
 
-MCP server for macOS desktop control. 42 tools for screenshots, mouse, keyboard, clipboard, windows, Safari automation, shell commands, and more — all tested on real hardware with measured timing.
+MCP server for macOS desktop control. 47 tools for screenshots, mouse, keyboard, clipboard, windows, Safari automation, shell commands, and more — all tested on real hardware with measured timing.
 
 ## Installation
 
