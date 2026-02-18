@@ -88,13 +88,83 @@ safari_url(url: "https://example.com", wait: 1500)
 
 ## Tab Management
 
+Use the dedicated `safari_tabs` tool:
+```
+safari_tabs(action: "list")     → {count, currentIndex, tabs: [{index, title, url, current}]}
+safari_tabs(action: "new", url: "https://...")   → opens new tab and switches to it
+safari_tabs(action: "select", index: 2)          → switch to tab 2
+safari_tabs(action: "close")                     → close current tab
+safari_tabs(action: "close", index: 2)           → close tab 2
+```
+
+## safari_js Patterns
+
+**Single expression** — returns the expression's value directly:
+```js
+document.title
+window.scrollY
+document.querySelector('#id').value
+```
+
+**Multi-line with return** — auto-wrapped in IIFE (or use explicit IIFE):
+```js
+const rows = document.querySelectorAll('table tr');
+return Array.from(rows).map(r => r.textContent.trim());
+```
+
+**Explicit IIFE** for complex code (always works, no auto-wrap ambiguity):
+```js
+(function() {
+  const table = document.querySelector('table.wikitable');
+  if (!table) return 'no table';
+  const rows = Array.from(table.querySelectorAll('tbody tr'));
+  return JSON.stringify(rows.slice(0,5).map(r =>
+    Array.from(r.querySelectorAll('td')).map(c => c.textContent.trim())
+  ));
+})()
+```
+
+**Web table scraping pattern:**
+```js
+(function() {
+  const headers = Array.from(document.querySelectorAll('table th')).map(h => h.textContent.trim());
+  const rows = Array.from(document.querySelectorAll('table tbody tr')).slice(0, 10).map(r =>
+    Array.from(r.querySelectorAll('td')).map(c => c.textContent.trim().replace(/\[\d+\]/g, ''))
+  );
+  return JSON.stringify({headers, rows});
+})()
+```
+
+## AppleScript Pitfalls
+
+**NEVER use `result` as a variable name inside `tell application "Safari"`** — `result` is a built-in Safari property and shadows your local variable (everything appears empty):
 ```applescript
--- New tab
-tell application "Safari" to make new tab at end of tabs of window 1
+-- WRONG: 'result' is Safari's property
+tell application "Safari"
+  set result to "hello"  -- this sets Safari's result, not a local var!
+end tell
 
--- Count tabs
-tell application "Safari" to count tabs of window 1
+-- RIGHT: use a different name
+set tabOutput to ""
+tell application "Safari"
+  set tabOutput to tabOutput & "data"
+end tell
+```
 
--- Switch to tab N
-tell application "Safari" to set current tab of window 1 to tab 2 of window 1
+**AppleScript list-to-string with `text item delimiters` is unreliable** for dynamically-built lists. Use direct string concatenation instead:
+```applescript
+-- UNRELIABLE with dynamic lists:
+set myList to {}
+set end of myList to "a"
+set AppleScript's text item delimiters to ","
+set str to myList as string  -- may return ""!
+
+-- RELIABLE: build string directly
+set str to ""
+set str to str & "a" & "," & "b"
+```
+
+**Use `(ASCII character 10)` for newlines** in AppleScript — literal newlines in strings can be unreliable:
+```applescript
+return "line1" & (ASCII character 10) & "line2"
 ```

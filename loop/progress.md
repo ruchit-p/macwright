@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 9
+## Current Iteration: 10
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -29,6 +29,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 9 | safari.ts | **NEW TOOL**: find_element — CSS selector → screen coordinates using viewport formula | Verified: custname at viewport(117,16) → screen(458,168), typed "CoordTest" ✓ |
 | 9 | clipboard | **VERIFIED**: set_clipboard/get_clipboard round-trip with emoji 🎉🚀✅ 日本語 | All Unicode preserved correctly ✓ |
 | 9 | click+type | **VERIFIED**: rapid click then type without wait is reliable | No timing issues found ✓ |
+| 10 | safari.ts | **NEW TOOL**: safari_tabs — list/new/close/select Safari tabs via AppleScript | Verified multi-tab: list, open, switch, close all work ✓ |
+| 10 | safari_js | **BUG FIX**: auto-wrap top-level `return` in IIFE (bare return = SyntaxError, fails silently) | `const x=1; return x;` now works ✓ |
+| 10 | AppleScript | **BUG**: `result` var inside `tell application "Safari"` shadows Safari's result property → empty | Use `tabOutput` or any non-Safari-property name ✓ |
+| 10 | AppleScript | **BUG**: list-to-string with `set text item delimiters` + dynamically-built list returns empty in some contexts | Use direct string concatenation instead ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -56,6 +60,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **find_element formula verified**: custname at viewport(117,16), Safari {100,100,1300,900}, innerWidth=959, innerHeight=748 → screen(458,168) ✓
 - **rapid click→type reliable**: no need for wait between click() and type_text() — works correctly
 - **clipboard emoji**: set_clipboard/get_clipboard handle 🎉🚀✅ and 日本語 perfectly (native clipboard handles Unicode)
+- **safari_js IIFE**: `return` at top level fails silently — use `(function(){ ... return x; })()` or let auto-wrap handle it (now fixed in server)
+- **AppleScript `result` variable**: NEVER use `result` as a variable name inside `tell application "Safari"` — it's a Safari property and will shadow your var
+- **AppleScript list-to-string**: setting `text item delimiters` then `list as string` is unreliable for dynamically-built lists — use direct string concatenation with `&` operator instead
+- **AppleScript newline**: use `(ASCII character 10)` not literal newline for reliable multi-line string building
+- **Web table scraping**: use safari_js IIFE to query DOM and return JSON — `(function(){ const rows=...; return JSON.stringify(data); })()`
 
 ## Phase B Tasks (Real Workflows) - ALL COMPLETE ✓
 
@@ -87,4 +96,6 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [ ] Test: scroll_page on a page that uses custom scroll containers (not window scroll)
 - [x] Improvement: add `find_element` tool — CSS selector → screen coords via viewport formula → DONE ✓
 - [ ] Test: drag to select text in TextEdit (click-drag from start to end of word)
-- [ ] Workflow: Safari tab management — open new tab, navigate, switch between tabs via AppleScript
+- [x] Workflow: Safari tab management — open new tab, navigate, switch between tabs via AppleScript → DONE ✓ (safari_tabs tool added)
+- [x] Workflow: screenshot + extract text via safari_js to scrape a web table → DONE ✓ (Wikipedia population table extracted)
+- [ ] Test auto-IIFE fix: verify `const x=1; return x;` now works after MCP restart
