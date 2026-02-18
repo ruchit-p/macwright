@@ -535,6 +535,14 @@ end tell`;
         selector: z
           .string()
           .describe("CSS selector for the element to click (e.g. '#submit', 'button[type=\"submit\"]', '.btn-primary', 'a[href=\"/\"]')"),
+        doubleClick: z
+          .boolean()
+          .optional()
+          .describe("Whether to perform a double click instead of a single click"),
+        modifiers: z
+          .array(z.enum(["Alt", "Control", "ControlOrMeta", "Meta", "Shift"]))
+          .optional()
+          .describe("Modifier keys to press"),
         wait: z
           .number()
           .optional()
@@ -545,7 +553,7 @@ end tell`;
           .describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ selector, wait, screenshot }) => {
+    async ({ selector, doubleClick, modifiers, wait, screenshot }) => {
       const escapedForScroll = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       // Scroll element into view first so it's visible and its getBoundingClientRect() is valid
       const scrollScript = `tell application "Safari" to do JavaScript "var _e=document.querySelector(\\"${escapedForScroll}\\");if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})" in current tab of window 1`;
@@ -557,8 +565,20 @@ end tell`;
       if ("error" in result) {
         return { content: [{ type: "text", text: result.error }], isError: true };
       }
-      // Use cliclick to click at the computed screen coordinates
-      const clickResult = await execCommand("cliclick", [`c:${result.x},${result.y}`]);
+
+      // Build cliclick command: double-click uses dc:, single uses c:; modifiers held via kd:/ku:
+      const clickCmd = doubleClick ? `dc:${result.x},${result.y}` : `c:${result.x},${result.y}`;
+      const cliArgs: string[] = [];
+      const modMap: Record<string, string> = { Alt: "alt", Control: "ctrl", ControlOrMeta: "cmd", Meta: "cmd", Shift: "shift" };
+      if (modifiers?.length) {
+        modifiers.forEach(m => cliArgs.push(`kd:${modMap[m] ?? m.toLowerCase()}`));
+      }
+      cliArgs.push(clickCmd);
+      if (modifiers?.length) {
+        [...modifiers].reverse().forEach(m => cliArgs.push(`ku:${modMap[m] ?? m.toLowerCase()}`));
+      }
+
+      const clickResult = await execCommand("cliclick", cliArgs);
       if (clickResult.exitCode !== 0) {
         return { content: [{ type: "text", text: `Click failed: ${clickResult.stderr}` }], isError: true };
       }
