@@ -759,6 +759,8 @@ end tell`;
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-elem-${Date.now()}.${ext}`);
       try {
+        // Wake display if sleeping to avoid black screenshot
+        await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
         const captureResult = await execCommand(
           "/usr/sbin/screencapture",
           ["-x", "-t", ext, "-R", `${x},${y},${w},${h}`, tmpFile],

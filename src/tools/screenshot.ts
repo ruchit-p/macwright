@@ -33,6 +33,8 @@ export function registerScreenshotTools(server: McpServer) {
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
+        // Wake display if sleeping to avoid black screenshot
+        await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
         const args = ["-x", "-t", ext];
         // Region capture if all 4 params provided
         if (
