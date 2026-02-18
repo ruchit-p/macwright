@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 24
+## Current Iteration: 25 (FINAL)
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -56,6 +56,35 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 23 | safari.ts | **NEW TOOL**: get_element_attr — read element property/attribute (value, checked, href, disabled) | Verified: DuckDuckGo input value/type/placeholder ✓ |
 | 23 | README.md | **UPDATED**: 21→32 tools, all new tools documented with examples, changelog section | ✓ |
 | 24 | safari.ts | **NEW TOOL**: screenshot_element — CSS selector → cropped region screenshot | Verified: h2 region captured ✓ |
+
+## Session Summary (loops 10-25)
+
+### New Tools Added (12 total)
+1. `safari_tabs` — tab management (list/new/close/select)
+2. `safari_navigate_back` — history.back()
+3. `scroll_page` — focus-free window scroll (from loop-5)
+4. `find_element` — CSS selector → screen coords (from loop-5)
+5. `resize_window` — resize/move app windows (from loop-5)
+6. `click_element` — CSS selector → click in one step
+7. `wait_for_element` — poll DOM until selector appears
+8. `get_page_text` — extract clean visible text from page
+9. `fill_form` — fill multiple form fields at once
+10. `get_element_attr` — read element property/attribute
+11. `screenshot_element` — cropped screenshot of DOM element
+12. `findElementScreenCoords()` — shared helper (DRY)
+
+### Bug Fixes
+- `scroll`: CGScrollEventUnit was 0 (pixels) → fixed to 1 (lines)
+- `type_text`: emoji/Unicode now uses clipboard paste
+- `safari_js`: auto-wraps top-level `return` in IIFE
+- `safari_tabs`: avoid `result` var name (Safari property conflict)
+
+### Key Lessons Documented
+- Screenshot → screen coord conversion (÷0.741)
+- AppleScript `result` var shadows Safari property
+- scroll_page vs scroll for web vs custom containers
+- safari_js IIFE pattern required for multi-line code
+- ASCII character 10 for AppleScript newlines
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
