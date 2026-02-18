@@ -122,26 +122,51 @@ export function registerKeyboardTools(server: McpServer) {
       }),
     },
     async ({ text, wait, screenshot }) => {
-      // Try AppleScript first (more reliable), fall back to cliclick
-      const escaped = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "System Events" to keystroke "${escaped}"`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
-        timeout: 10000,
-      });
+      // Check if text contains non-ASCII characters (emoji, CJK, accents, etc.)
+      // AppleScript keystroke only handles ASCII; use clipboard+paste for Unicode
+      const hasNonAscii = /[^\x00-\x7F]/.test(text);
 
-      if (result.exitCode !== 0) {
-        // Fallback to cliclick
-        const fallback = await execCommand("cliclick", [`t:${text}`]);
-        if (fallback.exitCode !== 0) {
+      if (hasNonAscii) {
+        // Clipboard-based approach: pbcopy + Cmd+V (works for all Unicode)
+        const copyResult = await execCommand("pbcopy", [], { input: text });
+        if (copyResult.exitCode !== 0) {
           return {
-            content: [
-              {
-                type: "text",
-                text: `Type text failed (both AppleScript and cliclick). Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${fallback.stderr}`,
-              },
-            ],
+            content: [{ type: "text", text: `Failed to copy to clipboard: ${copyResult.stderr}` }],
             isError: true,
           };
+        }
+        const pasteResult = await execCommand("/usr/bin/osascript", [
+          "-e",
+          `tell application "System Events" to keystroke "v" using command down`,
+        ], { timeout: 5000 });
+        if (pasteResult.exitCode !== 0) {
+          return {
+            content: [{ type: "text", text: `Paste failed: ${pasteResult.stderr}` }],
+            isError: true,
+          };
+        }
+      } else {
+        // ASCII path: AppleScript keystroke (preserves key events, works without focus quirks)
+        const escaped = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        const script = `tell application "System Events" to keystroke "${escaped}"`;
+        const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+          timeout: 10000,
+        });
+
+        if (result.exitCode !== 0) {
+          // Fallback to cliclick
+          const fallback = await execCommand("cliclick", [`t:${text}`]);
+          if (fallback.exitCode !== 0) {
+            return {
+              content: [
+                {
+                  type: "text",
+                  text: `Type text failed (both AppleScript and cliclick). Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${fallback.stderr}`,
+                },
+              ],
+              isError: true,
+            };
+          }
         }
       }
 
