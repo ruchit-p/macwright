@@ -92,6 +92,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 30 | safari.ts | **NEW TOOL**: wait_for_function — poll custom JS expression until truthy | Verified: readyState check ✓ |
 | 30 | safari.ts | **NEW TOOL**: get_page_info — title+URL+readyState in one call | Verified: httpbin form page ✓ |
 | 30 | README.md | **UPDATED**: 32→42 tools, all new tools documented with examples, changelog | ✓ |
+| 30 | safari.ts | **NEW TOOL**: get_form_fields — discover all form fields with types/names/values/options | Verified: httpbin pizza form shows 13 fields ✓ |
+| 30 | safari.ts | **NEW TOOL**: get_page_info — title+URL+readyState in one call | ✓ |
+| 30 | test/smoke.cjs | **UPDATED**: 21→22 tools, added resize_window + run_shell, all PASS | 22/22 ✓ |
 | 27 | MEMORY.md | **UPDATED**: Global MEMORY.md with all loop-27 improvements and new patterns | ✓ |
 
 ## Session Summary (loops 10-25)
