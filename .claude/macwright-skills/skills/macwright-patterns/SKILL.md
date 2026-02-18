@@ -32,8 +32,10 @@ This collapses 3 tool calls into 1. Use it to verify actions immediately.
 | Scroll native app | `scroll` + `focus_window` first | App must be frontmost |
 | Type ASCII | `type_text` | Direct AppleScript |
 | Type emoji/Unicode | `type_text` | Auto-detects, uses clipboard |
-| Run terminal cmd | `open_app` → `click` → `type_text` → `press_key(return)` | Then `get_clipboard` for output |
+| Run shell command | `run_shell` | Direct: returns stdout/stderr/exitCode (NEW in loop-26) |
+| Run terminal cmd (fallback) | `open_app` → `click` → `type_text` → `press_key(return)` | Then `get_clipboard` for output |
 | Capture output | `run_applescript` + pbcopy, then `get_clipboard` | Or `get_clipboard` after cmd |
+| Reload Safari page | `safari_reload` | Faster than Cmd+R via keyboard (NEW in loop-26) |
 | Check what's visible | `screenshot` | Read the image |
 | Find app state | `get_frontmost_app` | Returns bounds too |
 | List all windows | `list_windows` | JSON array of apps+bounds |

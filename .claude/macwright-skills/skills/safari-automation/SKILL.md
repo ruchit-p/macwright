@@ -153,7 +153,25 @@ return Array.from(rows).map(r => r.textContent.trim());
 })()
 ```
 
+## safari_js Error Handling (loop-26 improvement)
+
+`safari_js` now wraps code in try/catch — **runtime exceptions surface as `isError: true`** with the error message. Previously, `null.property` or other errors returned empty string silently.
+
+```
+safari_js("null.nonExistentProp")
+→ isError: true, "JavaScript error: null is not an object"
+```
+
 ## AppleScript Pitfalls
+
+**`integer & ","` creates a LIST, not a string** (loop-26 critical fix):
+```applescript
+-- WRONG: produces "503, ,, 26, ,, 1403, ,, 626" (list printed, not comma-separated)
+return (item 1 of b) & "," & (item 2 of b)
+
+-- RIGHT: cast to string first
+return ((item 1 of b) as string) & "," & ((item 2 of b) as string)
+```
 
 **NEVER use `result` as a variable name inside `tell application "Safari"`** — `result` is a built-in Safari property and shadows your local variable (everything appears empty):
 ```applescript
