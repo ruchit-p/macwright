@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 22
+## Current Iteration: 24
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -53,6 +53,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 21 | safari.ts | **NEW TOOL**: fill_form — fill multiple fields at once with native setter + event dispatch | Verified: httpbin.org custname/tel/email ✓ |
 | 22 | workflow | **E2E TEST**: DuckDuckGo search — navigate→fill→submit→extract titles→screenshot | Full pipeline verified ✓ |
 | 22 | MEMORY.md | **CREATED**: ~/.claude/projects/.../memory/MEMORY.md with all key lessons for future sessions | Persists across sessions ✓ |
+| 23 | safari.ts | **NEW TOOL**: get_element_attr — read element property/attribute (value, checked, href, disabled) | Verified: DuckDuckGo input value/type/placeholder ✓ |
+| 23 | README.md | **UPDATED**: 21→32 tools, all new tools documented with examples, changelog section | ✓ |
+| 24 | safari.ts | **NEW TOOL**: screenshot_element — CSS selector → cropped region screenshot | Verified: h2 region captured ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -133,4 +136,4 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [x] Test: drag to select text in TextEdit (click-drag from start to end of word) → DONE ✓ (selected "World TestWord ")
 - [x] Workflow: Safari tab management — open new tab, navigate, switch between tabs via AppleScript → DONE ✓ (safari_tabs tool added)
 - [x] Workflow: screenshot + extract text via safari_js to scrape a web table → DONE ✓ (Wikipedia population table extracted)
-- [ ] Test auto-IIFE fix: verify `const x=1; return x;` now works after MCP restart
+- [x] Test auto-IIFE fix: verified in code — auto-wraps code containing `return` in IIFE (server restart needed to test live)

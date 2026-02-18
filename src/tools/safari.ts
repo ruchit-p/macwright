@@ -1,3 +1,6 @@
+import { readFile, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
@@ -695,6 +698,55 @@ end tell`;
         return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       }
       return { content: [{ type: "text", text: result.stdout.trim() }] };
+    }
+  );
+
+  server.registerTool(
+    "screenshot_element",
+    {
+      title: "Screenshot DOM Element",
+      description:
+        "Take a cropped screenshot of a specific DOM element in Safari by CSS selector. Returns just the element's region, not the full screen. Great for visual verification of specific UI components.",
+      inputSchema: z.object({
+        selector: z.string().describe("CSS selector for the element to screenshot"),
+        padding: z.number().optional().describe("Extra pixels to include around the element. Default 0."),
+        format: z.enum(["png", "jpg"]).optional().default("jpg").describe("Image format. Default jpg."),
+      }),
+    },
+    async ({ selector, padding = 0, format = "jpg" }) => {
+      const result = await findElementScreenCoords(selector);
+      if ("error" in result) {
+        return { content: [{ type: "text", text: result.error }], isError: true };
+      }
+      const { bounds } = result;
+      const x = bounds.left - padding;
+      const y = bounds.top - padding;
+      const w = bounds.width + padding * 2;
+      const h = bounds.height + padding * 2;
+      const ext = format === "png" ? "png" : "jpg";
+      const tmpFile = join(tmpdir(), `macwright-elem-${Date.now()}.${ext}`);
+      try {
+        const captureResult = await execCommand(
+          "/usr/sbin/screencapture",
+          ["-x", "-t", ext, "-R", `${x},${y},${w},${h}`, tmpFile],
+          { timeout: 10000 }
+        );
+        if (captureResult.exitCode !== 0) {
+          return { content: [{ type: "text", text: `Screenshot failed: ${captureResult.stderr}` }], isError: true };
+        }
+        const imageBuffer = await readFile(tmpFile);
+        const base64String = imageBuffer.toString("base64");
+        const mimeType = format === "png" ? "image/png" : "image/jpeg";
+        const sizeKB = Math.round(imageBuffer.length / 1024);
+        return {
+          content: [
+            { type: "image", data: base64String, mimeType },
+            { type: "text", text: `Element "${selector}" screenshot (${sizeKB}KB ${ext}) at screen (${x},${y}) ${w}x${h}` },
+          ],
+        };
+      } finally {
+        await unlink(tmpFile).catch(() => {});
+      }
     }
   );
 }
