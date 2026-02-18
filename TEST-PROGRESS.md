@@ -27,8 +27,8 @@
 - [ ] PR5: Concurrent safety
 - [x] PR6: Tool descriptions - Updated with permission requirements - iteration 3
 - [x] PR7: Screenshot optimization - JPEG default + maxWidth=1280 (11.8MB->131KB) - iteration 1
-- [ ] PR8: Error messages
-- [ ] PR9: New helpers
+- [x] PR8: Error messages - Accessibility permission guidance in errors - iteration 3
+- [x] PR9: Screenshot default 1280px - 139KB vs 11.8MB default - iteration 4
 - [ ] PR10: Final documentation
 
 ## Issues Found and Fixed
@@ -67,4 +67,4 @@
 | run_applescript | 228ms | - | osascript |
 | wait | 190ms overhead | - | setTimeout + server overhead |
 
-## Iteration Count: 3
+## Iteration Count: 4
