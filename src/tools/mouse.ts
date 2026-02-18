@@ -1,0 +1,146 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { execCommand } from "../utils/exec.js";
+
+export function registerMouseTools(server: McpServer) {
+  server.registerTool(
+    "click",
+    {
+      title: "Click",
+      description:
+        "Perform a left mouse click at the specified screen coordinates (x, y). Use screenshot first to identify the target location.",
+      inputSchema: z.object({
+        x: z.number().describe("X coordinate in screen pixels"),
+        y: z.number().describe("Y coordinate in screen pixels"),
+      }),
+    },
+    async ({ x, y }) => {
+      const result = await execCommand("cliclick", [`c:${x},${y}`]);
+      if (result.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Click failed: ${result.stderr}` }],
+          isError: true,
+        };
+      }
+      return {
+        content: [{ type: "text", text: `Clicked at (${x}, ${y})` }],
+      };
+    }
+  );
+
+  server.registerTool(
+    "double_click",
+    {
+      title: "Double Click",
+      description:
+        "Perform a double left-click at the specified screen coordinates. Useful for opening files, selecting words, etc.",
+      inputSchema: z.object({
+        x: z.number().describe("X coordinate in screen pixels"),
+        y: z.number().describe("Y coordinate in screen pixels"),
+      }),
+    },
+    async ({ x, y }) => {
+      const result = await execCommand("cliclick", [`dc:${x},${y}`]);
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            { type: "text", text: `Double click failed: ${result.stderr}` },
+          ],
+          isError: true,
+        };
+      }
+      return {
+        content: [{ type: "text", text: `Double-clicked at (${x}, ${y})` }],
+      };
+    }
+  );
+
+  server.registerTool(
+    "right_click",
+    {
+      title: "Right Click",
+      description:
+        "Perform a right-click (context menu click) at the specified screen coordinates.",
+      inputSchema: z.object({
+        x: z.number().describe("X coordinate in screen pixels"),
+        y: z.number().describe("Y coordinate in screen pixels"),
+      }),
+    },
+    async ({ x, y }) => {
+      const result = await execCommand("cliclick", [`rc:${x},${y}`]);
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            { type: "text", text: `Right click failed: ${result.stderr}` },
+          ],
+          isError: true,
+        };
+      }
+      return {
+        content: [{ type: "text", text: `Right-clicked at (${x}, ${y})` }],
+      };
+    }
+  );
+
+  server.registerTool(
+    "move_mouse",
+    {
+      title: "Move Mouse",
+      description:
+        "Move the mouse cursor to the specified screen coordinates without clicking.",
+      inputSchema: z.object({
+        x: z.number().describe("X coordinate in screen pixels"),
+        y: z.number().describe("Y coordinate in screen pixels"),
+      }),
+    },
+    async ({ x, y }) => {
+      const result = await execCommand("cliclick", [`m:${x},${y}`]);
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            { type: "text", text: `Move mouse failed: ${result.stderr}` },
+          ],
+          isError: true,
+        };
+      }
+      return {
+        content: [{ type: "text", text: `Moved mouse to (${x}, ${y})` }],
+      };
+    }
+  );
+
+  server.registerTool(
+    "drag",
+    {
+      title: "Drag",
+      description:
+        "Click and drag from one screen coordinate to another. Useful for moving windows, selecting text regions, drawing, etc.",
+      inputSchema: z.object({
+        startX: z.number().describe("Starting X coordinate"),
+        startY: z.number().describe("Starting Y coordinate"),
+        endX: z.number().describe("Ending X coordinate"),
+        endY: z.number().describe("Ending Y coordinate"),
+      }),
+    },
+    async ({ startX, startY, endX, endY }) => {
+      const result = await execCommand("cliclick", [
+        `dd:${startX},${startY}`,
+        `du:${endX},${endY}`,
+      ]);
+      if (result.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Drag failed: ${result.stderr}` }],
+          isError: true,
+        };
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Dragged from (${startX}, ${startY}) to (${endX}, ${endY})`,
+          },
+        ],
+      };
+    }
+  );
+}
