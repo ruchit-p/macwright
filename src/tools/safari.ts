@@ -657,7 +657,9 @@ end tell`;
         : `el.textContent.includes(${textJson})`;
       const jsCode = `(function() {
   var els = Array.from(document.querySelectorAll(${JSON.stringify(tag)}));
-  var el = els.find(function(el) { return ${matchExpr} && el.offsetParent !== null; });
+  // Filter matching visible elements, then pick the one with shortest text (most specific match)
+  var matches = els.filter(function(el) { return ${matchExpr} && el.offsetParent !== null; });
+  var el = matches.length ? matches.reduce(function(a, b) { return a.textContent.length <= b.textContent.length ? a : b; }) : null;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
   var r = el.getBoundingClientRect();
