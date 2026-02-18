@@ -21,7 +21,8 @@ export function registerScreenshotTools(server: McpServer) {
         maxWidth: z
           .number()
           .optional()
-          .describe("Maximum width in pixels. Image will be downscaled proportionally if larger. Useful for reducing size on retina displays. Try 1280 for a good balance."),
+          .default(1280)
+          .describe("Maximum width in pixels. Defaults to 1280 for fast, compact images. Set higher (e.g. 2560) for more detail, or 0 to disable downscaling."),
       }),
     },
     async ({ format, maxWidth }) => {
@@ -44,8 +45,8 @@ export function registerScreenshotTools(server: McpServer) {
             isError: true,
           };
         }
-        // Optionally downscale
-        if (maxWidth) {
+        // Downscale (default 1280px, 0 to disable)
+        if (maxWidth && maxWidth > 0) {
           await execCommand(
             "/usr/bin/sips",
             ["--resampleWidth", String(maxWidth), tmpFile],
