@@ -73,10 +73,16 @@ export function registerShellTools(server: McpServer) {
         input,
       });
 
+      const MAX_OUTPUT = 50 * 1024; // 50KB per stream
+      const truncate = (s: string, label: string) => {
+        if (s.length > MAX_OUTPUT) return `${s.slice(0, MAX_OUTPUT)}\n... (truncated ${Math.round((s.length - MAX_OUTPUT) / 1024)}KB from ${label})`;
+        return s.trimEnd();
+      };
+
       const parts: string[] = [];
       if (result.timedOut) parts.push("Command timed out.");
-      if (result.stdout.trim()) parts.push(`stdout:\n${result.stdout.trimEnd()}`);
-      if (result.stderr.trim()) parts.push(`stderr:\n${result.stderr.trimEnd()}`);
+      if (result.stdout.trim()) parts.push(`stdout:\n${truncate(result.stdout, "stdout")}`);
+      if (result.stderr.trim()) parts.push(`stderr:\n${truncate(result.stderr, "stderr")}`);
       // Always show exit code when non-zero so caller can interpret (e.g. grep exit 1 = no matches)
       if (result.exitCode !== 0) parts.push(`exit code: ${result.exitCode}`);
 
