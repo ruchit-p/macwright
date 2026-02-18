@@ -113,4 +113,67 @@ export function registerSafariTools(server: McpServer) {
       };
     }
   );
+
+  server.registerTool(
+    "scroll_page",
+    {
+      title: "Scroll Web Page",
+      description:
+        "Scroll the current Safari page using JavaScript window.scrollBy(). Works regardless of which app is frontmost — no focus required. Use this instead of scroll for web pages. Returns new scroll position.",
+      inputSchema: z.object({
+        x: z
+          .number()
+          .optional()
+          .describe("Horizontal scroll in pixels. Positive = right, negative = left. Default 0."),
+        y: z
+          .number()
+          .optional()
+          .describe("Vertical scroll in pixels. Positive = down, negative = up. Default 0."),
+        smooth: z
+          .boolean()
+          .optional()
+          .describe("Use smooth scrolling animation. Default false (instant)."),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after scrolling. Useful for letting content load."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after scrolling."),
+      }),
+    },
+    async ({ x, y, smooth, wait, screenshot }) => {
+      const dx = x ?? 0;
+      const dy = y ?? 0;
+      const behavior = smooth ? "smooth" : "instant";
+      const code = `window.scrollBy({ top: ${dy}, left: ${dx}, behavior: '${behavior}' }); [window.scrollX, window.scrollY].join(',')`;
+      const escaped = code.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        timeout: 5000,
+      });
+      if (result.exitCode !== 0) {
+        const stderr = result.stderr;
+        let message = `Scroll failed: ${stderr}`;
+        if (stderr.includes("Allow JavaScript from Apple Events")) {
+          message = "Safari JavaScript blocked. Enable: Develop > Developer Settings > Allow JavaScript from Apple Events.";
+        } else if (stderr.includes("Can't get window 1") || stderr.includes("Invalid index")) {
+          message = "Safari is not running or has no open windows. Use open_app(name: 'Safari') first.";
+        }
+        return { content: [{ type: "text", text: message }], isError: true };
+      }
+      const [scrollX, scrollY] = result.stdout.trim().split(",").map(Number);
+      const extra = await afterAction(wait, screenshot);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Scrolled page by (${dx}px, ${dy}px). New position: scrollX=${scrollX}, scrollY=${scrollY}`,
+          },
+          ...extra,
+        ],
+      };
+    }
+  );
 }
