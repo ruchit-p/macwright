@@ -339,6 +339,32 @@ end tell`;
   );
 
   server.registerTool(
+    "scroll_element",
+    {
+      title: "Scroll DOM Element",
+      description:
+        "Scroll a specific DOM element (overflow container) in Safari — for scrolling inside a div with overflow:auto/scroll, not the page. Returns new scrollTop/scrollLeft.",
+      inputSchema: z.object({
+        selector: z.string().describe("CSS selector for the scrollable container element"),
+        y: z.number().optional().describe("Vertical scroll amount in pixels (positive=down, negative=up). Default 0."),
+        x: z.number().optional().describe("Horizontal scroll amount in pixels. Default 0."),
+        absolute: z.boolean().optional().describe("If true, scroll to absolute position instead of relative. Default false."),
+        screenshot: z.boolean().optional().describe("If true, capture screenshot after scrolling."),
+      }),
+    },
+    async ({ selector, y = 0, x = 0, absolute, screenshot }) => {
+      const fn = absolute ? "scrollTo" : "scrollBy";
+      const jsCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.${fn}({top:${y},left:${x},behavior:"instant"});return JSON.stringify({scrollTop:el.scrollTop,scrollLeft:el.scrollLeft});})()`;
+      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+      const extra = await afterAction(undefined, screenshot);
+      return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
+    }
+  );
+
+  server.registerTool(
     "find_element",
     {
       title: "Find Element Screen Coordinates",
