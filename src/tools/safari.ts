@@ -117,6 +117,31 @@ export function registerSafariTools(server: McpServer) {
   );
 
   server.registerTool(
+    "safari_navigate_back",
+    {
+      title: "Safari Navigate Back",
+      description: "Go back to the previous page in the Safari history. Equivalent to clicking the back button or pressing Cmd+[.",
+      inputSchema: z.object({
+        wait: z.number().optional().describe("Milliseconds to wait after navigating. Useful for page load."),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot after navigating."),
+      }),
+    },
+    async ({ wait, screenshot }) => {
+      const script = `tell application "Safari" to do JavaScript "history.back()" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode !== 0) {
+        const stderr = result.stderr;
+        if (stderr.includes("Can't get window 1") || stderr.includes("Invalid index")) {
+          return { content: [{ type: "text", text: "Safari is not running or has no open windows. Use open_app(name: 'Safari') first." }], isError: true };
+        }
+        return { content: [{ type: "text", text: `Navigate back failed: ${stderr}` }], isError: true };
+      }
+      const extra = await afterAction(wait, screenshot);
+      return { content: [{ type: "text", text: "Navigated back" }, ...extra] };
+    }
+  );
+
+  server.registerTool(
     "safari_js",
     {
       title: "Safari Execute JavaScript",
