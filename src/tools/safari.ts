@@ -754,6 +754,42 @@ end tell`;
   );
 
   server.registerTool(
+    "wait_for_text",
+    {
+      title: "Wait for Text on Page",
+      description:
+        "Wait until specific text appears in the page body. Unlike wait_for_element (CSS selector), this waits for visible text content — useful for checking AJAX responses, form submission results, error messages, or any dynamic text.",
+      inputSchema: z.object({
+        text: z.string().describe("Text to wait for on the page (substring match in document.body.textContent)"),
+        timeout: z.number().optional().describe("Max milliseconds to wait. Default 5000."),
+        pollInterval: z.number().optional().describe("How often to check in ms. Default 200."),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot when text is found."),
+      }),
+    },
+    async ({ text, timeout = 5000, pollInterval = 200, screenshot }) => {
+      const start = Date.now();
+      const jsCode = `document.body.textContent.includes(${JSON.stringify(text)}) ? "found" : "not found"`;
+      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+
+      while (Date.now() - start < timeout) {
+        const result = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 3000 });
+        if (result.exitCode === 0 && result.stdout.trim() === "found") {
+          const elapsed = Date.now() - start;
+          const extra = await afterAction(undefined, screenshot);
+          return { content: [{ type: "text", text: `Text "${text}" found after ${elapsed}ms` }, ...extra] };
+        }
+        await new Promise(res => setTimeout(res, pollInterval));
+      }
+
+      return {
+        content: [{ type: "text", text: `Timeout: text "${text}" not found after ${timeout}ms` }],
+        isError: true,
+      };
+    }
+  );
+
+  server.registerTool(
     "get_page_text",
     {
       title: "Get Page Text",
