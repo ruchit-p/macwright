@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "macwright": {
+      "command": "node",
+      "args": ["/Users/mini/Documents/projects/macwright/dist/index.js"]
+    }
+  }
+}
