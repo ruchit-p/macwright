@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 1
+## Current Iteration: 26
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -56,6 +56,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 23 | safari.ts | **NEW TOOL**: get_element_attr — read element property/attribute (value, checked, href, disabled) | Verified: DuckDuckGo input value/type/placeholder ✓ |
 | 23 | README.md | **UPDATED**: 21→32 tools, all new tools documented with examples, changelog section | ✓ |
 | 24 | safari.ts | **NEW TOOL**: screenshot_element — CSS selector → cropped region screenshot | Verified: h2 region captured ✓ |
+| 26 | shell.ts | **NEW TOOL**: run_shell — execute shell commands directly, return stdout/stderr/exitCode | Built; needs server restart to test |
+| 26 | safari.ts | **NEW TOOL**: safari_reload — reload current Safari page via location.reload() | Built; needs server restart to test |
+| 26 | safari.ts | **BUG FIX**: AppleScript `integer & ","` creates list not string → "503, ,, 26,..." | Fixed with `(item N as string)` — confirmed via run_applescript test ✓ |
 
 ## Session Summary (loops 10-25)
 
