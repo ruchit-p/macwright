@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 6
+## Current Iteration: 7
 ## Phase: D (Advanced)
 
 ## Verified Tools (Phase A - complete)
@@ -23,6 +23,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 4 | focus_window | Added warning: doesn't focus text input, need click() first | Prevents type_text going to wrong app |
 | 5 | scroll | **BUG FIX**: CGScrollEventUnit was 0 (pixel) not 1 (line) — 50 "lines" was only 50px | 10 lines now scrolls ~2200px correctly |
 | 5 | scroll | Added warning to description: target app must be frontmost for scroll to work | Prevents silent no-op scrolls |
+| 5 | type_text | **BUG FIX**: emoji/Unicode garbled by AppleScript keystroke — now uses pbcopy+Cmd+V for non-ASCII | 🎉🚀✅ now paste correctly |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -34,11 +35,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - type_text will go to whatever app/field has focus - always verify focus before typing
 - safari_url "Can't get window 1" = Safari not running, use open_app first
 - defaults write can't write to sandboxed Safari prefs - must use UI or AppleScript
-- Developer Settings panel in Safari is stubborn - use AppleScript `click button 1 of window "Developer"` to close it
 - safari_js click() on links works for navigation even when screen coordinate clicks miss
 - **scroll BUG**: CGScrollEventUnit=0 means pixels, not lines — fixed to =1 (line). 50 "lines" was 50px!
 - **scroll FOCUS**: CGEventPost scroll goes to frontmost app, not just window under cursor — must focus_window or click first
 - Verifying scroll with `window.scrollY` via safari_js is the reliable way to confirm scroll happened
+- **type_text BUG**: AppleScript `keystroke` silently corrupts non-ASCII — 🎉 typed as 'a'. Fix: pbcopy+Cmd+V
+- right_click context menu works correctly; press_key('esc') dismisses it reliably
 
 ## Phase B Tasks (Real Workflows) - ALL COMPLETE ✓
 - [x] Open TextEdit, type something, select all, copy, verify clipboard roundtrip
@@ -55,18 +57,26 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [x] Improve error messages based on failures encountered (3 improvements committed)
 
 ## Phase D Tasks (Advanced)
-- [x] Test scroll with actual scrollable content to verify amount parameter → FOUND BUG, fixed unit pixel→line
-- [ ] Test horizontal scroll with horizontalAmount parameter (never tested)
-- [ ] Test edge cases: special characters in type_text (@, #, $, quotes, backslash, emoji)
+- [x] Test scroll with actual scrollable content → FOUND BUG, fixed unit pixel→line (iter 5)
+- [x] Test edge cases: special chars in type_text → ASCII works, emoji/Unicode BUG FIXED with clipboard paste (iter 5)
+- [x] right_click + screenshot to test context menus → VERIFIED WORKING (iter 5)
+- [ ] Test horizontal scroll with horizontalAmount parameter (no suitable content found yet)
 - [ ] Test rapid sequences: click + type without waiting - does it work reliably?
 - [ ] Add window resize/move capabilities (new tool: resize_window using AppleScript)
 - [ ] Test with retina coordinate mapping - verify HiDPI screens work correctly
-- [ ] right_click + screenshot to test context menus workflow end-to-end
 - [ ] Test double_click selects text in a text editor (TextEdit)
 - [ ] Add scroll_page tool using safari_js `window.scrollBy()` for reliable web scrolling without focus requirement
-- [ ] Investigate: does press_key work for arrow keys while a drag is in progress?
 - [ ] Test drag workflow: drag a file in Finder to another location
 - [ ] Workflow: open Terminal, run a command, capture output via clipboard
 - [ ] Improvement: add `get_window_bounds` tool to know exact app window coordinates
 - [ ] Test: send_notification with sound=true vs sound=false to verify sound param works
 - [ ] Test: list_windows vs get_frontmost_app - verify they return consistent app names
+- [ ] Test double_click to open a file in Finder (double-click = open)
+- [ ] Verify set_clipboard / get_clipboard round-trip with emoji (now that type_text fix uses clipboard)
+- [ ] Test rapid scroll: 3 scrolls in succession without waiting - any ordering issues?
+- [ ] Workflow: screenshot + extract text via safari_js to scrape a web table
+- [ ] Improvement: type_text should warn when clipboard content will be overwritten by Unicode path
+- [ ] Test: press_key with shift modifier to type uppercase vs type_text — which is more reliable?
+- [ ] Add browser_resize_window tool: use AppleScript to resize Safari/Chrome window to specific dimensions
+- [ ] Test: open_app for an app that's already open — does it just focus it or open a second instance?
+- [ ] Workflow: form fill automation — navigate to a web form, fill multiple fields, submit
