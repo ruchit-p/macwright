@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 31
+## Current Iteration: 32
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -99,6 +99,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 31 | safari.ts | **FEAT**: safari_js auto-serializes objects/arrays as JSON (no more [object Object]) | Smart __s() serializer ✓ |
 | 31 | safari.ts | **NEW TOOL**: scroll_to_element — scrollIntoView with block alignment + screenshot | ✓ |
 | 31 | safari.ts | **NEW TOOL**: get_links — extract all page links with text+URL, filterable | Verified on HN ✓ |
+| 32 | safari.ts | **FIX**: Normalize whitespace in element text output — "foo\n\n  bar" → "foo bar" | ✓ |
+| 32 | keyboard.ts | **FEAT**: type_text `clear` param — Cmd+A before typing (replace existing content) | ✓ |
+| 32 | safari.ts | **FEAT**: wait_for_text supports `selector` scoping | ✓ |
+| 32 | safari.ts | **FIX**: fill_form select now throws on no-match instead of silent no-op | ✓ |
+| 32 | workflow | **TESTED**: GitHub trending data pipeline — safari_js + run_shell python3 | Unicode stars (⭐) work ✓ |
 | 27 | MEMORY.md | **UPDATED**: Global MEMORY.md with all loop-27 improvements and new patterns | ✓ |
 
 ## Session Summary (loops 10-25)
