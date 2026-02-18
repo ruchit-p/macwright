@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 29
+## Current Iteration: 30
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -87,6 +87,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 29 | keyboard.ts | **FEAT**: `submit` param on type_text — presses Enter after typing (like Playwright) | Verified: DuckDuckGo search submitted ✓ |
 | 29 | safari.ts | **NEW TOOL**: click_text — click visible elements by their text content | find/scroll/click by text not CSS selector ✓ |
 | 29 | workflow | **TESTED**: Wikipedia data pipeline — safari_js extract links + run_shell python3 process | Unicode (Æ, Æ) handled correctly ✓ |
+| 30 | integration | **TESTED**: Full pizza form workflow — fill_form(5 fields) + click_element(submit) + data verification | All fields correct in httpbin response ✓ |
+| 30 | safari.ts | **NEW TOOL**: wait_for_url — poll URL until pattern matches | Verified: httpbin.org/post ✓ |
+| 30 | safari.ts | **NEW TOOL**: wait_for_function — poll custom JS expression until truthy | Verified: readyState check ✓ |
+| 30 | safari.ts | **NEW TOOL**: get_page_info — title+URL+readyState in one call | Verified: httpbin form page ✓ |
+| 30 | README.md | **UPDATED**: 32→42 tools, all new tools documented with examples, changelog | ✓ |
 | 27 | MEMORY.md | **UPDATED**: Global MEMORY.md with all loop-27 improvements and new patterns | ✓ |
 
 ## Session Summary (loops 10-25)
