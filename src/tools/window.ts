@@ -108,7 +108,7 @@ export function registerWindowTools(server: McpServer) {
     {
       title: "Get Frontmost App",
       description:
-        "Get the name of the currently active (frontmost) application.",
+        "Get the name and window bounds of the currently active (frontmost) application. Returns JSON with app name and bounds {x, y, width, height} if available. Useful for knowing where the active window is positioned on screen.",
       inputSchema: z.object({}),
     },
     async () => {
@@ -126,9 +126,37 @@ export function registerWindowTools(server: McpServer) {
           isError: true,
         };
       }
+      const appName = result.stdout.trim();
+
+      // Try to get window bounds from the app directly
+      const boundsScript = `tell application "${appName}" to get bounds of window 1`;
+      const boundsResult = await execCommand(
+        "/usr/bin/osascript",
+        ["-e", boundsScript],
+        { timeout: 3000 }
+      );
+
+      if (boundsResult.exitCode === 0 && boundsResult.stdout.trim()) {
+        const parts = boundsResult.stdout.trim().split(", ").map(Number);
+        if (parts.length === 4) {
+          const info = {
+            app: appName,
+            bounds: {
+              x: parts[0],
+              y: parts[1],
+              width: parts[2] - parts[0],
+              height: parts[3] - parts[1],
+            },
+          };
+          return {
+            content: [{ type: "text", text: JSON.stringify(info) }],
+          };
+        }
+      }
+
       return {
         content: [
-          { type: "text", text: `Frontmost app: ${result.stdout.trim()}` },
+          { type: "text", text: JSON.stringify({ app: appName }) },
         ],
       };
     }
