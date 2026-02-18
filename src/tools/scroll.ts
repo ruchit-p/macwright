@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
+import { captureScreenshot } from "../utils/capture.js";
 
 export function registerScrollTools(server: McpServer) {
   server.registerTool(
@@ -23,9 +24,17 @@ export function registerScrollTools(server: McpServer) {
           .describe(
             "Horizontal scroll amount. Positive = right, negative = left."
           ),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after scrolling. Useful for letting content load."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after scrolling and include it in the response."),
       }),
     },
-    async ({ x, y, amount, horizontalAmount }) => {
+    async ({ x, y, amount, horizontalAmount, wait, screenshot }) => {
       // Move mouse to position first
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
       if (moveResult.exitCode !== 0) {
@@ -59,12 +68,16 @@ $.CGEventPost($.kCGHIDEventTap, event);
           isError: true,
         };
       }
+
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      const extra = screenshot ? await captureScreenshot() : [];
       return {
         content: [
           {
             type: "text",
             text: `Scrolled ${amount > 0 ? "down" : "up"} ${Math.abs(amount)} lines at (${x}, ${y})`,
           },
+          ...extra,
         ],
       };
     }

@@ -1,9 +1,7 @@
-import { writeFile, unlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
+import { captureScreenshot } from "../utils/capture.js";
 
 async function getAppWindowInfo(appName: string): Promise<{
   title?: string;
@@ -60,9 +58,17 @@ export function registerWindowTools(server: McpServer) {
           .describe(
             "Application name (e.g. 'Safari', 'Terminal', 'Visual Studio Code')"
           ),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after opening. Useful for letting the app finish launching."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after opening and include it in the response."),
       }),
     },
-    async ({ name }) => {
+    async ({ name, wait, screenshot }) => {
       const result = await execCommand("/usr/bin/open", ["-a", name]);
       if (result.exitCode !== 0) {
         return {
@@ -72,8 +78,10 @@ export function registerWindowTools(server: McpServer) {
           isError: true,
         };
       }
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      const extra = screenshot ? await captureScreenshot() : [];
       return {
-        content: [{ type: "text", text: `Opened application: ${name}` }],
+        content: [{ type: "text", text: `Opened application: ${name}` }, ...extra],
       };
     }
   );
@@ -88,9 +96,17 @@ export function registerWindowTools(server: McpServer) {
         app: z
           .string()
           .describe("Application name to focus (e.g. 'Safari', 'Finder')"),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after focusing. Useful for letting the window animate into place."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after focusing and include it in the response."),
       }),
     },
-    async ({ app }) => {
+    async ({ app, wait, screenshot }) => {
       const script = `tell application "${app}" to activate`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script]);
       if (result.exitCode !== 0) {
@@ -101,8 +117,10 @@ export function registerWindowTools(server: McpServer) {
           isError: true,
         };
       }
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      const extra = screenshot ? await captureScreenshot() : [];
       return {
-        content: [{ type: "text", text: `Focused: ${app}` }],
+        content: [{ type: "text", text: `Focused: ${app}` }, ...extra],
       };
     }
   );

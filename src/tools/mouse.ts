@@ -1,6 +1,24 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
+import { captureScreenshot } from "../utils/capture.js";
+
+const afterActionSchema = {
+  wait: z
+    .number()
+    .optional()
+    .describe("Milliseconds to wait after the action. Useful for letting UI animations settle."),
+  screenshot: z
+    .boolean()
+    .optional()
+    .describe("If true, capture a screenshot after the action and include it in the response."),
+};
+
+async function afterAction(wait?: number, screenshot?: boolean) {
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  if (screenshot) return await captureScreenshot();
+  return [];
+}
 
 export function registerMouseTools(server: McpServer) {
   server.registerTool(
@@ -12,9 +30,10 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        ...afterActionSchema,
       }),
     },
-    async ({ x, y }) => {
+    async ({ x, y, wait, screenshot }) => {
       const result = await execCommand("cliclick", [`c:${x},${y}`]);
       if (result.exitCode !== 0) {
         return {
@@ -22,8 +41,9 @@ export function registerMouseTools(server: McpServer) {
           isError: true,
         };
       }
+      const extra = await afterAction(wait, screenshot);
       return {
-        content: [{ type: "text", text: `Clicked at (${x}, ${y})` }],
+        content: [{ type: "text", text: `Clicked at (${x}, ${y})` }, ...extra],
       };
     }
   );
@@ -37,9 +57,10 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        ...afterActionSchema,
       }),
     },
-    async ({ x, y }) => {
+    async ({ x, y, wait, screenshot }) => {
       const result = await execCommand("cliclick", [`dc:${x},${y}`]);
       if (result.exitCode !== 0) {
         return {
@@ -49,8 +70,9 @@ export function registerMouseTools(server: McpServer) {
           isError: true,
         };
       }
+      const extra = await afterAction(wait, screenshot);
       return {
-        content: [{ type: "text", text: `Double-clicked at (${x}, ${y})` }],
+        content: [{ type: "text", text: `Double-clicked at (${x}, ${y})` }, ...extra],
       };
     }
   );
@@ -64,9 +86,10 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        ...afterActionSchema,
       }),
     },
-    async ({ x, y }) => {
+    async ({ x, y, wait, screenshot }) => {
       const result = await execCommand("cliclick", [`rc:${x},${y}`]);
       if (result.exitCode !== 0) {
         return {
@@ -76,8 +99,9 @@ export function registerMouseTools(server: McpServer) {
           isError: true,
         };
       }
+      const extra = await afterAction(wait, screenshot);
       return {
-        content: [{ type: "text", text: `Right-clicked at (${x}, ${y})` }],
+        content: [{ type: "text", text: `Right-clicked at (${x}, ${y})` }, ...extra],
       };
     }
   );
@@ -91,9 +115,10 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        ...afterActionSchema,
       }),
     },
-    async ({ x, y }) => {
+    async ({ x, y, wait, screenshot }) => {
       const result = await execCommand("cliclick", [`m:${x},${y}`]);
       if (result.exitCode !== 0) {
         return {
@@ -103,8 +128,9 @@ export function registerMouseTools(server: McpServer) {
           isError: true,
         };
       }
+      const extra = await afterAction(wait, screenshot);
       return {
-        content: [{ type: "text", text: `Moved mouse to (${x}, ${y})` }],
+        content: [{ type: "text", text: `Moved mouse to (${x}, ${y})` }, ...extra],
       };
     }
   );
@@ -120,9 +146,10 @@ export function registerMouseTools(server: McpServer) {
         startY: z.number().describe("Starting Y coordinate"),
         endX: z.number().describe("Ending X coordinate"),
         endY: z.number().describe("Ending Y coordinate"),
+        ...afterActionSchema,
       }),
     },
-    async ({ startX, startY, endX, endY }) => {
+    async ({ startX, startY, endX, endY, wait, screenshot }) => {
       const result = await execCommand("cliclick", [
         `dd:${startX},${startY}`,
         `du:${endX},${endY}`,
@@ -133,12 +160,14 @@ export function registerMouseTools(server: McpServer) {
           isError: true,
         };
       }
+      const extra = await afterAction(wait, screenshot);
       return {
         content: [
           {
             type: "text",
             text: `Dragged from (${startX}, ${startY}) to (${endX}, ${endY})`,
           },
+          ...extra,
         ],
       };
     }

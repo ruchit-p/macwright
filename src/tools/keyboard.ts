@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
+import { captureScreenshot } from "../utils/capture.js";
 
 // Map named keys to AppleScript key codes
 const KEY_CODE_MAP: Record<string, number> = {
@@ -110,9 +111,17 @@ export function registerKeyboardTools(server: McpServer) {
         "Type the given text string at the current cursor position using simulated keystrokes. Requires Accessibility permissions for the terminal/app running the MCP server. Use click first to focus the target input field.",
       inputSchema: z.object({
         text: z.string().describe("The text to type"),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after typing. Useful for letting UI react."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text }) => {
+    async ({ text, wait, screenshot }) => {
       // Try AppleScript first (more reliable), fall back to cliclick
       const escaped = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const script = `tell application "System Events" to keystroke "${escaped}"`;
@@ -120,27 +129,26 @@ export function registerKeyboardTools(server: McpServer) {
         timeout: 10000,
       });
 
-      if (result.exitCode === 0) {
-        return {
-          content: [{ type: "text", text: `Typed: "${text}"` }],
-        };
+      if (result.exitCode !== 0) {
+        // Fallback to cliclick
+        const fallback = await execCommand("cliclick", [`t:${text}`]);
+        if (fallback.exitCode !== 0) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Type text failed (both AppleScript and cliclick). Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${fallback.stderr}`,
+              },
+            ],
+            isError: true,
+          };
+        }
       }
 
-      // Fallback to cliclick
-      const fallback = await execCommand("cliclick", [`t:${text}`]);
-      if (fallback.exitCode !== 0) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Type text failed (both AppleScript and cliclick). Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${fallback.stderr}`,
-            },
-          ],
-          isError: true,
-        };
-      }
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      const extra = screenshot ? await captureScreenshot() : [];
       return {
-        content: [{ type: "text", text: `Typed: "${text}"` }],
+        content: [{ type: "text", text: `Typed: "${text}"` }, ...extra],
       };
     }
   );
@@ -163,39 +171,41 @@ export function registerKeyboardTools(server: McpServer) {
           .describe(
             "Modifier keys to hold while pressing the key (e.g. ['cmd', 'shift'])"
           ),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after the keypress. Useful for letting UI react."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after the keypress and include it in the response."),
       }),
     },
-    async ({ key, modifiers }) => {
+    async ({ key, modifiers, wait, screenshot }) => {
       // Try AppleScript first (handles modifiers + chars correctly), fall back to cliclick
       const as = await pressKeyAppleScript(key, modifiers);
-      if (as.success) {
-        const desc = modifiers?.length
-          ? `${modifiers.join("+")}+${key}`
-          : key;
-        return {
-          content: [{ type: "text", text: `Pressed: ${desc}` }],
-        };
+      const desc = modifiers?.length ? `${modifiers.join("+")}+${key}` : key;
+
+      if (!as.success) {
+        // Fallback to cliclick
+        const cli = await pressKeyCliclick(key, modifiers);
+        if (!cli.success) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Press key failed. Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${cli.error}`,
+              },
+            ],
+            isError: true,
+          };
+        }
       }
 
-      // Fallback to cliclick
-      const cli = await pressKeyCliclick(key, modifiers);
-      const desc = modifiers?.length
-        ? `${modifiers.join("+")}+${key}`
-        : key;
-      if (cli.success) {
-        return {
-          content: [{ type: "text", text: `Pressed: ${desc}` }],
-        };
-      }
-
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      const extra = screenshot ? await captureScreenshot() : [];
       return {
-        content: [
-          {
-            type: "text",
-            text: `Press key failed. Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${cli.error}`,
-          },
-        ],
-        isError: true,
+        content: [{ type: "text", text: `Pressed: ${desc}` }, ...extra],
       };
     }
   );

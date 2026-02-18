@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
+import { captureScreenshot } from "../utils/capture.js";
 
 export function registerSafariTools(server: McpServer) {
   server.registerTool(
@@ -16,9 +17,17 @@ export function registerSafariTools(server: McpServer) {
           .describe(
             "URL to navigate to. If omitted, returns the current URL."
           ),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after navigating. Useful for letting the page load before the next action."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after navigating and include it in the response."),
       }),
     },
-    async ({ url }) => {
+    async ({ url, wait, screenshot }) => {
       if (url) {
         const script = `tell application "Safari" to set URL of current tab of window 1 to "${url.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
         const result = await execCommand("/usr/bin/osascript", ["-e", script], {
@@ -35,8 +44,10 @@ export function registerSafariTools(server: McpServer) {
             isError: true,
           };
         }
+        if (wait) await new Promise((r) => setTimeout(r, wait));
+        const extra = screenshot ? await captureScreenshot() : [];
         return {
-          content: [{ type: "text", text: `Navigated to: ${url}` }],
+          content: [{ type: "text", text: `Navigated to: ${url}` }, ...extra],
         };
       }
 
