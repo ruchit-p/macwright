@@ -26,6 +26,8 @@ This collapses 3 tool calls into 1. Use it to verify actions immediately.
 | Manage Safari tabs | `safari_tabs` | list/new/close/select actions |
 | Fill web form | `fill_form` | Multi-field, dispatches input/change events, supports textarea |
 | Click web element | `click_element` | CSS selector → scrolls into view → click in one step |
+| Click by visible text | `click_text("Submit")` | No CSS selector — finds by text, picks most specific match |
+| Hover over element | `hover_element` | CSS selector → moves mouse over it (triggers :hover, dropdowns) |
 | Get web element coords | `find_element` | When you need coords without clicking |
 | Find all matching elements | `find_element(all: true)` | Returns array of coords + text |
 | Screenshot a DOM element | `screenshot_element` | Scrolls into view, captures region |
@@ -90,7 +92,16 @@ safari_url(url: "https://example.com/search", wait: 1500)
 click_element(selector: '#search-input')
 type_text(text: "query term", slowly: true)   // triggers keystroke handlers
 wait_for_element(selector: '.autocomplete-item', timeout: 3000)
-click_element(selector: '.autocomplete-item:first-child', screenshot: true)
+click_text(text: "first result text", elementType: "li")   // or:
+// click_element(selector: '.autocomplete-item:first-child', screenshot: true)
+```
+
+### Search Form (type + submit)
+```
+safari_url(url: "https://duckduckgo.com", wait: 1500)
+click_element(selector: 'input[name="q"]')
+type_text(text: "macwright mcp", submit: true, wait: 2000, screenshot: true)
+// submit: true presses Enter after typing — no need for separate press_key call
 ```
 
 ### Terminal Command → Capture Output (fallback)
