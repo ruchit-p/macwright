@@ -1,0 +1,121 @@
+---
+name: macwright-patterns
+description: This skill should be used when planning macOS automation workflows with macwright MCP tools, choosing between tools for a task, debugging why a click or scroll didn't work, automating sequences of actions, or reading the screen state. Triggers on "automate this workflow", "why didn't my click work", "how do I scroll", "take a screenshot and read it", "open app and interact", or general macwright automation planning.
+---
+
+# MacWright Automation Patterns
+
+Patterns and pitfalls discovered from iterative testing of all 24 macwright tools.
+
+## Wait+Screenshot Chaining
+
+Most action tools accept optional `wait` (ms) and `screenshot` (bool) params:
+
+```
+click(x: 500, y: 300, wait: 500, screenshot: true)
+→ clicks, waits 500ms, returns screenshot
+```
+
+This collapses 3 tool calls into 1. Use it to verify actions immediately.
+
+## Tool Selection Guide
+
+| Task | Best Tool | Notes |
+|------|-----------|-------|
+| Navigate Safari | `safari_url` | Never click address bar |
+| Fill web form | `safari_js` with `.value=` | No focus needed |
+| Click web element | `find_element` + `click` | Gets exact screen coords |
+| Scroll web page | `scroll_page` | Focus-free, returns position |
+| Scroll native app | `scroll` + `focus_window` first | App must be frontmost |
+| Type ASCII | `type_text` | Direct AppleScript |
+| Type emoji/Unicode | `type_text` | Auto-detects, uses clipboard |
+| Run terminal cmd | `open_app` → `click` → `type_text` → `press_key(return)` | Then `get_clipboard` for output |
+| Capture output | `run_applescript` + pbcopy, then `get_clipboard` | Or `get_clipboard` after cmd |
+| Check what's visible | `screenshot` | Read the image |
+| Find app state | `get_frontmost_app` | Returns bounds too |
+| List all windows | `list_windows` | JSON array of apps+bounds |
+| Dismiss menus | `press_key(key: "esc")` | Works for context menus too |
+| Window positioning | `resize_window` | Set exact x,y,width,height |
+
+## Common Workflows
+
+### Terminal Command → Capture Output
+```
+open_app(name: "Terminal", wait: 500)
+click(x: 640, y: 400)              // click inside terminal
+type_text(text: "uname -a | pbcopy")
+press_key(key: "return", wait: 500)
+get_clipboard()                    // captures output
+```
+
+### Web Form Automation (no-click method, most reliable)
+```
+safari_url(url: "https://form.example.com", wait: 1500)
+safari_js(code: `
+  document.querySelector('[name="name"]').value = 'Alice';
+  document.querySelector('[name="email"]').value = 'alice@example.com';
+`)
+find_element(selector: 'input[type="submit"]')  // → {x, y}
+click(x: ..., y: ..., wait: 1000, screenshot: true)
+```
+
+### Right-Click Context Menu
+```
+right_click(x: 400, y: 300, screenshot: true)  // see menu
+click(x: 420, y: 350)                           // click menu item
+// OR
+press_key(key: "esc")                           // dismiss
+```
+
+### Drag to Move Window
+```
+drag(startX: 400, startY: 50, endX: 200, endY: 100)  // drag title bar
+```
+
+### Select All Text in Field
+```
+click(x: 400, y: 200)                    // focus field
+press_key(key: "a", modifiers: ["cmd"])  // select all
+type_text(text: "replacement")           // replace
+```
+
+## Scroll Pitfalls
+
+- **`scroll` requires frontmost app**: Call `focus_window` or `click` first, or it silently no-ops
+- **`scroll_page` is focus-free**: Always prefer for Safari/web content
+- **Amount unit**: `scroll` amount is in LINES (not pixels). 10 lines ≈ 2200px scroll.
+- **Verify scroll**: `safari_js(code: "window.scrollY")` confirms the page actually scrolled
+
+## Focus & Click Pitfalls
+
+- **`focus_window` ≠ text input focus**: It brings the app window to front, but NOT focus a text field. Always `click` the field after `focus_window`.
+- **Coordinates in screenshots**: Screenshots are at 0.741x scale (1280px max). Screen coordinates are 1728x952. Do not click screenshot pixel positions directly — convert: `screen_x = screenshot_x / 0.741`.
+- **Safari sidebar changes coordinates**: Use `find_element` which auto-computes correct coords.
+- **Click misses**: If click lands in wrong place, get fresh window bounds with `get_frontmost_app` and recompute.
+
+## Type Text Encoding
+
+- **ASCII text**: Direct AppleScript keystroke — fast and reliable
+- **Emoji / Unicode / non-ASCII**: Automatically uses pbcopy+Cmd+V paste method. No special handling needed.
+- **Clipboard is modified** for Unicode input (restored after? No — clipboard holds the typed text)
+
+## App Lifecycle
+
+- `open_app`: If already running, brings to foreground (does NOT open second instance)
+- `open_app` + wait ≥ 1000ms: Give app time to launch before interacting
+- Always take a screenshot after `open_app` to verify app state before clicking
+
+## AppleScript as Escape Hatch
+
+`run_applescript` is powerful for anything the dedicated tools don't cover:
+- Setting Safari window bounds: `tell application "Safari" to set bounds of window 1 to {100, 100, 1300, 900}`
+- Reading Safari tab info: `tell application "Safari" to get name of current tab of window 1`
+- Getting any app property
+- Supports multi-line scripts and JXA (JavaScript for Automation)
+
+## Notification
+
+```
+send_notification(title: "Done", message: "Task complete", sound: true)
+```
+Use to signal completion of long tasks (sound=true plays default alert sound).

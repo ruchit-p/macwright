@@ -1,0 +1,8 @@
+{
+  "name": "macwright-skills",
+  "description": "Project-specific skills for the MacWright MCP server — Safari automation, screen coordinate system, tool development patterns, and workflows discovered during iterative testing.",
+  "author": {
+    "name": "MacWright Loop",
+    "email": "loop@macwright.local"
+  }
+}
