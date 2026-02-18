@@ -64,6 +64,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 26 | safari.ts | **BUG FIX**: safari_js runtime exceptions now surfaced as isError | JS try/catch wrapper, verified: null.prop → clear error message ✓ |
 | 26 | safari.ts | **VERIFIED**: wait_for_element both success and timeout paths work | 126ms found, 500ms timeout correctly errors ✓ |
 | 26 | workflow | **TESTED**: HN extraction (safari_js titles+URLs), scroll_page, get_page_text on Anthropic blog | All working correctly ✓ |
+| 26 | capture.ts | **BUG FIX**: screenshot returned black when display sleeping → add caffeinate -u -t 1 before screencapture | Verified: 1.6MB image after wake ✓ |
+| 26 | workflow | **TESTED**: fill_form with text+radio+checkbox on httpbin.org pizza form | All 6 fields filled correctly ✓ |
+| 26 | safari_js | **VERIFIED**: exception wrapper correct → null.prop → clear error via run_applescript test ✓ | Needs server restart to activate |
 
 ## Session Summary (loops 10-25)
 
