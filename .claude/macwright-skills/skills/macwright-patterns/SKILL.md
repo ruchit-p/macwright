@@ -24,19 +24,23 @@ This collapses 3 tool calls into 1. Use it to verify actions immediately.
 |------|-----------|-------|
 | Navigate Safari | `safari_url` | Never click address bar |
 | Manage Safari tabs | `safari_tabs` | list/new/close/select actions |
-| Fill web form | `safari_js` with `.value=` | No focus needed |
-| Click web element | `click_element` | CSS selector → click in one step |
+| Fill web form | `fill_form` | Multi-field, dispatches input/change events, supports textarea |
+| Click web element | `click_element` | CSS selector → scrolls into view → click in one step |
 | Get web element coords | `find_element` | When you need coords without clicking |
+| Find all matching elements | `find_element(all: true)` | Returns array of coords + text |
+| Screenshot a DOM element | `screenshot_element` | Scrolls into view, captures region |
 | Wait for DOM element | `wait_for_element` | After navigation/AJAX |
-| Scroll web page | `scroll_page` | Focus-free, returns position |
+| Scroll web page (relative) | `scroll_page(y: 500)` | Focus-free, returns position |
+| Scroll web page (absolute) | `scroll_page(y: 0, absolute: true)` | Jump to exact position (e.g. top) |
 | Scroll native app | `scroll` + `focus_window` first | App must be frontmost |
 | Type ASCII | `type_text` | Direct AppleScript |
 | Type emoji/Unicode | `type_text` | Auto-detects, uses clipboard |
-| Run shell command | `run_shell` | Direct: returns stdout/stderr/exitCode (NEW in loop-26) |
-| Run terminal cmd (fallback) | `open_app` → `click` → `type_text` → `press_key(return)` | Then `get_clipboard` for output |
-| Capture output | `run_applescript` + pbcopy, then `get_clipboard` | Or `get_clipboard` after cmd |
-| Reload Safari page | `safari_reload` | Faster than Cmd+R via keyboard (NEW in loop-26) |
-| Check what's visible | `screenshot` | Read the image |
+| Type with autocomplete | `type_text(slowly: true)` | 50ms delay per char, triggers keystroke handlers |
+| Run shell command | `run_shell` | Returns stdout/stderr; exit code in text, only timeout = isError |
+| Process data with jq | `run_shell(command: "jq ...")` | jq available at /usr/bin/jq |
+| Process data with python | `run_shell(command: "python3 -c ...")` | python@3.14 available |
+| Reload Safari page | `safari_reload` | Faster than Cmd+R |
+| Check what's visible | `screenshot(x,y,width,height)` | Region param for focused view |
 | Find app state | `get_frontmost_app` | Returns bounds too |
 | List all windows | `list_windows` | JSON array of apps+bounds |
 | Dismiss menus | `press_key(key: "esc")` | Works for context menus too |
@@ -44,24 +48,58 @@ This collapses 3 tool calls into 1. Use it to verify actions immediately.
 
 ## Common Workflows
 
-### Terminal Command → Capture Output
+### Shell Command → Capture Output (preferred, fast)
+```
+run_shell(command: "git log --oneline -10", cwd: "/path/to/repo")
+run_shell(command: "ps aux | sort -rk3 | head -5")
+run_shell(command: "python3 -c 'import json; ...'")
+// Non-zero exit is NOT an error (grep returns 1 for no-match, diff for diff)
+// Only timeout → isError. Check "exit code: N" in output text.
+```
+
+### Web Scraping → Data Processing Pipeline
+```
+safari_url(url: "https://example.com", wait: 2000)
+// Extract structured data
+safari_js(code: `(function() {
+  return JSON.stringify(Array.from(document.querySelectorAll('.item')).map(el => ({
+    title: el.querySelector('h2')?.textContent,
+    score: el.querySelector('.score')?.textContent
+  })));
+})()`)
+// Process with jq or python via run_shell (embed JSON inline)
+run_shell(command: `echo '${JSON}' | jq '.[] | select(.score > 100)'`)
+// Or: use python3 -c "import json; data=json.loads('...'); ..."
+```
+
+### Web Form Automation (preferred: fill_form)
+```
+safari_url(url: "https://form.example.com", wait: 1500)
+fill_form(fields: [
+  {selector: '[name="name"]', value: 'Alice', type: 'text'},
+  {selector: '[name="email"]', value: 'alice@example.com', type: 'text'},
+  {selector: 'textarea[name="comments"]', value: 'Hello!', type: 'text'},
+  {selector: '#agree', value: 'true', type: 'checkbox'},
+])
+click_element(selector: 'button[type="submit"]', wait: 1000, screenshot: true)
+```
+
+### Autocomplete/Search Dropdown
+```
+safari_url(url: "https://example.com/search", wait: 1500)
+click_element(selector: '#search-input')
+type_text(text: "query term", slowly: true)   // triggers keystroke handlers
+wait_for_element(selector: '.autocomplete-item', timeout: 3000)
+click_element(selector: '.autocomplete-item:first-child', screenshot: true)
+```
+
+### Terminal Command → Capture Output (fallback)
 ```
 open_app(name: "Terminal", wait: 500)
 click(x: 640, y: 400)              // click inside terminal
 type_text(text: "uname -a | pbcopy")
 press_key(key: "return", wait: 500)
 get_clipboard()                    // captures output
-```
-
-### Web Form Automation (no-click method, most reliable)
-```
-safari_url(url: "https://form.example.com", wait: 1500)
-safari_js(code: `
-  document.querySelector('[name="name"]').value = 'Alice';
-  document.querySelector('[name="email"]').value = 'alice@example.com';
-`)
-find_element(selector: 'input[type="submit"]')  // → {x, y}
-click(x: ..., y: ..., wait: 1000, screenshot: true)
 ```
 
 ### Right-Click Context Menu
