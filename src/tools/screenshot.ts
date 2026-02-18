@@ -56,13 +56,23 @@ export function registerScreenshotTools(server: McpServer) {
             isError: true,
           };
         }
-        // Downscale (default 1280px, 0 to disable)
+        // Downscale if image is wider than maxWidth (default 1280px, 0 to disable)
         if (maxWidth && maxWidth > 0) {
-          await execCommand(
+          // Check current width first to avoid upscaling
+          const info = await execCommand(
             "/usr/bin/sips",
-            ["--resampleWidth", String(maxWidth), tmpFile],
-            { timeout: 10000 }
+            ["-g", "pixelWidth", tmpFile],
+            { timeout: 5000 }
           );
+          const widthMatch = info.stdout.match(/pixelWidth:\s*(\d+)/);
+          const currentWidth = widthMatch ? parseInt(widthMatch[1], 10) : 0;
+          if (currentWidth > maxWidth) {
+            await execCommand(
+              "/usr/bin/sips",
+              ["--resampleWidth", String(maxWidth), tmpFile],
+              { timeout: 10000 }
+            );
+          }
         }
 
         const imageBuffer = await readFile(tmpFile);
