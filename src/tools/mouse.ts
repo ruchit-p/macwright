@@ -143,4 +143,38 @@ export function registerMouseTools(server: McpServer) {
       };
     }
   );
+
+  server.registerTool(
+    "get_mouse_position",
+    {
+      title: "Get Mouse Position",
+      description:
+        "Get the current mouse cursor position as screen coordinates. Useful for calibrating coordinate systems and verifying where the cursor is.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const result = await execCommand("cliclick", ["p:"]);
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Failed to get mouse position: ${result.stderr}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+      const pos = result.stdout.trim();
+      const [px, py] = pos.split(",").map(Number);
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ x: px, y: py }),
+          },
+        ],
+      };
+    }
+  );
 }
