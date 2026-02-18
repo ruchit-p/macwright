@@ -541,6 +541,13 @@ end tell`;
       }),
     },
     async ({ selector, wait, screenshot }) => {
+      const escapedForScroll = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      // Scroll element into view first so it's visible and its getBoundingClientRect() is valid
+      const scrollScript = `tell application "Safari" to do JavaScript "var _e=document.querySelector(\\"${escapedForScroll}\\");if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})" in current tab of window 1`;
+      await execCommand("/usr/bin/osascript", ["-e", scrollScript], { timeout: 5000 });
+      // Brief pause for scroll to settle
+      await new Promise(r => setTimeout(r, 150));
+
       const result = await findElementScreenCoords(selector);
       if ("error" in result) {
         return { content: [{ type: "text", text: result.error }], isError: true };
@@ -758,6 +765,12 @@ end tell`;
       }),
     },
     async ({ selector, padding = 0, format = "jpg" }) => {
+      // Scroll element into view so screencapture captures the correct on-screen region
+      const escapedForScroll = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const scrollScript = `tell application "Safari" to do JavaScript "var _e=document.querySelector(\\"${escapedForScroll}\\");if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})" in current tab of window 1`;
+      await execCommand("/usr/bin/osascript", ["-e", scrollScript], { timeout: 5000 });
+      await new Promise(r => setTimeout(r, 150));
+
       const result = await findElementScreenCoords(selector);
       if ("error" in result) {
         return { content: [{ type: "text", text: result.error }], isError: true };
