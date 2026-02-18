@@ -39,18 +39,36 @@ JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight})
 
 **Why this works with sidebars:** `window_right - innerWidth` accounts for any left-side sidebar automatically, since `innerWidth` shrinks by the sidebar width.
 
+## The `click_element` Tool (NEW - preferred over find_element + click)
+
+For the most common case of "find element and click it", use `click_element` directly:
+
+```
+click_element(selector: 'a', wait: 1500, screenshot: true)
+→ {clicked: "a", at: {x: 321, y: 339}, text: "Learn more"}
+// Page navigates, screenshot shows result
+```
+
 ## The `find_element` Tool
 
-Use `find_element` instead of guessing coordinates. It does the formula above automatically:
+When you need coordinates without clicking (e.g., to verify position, or use for drag), use `find_element`:
 
 ```
 find_element(selector: '[name="custname"]')
 → {x: 458, y: 168, bounds: {left: 341, top: 152, width: 148, height: 19}, text: "..."}
 ```
 
-Then pass `x` and `y` directly to `click()`. The center point is pre-computed.
-
 Use `all: true` to find all matching elements (e.g., list all buttons).
+
+## The `wait_for_element` Tool
+
+Wait for dynamically loaded content before interacting:
+
+```
+safari_url(url: "https://spa.example.com", wait: 500)
+wait_for_element(selector: '#main-content', timeout: 5000)
+// Now safe to click_element or find_element
+```
 
 ## Reliable Patterns
 

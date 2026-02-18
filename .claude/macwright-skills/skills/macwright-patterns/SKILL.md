@@ -25,7 +25,9 @@ This collapses 3 tool calls into 1. Use it to verify actions immediately.
 | Navigate Safari | `safari_url` | Never click address bar |
 | Manage Safari tabs | `safari_tabs` | list/new/close/select actions |
 | Fill web form | `safari_js` with `.value=` | No focus needed |
-| Click web element | `find_element` + `click` | Gets exact screen coords |
+| Click web element | `click_element` | CSS selector → click in one step |
+| Get web element coords | `find_element` | When you need coords without clicking |
+| Wait for DOM element | `wait_for_element` | After navigation/AJAX |
 | Scroll web page | `scroll_page` | Focus-free, returns position |
 | Scroll native app | `scroll` + `focus_window` first | App must be frontmost |
 | Type ASCII | `type_text` | Direct AppleScript |
