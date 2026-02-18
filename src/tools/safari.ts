@@ -155,6 +155,27 @@ end tell`;
   );
 
   server.registerTool(
+    "safari_navigate_forward",
+    {
+      title: "Safari Navigate Forward",
+      description: "Go forward in the Safari history. Equivalent to clicking the forward button or pressing Cmd+].",
+      inputSchema: z.object({
+        wait: z.number().optional().describe("Milliseconds to wait after navigating. Useful for page load."),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot after navigating."),
+      }),
+    },
+    async ({ wait, screenshot }) => {
+      const script = `tell application "Safari"\ndo JavaScript "history.forward()" in current tab of window 1\nactivate\nend tell`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode !== 0) {
+        return { content: [{ type: "text", text: `Navigate forward failed: ${result.stderr}` }], isError: true };
+      }
+      const extra = await afterAction(wait, screenshot);
+      return { content: [{ type: "text", text: "Navigated forward" }, ...extra] };
+    }
+  );
+
+  server.registerTool(
     "safari_reload",
     {
       title: "Safari Reload",
