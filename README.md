@@ -1,6 +1,6 @@
 # MacWright
 
-MCP server for macOS desktop control. 32 tools for screenshots, mouse, keyboard, clipboard, windows, Safari, and more — all tested on real hardware with measured timing.
+MCP server for macOS desktop control. 42 tools for screenshots, mouse, keyboard, clipboard, windows, Safari automation, shell commands, and more — all tested on real hardware with measured timing.
 
 ## Installation
 
@@ -80,10 +80,14 @@ All mouse tools accept optional `wait` (ms) and `screenshot` (bool) params to ch
 
 Requires Accessibility permission for your terminal app.
 
-**`type_text`** — Type a string at the current cursor. Avg: 644ms (AppleScript) / 1204ms (cliclick fallback).
+**`type_text`** — Type a string at the current cursor. Avg: 644ms (AppleScript) / 1204ms (cliclick fallback). Unicode/emoji auto-detected and pasted via clipboard.
 ```json
 { "text": "Hello, World!" }
+{ "text": "search query", "slowly": true }
+{ "text": "search term", "submit": true, "wait": 1000 }
 ```
+- `slowly`: type one character at a time (50ms delay) — triggers autocomplete/keystroke handlers
+- `submit`: press Enter after typing
 
 **`press_key`** — Press a key or key combination. Avg: 342–762ms.
 ```json
@@ -158,11 +162,15 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 { "action": "close" }
 ```
 
-**`scroll_page`** — Scroll the current Safari page via `window.scrollBy()`. Focus-free — works without making Safari frontmost. Returns new scroll position. Prefer over `scroll` for web page content.
+**`safari_reload`** — Reload the current Safari page. Equivalent to Cmd+R.
+
+**`scroll_page`** — Scroll the current Safari page. Focus-free — works without making Safari frontmost. Returns new scroll position. Prefer over `scroll` for web page content.
 ```json
 { "y": 500 }
 { "x": 300, "y": 0 }
+{ "y": 0, "absolute": true }
 ```
+- `absolute`: use `window.scrollTo()` instead of `scrollBy()` — scroll to exact position
 
 **`find_element`** — Resolve a CSS selector to screen coordinates using the viewport formula. Returns center point ready for `click()`.
 ```json
@@ -170,15 +178,50 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 { "selector": "button.submit", "all": true }
 ```
 
-**`click_element`** — Click a DOM element by CSS selector in one step (combines find_element + click). The most common web automation pattern.
+**`click_element`** — Click a DOM element by CSS selector in one step (scrolls into view, then clicks).
 ```json
 { "selector": "a.btn-primary", "wait": 1000 }
-{ "selector": "button[type='submit']", "screenshot": true }
+{ "selector": "button", "doubleClick": true }
+{ "selector": "a", "modifiers": ["Meta"] }
+```
+- `doubleClick`: double-click instead of single click
+- `modifiers`: hold modifier keys (`Alt`, `Control`, `Meta`, `Shift`)
+
+**`click_text`** — Click a visible element by its text content. No CSS selector needed.
+```json
+{ "text": "Submit" }
+{ "text": "Sign in", "elementType": "button" }
+{ "text": "Exact match", "exact": true }
+```
+Picks the most specific (shortest text) matching element to avoid matching parent containers.
+
+**`hover_element`** — Move mouse over a DOM element without clicking. Triggers CSS `:hover` states, dropdown menus, tooltips.
+```json
+{ "selector": "nav .dropdown", "wait": 500, "screenshot": true }
 ```
 
 **`wait_for_element`** — Wait until a CSS selector appears in the DOM. Useful after navigation or AJAX calls.
 ```json
 { "selector": "#results", "timeout": 5000 }
+```
+
+**`wait_for_text`** — Wait until specific text appears on the page (checks `document.body.textContent`).
+```json
+{ "text": "Success", "timeout": 5000 }
+{ "text": "Error:", "screenshot": true }
+```
+
+**`wait_for_url`** — Wait until the current URL contains a pattern.
+```json
+{ "pattern": "/dashboard", "timeout": 10000 }
+{ "pattern": "success", "screenshot": true }
+```
+
+**`wait_for_function`** — Wait until a JavaScript expression returns truthy. Most flexible wait tool.
+```json
+{ "expression": "document.readyState === 'complete'" }
+{ "expression": "document.querySelectorAll('.item').length > 5", "timeout": 10000 }
+{ "expression": "!!window.appReady" }
 ```
 
 **`get_page_text`** — Extract clean visible text from the page (strips scripts/styles/nav). Optionally scoped to a CSS selector.
@@ -187,11 +230,12 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 { "selector": "article", "maxLength": 2000 }
 ```
 
-**`fill_form`** — Fill multiple form fields at once using CSS selectors. Supports text, checkbox, radio, and select. Triggers input/change events for React/Vue compatibility.
+**`fill_form`** — Fill multiple form fields at once. Supports text inputs, textareas, checkboxes, radio buttons, and select dropdowns. Triggers input/change events for React/Vue/Angular compatibility. Uses native prototype setters.
 ```json
 {
   "fields": [
     { "selector": "[name='custname']", "value": "Alice" },
+    { "selector": "textarea[name='notes']", "value": "Multi\nline text" },
     { "selector": "[name='size']", "value": "large", "type": "select" },
     { "selector": "[name='topping']", "value": "true", "type": "checkbox" }
   ]
@@ -204,6 +248,24 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 { "selector": "#submit", "attribute": "disabled" }
 { "selector": "a.link", "attribute": "href" }
 ```
+
+**`screenshot_element`** — Take a cropped screenshot of a specific DOM element by CSS selector. Scrolls element into view first.
+```json
+{ "selector": ".card", "padding": 10 }
+{ "selector": "table", "format": "png" }
+```
+
+---
+
+### Shell
+
+**`run_shell`** — Execute a shell command and return stdout/stderr/exit code. Much faster than Terminal+clipboard. Homebrew PATH is included (`jq`, `python3`, `git`, `node` all available).
+```json
+{ "command": "git log --oneline -10", "cwd": "/path/to/repo" }
+{ "command": "jq '.field' file.json" }
+{ "command": "python3 -c 'import json; ...'", "timeout": 10000 }
+```
+Non-zero exit codes are shown in output text but do NOT set `isError` (grep/diff/test return 1 legitimately). Only timeouts set `isError`.
 
 ---
 
@@ -310,9 +372,40 @@ npm test   # runs smoke suite (all 21 tools)
 
 All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
-## New in Loop-5 through Loop-22
+## Changelog
 
-Tools added via iterative self-improvement:
+### Loop-23 through Loop-30 (latest)
+
+New tools:
+- `run_shell` — direct shell command execution (replaces Terminal+clipboard workflow)
+- `safari_reload` — reload current Safari page
+- `screenshot_element` — cropped screenshot of a DOM element by CSS selector
+- `click_text` — click elements by visible text content (no CSS selector needed)
+- `hover_element` — hover over CSS selector element (triggers :hover, dropdowns)
+- `wait_for_text` — poll page body until text appears (AJAX content, form results)
+- `wait_for_url` — poll until URL contains a pattern (after navigation/redirect)
+- `wait_for_function` — poll until custom JS expression is truthy (most flexible wait)
+
+Improvements:
+- `safari_url`: auto-opens Safari when not running (no more "use open_app first" error)
+- `click_element`: scrolls element into view before clicking (fixes off-screen elements); `doubleClick` and `modifiers` params added
+- `screenshot_element`: scrolls element into view before capturing
+- `scroll_page`: `absolute` param for `window.scrollTo()` (e.g. scroll to top)
+- `type_text`: `slowly` param (char-by-char, triggers autocomplete); `submit` param (press Enter after)
+- `fill_form`: textarea support (`HTMLTextAreaElement.prototype`); JSON.stringify for safe value escaping; try/catch wrapper surfaces JS errors
+- `find_element`: `all: true` returns all matching elements
+
+Bug fixes:
+- `scroll`: CGScrollEventUnit fixed (was pixels, now lines)
+- `type_text`: emoji/Unicode now uses clipboard paste
+- `safari_js`: auto-wraps top-level `return` in IIFE; runtime exceptions surfaced as errors
+- `fill_form`: systematic JSON.stringify escaping (backslash-ending values no longer break)
+- `screenshot`: wakes display before capturing (was black when display sleeping)
+- `click_text`: picks shortest-text match to avoid parent container matches
+
+### Loop-5 through Loop-22
+
+Tools added:
 - `scroll_page` — focus-free web scrolling via window.scrollBy()
 - `find_element` — CSS selector → screen coordinates (viewport formula)
 - `resize_window` — move/resize app windows
@@ -323,8 +416,3 @@ Tools added via iterative self-improvement:
 - `get_page_text` — clean text extraction from page/element
 - `fill_form` — multi-field form filling with framework event support
 - `get_element_attr` — read element properties/attributes
-
-Bug fixes:
-- `scroll`: CGScrollEventUnit fixed (was pixels, now lines — 50 lines = ~11000px not 50px)
-- `type_text`: emoji/Unicode now uses clipboard paste (was silently garbled)
-- `safari_js`: auto-wraps top-level `return` in IIFE (was silent no-op)
