@@ -2,7 +2,29 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 
-const NAMED_KEYS = new Set([
+// Map named keys to AppleScript key codes
+const KEY_CODE_MAP: Record<string, number> = {
+  "return": 36, "tab": 48, "space": 49, "delete": 51,
+  "esc": 53, "fwd-delete": 117,
+  "arrow-up": 126, "arrow-down": 125, "arrow-left": 123, "arrow-right": 124,
+  "home": 115, "end": 119, "page-up": 116, "page-down": 121,
+  "f1": 122, "f2": 120, "f3": 99, "f4": 118,
+  "f5": 96, "f6": 97, "f7": 98, "f8": 100,
+  "f9": 101, "f10": 109, "f11": 103, "f12": 111,
+  "f13": 105, "f14": 107, "f15": 113, "f16": 106,
+  "enter": 76,
+};
+
+const MODIFIER_MAP: Record<string, string> = {
+  cmd: "command down",
+  ctrl: "control down",
+  alt: "option down",
+  shift: "shift down",
+  fn: "fn down",
+};
+
+// cliclick named keys (subset that kp: supports)
+const CLICLICK_NAMED_KEYS = new Set([
   "arrow-down", "arrow-left", "arrow-right", "arrow-up",
   "brightness-down", "brightness-up",
   "delete", "end", "enter", "esc",
@@ -20,23 +42,99 @@ const NAMED_KEYS = new Set([
   "volume-down", "volume-up",
 ]);
 
+async function pressKeyAppleScript(
+  key: string,
+  modifiers?: string[]
+): Promise<{ success: boolean; error?: string }> {
+  const modStr =
+    modifiers && modifiers.length > 0
+      ? " using {" + modifiers.map((m) => MODIFIER_MAP[m]).join(", ") + "}"
+      : "";
+
+  let script: string;
+  const keyCode = KEY_CODE_MAP[key];
+  if (keyCode !== undefined) {
+    script = `tell application "System Events" to key code ${keyCode}${modStr}`;
+  } else {
+    const escaped = key.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    script = `tell application "System Events" to keystroke "${escaped}"${modStr}`;
+  }
+
+  const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+    timeout: 5000,
+  });
+  if (result.exitCode !== 0) {
+    return { success: false, error: result.stderr };
+  }
+  return { success: true };
+}
+
+async function pressKeyCliclick(
+  key: string,
+  modifiers?: string[]
+): Promise<{ success: boolean; error?: string }> {
+  const isNamedKey = CLICLICK_NAMED_KEYS.has(key);
+  const args: string[] = [];
+
+  if (modifiers && modifiers.length > 0) {
+    for (const mod of modifiers) {
+      args.push(`kd:${mod}`);
+    }
+  }
+
+  if (isNamedKey) {
+    args.push(`kp:${key}`);
+  } else {
+    args.push(`t:${key}`);
+  }
+
+  if (modifiers && modifiers.length > 0) {
+    for (const mod of [...modifiers].reverse()) {
+      args.push(`ku:${mod}`);
+    }
+  }
+
+  const result = await execCommand("cliclick", args);
+  if (result.exitCode !== 0) {
+    return { success: false, error: result.stderr };
+  }
+  return { success: true };
+}
+
 export function registerKeyboardTools(server: McpServer) {
   server.registerTool(
     "type_text",
     {
       title: "Type Text",
       description:
-        "Type the given text string at the current cursor position using simulated keystrokes. Use click first to focus the target input field.",
+        "Type the given text string at the current cursor position using simulated keystrokes. Requires Accessibility permissions for the terminal/app running the MCP server. Use click first to focus the target input field.",
       inputSchema: z.object({
         text: z.string().describe("The text to type"),
       }),
     },
     async ({ text }) => {
-      const result = await execCommand("cliclick", [`t:${text}`]);
-      if (result.exitCode !== 0) {
+      // Try AppleScript first (more reliable), fall back to cliclick
+      const escaped = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "System Events" to keystroke "${escaped}"`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        timeout: 10000,
+      });
+
+      if (result.exitCode === 0) {
+        return {
+          content: [{ type: "text", text: `Typed: "${text}"` }],
+        };
+      }
+
+      // Fallback to cliclick
+      const fallback = await execCommand("cliclick", [`t:${text}`]);
+      if (fallback.exitCode !== 0) {
         return {
           content: [
-            { type: "text", text: `Type text failed: ${result.stderr}` },
+            {
+              type: "text",
+              text: `Type text failed (both AppleScript and cliclick). Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${fallback.stderr}`,
+            },
           ],
           isError: true,
         };
@@ -52,7 +150,7 @@ export function registerKeyboardTools(server: McpServer) {
     {
       title: "Press Key",
       description:
-        "Press a key or key combination. For named keys use: return, tab, esc, delete, fwd-delete, space, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, f1-f16, enter, mute, volume-up, volume-down, play-pause, play-next, play-previous. For single characters like 'a', 'c', '1' etc, the tool types them with modifiers held. Example: key='c' modifiers=['cmd'] sends Cmd+C.",
+        "Press a key or key combination. Named keys: return, tab, esc, delete, fwd-delete, space, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, f1-f16, enter. Single characters: 'a', 'c', '1', etc. Modifiers: cmd, ctrl, alt, shift, fn. Example: key='c' modifiers=['cmd'] for Cmd+C. Requires Accessibility permissions.",
       inputSchema: z.object({
         key: z
           .string()
@@ -68,42 +166,36 @@ export function registerKeyboardTools(server: McpServer) {
       }),
     },
     async ({ key, modifiers }) => {
-      const isNamedKey = NAMED_KEYS.has(key);
-      const args: string[] = [];
-
-      if (modifiers && modifiers.length > 0) {
-        for (const mod of modifiers) {
-          args.push(`kd:${mod}`);
-        }
-      }
-
-      if (isNamedKey) {
-        args.push(`kp:${key}`);
-      } else {
-        // Single character - use type command
-        args.push(`t:${key}`);
-      }
-
-      if (modifiers && modifiers.length > 0) {
-        for (const mod of [...modifiers].reverse()) {
-          args.push(`ku:${mod}`);
-        }
-      }
-
-      const result = await execCommand("cliclick", args);
-      if (result.exitCode !== 0) {
+      // Try AppleScript first (handles modifiers + chars correctly), fall back to cliclick
+      const as = await pressKeyAppleScript(key, modifiers);
+      if (as.success) {
+        const desc = modifiers?.length
+          ? `${modifiers.join("+")}+${key}`
+          : key;
         return {
-          content: [
-            { type: "text", text: `Press key failed: ${result.stderr}` },
-          ],
-          isError: true,
+          content: [{ type: "text", text: `Pressed: ${desc}` }],
         };
       }
+
+      // Fallback to cliclick
+      const cli = await pressKeyCliclick(key, modifiers);
       const desc = modifiers?.length
         ? `${modifiers.join("+")}+${key}`
         : key;
+      if (cli.success) {
+        return {
+          content: [{ type: "text", text: `Pressed: ${desc}` }],
+        };
+      }
+
       return {
-        content: [{ type: "text", text: `Pressed: ${desc}` }],
+        content: [
+          {
+            type: "text",
+            text: `Press key failed. Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${cli.error}`,
+          },
+        ],
+        isError: true,
       };
     }
   );
