@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 14
+## Current Iteration: 15
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -40,6 +40,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 13 | press_key | **VERIFIED**: arrow-left cursor navigation in Terminal — 5× arrow-left then insert = correct in-place edit | Works ✓ |
 | 13 | press_key | **VERIFIED**: arrow-up history recall in Terminal — recalled previous command correctly | Works ✓ |
 | 14 | Finder | **VERIFIED**: click file → Cmd+I info panel → AppleScript `Finder selection` → filename | Full workflow ✓ |
+| 15 | scroll_page | **VERIFIED**: horizontal scroll via scroll_page(x:300) → scrollX=300 ✓ | Works for web content ✓ |
+| 15 | scroll | **FINDING**: horizontalAmount CGEvents don't move web scrollX in Safari | scroll_page is better for web ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -52,6 +54,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - safari_url "Can't get window 1" = Safari not running, use open_app first
 - safari_js click() on links works for navigation even when screen coordinate clicks miss
 - **scroll BUG**: CGScrollEventUnit=0 means pixels, not lines — fixed to =1 (line). 50 "lines" was 50px!
+- **scroll horizontal**: `scroll(horizontalAmount)` sends CGEvents but browsers don't move web scrollX — use `scroll_page(x: N)` for web horizontal scrolling instead
 - **scroll FOCUS**: CGEventPost scroll goes to frontmost app, not just window under cursor — must focus_window or click first
 - Verifying scroll with `window.scrollY` via safari_js is the reliable way to confirm scroll happened
 - **type_text BUG**: AppleScript `keystroke` silently corrupts non-ASCII — 🎉 typed as 'a'. Fix: pbcopy+Cmd+V
@@ -97,7 +100,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [x] Test: list_windows vs get_frontmost_app consistency → same format ✓
 - [x] Add scroll_page tool using safari_js window.scrollBy() → DONE, verified working
 - [x] Workflow: form fill automation → VERIFIED (filled 3 text fields via safari_js)
-- [ ] Test horizontal scroll with horizontalAmount parameter (no suitable content found)
+- [x] Test horizontal scroll with horizontalAmount parameter → DONE ✓ (scroll_page(x:300)=scrollX 300; scroll(horizontalAmount) sends CGEvents but doesn't move web scrollX)
 - [x] Test rapid sequences: click + type without waiting - VERIFIED RELIABLE ✓
 - [x] Add window resize/move capabilities → DONE: resize_window tool ✓
 - [ ] Test with retina coordinate mapping - verify HiDPI screens work correctly
@@ -106,7 +109,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [ ] Test drag workflow: drag a file in Finder to another location
 - [x] Test: set_clipboard / get_clipboard round-trip with emoji → VERIFIED: 🎉🚀✅ 日本語 preserved ✓
 - [x] Test rapid scroll: 3 scrolls in succession - ordering issues? → DONE ✓ (scroll_page: 500→1000→1500px; scroll: 5+5+5=15 lines=600px, no race conditions)
-- [ ] Workflow: screenshot + extract text via safari_js to scrape a web table
+- [x] Workflow: screenshot + extract text via safari_js to scrape a web table → DONE ✓ (extracted Wikipedia population data in iter 10)
 - [x] Improvement: add `resize_window` tool using AppleScript bounds setter → DONE ✓
 - [x] Test: press_key with shift modifier to type uppercase vs type_text reliability → DONE ✓ (both work, prefer type_text for strings)
 - [x] Workflow: Finder file selection — click file, Cmd+I for info, read name from clipboard → DONE ✓ (used AppleScript `Finder selection` for name)

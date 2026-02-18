@@ -113,6 +113,7 @@ type_text(text: "replacement")           // replace
 - **`scroll_page` is focus-free**: Always prefer for Safari/web content
 - **Amount unit**: `scroll` amount is in LINES (not pixels). 10 lines ≈ 2200px scroll.
 - **Verify scroll**: `safari_js(code: "window.scrollY")` confirms the page actually scrolled
+- **Horizontal scroll in Safari**: Use `scroll_page(x: 300)` — `scroll(horizontalAmount)` sends CGWheel events that browsers don't apply to web scrollX
 
 ## Focus & Click Pitfalls
 
