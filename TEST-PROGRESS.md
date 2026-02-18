@@ -22,14 +22,20 @@
 - [x] WF4: Clipboard pipeline - PASS - set URL, focus Safari, Cmd+L, Cmd+V, Enter - iteration 1
 - [x] PR1: Screenshot speed - PASS - 5 shots avg 431ms, ~131KB each (JPEG+1280px) - iteration 3
 - [x] PR2: Rapid clicking - PASS - 10 clicks avg 284ms, 100% success - iteration 3
-- [ ] PR3: Long text typing
+- [x] PR3: Long text typing - BLOCKED by Accessibility perms (clear error msg) - iteration 5
 - [x] PR4: Error handling - PASS - Zod validation, graceful errors - iteration 3
-- [ ] PR5: Concurrent safety
+- [x] PR5: Concurrent safety - PASS - 5 parallel calls, all succeed, no conflicts - iteration 5
 - [x] PR6: Tool descriptions - Updated with permission requirements - iteration 3
 - [x] PR7: Screenshot optimization - JPEG default + maxWidth=1280 (11.8MB->131KB) - iteration 1
 - [x] PR8: Error messages - Accessibility permission guidance in errors - iteration 3
 - [x] PR9: Screenshot default 1280px - 139KB vs 11.8MB default - iteration 4
 - [ ] PR10: Final documentation
+
+## Setup Requirements
+1. `npm install && npm run build`
+2. `brew install cliclick`
+3. Grant Accessibility access to your terminal app: System Preferences > Privacy & Security > Accessibility
+4. Configure as MCP server in Claude Desktop or similar
 
 ## Issues Found and Fixed
 1. set_clipboard timed out (10s). Root cause: execFile `input` option doesn't work with pbcopy. Fix: use spawn with stdin pipe. Commit a0d6174.
@@ -67,4 +73,4 @@
 | run_applescript | 228ms | - | osascript |
 | wait | 190ms overhead | - | setTimeout + server overhead |
 
-## Iteration Count: 4
+## Iteration Count: 5
