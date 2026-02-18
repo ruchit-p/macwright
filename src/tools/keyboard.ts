@@ -119,6 +119,10 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("Whether to submit entered text (press Enter after)"),
+        clear: z
+          .boolean()
+          .optional()
+          .describe("If true, select all existing text (Cmd+A) before typing — replaces current field content."),
         wait: z
           .number()
           .optional()
@@ -129,7 +133,12 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, submit, wait, screenshot }) => {
+    async ({ text, slowly, submit, clear, wait, screenshot }) => {
+      // Optional: select all first to replace existing content
+      if (clear) {
+        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to keystroke "a" using command down`], { timeout: 3000 });
+      }
+
       // Check if text contains non-ASCII characters (emoji, CJK, accents, etc.)
       // AppleScript keystroke only handles ASCII; use clipboard+paste for Unicode
       const hasNonAscii = /[^\x00-\x7F]/.test(text);
