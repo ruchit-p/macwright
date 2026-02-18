@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 16
+## Current Iteration: 17
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -44,6 +44,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 15 | scroll | **FINDING**: horizontalAmount CGEvents don't move web scrollX in Safari | scroll_page is better for web ✓ |
 | 16 | scroll | **KEY FINDING**: scroll(coords inside div) → scrolls the div! boxScrollTop=200 after 5 lines | CGEvents scroll element under cursor ✓ |
 | 16 | scroll_page | **CONFIRMED**: scroll_page only scrolls window (not custom containers) | Use scroll for divs ✓ |
+| 17 | drag | **VERIFIED**: drag file in Finder from Desktop to Documents sidebar → file moved ✓ | First attempt missed (screen vs screenshot coords); second succeeded |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -59,6 +60,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **scroll horizontal**: `scroll(horizontalAmount)` sends CGEvents but browsers don't move web scrollX — use `scroll_page(x: N)` for web horizontal scrolling instead
 - **scroll vs scroll_page for custom containers**: `scroll_page` ONLY scrolls `window`; `scroll(coords inside div)` scrolls whatever element is under the cursor — use `scroll` for custom scroll containers (overflow:auto divs)
 - **Scroll tool coordinate key**: target coords must land INSIDE the scrollable element — use viewport formula to convert element position to screen coords first
+- **Drag file in Finder**: drag(startX=file_icon, startY=icon_y, endX=sidebar_folder_x, endY=sidebar_folder_y) moves the file — requires correct screen coords (not screenshot coords!)
+- **Screenshot → screen**: ALWAYS divide screenshot px by 0.741 for screen coords. COMMON BUG: confusing screenshot x=538 with screen x=538 (correct is 726)
 - **scroll FOCUS**: CGEventPost scroll goes to frontmost app, not just window under cursor — must focus_window or click first
 - Verifying scroll with `window.scrollY` via safari_js is the reliable way to confirm scroll happened
 - **type_text BUG**: AppleScript `keystroke` silently corrupts non-ASCII — 🎉 typed as 'a'. Fix: pbcopy+Cmd+V
@@ -110,7 +113,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [ ] Test with retina coordinate mapping - verify HiDPI screens work correctly
 - [x] Test double_click word selection in controlled single-word environment → DONE ✓ (TextEdit, selected "TestWord")
 - [x] Investigate: press_key arrow keys in Terminal while running - cursor navigation → DONE ✓ (arrow-left/right edit cursor; arrow-up recalls history)
-- [ ] Test drag workflow: drag a file in Finder to another location
+- [x] Test drag workflow: drag a file in Finder to another location → DONE ✓ (Desktop→Documents via sidebar drag)
 - [x] Test: set_clipboard / get_clipboard round-trip with emoji → VERIFIED: 🎉🚀✅ 日本語 preserved ✓
 - [x] Test rapid scroll: 3 scrolls in succession - ordering issues? → DONE ✓ (scroll_page: 500→1000→1500px; scroll: 5+5+5=15 lines=600px, no race conditions)
 - [x] Workflow: screenshot + extract text via safari_js to scrape a web table → DONE ✓ (extracted Wikipedia population data in iter 10)
