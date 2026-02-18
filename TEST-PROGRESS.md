@@ -96,6 +96,6 @@
 | safari_js | ~350ms | - | Needs Allow JavaScript from Apple Events |
 
 ## Final Status
-21 tools (added safari_url, safari_js), all tested. 6 bugs fixed, 14 improvements made across 10 iterations.
+21 tools (added safari_url, safari_js), all tested. 6 bugs fixed, 14 improvements made across 11 iterations. README.md created with real usage examples and timing data.
 
-## Iteration Count: 10
+## Iteration Count: 11
