@@ -115,6 +115,10 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("Whether to type one character at a time. Useful for triggering key handlers in the page. By default entire text is filled in at once."),
+        submit: z
+          .boolean()
+          .optional()
+          .describe("Whether to submit entered text (press Enter after)"),
         wait: z
           .number()
           .optional()
@@ -125,7 +129,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, wait, screenshot }) => {
+    async ({ text, slowly, submit, wait, screenshot }) => {
       // Check if text contains non-ASCII characters (emoji, CJK, accents, etc.)
       // AppleScript keystroke only handles ASCII; use clipboard+paste for Unicode
       const hasNonAscii = /[^\x00-\x7F]/.test(text);
@@ -194,9 +198,14 @@ export function registerKeyboardTools(server: McpServer) {
         }
       }
 
+      // Submit by pressing Enter if requested
+      if (submit) {
+        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 36`], { timeout: 3000 });
+      }
+
       const extra = await afterAction(wait, screenshot);
       return {
-        content: [{ type: "text", text: `Typed: "${text}"` }, ...extra],
+        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}` }, ...extra],
       };
     }
   );
