@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 12
+## Current Iteration: 13
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -37,6 +37,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 11 | drag | **VERIFIED**: text selection via drag in TextEdit — drag(284→370, y=217) → clipboard="World TestWord " | Works correctly ✓ |
 | 12 | press_key | **VERIFIED**: shift modifier for uppercase — shift+h produces "H", lowercase e,l,l,o → "Hello" | Works correctly ✓ |
 | 12 | type_text | **VERIFIED**: uppercase ASCII in type_text — type_text(" WORLD") → " WORLD" in TextEdit | Both methods work ✓ |
+| 13 | press_key | **VERIFIED**: arrow-left cursor navigation in Terminal — 5× arrow-left then insert = correct in-place edit | Works ✓ |
+| 13 | press_key | **VERIFIED**: arrow-up history recall in Terminal — recalled previous command correctly | Works ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -75,6 +77,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **drag text selection**: works correctly — drag from start to end of desired range
 - **press_key shift modifier**: works for individual uppercase chars (`shift+h` = "H"). Use `type_text` for full uppercase strings — it's simpler and handles ASCII uppercase natively.
 - **Coordinate precision matters**: click(400, 250) in TextEdit missed text area; always calculate from window bounds: text_y = window.y + 80, text_x = window.x + 20
+- **arrow keys in Terminal**: arrow-left/right move cursor for in-place edits; arrow-up/down navigate history — all work correctly
+- **Ctrl+C in Terminal**: press_key("c", modifiers=["ctrl"]) sends interrupt signal correctly
 
 ## Phase B Tasks (Real Workflows) - ALL COMPLETE ✓
 
@@ -95,10 +99,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [x] Add window resize/move capabilities → DONE: resize_window tool ✓
 - [ ] Test with retina coordinate mapping - verify HiDPI screens work correctly
 - [x] Test double_click word selection in controlled single-word environment → DONE ✓ (TextEdit, selected "TestWord")
-- [ ] Investigate: press_key arrow keys in Terminal while running - cursor navigation
+- [x] Investigate: press_key arrow keys in Terminal while running - cursor navigation → DONE ✓ (arrow-left/right edit cursor; arrow-up recalls history)
 - [ ] Test drag workflow: drag a file in Finder to another location
 - [x] Test: set_clipboard / get_clipboard round-trip with emoji → VERIFIED: 🎉🚀✅ 日本語 preserved ✓
-- [ ] Test rapid scroll: 3 scrolls in succession - ordering issues?
+- [x] Test rapid scroll: 3 scrolls in succession - ordering issues? → DONE ✓ (scroll_page: 500→1000→1500px; scroll: 5+5+5=15 lines=600px, no race conditions)
 - [ ] Workflow: screenshot + extract text via safari_js to scrape a web table
 - [x] Improvement: add `resize_window` tool using AppleScript bounds setter → DONE ✓
 - [x] Test: press_key with shift modifier to type uppercase vs type_text reliability → DONE ✓ (both work, prefer type_text for strings)
