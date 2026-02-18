@@ -617,12 +617,12 @@ end tell`;
         : `document.body`;
       const jsCode = `(function() {
   const el = ${target};
-  if (!el) return "Element not found";
+  if (!el) return JSON.stringify({error: "No element found for selector: ${(selector ?? "").replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"});
   // Clone and remove scripts/styles
   const clone = el.cloneNode(true);
-  clone.querySelectorAll('script, style, noscript, nav, header, footer').forEach(e => e.remove());
-  const text = clone.innerText || clone.textContent || "";
-  return text.replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
+  clone.querySelectorAll('script, style, noscript').forEach(e => e.remove());
+  const text = (clone.innerText || clone.textContent || "").replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
+  return JSON.stringify({text});
 })()`;
       const escaped = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
@@ -630,8 +630,10 @@ end tell`;
       if (result.exitCode !== 0) {
         return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
       }
-      const text = result.stdout.trim() || "(no text)";
-      return { content: [{ type: "text", text }] };
+      let parsed: { text?: string; error?: string };
+      try { parsed = JSON.parse(result.stdout.trim()); } catch { return { content: [{ type: "text", text: result.stdout.trim() || "(no text)" }] }; }
+      if (parsed.error) return { content: [{ type: "text", text: parsed.error }], isError: true };
+      return { content: [{ type: "text", text: parsed.text || "(no text)" }] };
     }
   );
 
