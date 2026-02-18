@@ -619,6 +619,32 @@ end tell`;
   );
 
   server.registerTool(
+    "scroll_to_element",
+    {
+      title: "Scroll to Element",
+      description:
+        "Scroll the Safari page until a specific element is visible in the viewport. Uses element.scrollIntoView() with smooth or instant behavior. Returns the element's new viewport position.",
+      inputSchema: z.object({
+        selector: z.string().describe("CSS selector for the element to scroll into view"),
+        block: z.enum(["start", "center", "end", "nearest"]).optional().describe("Vertical alignment in viewport. Default: 'center'"),
+        smooth: z.boolean().optional().describe("Use smooth scrolling. Default: instant."),
+        screenshot: z.boolean().optional().describe("If true, capture screenshot after scrolling."),
+      }),
+    },
+    async ({ selector, block = "center", smooth, screenshot }) => {
+      const behavior = smooth ? "smooth" : "instant";
+      const scrollJS = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();return JSON.stringify({scrolled:true,viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)});})()`;
+      const escaped = scrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+
+      const extra = await afterAction(smooth ? 500 : undefined, screenshot);
+      return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
+    }
+  );
+
+  server.registerTool(
     "hover_element",
     {
       title: "Hover Over Element in Safari",
