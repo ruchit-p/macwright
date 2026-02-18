@@ -51,6 +51,8 @@
 9. Multi-line AppleScript: temp file approach avoids escaping issues
 10. JXA (JavaScript for Automation): language param on run_applescript
 11. AppleScript-first keyboard: more reliable modifier key combos
+12. get_mouse_position: returns cursor coordinates as JSON {x, y}
+13. Smart downscaling: only resample if image wider than maxWidth
 
 ## Known Limitations
 - Keyboard tools (type_text, press_key) require Accessibility permissions for terminal app
@@ -78,6 +80,10 @@
 | open_app | 236ms | - | /usr/bin/open |
 | focus_window | 320ms | - | AppleScript activate |
 | run_applescript | 228ms | - | osascript |
+| get_mouse_position | 255ms | - | cliclick p: -> JSON |
 | wait | 190ms overhead | - | setTimeout + server overhead |
 
-## Iteration Count: 6
+## Final Status
+19 tools, all passing. 6 bugs fixed, 13 improvements made across 7 iterations.
+
+## Iteration Count: 7
