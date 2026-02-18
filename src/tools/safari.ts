@@ -339,6 +339,50 @@ end tell`;
   );
 
   server.registerTool(
+    "drag_element",
+    {
+      title: "Drag DOM Element",
+      description:
+        "Drag one DOM element to another in Safari — drag-and-drop automation using CSS selectors. Scrolls both elements into view, computes their screen coordinates, then performs the drag.",
+      inputSchema: z.object({
+        startSelector: z.string().describe("CSS selector of the element to drag from"),
+        endSelector: z.string().describe("CSS selector of the element to drag to (drop target)"),
+        wait: z.number().optional().describe("Milliseconds to wait after drag. Useful for animations."),
+        screenshot: z.boolean().optional().describe("If true, capture screenshot after drag."),
+      }),
+    },
+    async ({ startSelector, endSelector, wait, screenshot }) => {
+      // Scroll start element into view and get coords
+      const startScrollJS = `var _e=document.querySelector(${JSON.stringify(startSelector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
+      await execCommand("/usr/bin/osascript", ["-e", `tell application "Safari" to do JavaScript "${startScrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" in current tab of window 1`], { timeout: 5000 });
+      await new Promise(r => setTimeout(r, 150));
+
+      const start = await findElementScreenCoords(startSelector);
+      if ("error" in start) return { content: [{ type: "text", text: `Start element: ${start.error}` }], isError: true };
+
+      // Scroll end element into view and get coords
+      const endScrollJS = `var _e=document.querySelector(${JSON.stringify(endSelector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
+      await execCommand("/usr/bin/osascript", ["-e", `tell application "Safari" to do JavaScript "${endScrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" in current tab of window 1`], { timeout: 5000 });
+      await new Promise(r => setTimeout(r, 150));
+
+      const end = await findElementScreenCoords(endSelector);
+      if ("error" in end) return { content: [{ type: "text", text: `End element: ${end.error}` }], isError: true };
+
+      // Perform drag
+      const dragResult = await execCommand("cliclick", [`dd:${start.x},${start.y}`, `dm:${end.x},${end.y}`, `du:${end.x},${end.y}`]);
+      if (dragResult.exitCode !== 0) return { content: [{ type: "text", text: `Drag failed: ${dragResult.stderr}` }], isError: true };
+
+      const extra = await afterAction(wait, screenshot);
+      return {
+        content: [
+          { type: "text", text: JSON.stringify({ dragged: startSelector, to: endSelector, from: { x: start.x, y: start.y }, to_coords: { x: end.x, y: end.y } }) },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
     "scroll_element",
     {
       title: "Scroll DOM Element",
