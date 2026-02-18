@@ -26,7 +26,7 @@ end tell`;
   const el = document.querySelector(${selectorJson});
   if (!el) return JSON.stringify({error: "No element found for: " + ${selectorJson}});
   const r = el.getBoundingClientRect();
-  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||'').trim().slice(0,50)});
+  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\s+/g," ").trim().slice(0,50)});
 })()`;
 
   const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
@@ -385,7 +385,7 @@ end tell`;
   const vw = window.innerWidth; const vh = window.innerHeight;
   const results = Array.from(els).map(el => {
     const r = el.getBoundingClientRect();
-    return {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||'').trim().slice(0,50)};
+    return {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\s+/g," ").trim().slice(0,50)};
   });
   return JSON.stringify({innerWidth: vw, innerHeight: vh, elements: results});
 })()`
@@ -394,7 +394,7 @@ end tell`;
   if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}});
   const r = el.getBoundingClientRect();
   const vw = window.innerWidth; const vh = window.innerHeight;
-  return JSON.stringify({innerWidth: vw, innerHeight: vh, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||'').trim().slice(0,50)});
+  return JSON.stringify({innerWidth: vw, innerHeight: vh, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\s+/g," ").trim().slice(0,50)});
 })()`;
 
       const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
@@ -782,7 +782,7 @@ end tell`;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
   var r = el.getBoundingClientRect();
-  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.trim().slice(0,50)});
+  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\s+/g," ").trim().slice(0,50)});
 })()`;
       const boundsScript = `tell application "Safari"
 set b to bounds of window 1
