@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 11
+## Current Iteration: 12
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -35,6 +35,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 10 | AppleScript | **BUG**: list-to-string with `set text item delimiters` + dynamically-built list returns empty in some contexts | Use direct string concatenation instead ✓ |
 | 11 | double_click | **VERIFIED**: word selection in TextEdit — double_click(345,217) on "TestWord" → clipboard="TestWord" | Precise coordinate calc required ✓ |
 | 11 | drag | **VERIFIED**: text selection via drag in TextEdit — drag(284→370, y=217) → clipboard="World TestWord " | Works correctly ✓ |
+| 12 | press_key | **VERIFIED**: shift modifier for uppercase — shift+h produces "H", lowercase e,l,l,o → "Hello" | Works correctly ✓ |
+| 12 | type_text | **VERIFIED**: uppercase ASCII in type_text — type_text(" WORLD") → " WORLD" in TextEdit | Both methods work ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -71,6 +73,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **TextEdit text position**: window.y + ~80px (titlebar + format bar + ruler) = text y. Text starts at window.x + ~20px margin.
 - **double_click word selection**: works reliably when coordinates land on the target word (not on space between words)
 - **drag text selection**: works correctly — drag from start to end of desired range
+- **press_key shift modifier**: works for individual uppercase chars (`shift+h` = "H"). Use `type_text` for full uppercase strings — it's simpler and handles ASCII uppercase natively.
+- **Coordinate precision matters**: click(400, 250) in TextEdit missed text area; always calculate from window bounds: text_y = window.y + 80, text_x = window.x + 20
 
 ## Phase B Tasks (Real Workflows) - ALL COMPLETE ✓
 
@@ -97,7 +101,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [ ] Test rapid scroll: 3 scrolls in succession - ordering issues?
 - [ ] Workflow: screenshot + extract text via safari_js to scrape a web table
 - [x] Improvement: add `resize_window` tool using AppleScript bounds setter → DONE ✓
-- [ ] Test: press_key with shift modifier to type uppercase vs type_text reliability
+- [x] Test: press_key with shift modifier to type uppercase vs type_text reliability → DONE ✓ (both work, prefer type_text for strings)
 - [ ] Workflow: Finder file selection — click file, Cmd+I for info, read name from clipboard
 - [ ] Test: scroll_page on a page that uses custom scroll containers (not window scroll)
 - [x] Improvement: add `find_element` tool — CSS selector → screen coords via viewport formula → DONE ✓

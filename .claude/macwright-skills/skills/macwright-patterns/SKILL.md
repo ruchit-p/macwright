@@ -23,6 +23,7 @@ This collapses 3 tool calls into 1. Use it to verify actions immediately.
 | Task | Best Tool | Notes |
 |------|-----------|-------|
 | Navigate Safari | `safari_url` | Never click address bar |
+| Manage Safari tabs | `safari_tabs` | list/new/close/select actions |
 | Fill web form | `safari_js` with `.value=` | No focus needed |
 | Click web element | `find_element` + `click` | Gets exact screen coords |
 | Scroll web page | `scroll_page` | Focus-free, returns position |
@@ -70,6 +71,33 @@ press_key(key: "esc")                           // dismiss
 ### Drag to Move Window
 ```
 drag(startX: 400, startY: 50, endX: 200, endY: 100)  // drag title bar
+```
+
+### Select Word via Double-Click
+```
+double_click(x: word_center_x, y: text_y)
+press_key(key: "c", modifiers: ["cmd"])
+get_clipboard()  // returns the selected word
+```
+
+### Select Text Range via Drag
+```
+drag(startX: range_start_x, startY: text_y, endX: range_end_x, endY: text_y)
+press_key(key: "c", modifiers: ["cmd"])
+get_clipboard()  // returns "selected text"
+```
+
+### Coordinate Calculation for Text Clicks
+```
+// 1. Get window bounds
+get_frontmost_app() → {bounds: {x, y, width, height}}
+
+// 2. Text area starts at:
+text_y = window_y + ~80px  (titlebar ~22 + toolbar ~35 + ruler ~17 + margin ~6)
+text_x = window_x + ~20px  (left margin)
+
+// 3. Character offset (Helvetica 12pt ≈ 6px/char):
+target_x = text_x + (char_offset * avg_char_width)
 ```
 
 ### Select All Text in Field
