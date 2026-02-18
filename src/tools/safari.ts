@@ -687,7 +687,8 @@ end tell`;
         } else if (type === "select") {
           return `(function(){var el=document.querySelector("${sel}");if(el){var opts=el.options;for(var i=0;i<opts.length;i++){if(opts[i].value==="${val}"||opts[i].text==="${val}"){el.value=opts[i].value;break;}}el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
         } else {
-          return `(function(){var el=document.querySelector("${sel}");if(el){var nativeInputValueSetter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value");if(nativeInputValueSetter){nativeInputValueSetter.set.call(el,"${val}");}else{el.value="${val}";}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
+          // Use native prototype setter so React/Vue detect the change; support both input and textarea
+          return `(function(){var el=document.querySelector("${sel}");if(el){var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,"${val}");}else{el.value="${val}";}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
         }
       });
 
