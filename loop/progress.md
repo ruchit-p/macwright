@@ -59,6 +59,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 26 | shell.ts | **NEW TOOL**: run_shell — execute shell commands directly, return stdout/stderr/exitCode | Built; needs server restart to test |
 | 26 | safari.ts | **NEW TOOL**: safari_reload — reload current Safari page via location.reload() | Built; needs server restart to test |
 | 26 | safari.ts | **BUG FIX**: AppleScript `integer & ","` creates list not string → "503, ,, 26,..." | Fixed with `(item N as string)` — confirmed via run_applescript test ✓ |
+| 26 | safari.ts | **IMPROVEMENT**: get_page_text now returns isError when selector not found | Fixed silent "Element not found" text-as-success ✓ |
+| 26 | safari.ts | **IMPROVEMENT**: wait_for_element now supports screenshot param | screenshot after element found ✓ |
+| 26 | safari.ts | **BUG FIX**: safari_js runtime exceptions now surfaced as isError | JS try/catch wrapper, verified: null.prop → clear error message ✓ |
+| 26 | safari.ts | **VERIFIED**: wait_for_element both success and timeout paths work | 126ms found, 500ms timeout correctly errors ✓ |
+| 26 | workflow | **TESTED**: HN extraction (safari_js titles+URLs), scroll_page, get_page_text on Anthropic blog | All working correctly ✓ |
 
 ## Session Summary (loops 10-25)
 
