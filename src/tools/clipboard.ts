@@ -1,6 +1,32 @@
+import { spawn } from "node:child_process";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
+
+function spawnWithStdin(
+  cmd: string,
+  args: string[],
+  input: string,
+  timeout = 5000
+): Promise<{ exitCode: number; stderr: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { stdio: ["pipe", "ignore", "pipe"] });
+    let stderr = "";
+    child.stderr.on("data", (d: Buffer) => {
+      stderr += d.toString();
+    });
+    const timer = setTimeout(() => {
+      child.kill();
+      resolve({ exitCode: 1, stderr: "Timeout" });
+    }, timeout);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ exitCode: code ?? 1, stderr });
+    });
+    child.stdin.write(input);
+    child.stdin.end();
+  });
+}
 
 export function registerClipboardTools(server: McpServer) {
   server.registerTool(
@@ -41,7 +67,7 @@ export function registerClipboardTools(server: McpServer) {
       }),
     },
     async ({ text }) => {
-      const result = await execCommand("/usr/bin/pbcopy", [], { input: text });
+      const result = await spawnWithStdin("/usr/bin/pbcopy", [], text);
       if (result.exitCode !== 0) {
         return {
           content: [

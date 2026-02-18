@@ -70,30 +70,15 @@ export function registerWindowTools(server: McpServer) {
     {
       title: "List Windows",
       description:
-        "List all visible windows with their application name, window title, position and size. Useful for finding windows to interact with.",
+        "List all visible applications currently running. Returns comma-separated app names. Use this to see what apps are available to interact with.",
       inputSchema: z.object({}),
     },
     async () => {
-      const script = `
-ObjC.import('CoreGraphics');
-var windows = $.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, $.kCGNullWindowID);
-var count = ObjC.unwrap(windows).length;
-var results = [];
-for (var i = 0; i < count; i++) {
-  var win = ObjC.unwrap(windows)[i];
-  var owner = ObjC.unwrap(win.kCGWindowOwnerName) || '';
-  var name = ObjC.unwrap(win.kCGWindowName) || '';
-  var bounds = win.kCGWindowBounds;
-  if (owner && bounds) {
-    var b = ObjC.unwrap(bounds);
-    results.push(owner + ' | ' + name + ' | x:' + b.X + ' y:' + b.Y + ' w:' + b.Width + ' h:' + b.Height);
-  }
-}
-results.join('\\n');
-`;
+      const script =
+        'tell application "System Events" to get name of every application process whose visible is true';
       const result = await execCommand(
         "/usr/bin/osascript",
-        ["-l", "JavaScript", "-e", script],
+        ["-e", script],
         { timeout: 5000 }
       );
       if (result.exitCode !== 0) {
