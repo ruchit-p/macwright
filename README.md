@@ -1,6 +1,6 @@
 # MacWright
 
-MCP server for macOS desktop control. 47 tools for screenshots, mouse, keyboard, clipboard, windows, Safari automation, shell commands, and more — all tested on real hardware with measured timing.
+MCP server for macOS desktop control. 50+ tools for screenshots, mouse, keyboard, clipboard, windows, Safari automation, shell commands, and more — all tested on real hardware with measured timing.
 
 ## Installation
 
@@ -205,10 +205,10 @@ Picks the most specific (shortest text) matching element to avoid matching paren
 { "selector": "#results", "timeout": 5000 }
 ```
 
-**`wait_for_text`** — Wait until specific text appears on the page (checks `document.body.textContent`).
+**`wait_for_text`** — Wait until specific text appears on the page (or in a scoped element).
 ```json
 { "text": "Success", "timeout": 5000 }
-{ "text": "Error:", "screenshot": true }
+{ "text": "Error:", "selector": ".error-area", "screenshot": true }
 ```
 
 **`wait_for_url`** — Wait until the current URL contains a pattern.
@@ -254,6 +254,45 @@ Picks the most specific (shortest text) matching element to avoid matching paren
 { "selector": ".card", "padding": 10 }
 { "selector": "table", "format": "png" }
 ```
+
+**`get_page_info`** — Get the current page's title, URL, and document ready state in one call.
+```json
+{}
+```
+Returns `{"url": "...", "title": "...", "readyState": "complete"}`.
+
+**`get_form_fields`** — Discover all form fields on the page with their types, names, and current values.
+```json
+{}
+{ "selector": "form#login" }
+```
+Returns `{count, fields: [{tag, type, name, id, placeholder, value, options?, checked?}]}`.
+
+**`get_links`** — Extract all links from the current page with their text and URLs.
+```json
+{}
+{ "selector": "nav", "filter": "/blog", "maxResults": 20 }
+```
+
+**`is_element_visible`** — Check whether an element exists AND is visible in the current viewport.
+```json
+{ "selector": ".modal" }
+```
+Returns `{exists, visible, inViewport, rect?}`.
+
+**`scroll_to_element`** — Scroll the page until an element is visible using `scrollIntoView()`.
+```json
+{ "selector": "#footer", "block": "center" }
+{ "selector": "h2:last-of-type", "smooth": true, "screenshot": true }
+```
+- `block`: `start`, `center`, `end`, `nearest` (default: `center`)
+
+**`focus_element`** — Focus a DOM element without clicking (triggers focus event).
+```json
+{ "selector": "#search-input", "screenshot": true }
+```
+
+**`safari_navigate_forward`** — Go forward in Safari history (Cmd+]).
 
 ---
 
