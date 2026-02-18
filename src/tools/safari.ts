@@ -12,7 +12,7 @@ async function findElementScreenCoords(selector: string): Promise<
 > {
   const boundsScript = `tell application "Safari"
 set b to bounds of window 1
-return (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b)
+return ((item 1 of b) as string) & "," & ((item 2 of b) as string) & "," & ((item 3 of b) as string) & "," & ((item 4 of b) as string)
 end tell`;
   const boundsResult = await execCommand("/usr/bin/osascript", ["-e", boundsScript], { timeout: 3000 });
   if (boundsResult.exitCode !== 0) return { error: `Failed to get Safari window bounds: ${boundsResult.stderr}` };
@@ -141,6 +141,27 @@ export function registerSafariTools(server: McpServer) {
       }
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: "Navigated back" }, ...extra] };
+    }
+  );
+
+  server.registerTool(
+    "safari_reload",
+    {
+      title: "Safari Reload",
+      description: "Reload the current Safari page. Equivalent to pressing Cmd+R. Useful after making changes or waiting for dynamic content.",
+      inputSchema: z.object({
+        wait: z.number().optional().describe("Milliseconds to wait after reloading. Useful for page load."),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot after reloading."),
+      }),
+    },
+    async ({ wait, screenshot }) => {
+      const script = `tell application "Safari" to do JavaScript "location.reload()" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode !== 0) {
+        return { content: [{ type: "text", text: `Reload failed: ${result.stderr}` }], isError: true };
+      }
+      const extra = await afterAction(wait, screenshot);
+      return { content: [{ type: "text", text: "Page reloaded" }, ...extra] };
     }
   );
 
@@ -276,7 +297,7 @@ export function registerSafariTools(server: McpServer) {
       // Get Safari window bounds via AppleScript
       const boundsScript = `tell application "Safari"
 set b to bounds of window 1
-return (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b)
+return ((item 1 of b) as string) & "," & ((item 2 of b) as string) & "," & ((item 3 of b) as string) & "," & ((item 4 of b) as string)
 end tell`;
       const boundsResult = await execCommand("/usr/bin/osascript", ["-e", boundsScript], { timeout: 3000 });
       if (boundsResult.exitCode !== 0) {
@@ -285,7 +306,6 @@ end tell`;
           isError: true,
         };
       }
-      // AppleScript returns like "100, ,, 100, ,, 1300, ,, 900" (with spaces around commas sometimes)
       const rawParts = boundsResult.stdout.trim().replace(/\s/g, "").split(",").map(Number);
       if (rawParts.length !== 4 || rawParts.some(isNaN)) {
         return {
