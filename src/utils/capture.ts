@@ -27,6 +27,9 @@ export async function afterAction(wait?: number, screenshot?: boolean) {
 export async function captureScreenshot(): Promise<
   Array<{ type: "image"; data: string; mimeType: string } | { type: "text"; text: string }>
 > {
+  // Wake display if sleeping (caffeinate -u sends user-activity assertion, waking the screen)
+  await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
+
   const tmpFile = join(tmpdir(), `macwright-capture-${Date.now()}.jpg`);
   try {
     const result = await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpFile], {
