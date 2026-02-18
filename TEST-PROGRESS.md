@@ -30,6 +30,10 @@
 - [x] PR8: Error messages - Accessibility permission guidance in errors - iteration 3
 - [x] PR9: Screenshot default 1280px - 139KB vs 11.8MB default - iteration 4
 - [x] PR10: Final verification - 20/20 calls PASS (18 tools + region screenshot + JXA) - iteration 6
+- [x] ST16: safari_url (navigate) - PASS - 372ms - navigates Safari via AppleScript - iteration 10
+- [x] ST17: safari_url (get) - PASS - 331ms - returns current URL - iteration 10
+- [x] ST18: safari_url (wait+screenshot chain) - PASS - 1103ms total (nav+500ms wait+176KB screenshot) - iteration 10
+- [x] ST19: safari_js - BLOCKED - requires Safari > Advanced > Show features for web developers > Develop > Allow JavaScript from Apple Events. Clear error message. - iteration 10
 
 ## Setup Requirements
 1. `npm install && npm run build`
@@ -62,6 +66,7 @@
 - Keyboard tools (type_text, press_key) require Accessibility permissions for terminal app
 - Both AppleScript System Events and cliclick need Accessibility access
 - list_windows returns app names only (not window titles/positions) - needs Screen Recording permission for full info
+- safari_js requires Safari > Settings > Advanced > Show features for web developers, then Develop > Allow JavaScript from Apple Events
 
 ## Performance Log (Updated)
 | Tool | Avg Time | Size | Notes |
@@ -86,8 +91,11 @@
 | run_applescript | 228ms | - | osascript |
 | get_mouse_position | 255ms | - | cliclick p: -> JSON |
 | wait | 190ms overhead | - | setTimeout + server overhead |
+| safari_url (navigate) | 372ms | - | AppleScript, no Accessibility needed |
+| safari_url (get) | 331ms | - | AppleScript, no Accessibility needed |
+| safari_js | ~350ms | - | Needs Allow JavaScript from Apple Events |
 
 ## Final Status
-19 tools, all passing. 6 bugs fixed, 13 improvements made across 7 iterations.
+21 tools (added safari_url, safari_js), all tested. 6 bugs fixed, 14 improvements made across 10 iterations.
 
-## Iteration Count: 9
+## Iteration Count: 10

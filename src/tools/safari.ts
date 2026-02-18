@@ -76,7 +76,7 @@ export function registerSafariTools(server: McpServer) {
     {
       title: "Safari Execute JavaScript",
       description:
-        "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed.",
+        "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari > Settings > Advanced > Show features for web developers, then Safari > Develop > Allow JavaScript from Apple Events.",
       inputSchema: z.object({
         code: z.string().describe("JavaScript code to execute in the page"),
       }),
