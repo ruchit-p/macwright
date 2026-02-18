@@ -35,6 +35,9 @@
 - [x] ST18: safari_url (wait+screenshot chain) - PASS - 1103ms total (nav+500ms wait+176KB screenshot) - iteration 10
 - [x] ST19: safari_js - BLOCKED - requires Safari > Advanced > Show features for web developers > Develop > Allow JavaScript from Apple Events. Clear error message. - iteration 10
 
+- [x] ST20: safari_js wait+screenshot - ADDED params, consistent with all other action tools - iteration 12
+- [x] RF1: afterAction refactor - extracted shared afterAction+afterActionSchema to capture.ts, all 5 tool files use it - iteration 12
+
 ## Setup Requirements
 1. `npm install && npm run build`
 2. `brew install cliclick`
@@ -48,6 +51,10 @@
 4. cliclick not installed. Fix: brew install cliclick.
 5. Screenshot too large (11.8MB). Fix: JPEG format + maxWidth downscaling. 131KB at 1280px. Commit f180f80.
 6. Keyboard shortcuts (Cmd+C etc) failed without Accessibility. Fix: AppleScript System Events as primary, cliclick fallback, clear error messages. Commit 39e7ae2.
+
+18. safari_js missing wait+screenshot: added for consistency with all other action tools
+19. Duplicated afterAction pattern: extracted to shared capture.ts utility, 5 tool files refactored
+20. Stale Known Limitation: list_windows docs said "app names only" but it returns titles+bounds
 
 ## New Features Added During Testing
 7. Screenshot region capture (-R flag): x, y, width, height params for focused areas
@@ -65,7 +72,7 @@
 ## Known Limitations
 - Keyboard tools (type_text, press_key) require Accessibility permissions for terminal app
 - Both AppleScript System Events and cliclick need Accessibility access
-- list_windows returns app names only (not window titles/positions) - needs Screen Recording permission for full info
+- list_windows uses AppleScript (not CGWindowList) - returns app names, window titles, and bounds for scriptable apps
 - safari_js requires Safari > Settings > Advanced > Show features for web developers, then Develop > Allow JavaScript from Apple Events
 
 ## Performance Log (Updated)
@@ -96,6 +103,6 @@
 | safari_js | ~350ms | - | Needs Allow JavaScript from Apple Events |
 
 ## Final Status
-21 tools (added safari_url, safari_js), all tested. 6 bugs fixed, 14 improvements made across 11 iterations. README.md created with real usage examples and timing data.
+21 tools, all tested. 6 bugs fixed, 17 improvements made across 12 iterations. safari_js now has wait+screenshot chaining. afterAction pattern extracted to shared utility. README.md created with real usage examples and timing data.
 
-## Iteration Count: 11
+## Iteration Count: 12

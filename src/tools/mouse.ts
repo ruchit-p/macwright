@@ -1,24 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
-import { captureScreenshot } from "../utils/capture.js";
+import { afterAction, afterActionSchema } from "../utils/capture.js";
 
-const afterActionSchema = {
-  wait: z
-    .number()
-    .optional()
-    .describe("Milliseconds to wait after the action. Useful for letting UI animations settle."),
-  screenshot: z
-    .boolean()
-    .optional()
-    .describe("If true, capture a screenshot after the action and include it in the response."),
-};
-
-async function afterAction(wait?: number, screenshot?: boolean) {
-  if (wait) await new Promise((r) => setTimeout(r, wait));
-  if (screenshot) return await captureScreenshot();
-  return [];
-}
 
 export function registerMouseTools(server: McpServer) {
   server.registerTool(

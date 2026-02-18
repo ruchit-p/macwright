@@ -1,7 +1,27 @@
 import { readFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import { execCommand } from "./exec.js";
+
+/** Zod schema fields for wait and screenshot params. Spread into tool inputSchema objects. */
+export const afterActionSchema = {
+  wait: z
+    .number()
+    .optional()
+    .describe("Milliseconds to wait after the action. Useful for letting UI animations settle."),
+  screenshot: z
+    .boolean()
+    .optional()
+    .describe("If true, capture a screenshot after the action and include it in the response."),
+};
+
+/** Wait (if requested) then capture screenshot (if requested). Returns content blocks to append. */
+export async function afterAction(wait?: number, screenshot?: boolean) {
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  if (screenshot) return await captureScreenshot();
+  return [];
+}
 
 /** Capture a screenshot and return MCP image content blocks to append to a response. */
 export async function captureScreenshot(): Promise<

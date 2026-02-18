@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
-import { captureScreenshot } from "../utils/capture.js";
+import { afterAction } from "../utils/capture.js";
 
 export function registerScrollTools(server: McpServer) {
   server.registerTool(
@@ -69,8 +69,7 @@ $.CGEventPost($.kCGHIDEventTap, event);
         };
       }
 
-      if (wait) await new Promise((r) => setTimeout(r, wait));
-      const extra = screenshot ? await captureScreenshot() : [];
+      const extra = await afterAction(wait, screenshot);
       return {
         content: [
           {

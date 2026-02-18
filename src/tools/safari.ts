@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
-import { captureScreenshot } from "../utils/capture.js";
+import { afterAction } from "../utils/capture.js";
 
 export function registerSafariTools(server: McpServer) {
   server.registerTool(
@@ -44,8 +44,7 @@ export function registerSafariTools(server: McpServer) {
             isError: true,
           };
         }
-        if (wait) await new Promise((r) => setTimeout(r, wait));
-        const extra = screenshot ? await captureScreenshot() : [];
+        const extra = await afterAction(wait, screenshot);
         return {
           content: [{ type: "text", text: `Navigated to: ${url}` }, ...extra],
         };
@@ -79,9 +78,17 @@ export function registerSafariTools(server: McpServer) {
         "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari > Settings > Advanced > Show features for web developers, then Safari > Develop > Allow JavaScript from Apple Events.",
       inputSchema: z.object({
         code: z.string().describe("JavaScript code to execute in the page"),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after executing. Useful for letting the page react to DOM changes."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after executing and include it in the response."),
       }),
     },
-    async ({ code }) => {
+    async ({ code, wait, screenshot }) => {
       const escaped = code.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
@@ -95,8 +102,9 @@ export function registerSafariTools(server: McpServer) {
           isError: true,
         };
       }
+      const extra = await afterAction(wait, screenshot);
       return {
-        content: [{ type: "text", text: result.stdout || "(no output)" }],
+        content: [{ type: "text", text: result.stdout || "(no output)" }, ...extra],
       };
     }
   );

@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
-import { captureScreenshot } from "../utils/capture.js";
+import { afterAction } from "../utils/capture.js";
 
 // Map named keys to AppleScript key codes
 const KEY_CODE_MAP: Record<string, number> = {
@@ -145,8 +145,7 @@ export function registerKeyboardTools(server: McpServer) {
         }
       }
 
-      if (wait) await new Promise((r) => setTimeout(r, wait));
-      const extra = screenshot ? await captureScreenshot() : [];
+      const extra = await afterAction(wait, screenshot);
       return {
         content: [{ type: "text", text: `Typed: "${text}"` }, ...extra],
       };
@@ -202,8 +201,7 @@ export function registerKeyboardTools(server: McpServer) {
         }
       }
 
-      if (wait) await new Promise((r) => setTimeout(r, wait));
-      const extra = screenshot ? await captureScreenshot() : [];
+      const extra = await afterAction(wait, screenshot);
       return {
         content: [{ type: "text", text: `Pressed: ${desc}` }, ...extra],
       };

@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
-import { captureScreenshot } from "../utils/capture.js";
+import { afterAction } from "../utils/capture.js";
 
 async function getAppWindowInfo(appName: string): Promise<{
   title?: string;
@@ -78,8 +78,7 @@ export function registerWindowTools(server: McpServer) {
           isError: true,
         };
       }
-      if (wait) await new Promise((r) => setTimeout(r, wait));
-      const extra = screenshot ? await captureScreenshot() : [];
+      const extra = await afterAction(wait, screenshot);
       return {
         content: [{ type: "text", text: `Opened application: ${name}` }, ...extra],
       };
@@ -117,8 +116,7 @@ export function registerWindowTools(server: McpServer) {
           isError: true,
         };
       }
-      if (wait) await new Promise((r) => setTimeout(r, wait));
-      const extra = screenshot ? await captureScreenshot() : [];
+      const extra = await afterAction(wait, screenshot);
       return {
         content: [{ type: "text", text: `Focused: ${app}` }, ...extra],
       };
