@@ -1,12 +1,12 @@
 # MacWright Build Progress
 
 ## Completed
-(none yet)
+- [x] T1: Scaffold - iteration 1
 
 ## Current
-- [ ] T1: Scaffold
+- [ ] T2: Exec utility
 
 ## Issues
 (none)
 
-## Iteration Count: 0
+## Iteration Count: 1
