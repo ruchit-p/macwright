@@ -134,7 +134,7 @@ end tell`;
       }),
     },
     async ({ wait, screenshot }) => {
-      const script = `tell application "Safari" to do JavaScript "history.back()" in current tab of window 1`;
+      const script = `tell application "Safari"\ndo JavaScript "history.back()" in current tab of window 1\nactivate\nend tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
@@ -159,7 +159,7 @@ end tell`;
       }),
     },
     async ({ wait, screenshot }) => {
-      const script = `tell application "Safari" to do JavaScript "location.reload()" in current tab of window 1`;
+      const script = `tell application "Safari"\ndo JavaScript "location.reload()" in current tab of window 1\nactivate\nend tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
         return { content: [{ type: "text", text: `Reload failed: ${result.stderr}` }], isError: true };
