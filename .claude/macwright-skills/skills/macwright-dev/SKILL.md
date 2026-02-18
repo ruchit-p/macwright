@@ -15,10 +15,14 @@ description: This skill should be used when developing, testing, or extending th
 │       ├── window.ts     — open_app, focus_window, list_windows, get_frontmost_app, resize_window
 │       ├── mouse.ts      — click, double_click, right_click, move_mouse, get_mouse_position, drag
 │       ├── keyboard.ts   — type_text, press_key
-│       ├── screenshot.ts — screenshot
+│       ├── screenshot.ts — screenshot (supports x,y,width,height region capture)
 │       ├── screen.ts     — get_screen_size
 │       ├── scroll.ts     — scroll
-│       ├── safari.ts     — safari_url, safari_js, scroll_page, find_element
+│       ├── shell.ts      — run_shell (spawn-based, supports stdin input, timeout, cwd)
+│       ├── safari.ts     — safari_url, safari_js, safari_navigate_back, safari_reload,
+│       │                   scroll_page, find_element, click_element, wait_for_element,
+│       │                   get_page_text, fill_form, get_element_attr, screenshot_element,
+│       │                   safari_tabs
 │       ├── clipboard.ts  — get_clipboard, set_clipboard
 │       ├── applescript.ts — run_applescript
 │       ├── notification.ts — send_notification
@@ -75,11 +79,10 @@ if (result.exitCode !== 0) {
 }
 ```
 
-**Multi-line AppleScript** (use temp file to avoid shell escaping):
+**Shell tool pattern (spawn-based for stdin support):**
 ```ts
-// Already handled by run_applescript tool which writes to tmpFile
-// For tool implementations: single-line is fine with -e
-// Multi-line: write to tmp, execute with -l AppleScript tmpFile
+// Use the runCommand() function in shell.ts for stdin-aware execution
+// It uses spawn internally, properly pipes stdin, handles timeout
 ```
 
 **CGEvent tools** (scroll, click): Use Swift/ObjC bridge via `osascript -l JavaScript`:
@@ -95,6 +98,11 @@ const jsCode = `ObjC.import('CoreGraphics'); /* ... CGEvent code ... */`;
 | type_text: emoji/Unicode garbled | Use pbcopy + Cmd+V for non-ASCII characters |
 | safari_js error message | Now explains exact Sonoma+ menu location |
 | focus_window description | Now warns: doesn't focus text input, need click() |
+| screenshot black image | caffeinate -u -t 1 before screencapture to wake display |
+| safari_url Safari not running | Auto-launches Safari, waits 2s, retries navigation |
+| run_shell stdin support | Use spawn instead of exec (exec ignores `input` option) |
+| AppleScript integer & "," | Creates LIST, not string — use `(integer as string) & ","` |
+| safari_js runtime exceptions | Now wrapped in try/catch, surfaces as isError |
 
 ## Testing Tips
 
@@ -103,3 +111,6 @@ const jsCode = `ObjC.import('CoreGraphics'); /* ... CGEvent code ... */`;
 - Use `screenshot: true` on action tools to see result in 1 call
 - Scroll verification: `safari_js(code: "window.scrollY")` to confirm scroll happened
 - Type verification: `safari_js(code: "document.querySelector('...').value")`
+- Region screenshot: `screenshot(x: 500, y: 0, width: 400, height: 300)` for focused view
+- Shell commands: `run_shell(command: "cmd", cwd: "/path", timeout: 10000)`
+- Stdin piping: `run_shell(command: "jq '.field'", input: jsonString)` — uses spawn

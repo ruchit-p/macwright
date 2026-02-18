@@ -111,6 +111,10 @@ export function registerKeyboardTools(server: McpServer) {
         "Type the given text string at the current cursor position using simulated keystrokes. Requires Accessibility permissions for the terminal/app running the MCP server. Use click first to focus the target input field.",
       inputSchema: z.object({
         text: z.string().describe("The text to type"),
+        slowly: z
+          .boolean()
+          .optional()
+          .describe("Whether to type one character at a time. Useful for triggering key handlers in the page. By default entire text is filled in at once."),
         wait: z
           .number()
           .optional()
@@ -121,12 +125,32 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, wait, screenshot }) => {
+    async ({ text, slowly, wait, screenshot }) => {
       // Check if text contains non-ASCII characters (emoji, CJK, accents, etc.)
       // AppleScript keystroke only handles ASCII; use clipboard+paste for Unicode
       const hasNonAscii = /[^\x00-\x7F]/.test(text);
 
-      if (hasNonAscii) {
+      if (slowly && !hasNonAscii) {
+        // Character-by-character typing with 50ms delay for triggering autocomplete/keystroke handlers
+        const lines: string[] = [];
+        lines.push(`tell application "System Events"`);
+        for (const ch of text) {
+          const escapedCh = ch.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+          lines.push(`  keystroke "${escapedCh}"`);
+          lines.push(`  delay 0.05`);
+        }
+        lines.push(`end tell`);
+        const script = lines.join("\n");
+        const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+          timeout: Math.max(10000, text.length * 100),
+        });
+        if (result.exitCode !== 0) {
+          return {
+            content: [{ type: "text", text: `Slow type failed: ${result.stderr}` }],
+            isError: true,
+          };
+        }
+      } else if (hasNonAscii) {
         // Clipboard-based approach: pbcopy + Cmd+V (works for all Unicode)
         const copyResult = await execCommand("pbcopy", [], { input: text });
         if (copyResult.exitCode !== 0) {

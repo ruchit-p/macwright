@@ -78,24 +78,30 @@ export function registerSafariTools(server: McpServer) {
     },
     async ({ url, wait, screenshot }) => {
       if (url) {
+        const escapedUrl = url.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
         // Navigate and bring Safari to front (so screenshots show Safari, not the calling app)
         const script = `tell application "Safari"
-set URL of current tab of window 1 to "${url.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"
+set URL of current tab of window 1 to "${escapedUrl}"
 activate
 end tell`;
-        const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        let result = await execCommand("/usr/bin/osascript", ["-e", script], {
           timeout: 5000,
         });
         if (result.exitCode !== 0) {
           const stderr = result.stderr;
-          let message = `Failed to navigate: ${stderr}`;
           if (stderr.includes("Invalid index") || stderr.includes("Can't get window 1")) {
-            message = "Safari is not running or has no open windows. Use open_app(name: 'Safari') first, then retry safari_url.";
+            // Auto-launch Safari and retry
+            await execCommand("open", ["-a", "Safari"], { timeout: 5000 });
+            // Wait for Safari to open a window
+            await new Promise((r) => setTimeout(r, 2000));
+            result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
           }
-          return {
-            content: [{ type: "text", text: message }],
-            isError: true,
-          };
+          if (result.exitCode !== 0) {
+            return {
+              content: [{ type: "text", text: `Failed to navigate: ${result.stderr}` }],
+              isError: true,
+            };
+          }
         }
         const extra = await afterAction(wait, screenshot);
         return {

@@ -1,9 +1,42 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { exec } from "node:child_process";
-import { promisify } from "node:util";
+import { spawn } from "node:child_process";
 
-const execAsync = promisify(exec);
+function runCommand(
+  command: string,
+  opts: { cwd?: string; timeout: number; input?: string }
+): Promise<{ stdout: string; stderr: string; exitCode: number; timedOut: boolean }> {
+  return new Promise((resolve) => {
+    const child = spawn("/bin/zsh", ["-c", command], {
+      cwd: opts.cwd,
+      env: process.env,
+    });
+
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGTERM");
+    }, opts.timeout);
+
+    child.stdout.on("data", (d: Buffer) => { stdout += d.toString(); });
+    child.stderr.on("data", (d: Buffer) => { stderr += d.toString(); });
+
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ stdout, stderr, exitCode: code ?? 1, timedOut });
+    });
+
+    if (opts.input !== undefined) {
+      child.stdin.write(opts.input);
+      child.stdin.end();
+    } else {
+      child.stdin.end();
+    }
+  });
+}
 
 export function registerShellTools(server: McpServer) {
   server.registerTool(
@@ -34,48 +67,28 @@ export function registerShellTools(server: McpServer) {
       }),
     },
     async ({ command, cwd, timeout, input }) => {
-      try {
-        const opts: Parameters<typeof execAsync>[1] & { input?: string } = {
-          timeout: timeout ?? 30000,
-          maxBuffer: 50 * 1024 * 1024,
-          shell: "/bin/zsh",
-        };
-        if (cwd) opts.cwd = cwd;
-        if (input !== undefined) opts.input = input;
+      const result = await runCommand(command, {
+        cwd,
+        timeout: timeout ?? 30000,
+        input,
+      });
 
-        const { stdout: rawOut, stderr: rawErr } = await execAsync(command, opts);
-        const stdout = String(rawOut ?? "");
-        const stderr = String(rawErr ?? "");
-        const parts: string[] = [];
-        if (stdout.trim()) parts.push(`stdout:\n${stdout.trimEnd()}`);
-        if (stderr.trim()) parts.push(`stderr:\n${stderr.trimEnd()}`);
-        return {
-          content: [{ type: "text", text: parts.join("\n\n") || "(no output)" }],
-        };
-      } catch (err: unknown) {
-        const e = err as {
-          stdout?: string;
-          stderr?: string;
-          code?: number | string;
-          message?: string;
-          killed?: boolean;
-        };
-        const exitCode = typeof e.code === "number" ? e.code : 1;
-        const parts: string[] = [];
-        if (e.killed) parts.push("Command timed out.");
-        if (e.stdout) parts.push(`stdout:\n${String(e.stdout).trimEnd()}`);
-        if (e.stderr) parts.push(`stderr:\n${String(e.stderr).trimEnd()}`);
-        parts.push(`exit code: ${exitCode}`);
-        return {
-          content: [
-            {
-              type: "text",
-              text: parts.join("\n\n") || e.message || String(err),
-            },
-          ],
-          isError: true,
-        };
-      }
+      const parts: string[] = [];
+      if (result.timedOut) parts.push("Command timed out.");
+      if (result.stdout.trim()) parts.push(`stdout:\n${result.stdout.trimEnd()}`);
+      if (result.stderr.trim()) parts.push(`stderr:\n${result.stderr.trimEnd()}`);
+      // Always show exit code when non-zero so caller can interpret (e.g. grep exit 1 = no matches)
+      if (result.exitCode !== 0) parts.push(`exit code: ${result.exitCode}`);
+
+      const text = parts.join("\n\n") || "(no output)";
+      // Only mark as error for timeouts — non-zero exit codes like grep(1)/diff(1)/test(1) are
+      // legitimate results, not tool failures. Caller can check "exit code: N" in the text.
+      const isError = result.timedOut;
+
+      return {
+        content: [{ type: "text", text }],
+        isError,
+      };
     }
   );
 }
