@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 30
+## Current Iteration: 31
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -95,6 +95,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 30 | safari.ts | **NEW TOOL**: get_form_fields — discover all form fields with types/names/values/options | Verified: httpbin pizza form shows 13 fields ✓ |
 | 30 | safari.ts | **NEW TOOL**: get_page_info — title+URL+readyState in one call | ✓ |
 | 30 | test/smoke.cjs | **UPDATED**: 21→22 tools, added resize_window + run_shell, all PASS | 22/22 ✓ |
+| 31 | safari.ts | **BUG FIX**: safari_js `hasReturn` used regex that matched return inside arrow fns | Fixed with brace-depth tracking — only top-level return triggers IIFE ✓ |
+| 31 | safari.ts | **FEAT**: safari_js auto-serializes objects/arrays as JSON (no more [object Object]) | Smart __s() serializer ✓ |
+| 31 | safari.ts | **NEW TOOL**: scroll_to_element — scrollIntoView with block alignment + screenshot | ✓ |
+| 31 | safari.ts | **NEW TOOL**: get_links — extract all page links with text+URL, filterable | Verified on HN ✓ |
 | 27 | MEMORY.md | **UPDATED**: Global MEMORY.md with all loop-27 improvements and new patterns | ✓ |
 
 ## Session Summary (loops 10-25)
