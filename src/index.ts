@@ -9,6 +9,7 @@ import { registerScreenTools } from "./tools/screen.js";
 import { registerClipboardTools } from "./tools/clipboard.js";
 import { registerAppleScriptTools } from "./tools/applescript.js";
 import { registerWaitTools } from "./tools/wait.js";
+import { registerNotificationTools } from "./tools/notification.js";
 
 const server = new McpServer({
   name: "macwright",
@@ -24,6 +25,7 @@ registerScreenTools(server);
 registerClipboardTools(server);
 registerAppleScriptTools(server);
 registerWaitTools(server);
+registerNotificationTools(server);
 
 const transport = new StdioServerTransport();
 await server.connect(transport);
