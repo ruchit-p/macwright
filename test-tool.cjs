@@ -3,6 +3,8 @@
 // Example: node test-tool.cjs click '{"x":100,"y":100}'
 
 const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
 
 const toolName = process.argv[2];
 const toolArgs = JSON.parse(process.argv[3] || '{}');
@@ -35,7 +37,11 @@ child.stdout.on('data', (data) => {
         const content = j.result?.content || [];
         for (const c of content) {
           if (c.type === 'image') {
+            const ext = c.mimeType === 'image/png' ? 'png' : 'jpg';
+            const imgPath = path.join(__dirname, `last-screenshot.${ext}`);
+            fs.writeFileSync(imgPath, Buffer.from(c.data, 'base64'));
             console.log(`  Image: ${c.mimeType}, ~${Math.round(c.data.length * 3 / 4 / 1024)}KB`);
+            console.log(`  Saved: ${imgPath}`);
           } else if (c.type === 'text') {
             console.log(`  Text: ${c.text}`);
           }
