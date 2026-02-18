@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 8
+## Current Iteration: 9
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -25,6 +25,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 5 | scroll | Added warning to description: target app must be frontmost for scroll to work | Prevents silent no-op scrolls |
 | 5 | type_text | **BUG FIX**: emoji/Unicode garbled by AppleScript keystroke — now uses pbcopy+Cmd+V for non-ASCII | 🎉🚀✅ now paste correctly |
 | 5 | safari.ts | **NEW TOOL**: scroll_page — uses window.scrollBy() for focus-free web page scrolling | Verified: scrolled Wikipedia 500px without focusing Safari |
+| 9 | window.ts | **NEW TOOL**: resize_window — AppleScript `set bounds of window 1 to {left,top,right,bottom}` | Verified: Safari resized to {100,100,1300,900} ✓ |
+| 9 | safari.ts | **NEW TOOL**: find_element — CSS selector → screen coordinates using viewport formula | Verified: custname at viewport(117,16) → screen(458,168), typed "CoordTest" ✓ |
+| 9 | clipboard | **VERIFIED**: set_clipboard/get_clipboard round-trip with emoji 🎉🚀✅ 日本語 | All Unicode preserved correctly ✓ |
+| 9 | click+type | **VERIFIED**: rapid click then type without wait is reliable | No timing issues found ✓ |
 
 ## Key Lessons So Far
 - safari_js needs Safari > Develop > Developer Settings... > Allow JavaScript from Apple Events (Sonoma+, NOT the old menu location)
@@ -46,6 +50,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Terminal workflow**: open_app → click → type_text → press_key(return) → get_clipboard works end-to-end
 - **Form fill**: safari_js can set form field values without focusing Safari — `document.querySelector('[name="x"]').value = 'y'`
 - **scroll_page**: use for web pages instead of scroll — works without focus, returns new position
+- **Screen dimensions**: get_screen_size = 1728x952 logical px; screenshots at 1280px max (scale 0.741x); DPR=2 (retina)
+- **CSS px = logical px**: getBoundingClientRect returns CSS px = logical px (macOS screen coordinates). Don't multiply by DPR.
+- **viewport formula**: viewport_left = window_right - innerWidth; viewport_top = window_bottom - innerHeight. Works with sidebar!
+- **find_element formula verified**: custname at viewport(117,16), Safari {100,100,1300,900}, innerWidth=959, innerHeight=748 → screen(458,168) ✓
+- **rapid click→type reliable**: no need for wait between click() and type_text() — works correctly
+- **clipboard emoji**: set_clipboard/get_clipboard handle 🎉🚀✅ and 日本語 perfectly (native clipboard handles Unicode)
 
 ## Phase B Tasks (Real Workflows) - ALL COMPLETE ✓
 
@@ -62,19 +72,19 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - [x] Add scroll_page tool using safari_js window.scrollBy() → DONE, verified working
 - [x] Workflow: form fill automation → VERIFIED (filled 3 text fields via safari_js)
 - [ ] Test horizontal scroll with horizontalAmount parameter (no suitable content found)
-- [ ] Test rapid sequences: click + type without waiting - reliability check
-- [ ] Add window resize/move capabilities (AppleScript: `set bounds of window 1 to {x,y,r,b}`)
+- [x] Test rapid sequences: click + type without waiting - VERIFIED RELIABLE ✓
+- [x] Add window resize/move capabilities → DONE: resize_window tool ✓
 - [ ] Test with retina coordinate mapping - verify HiDPI screens work correctly
 - [ ] Test double_click word selection in controlled single-word environment
 - [ ] Investigate: press_key arrow keys in Terminal while running - cursor navigation
 - [ ] Test drag workflow: drag a file in Finder to another location
-- [ ] Test: set_clipboard / get_clipboard round-trip with emoji (now that type_text fix uses clipboard)
+- [x] Test: set_clipboard / get_clipboard round-trip with emoji → VERIFIED: 🎉🚀✅ 日本語 preserved ✓
 - [ ] Test rapid scroll: 3 scrolls in succession - ordering issues?
 - [ ] Workflow: screenshot + extract text via safari_js to scrape a web table
-- [ ] Improvement: add `resize_window` tool using AppleScript bounds setter
+- [x] Improvement: add `resize_window` tool using AppleScript bounds setter → DONE ✓
 - [ ] Test: press_key with shift modifier to type uppercase vs type_text reliability
 - [ ] Workflow: Finder file selection — click file, Cmd+I for info, read name from clipboard
 - [ ] Test: scroll_page on a page that uses custom scroll containers (not window scroll)
-- [ ] Improvement: add `find_element` tool — use safari_js to find elements by selector and return coordinates
+- [x] Improvement: add `find_element` tool — CSS selector → screen coords via viewport formula → DONE ✓
 - [ ] Test: drag to select text in TextEdit (click-drag from start to end of word)
 - [ ] Workflow: Safari tab management — open new tab, navigate, switch between tabs via AppleScript
