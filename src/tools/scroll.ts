@@ -74,7 +74,11 @@ $.CGEventPost($.kCGHIDEventTap, event);
         content: [
           {
             type: "text",
-            text: `Scrolled ${amount > 0 ? "down" : "up"} ${Math.abs(amount)} lines at (${x}, ${y})`,
+            text: [
+              `Scrolled ${amount > 0 ? "down" : "up"} ${Math.abs(amount)} lines`,
+              hAmount !== 0 ? `, ${hAmount > 0 ? "right" : "left"} ${Math.abs(hAmount)} lines` : "",
+              ` at (${x}, ${y})`,
+            ].join(""),
           },
           ...extra,
         ],

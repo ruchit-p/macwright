@@ -166,6 +166,55 @@ export function registerWindowTools(server: McpServer) {
   );
 
   server.registerTool(
+    "resize_window",
+    {
+      title: "Resize Window",
+      description:
+        "Resize and/or move a specific application's window using AppleScript bounds. Useful for setting up consistent window positions for automation workflows.",
+      inputSchema: z.object({
+        app: z.string().describe("Application name (e.g. 'Safari', 'Terminal')"),
+        x: z.number().describe("Left edge X coordinate in screen pixels"),
+        y: z.number().describe("Top edge Y coordinate in screen pixels"),
+        width: z.number().describe("Window width in pixels"),
+        height: z.number().describe("Window height in pixels"),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after resizing."),
+      }),
+    },
+    async ({ app, x, y, width, height, screenshot }) => {
+      const right = x + width;
+      const bottom = y + height;
+      const script = `tell application "${app}" to set bounds of window 1 to {${x}, ${y}, ${right}, ${bottom}}`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        timeout: 5000,
+      });
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Failed to resize ${app} window: ${result.stderr}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+      const extra = await afterAction(undefined, screenshot);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Resized ${app} window to x=${x}, y=${y}, ${width}x${height}`,
+          },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
     "get_frontmost_app",
     {
       title: "Get Frontmost App",
