@@ -713,14 +713,17 @@ end tell`;
       const ops = fields.map(f => {
         const sel = f.selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
         const type = f.type || "text";
-        const val = f.value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
+        // Use JSON.stringify for values — it correctly handles all special chars
+        // (backslashes, quotes, newlines, etc.) without manual escaping chains that
+        // break when values end with backslash or contain both quotes and newlines.
+        const valJson = JSON.stringify(f.value);
         if (type === "checkbox" || type === "radio") {
           return `(function(){var el=document.querySelector("${sel}");if(el){el.checked=${f.value === "true"};el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
         } else if (type === "select") {
-          return `(function(){var el=document.querySelector("${sel}");if(el){var opts=el.options;for(var i=0;i<opts.length;i++){if(opts[i].value==="${val}"||opts[i].text==="${val}"){el.value=opts[i].value;break;}}el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
+          return `(function(){var el=document.querySelector("${sel}");if(el){var v=${valJson};var opts=el.options;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;break;}}el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
         } else {
           // Use native prototype setter so React/Vue detect the change; support both input and textarea
-          return `(function(){var el=document.querySelector("${sel}");if(el){var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,"${val}");}else{el.value="${val}";}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
+          return `(function(){var el=document.querySelector("${sel}");if(el){var v=${valJson};var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
         }
       });
 
