@@ -1195,6 +1195,34 @@ end tell`;
   );
 
   server.registerTool(
+    "is_element_visible",
+    {
+      title: "Check Element Visibility",
+      description:
+        "Check whether a DOM element exists AND is visible in the current Safari viewport. Returns {exists, visible, inViewport} — useful for conditional logic without waiting.",
+      inputSchema: z.object({
+        selector: z.string().describe("CSS selector for the element to check"),
+      }),
+    },
+    async ({ selector }) => {
+      const jsCode = `(function(){
+  var el=document.querySelector(${JSON.stringify(selector)});
+  if(!el)return JSON.stringify({exists:false,visible:false,inViewport:false});
+  var style=window.getComputedStyle(el);
+  var visible=style.display!=="none"&&style.visibility!=="hidden"&&parseFloat(style.opacity)>0&&el.offsetParent!==null;
+  var r=el.getBoundingClientRect();
+  var inViewport=r.top>=0&&r.left>=0&&r.bottom<=window.innerHeight&&r.right<=window.innerWidth;
+  return JSON.stringify({exists:true,visible:visible,inViewport:inViewport,rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}});
+})()`;
+      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      return { content: [{ type: "text", text: result.stdout.trim() }] };
+    }
+  );
+
+  server.registerTool(
     "screenshot_element",
     {
       title: "Screenshot DOM Element",
