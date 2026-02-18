@@ -367,10 +367,10 @@ click({ "x": 864, "y": 476 })
 ## Testing
 
 ```bash
-npm test   # runs smoke suite (all 21 tools)
+npm test   # runs smoke suite (22 non-Safari tools)
 ```
 
-All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
+All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952. Safari-specific tools require "Allow JavaScript from Apple Events" in Safari developer settings.
 
 ## Changelog
 

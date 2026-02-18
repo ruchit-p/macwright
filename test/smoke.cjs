@@ -5,12 +5,15 @@ const { spawn } = require("child_process");
 const path = require("path");
 
 const TOOLS = [
+  // Core
   ["screenshot", {}],
   ["get_screen_size", {}],
   ["get_frontmost_app", {}],
   ["list_windows", {}],
+  // Clipboard
   ["get_clipboard", {}],
   ["set_clipboard", { text: "smoke-test" }],
+  // Mouse
   ["get_mouse_position", {}],
   ["click", { x: 1, y: 1 }],
   ["move_mouse", { x: 100, y: 100 }],
@@ -18,13 +21,21 @@ const TOOLS = [
   ["right_click", { x: 1, y: 1 }],
   ["drag", { startX: 1, startY: 1, endX: 2, endY: 2 }],
   ["scroll", { x: 500, y: 500, amount: 0 }],
+  // Keyboard
   ["type_text", { text: "" }],
   ["press_key", { key: "esc" }],
+  // Windows
   ["open_app", { name: "Finder" }],
   ["focus_window", { app: "Finder" }],
+  ["resize_window", { app: "Finder", x: 100, y: 100, width: 800, height: 600 }],
+  // System
   ["run_applescript", { script: 'return "ok"' }],
   ["wait", { ms: 10 }],
   ["send_notification", { title: "Smoke Test", message: "Running" }],
+  // Shell
+  ["run_shell", { command: "echo smoke-ok" }],
+  // Safari tools (require Safari running + JS permission — skip if not available)
+  // These are excluded from smoke to keep tests lightweight
 ];
 
 let passed = 0;
