@@ -554,9 +554,9 @@ end tell`;
       }),
     },
     async ({ selector, doubleClick, modifiers, wait, screenshot }) => {
-      const escapedForScroll = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       // Scroll element into view first so it's visible and its getBoundingClientRect() is valid
-      const scrollScript = `tell application "Safari" to do JavaScript "var _e=document.querySelector(\\"${escapedForScroll}\\");if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})" in current tab of window 1`;
+      const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
+      const scrollScript = `tell application "Safari" to do JavaScript "${scrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" in current tab of window 1`;
       await execCommand("/usr/bin/osascript", ["-e", scrollScript], { timeout: 5000 });
       // Brief pause for scroll to settle
       await new Promise(r => setTimeout(r, 150));
@@ -709,19 +709,16 @@ end tell`;
     },
     async ({ fields, screenshot }) => {
       const ops = fields.map(f => {
-        const sel = f.selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        const selJson = JSON.stringify(f.selector); // safe escaping for any CSS selector
         const type = f.type || "text";
-        // Use JSON.stringify for values — it correctly handles all special chars
-        // (backslashes, quotes, newlines, etc.) without manual escaping chains that
-        // break when values end with backslash or contain both quotes and newlines.
-        const valJson = JSON.stringify(f.value);
+        const valJson = JSON.stringify(f.value);    // safe escaping for any value
         if (type === "checkbox" || type === "radio") {
-          return `(function(){var el=document.querySelector("${sel}");if(el){el.checked=${f.value === "true"};el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
+          return `(function(){var el=document.querySelector(${selJson});if(el){el.checked=${f.value === "true"};el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
         } else if (type === "select") {
-          return `(function(){var el=document.querySelector("${sel}");if(el){var v=${valJson};var opts=el.options;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;break;}}el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
+          return `(function(){var el=document.querySelector(${selJson});if(el){var v=${valJson};var opts=el.options;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;break;}}el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
         } else {
           // Use native prototype setter so React/Vue detect the change; support both input and textarea
-          return `(function(){var el=document.querySelector("${sel}");if(el){var v=${valJson};var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
+          return `(function(){var el=document.querySelector(${selJson});if(el){var v=${valJson};var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}})()`;
         }
       });
 
@@ -797,8 +794,8 @@ end tell`;
     },
     async ({ selector, padding = 0, format = "jpg" }) => {
       // Scroll element into view so screencapture captures the correct on-screen region
-      const escapedForScroll = selector.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const scrollScript = `tell application "Safari" to do JavaScript "var _e=document.querySelector(\\"${escapedForScroll}\\");if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})" in current tab of window 1`;
+      const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
+      const scrollScript = `tell application "Safari" to do JavaScript "${scrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" in current tab of window 1`;
       await execCommand("/usr/bin/osascript", ["-e", scrollScript], { timeout: 5000 });
       await new Promise(r => setTimeout(r, 150));
 
