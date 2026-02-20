@@ -1381,10 +1381,11 @@ end tell`;
             })
           )
           .describe("Array of fields to fill"),
+        wait: z.number().optional().describe("Milliseconds to wait after filling. Useful for letting the page react."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after filling."),
       }),
     },
-    async ({ fields, screenshot }) => {
+    async ({ fields, wait, screenshot }) => {
       const ops = fields.map(f => {
         const selJson = JSON.stringify(f.selector); // safe escaping for any CSS selector
         const type = f.type || "text";
@@ -1410,7 +1411,7 @@ end tell`;
       if (jsResult.startsWith("error:")) {
         return { content: [{ type: "text", text: `Fill JS error: ${jsResult.slice(6)}` }], isError: true };
       }
-      const extra = await afterAction(undefined, screenshot);
+      const extra = await afterAction(wait, screenshot);
       return {
         content: [
           { type: "text", text: `Filled ${fields.length} field(s): ${fields.map(f => f.selector).join(", ")}` },
