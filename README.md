@@ -101,6 +101,7 @@ Requires Accessibility permission for your terminal app.
 ```
 - `slowly`: type one character at a time (50ms delay) — triggers autocomplete/keystroke handlers
 - `submit`: press Enter after typing
+- `clear`: select all (Cmd+A) before typing — replaces existing content
 
 **`press_key`** — Press a key or key combination. Avg: 342–762ms.
 ```json
@@ -155,12 +156,14 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 {}
 ```
 
-**`safari_js`** — Execute JavaScript in the current Safari tab. Requires "Allow JavaScript from Apple Events" in Safari Developer settings. Multi-line code with `return` is auto-wrapped in an IIFE. Avg: ~350ms.
+**`safari_js`** — Execute JavaScript in the current Safari tab. Requires "Allow JavaScript from Apple Events" in Safari Developer settings. Multi-line code with `return` is auto-wrapped in an IIFE. Objects/arrays auto-serialized as JSON. Avg: ~350ms.
 ```json
 { "code": "document.title" }
 { "code": "window.scrollY" }
 { "code": "(function(){ const x = 42; return x; })()" }
+{ "code": "document.body.textContent", "iframe": "#editor_iframe" }
 ```
+- `iframe`: CSS selector of a same-origin iframe to execute code inside
 
 **`safari_navigate_back`** — Go back in Safari history (equivalent to pressing the back button).
 ```json
