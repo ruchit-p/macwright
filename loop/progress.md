@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 33
+## Current Iteration: 34
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -109,6 +109,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 33 | safari.ts | **NEW TOOL**: drag_element — drag-and-drop between CSS selector elements | ✓ |
 | 33 | workflow | **TESTED**: Wikipedia outline extraction (h2/h3 headings) + run_shell formatting | ✓ |
 | 27 | MEMORY.md | **UPDATED**: Global MEMORY.md with all loop-27 improvements and new patterns | ✓ |
+| 34 | safari.ts | **BUG FIX**: is_element_visible — inViewport now checks partial visibility (was: entire element must fit) | ✓ |
+| 34 | safari.ts | **BUG FIX**: is_element_visible — position:fixed/sticky elements no longer incorrectly invisible | ✓ |
+| 34 | safari.ts | **REFACTOR**: Added runSafariJS() helper, replaced 20+ instances of escape+execute boilerplate (-37 lines) | ✓ |
+| 34 | workflow | **TESTED**: page_snapshot, is_element_visible, focus_element, safari_navigate_forward, scroll_to_element all working | ✓ |
+| 34 | safari.ts | **BUG FIX**: `\s` in template literals → matches letter 's' not whitespace! "Issues"→"I ue". Fixed with `\\s` in 4 places | ✓ |
+| 34 | safari.ts | **IMPROVEMENT**: page_snapshot now includes scroll position, viewport dimensions, and page height | ✓ |
 
 ## Session Summary (loops 10-25)
 
