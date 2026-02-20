@@ -16,7 +16,7 @@ async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: str
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
-async function findElementScreenCoords(selector: string, textFilter?: string): Promise<
+async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true): Promise<
   { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; text: string } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
@@ -27,9 +27,12 @@ async function findElementScreenCoords(selector: string, textFilter?: string): P
     ? `var _tf=${JSON.stringify(textFilter)};var el=Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`
     : `var el=document.querySelector(${selectorJson});`;
   const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
+  // Scroll into view first (if enabled), then read rect — combined in one JS call saves ~300ms
+  const scrollCode = scroll ? `el.scrollIntoView({block:'center',behavior:'instant'});` : "";
   const jsCode = `(function() {
   ${findEl}
   if (!el) return JSON.stringify({error: "No element found for: " + ${selectorJson}${errSuffix}});
+  ${scrollCode}
   var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
@@ -374,18 +377,9 @@ end tell`;
       }),
     },
     async ({ startSelector, endSelector, wait, screenshot }) => {
-      // Scroll start element into view and get coords
-      const startScrollJS = `var _e=document.querySelector(${JSON.stringify(startSelector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
-      await runSafariJS(startScrollJS, 5000);
-      await new Promise(r => setTimeout(r, 150));
-
+      // findElementScreenCoords scrolls into view by default
       const start = await findElementScreenCoords(startSelector);
       if ("error" in start) return { content: [{ type: "text", text: `Start element: ${start.error}` }], isError: true };
-
-      // Scroll end element into view and get coords
-      const endScrollJS = `var _e=document.querySelector(${JSON.stringify(endSelector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
-      await runSafariJS(endScrollJS, 5000);
-      await new Promise(r => setTimeout(r, 150));
 
       const end = await findElementScreenCoords(endSelector);
       if ("error" in end) return { content: [{ type: "text", text: `End element: ${end.error}` }], isError: true };
@@ -726,17 +720,10 @@ end tell`;
           }
         }
       }
-      // Scroll element into view first so it's visible and its getBoundingClientRect() is valid
-      const scrollJS = `(function(){var _e=${findElJS};if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})})()`;
-      await runSafariJS(scrollJS, 5000);
-      // Brief pause for scroll to settle
-      await new Promise(r => setTimeout(r, 150));
-
       if (jsClick) {
         // DOM click: use element.click() for SPAs where native clicks don't trigger JS handlers
-        // Capture text first, then defer click with setTimeout — synchronous el.click() + return
-        // in an IIFE can interfere with the click's default navigation action
-        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.click()},0);return JSON.stringify({text:t})})()`;
+        // Scroll into view + capture text + defer click in one JS call
+        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});el.scrollIntoView({block:'center',behavior:'instant'});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.click()},0);return JSON.stringify({text:t})})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
         let data: { error?: string; text?: string };
@@ -902,11 +889,7 @@ end tell`;
         }
       }
 
-      // Scroll element into view, get its screen coords, move mouse over it
-      const scrollJS = `(function(){var _e=${findElJS};if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})})()`;
-      await runSafariJS(scrollJS, 5000);
-      await new Promise(r => setTimeout(r, 150));
-
+      // findElementScreenCoords scrolls into view by default (scroll=true)
       const result = await findElementScreenCoords(selector, textFilter);
       if ("error" in result) return { content: [{ type: "text", text: result.error }], isError: true };
 
@@ -1563,11 +1546,7 @@ end tell`;
     },
     async ({ selector, padding = 0, format = "jpg", wait: waitMs }) => {
       if (waitMs) await new Promise(r => setTimeout(r, waitMs));
-      // Scroll element into view so screencapture captures the correct on-screen region
-      const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
-      await runSafariJS(scrollJS, 5000);
-      await new Promise(r => setTimeout(r, 150));
-
+      // findElementScreenCoords scrolls into view by default (scroll=true)
       const result = await findElementScreenCoords(selector);
       if ("error" in result) {
         return { content: [{ type: "text", text: result.error }], isError: true };
