@@ -340,7 +340,7 @@ end tell`;
     {
       title: "Drag DOM Element",
       description:
-        "Drag one DOM element to another in Safari — drag-and-drop automation using CSS selectors. Scrolls both elements into view, computes their screen coordinates, then performs the drag.",
+        "Drag one DOM element to another in Safari — drag-and-drop automation using CSS selectors. Scrolls both elements into view, computes their screen coordinates, then performs the drag. Dispatches both native mouse drag events AND HTML5 DragEvent API events for maximum compatibility.",
       inputSchema: z.object({
         startSelector: z.string().describe("CSS selector of the element to drag from"),
         endSelector: z.string().describe("CSS selector of the element to drag to (drop target)"),
@@ -365,9 +365,25 @@ end tell`;
       const end = await findElementScreenCoords(endSelector);
       if ("error" in end) return { content: [{ type: "text", text: `End element: ${end.error}` }], isError: true };
 
-      // Perform drag
+      // Perform native cliclick drag (works for native apps like Finder)
       const dragResult = await execCommand("cliclick", [`dd:${start.x},${start.y}`, `dm:${end.x},${end.y}`, `du:${end.x},${end.y}`]);
       if (dragResult.exitCode !== 0) return { content: [{ type: "text", text: `Drag failed: ${dragResult.stderr}` }], isError: true };
+
+      // Also dispatch HTML5 drag events for web page DnD
+      // (native mouse drag doesn't trigger dragstart/dragover/drop events)
+      const dragJS = `(function(){
+  var src=document.querySelector(${JSON.stringify(startSelector)});
+  var tgt=document.querySelector(${JSON.stringify(endSelector)});
+  if(!src||!tgt)return "no-elements";
+  var dt=new DataTransfer();
+  src.dispatchEvent(new DragEvent("dragstart",{bubbles:true,cancelable:true,dataTransfer:dt}));
+  tgt.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:dt}));
+  tgt.dispatchEvent(new DragEvent("dragover",{bubbles:true,cancelable:true,dataTransfer:dt}));
+  tgt.dispatchEvent(new DragEvent("drop",{bubbles:true,cancelable:true,dataTransfer:dt}));
+  src.dispatchEvent(new DragEvent("dragend",{bubbles:true,cancelable:true,dataTransfer:dt}));
+  return "ok";
+})()`;
+      await runSafariJS(dragJS, 5000);
 
       const extra = await afterAction(wait, screenshot);
       return {
