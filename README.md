@@ -413,7 +413,10 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-35 through Loop-36 (latest)
+### Loop-35 through Loop-38 (latest)
+
+New tools:
+- `get_table_data` — extract HTML tables as JSON rows keyed by header text
 
 Improvements:
 - `safari_js`: `iframe` param — execute JS inside same-origin iframes via contentWindow
@@ -422,6 +425,7 @@ Improvements:
 
 Bug fixes:
 - `fill_form`: text and checkbox/radio fields now error on missing elements (was: silent skip)
+- `get_links`: selector scope now uses querySelectorAll — returns links from ALL matching containers
 
 ### Loop-31 through Loop-34
 
@@ -436,6 +440,7 @@ New tools:
 - `get_form_fields` — discover form fields with reliable CSS selectors
 - `get_page_info` — title+URL+readyState in one call
 - `page_snapshot` — comprehensive page overview (URL, title, h1, scroll, viewport, links, forms)
+- `get_table_data` — extract HTML tables as JSON rows keyed by header text
 
 Improvements:
 - `safari_js`: auto-serializes objects/arrays as JSON (no more [object Object]); smart return detection
