@@ -1107,6 +1107,10 @@ end tell`;
         selector: z
           .string()
           .describe("CSS selector to wait for (e.g. '#result', '.loaded', '[data-ready]')"),
+        text: z
+          .string()
+          .optional()
+          .describe("Filter by text content (substring match). Wait for specific element, e.g. selector='button', text='Submit'."),
         visible: z
           .boolean()
           .optional()
@@ -1125,24 +1129,29 @@ end tell`;
           .describe("If true, capture a screenshot when the element is found."),
       }),
     },
-    async ({ selector, visible, timeout = 5000, pollInterval = 200, screenshot }) => {
+    async ({ selector, text: textFilter, visible, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
+      const findEl = textFilter
+        ? `var _tf=${JSON.stringify(textFilter)};var el=Array.from(document.querySelectorAll(${JSON.stringify(selector)})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`
+        : `var el=document.querySelector(${JSON.stringify(selector)});`;
       const jsCode = visible
-        ? `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`
-        : `document.querySelector(${JSON.stringify(selector)}) ? "found" : "not found"`;
+        ? `(function(){${findEl}if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`
+        : `(function(){${findEl}return el?"found":"not found"})()`;
 
       while (Date.now() - start < timeout) {
         const result = await runSafariJS(jsCode, 3000);
         if (result.exitCode === 0 && result.stdout.trim() === "found") {
           const elapsed = Date.now() - start;
           const extra = await afterAction(undefined, screenshot);
-          return { content: [{ type: "text", text: `Element "${selector}" found${visible ? " and visible" : ""} after ${elapsed}ms` }, ...extra] };
+          const textDesc = textFilter ? ` with text "${textFilter}"` : "";
+          return { content: [{ type: "text", text: `Element "${selector}"${textDesc} found${visible ? " and visible" : ""} after ${elapsed}ms` }, ...extra] };
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
+      const textDesc = textFilter ? ` with text "${textFilter}"` : "";
       return {
-        content: [{ type: "text", text: `Timeout: element "${selector}" not found${visible ? " or not visible" : ""} after ${timeout}ms` }],
+        content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms` }],
         isError: true,
       };
     }
