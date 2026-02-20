@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 72
+## Current Iteration: 73
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -257,6 +257,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 72 | workflow | **TESTED**: GitHub claude-cookbooks repo — README extraction, DOM structure exploration, SPA folder navigation | ✓ |
 | 72 | MEMORY | **UPDATED**: MEMORY.md with loops 70-72 changes (scroll consolidation, MouseEvent jsClick, modifiers, tab URL select) | ✓ |
 | 72 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 73 | safari.ts | **FEAT**: get_links gains `text` param — filter links by text content (case-insensitive substring match) | ✓ |
+| 73 | README | **DOCS**: updated changelog with loops 68-72 | ✓ |
+| 73 | skills | **UPDATED**: safari-automation skill with MouseEvent jsClick and URL tab select | ✓ |
+| 73 | workflow | **TESTED**: dynamic_controls — click Enable, wait_for_text, fill_form (input after dynamic enable) — all working | ✓ |
+| 73 | workflow | **TESTED**: dropdown fill_form(select) + get_element_attr verification | ✓ |
+| 73 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

@@ -855,10 +855,11 @@ end tell`;
       inputSchema: z.object({
         selector: z.string().optional().describe("CSS selector to scope the search (e.g. 'nav', 'main'). Default: entire page."),
         filter: z.string().optional().describe("Only include links whose URL contains this string (e.g. '/blog', 'github.com')."),
+        text: z.string().optional().describe("Only include links whose text contains this string (case-insensitive substring match)."),
         maxResults: z.number().optional().describe("Maximum number of links to return. Default: 50."),
       }),
     },
-    async ({ selector, filter, maxResults = 50 }) => {
+    async ({ selector, filter, text: textFilter, maxResults = 50 }) => {
       const selJson = JSON.stringify(selector || "");
       const jsCode = `(function(){
   var roots=${selector ? `Array.from(document.querySelectorAll(${JSON.stringify(selector)}))` : `[document]`};
@@ -867,6 +868,7 @@ end tell`;
   roots.forEach(function(root){Array.from(root.querySelectorAll("a[href]")).forEach(function(a){links.push({text:a.textContent.trim().replace(/\\s+/g," ").slice(0,80),href:a.href,title:a.title||null});});});
   links=links.filter(function(l){return l.href&&!l.href.startsWith("javascript:");});
   ${filter ? `links=links.filter(function(l){return l.href.includes(${JSON.stringify(filter)});});` : ""}
+  ${textFilter ? `var _tf=${JSON.stringify(textFilter)}.toLowerCase();links=links.filter(function(l){return l.text.toLowerCase().includes(_tf);});` : ""}
   var total=links.length;
   links=links.slice(0,${maxResults});
   var r={count:links.length,links:links};if(total>links.length)r.total=total;
