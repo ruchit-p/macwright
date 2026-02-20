@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 81
+## Current Iteration: 82
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -294,6 +294,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 81 | workflow | **TESTED**: HN pagination — click_text "More" → page 2 titles extracted correctly | ✓ |
 | 81 | finding | **CONFIRMED**: CSS attribute selector `a[title*="Foundation"]` more reliable than text filter on old server (text filter affected by `\s` regex bug in running server) | ✓ |
 | 81 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 82 | safari.ts | **REFACTOR**: extracted `pollForElement()` shared helper — replaced 3 duplicated auto-wait polling blocks in click_element, click_text, hover_element (net -18 lines) | ✓ |
+| 82 | safari.ts | **PERF**: removed unnecessary 150ms sleep in click_text native path — click_element doesn't need it and works fine | ✓ |
+| 82 | workflow | **TESTED**: dynamic_loading/1 — click Start + wait_for_text("Hello World!") + get_page_text(#finish) — all working via JS (screen locked) | ✓ |
+| 82 | workflow | **TESTED**: add_remove_elements — safari_js .click() added element correctly | ✓ |
+| 82 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

@@ -490,7 +490,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-76 through Loop-80 (latest)
+### Loop-82 (latest)
+
+Refactoring:
+- Extracted `pollForElement()` shared helper — replaced 3 duplicated auto-wait polling blocks in `click_element`, `click_text`, `hover_element` (net -18 lines).
+- `click_text`: removed unnecessary 150ms sleep before native click (consistent with `click_element` which doesn't need it).
+
+### Loop-76 through Loop-80
 
 New features:
 - `safari_url`: `waitUntil` param — `'load'` (readyState=complete) or `'domcontentloaded'` (DOM ready). Polls every 200ms with 15s max. Reports timing: `"Navigated to: url (load in 1234ms)"`. Much more reliable than guessing a fixed `wait` time.
