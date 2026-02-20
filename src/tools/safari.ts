@@ -16,16 +16,20 @@ async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: str
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
-async function findElementScreenCoords(selector: string): Promise<
+async function findElementScreenCoords(selector: string, textFilter?: string): Promise<
   { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; text: string } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
   // the bounding rect center may fall in a gap between lines. Try center first, then
   // fall back to top-left quadrant (first line of text).
+  const findEl = textFilter
+    ? `var _tf=${JSON.stringify(textFilter)};var el=Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`
+    : `var el=document.querySelector(${selectorJson});`;
+  const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
   const jsCode = `(function() {
-  var el = document.querySelector(${selectorJson});
-  if (!el) return JSON.stringify({error: "No element found for: " + ${selectorJson}});
+  ${findEl}
+  if (!el) return JSON.stringify({error: "No element found for: " + ${selectorJson}${errSuffix}});
   var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
@@ -662,6 +666,10 @@ end tell`;
         selector: z
           .string()
           .describe("CSS selector for the element to click (e.g. '#submit', 'button[type=\"submit\"]', '.btn-primary', 'a[href=\"/\"]')"),
+        text: z
+          .string()
+          .optional()
+          .describe("Filter elements by text content (substring match). When provided, clicks the first element matching selector whose textContent includes this string. Useful for disambiguating links: click_element(selector: 'a', text: 'Issues')."),
         timeout: z
           .number()
           .optional()
@@ -692,13 +700,19 @@ end tell`;
           .describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ selector, timeout, visible, doubleClick, jsClick, modifiers, wait, screenshot }) => {
+    async ({ selector, text: textFilter, timeout, visible, doubleClick, jsClick, modifiers, wait, screenshot }) => {
+      // Build element-finding JS that respects optional text filter
+      const selectorJson = JSON.stringify(selector);
+      const findElJS = textFilter
+        ? `var _tf=${JSON.stringify(textFilter)};Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0]`
+        : `document.querySelector(${selectorJson})`;
+
       // Auto-wait: if timeout is specified, poll for element to appear (and optionally be visible)
       if (timeout) {
         const start = Date.now();
         const checkJS = visible
-          ? `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`
-          : `document.querySelector(${JSON.stringify(selector)}) ? "found" : "not found"`;
+          ? `(function(){var el=${findElJS};if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`
+          : `(function(){var el=${findElJS};return el?"found":"not found"})()`;
         let found = false;
         while (Date.now() - start < timeout) {
           const check = await runSafariJS(checkJS, 3000);
@@ -708,12 +722,12 @@ end tell`;
         if (!found) {
           const check = await runSafariJS(checkJS, 3000);
           if (!(check.exitCode === 0 && check.stdout.trim() === "found")) {
-            return { content: [{ type: "text", text: `Timeout: element "${selector}" not found${visible ? " or not visible" : ""} after ${timeout}ms` }], isError: true };
+            return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms` }], isError: true };
           }
         }
       }
       // Scroll element into view first so it's visible and its getBoundingClientRect() is valid
-      const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
+      const scrollJS = `(function(){var _e=${findElJS};if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})})()`;
       await runSafariJS(scrollJS, 5000);
       // Brief pause for scroll to settle
       await new Promise(r => setTimeout(r, 150));
@@ -722,8 +736,7 @@ end tell`;
         // DOM click: use element.click() for SPAs where native clicks don't trigger JS handlers
         // Capture text first, then defer click with setTimeout — synchronous el.click() + return
         // in an IIFE can interfere with the click's default navigation action
-        const selectorJson = JSON.stringify(selector);
-        const clickJS = `(function(){var el=document.querySelector(${selectorJson});if(!el)return JSON.stringify({error:"No element: "+${selectorJson}});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.click()},0);return JSON.stringify({text:t})})()`;
+        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.click()},0);return JSON.stringify({text:t})})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
         let data: { error?: string; text?: string };
@@ -733,7 +746,7 @@ end tell`;
         return { content: [{ type: "text", text: JSON.stringify({ clicked: selector, jsClick: true, text: data.text }) }, ...extra] };
       }
 
-      const result = await findElementScreenCoords(selector);
+      const result = await findElementScreenCoords(selector, textFilter);
       if ("error" in result) {
         return { content: [{ type: "text", text: result.error }], isError: true };
       }
