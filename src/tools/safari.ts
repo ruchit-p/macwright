@@ -564,7 +564,7 @@ end tell`;
         url: z
           .string()
           .optional()
-          .describe("URL for new tab. If omitted, opens blank tab."),
+          .describe("URL for new tab (action=new). Also used to select a tab by URL substring match (action=select, when index is omitted)."),
       }),
     },
     async ({ action, index, url }) => {
@@ -611,15 +611,32 @@ end tell`;
 end tell`;
         }
       } else if (action === "select") {
-        if (index === undefined) {
-          return { content: [{ type: "text", text: "index is required for select action" }], isError: true };
-        }
-        script = `tell application "Safari"
+        if (index !== undefined) {
+          script = `tell application "Safari"
   tell window 1
     set current tab to tab ${index}
   end tell
   return "Switched to tab ${index}: " & (URL of current tab of window 1)
 end tell`;
+        } else if (url) {
+          // Select tab by URL substring match
+          const urlPattern = url.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+          script = `tell application "Safari"
+  tell window 1
+    set tabCount to count tabs
+    repeat with i from 1 to tabCount
+      set t to tab i
+      if (URL of t) contains "${urlPattern}" then
+        set current tab to t
+        return "Switched to tab " & (i as string) & ": " & (URL of t)
+      end if
+    end repeat
+  end tell
+  return "error:No tab found with URL containing: ${urlPattern}"
+end tell`;
+        } else {
+          return { content: [{ type: "text", text: "index or url is required for select action" }], isError: true };
+        }
       } else {
         return { content: [{ type: "text", text: `Unknown action: ${action}` }], isError: true };
       }
@@ -646,7 +663,11 @@ end tell`;
         return { content: [{ type: "text", text: JSON.stringify({ count: tabs.length, currentIndex: currentIdx, tabs }) }] };
       }
 
-      return { content: [{ type: "text", text: result.stdout.trim() }] };
+      const output = result.stdout.trim();
+      if (output.startsWith("error:")) {
+        return { content: [{ type: "text", text: output.substring(6) }], isError: true };
+      }
+      return { content: [{ type: "text", text: output }] };
     }
   );
 
@@ -721,9 +742,10 @@ end tell`;
         }
       }
       if (jsClick) {
-        // DOM click: use element.click() for SPAs where native clicks don't trigger JS handlers
+        // DOM click: dispatch MouseEvent for SPAs (GitHub Turbo, React Router, etc.)
+        // Uses dispatchEvent(new MouseEvent) instead of el.click() for better SPA framework compat
         // Scroll into view + capture text + defer click in one JS call
-        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});el.scrollIntoView({block:'center',behavior:'instant'});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.click()},0);return JSON.stringify({text:t})})()`;
+        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});el.scrollIntoView({block:'center',behavior:'instant'});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}))},0);return JSON.stringify({text:t})})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
         let data: { error?: string; text?: string };
@@ -959,7 +981,7 @@ end tell`;
   var el = matches.length ? matches.reduce(function(a, b) { return a.textContent.length <= b.textContent.length ? a : b; }) : null;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
-  ${jsClick ? `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.click()},0);return JSON.stringify({jsClick:true, text:_t});` : `var r = el.getBoundingClientRect();
+  ${jsClick ? `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}))},0);return JSON.stringify({jsClick:true, text:_t});` : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
   if (hit && !el.contains(hit) && hit !== el) { cx = r.left + Math.min(r.width/4, 20); cy = r.top + Math.min(r.height/4, 10); }
