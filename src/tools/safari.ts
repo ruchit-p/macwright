@@ -1510,7 +1510,7 @@ end tell`;
             z.object({
               selector: z.string().describe("CSS selector for the field"),
               value: z.string().describe("Value to set. For checkboxes: 'true'/'false'. For selects: the option value or text."),
-              type: z.enum(["text", "checkbox", "radio", "select"]).optional().describe("Field type. Default: text"),
+              type: z.enum(["text", "checkbox", "radio", "select"]).optional().describe("Field type. If omitted, auto-detects from DOM element (select, checkbox, radio, or text input/textarea)."),
             })
           )
           .describe("Array of fields to fill"),
@@ -1521,15 +1521,17 @@ end tell`;
     async ({ fields, wait, screenshot }) => {
       const ops = fields.map(f => {
         const selJson = JSON.stringify(f.selector); // safe escaping for any CSS selector
-        const type = f.type || "text";
         const valJson = JSON.stringify(f.value);    // safe escaping for any value
-        if (type === "checkbox" || type === "radio") {
+        if (f.type === "checkbox" || f.type === "radio") {
           return `(function(){var el=document.querySelector(${selJson});if(!el)throw new Error("Element not found: "+${selJson});el.checked=${f.value === "true"};el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
-        } else if (type === "select") {
+        } else if (f.type === "select") {
           return `(function(){var el=document.querySelector(${selJson});if(!el)throw new Error("Element not found: "+${selJson});var v=${valJson};var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found)throw new Error("No option matching "+JSON.stringify(v)+" in "+${selJson});el.dispatchEvent(new Event("change",{bubbles:true}));})()`;
-        } else {
-          // Use native prototype setter so React/Vue detect the change; support both input and textarea
+        } else if (f.type && f.type !== "text") {
+          // Unknown explicit type — treat as text
           return `(function(){var el=document.querySelector(${selJson});if(!el)throw new Error("Element not found: "+${selJson});var v=${valJson};var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
+        } else {
+          // Auto-detect type from DOM when type is omitted or "text"
+          return `(function(){var el=document.querySelector(${selJson});if(!el)throw new Error("Element not found: "+${selJson});var v=${valJson};var tag=el.tagName.toLowerCase();var itype=(el.type||"").toLowerCase();if(tag==="select"){var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found)throw new Error("No option matching "+JSON.stringify(v)+" in "+${selJson});el.dispatchEvent(new Event("change",{bubbles:true}));}else if(itype==="checkbox"||itype==="radio"){el.checked=(v==="true");el.dispatchEvent(new Event("change",{bubbles:true}));}else{var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}})()`;
         }
       });
 
