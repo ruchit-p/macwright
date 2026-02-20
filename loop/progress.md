@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 45
+## Current Iteration: 46
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -162,6 +162,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 44 | workflow | **TESTED**: multi-tab data aggregation — HN + Lobsters headlines extracted, tab switch, python3 pipeline processing | ✓ |
 | 45 | safari.ts | **IMPROVEMENT**: get_form_fields now includes `required` and `disabled` attributes per field | ✓ |
 | 45 | safari.ts | **REFACTOR**: get_page_info uses JS-first approach, AppleScript only as fallback (eliminates redundant parallel call) | ✓ |
+| 46 | workflow | **TESTED**: Wikipedia MCP article — TOC extraction, scroll_to_element by section ID, section text extraction, reference extraction | ✓ |
+| 46 | README | **DOCS**: updated changelog through loop-46, documented page_snapshot headings, get_form_fields required/disabled | ✓ |
 
 ## Session Summary (loops 10-25)
 
