@@ -1558,9 +1558,11 @@ end tell`;
         selector: z.string().describe("CSS selector for the element to screenshot"),
         padding: z.number().optional().describe("Extra pixels to include around the element. Default 0."),
         format: z.enum(["png", "jpg"]).optional().default("jpg").describe("Image format. Default jpg."),
+        wait: z.number().optional().describe("Milliseconds to wait before taking the screenshot. Useful for letting animations settle."),
       }),
     },
-    async ({ selector, padding = 0, format = "jpg" }) => {
+    async ({ selector, padding = 0, format = "jpg", wait: waitMs }) => {
+      if (waitMs) await new Promise(r => setTimeout(r, waitMs));
       // Scroll element into view so screencapture captures the correct on-screen region
       const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
       await runSafariJS(scrollJS, 5000);
