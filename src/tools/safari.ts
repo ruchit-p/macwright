@@ -1003,7 +1003,7 @@ end tell`;
     {
       title: "Get Form Fields",
       description:
-        "Discover all form fields (inputs, textareas, selects) on the current Safari page. Returns each field's tag, type, name, id, placeholder, and current value. Useful for understanding a form's structure before using fill_form.",
+        "Discover all form fields (inputs, textareas, selects) on the current Safari page. Returns each field's tag, type, name, id, placeholder, current value, and a reliable CSS selector for targeting. Useful for understanding a form's structure before using fill_form.",
       inputSchema: z.object({
         selector: z.string().optional().describe("CSS selector to scope the search (e.g. 'form', '#login-form'). Default: entire page."),
       }),
@@ -1013,8 +1013,15 @@ end tell`;
       const jsCode = `(function() {
   var root = ${scope};
   if (!root) return JSON.stringify({error: "Scope not found: " + ${JSON.stringify(selector || "document")}});
-  var fields = Array.from(root.querySelectorAll("input,textarea,select,button")).map(function(el) {
-    var obj = {tag: el.tagName.toLowerCase(), type: el.type || null, name: el.name || null, id: el.id || null, placeholder: el.placeholder || null};
+  var fields = Array.from(root.querySelectorAll("input:not([type=hidden]),textarea,select,button")).map(function(el) {
+    var tag = el.tagName.toLowerCase();
+    var obj = {tag: tag, type: el.type || null, name: el.name || null, id: el.id || null, placeholder: el.placeholder || null};
+    // Build a reliable CSS selector for this field
+    if (el.id) { obj.selector = "#" + el.id; }
+    else if (el.name && (el.type === "radio" || el.type === "checkbox")) { obj.selector = tag + "[name=" + JSON.stringify(el.name) + "][value=" + JSON.stringify(el.value) + "]"; }
+    else if (el.name) { obj.selector = tag + "[name=" + JSON.stringify(el.name) + "]"; }
+    else if (tag === "button") { obj.selector = "button"; }
+    else { obj.selector = tag; }
     if (el.tagName === "SELECT") {
       obj.options = Array.from(el.options).map(function(o){return {value:o.value,text:o.text.trim()};});
       obj.value = el.value;
