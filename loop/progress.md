@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 85
+## Current Iteration: 86
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -333,6 +333,16 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 85 | workflow | **TESTED**: Wikipedia section extraction (scroll_to_element by ID, safari_js text extraction, run_shell python3 pipeline) | ✓ |
 | 85 | workflow | **TESTED**: multi-tab data aggregation — HN + Wikipedia extracted, cross-tab processing via run_shell | ✓ |
 | 85 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 86 | safari.ts | **BUG FIX**: wait_for_text used `textContent` which includes `display:none` and `<script>` text — switched to `innerText` for body-level search (only visible text) | ✓ |
+| 86 | safari.ts | **REFACTOR**: get_page_text uses `innerText` directly instead of clone+strip — cleaner output, excludes scripts/styles natively (-5 lines) | ✓ |
+| 86 | safari.ts | **REFACTOR**: get_table_data `cleanText` uses `innerText` directly instead of clone+strip | ✓ |
+| 86 | screenshot.ts | **FEAT**: screenshot detects locked screen via ioreg and warns in output — prevents confusion when screenshots show lock screen | ✓ |
+| 86 | finding | **KEY INSIGHT**: `textContent` includes text from `display:none` elements AND `<script>` tags; `innerText` excludes both. For DOM text comparison, always prefer `innerText` on live elements | ✓ |
+| 86 | finding | **KEY INSIGHT**: `innerText` on detached (cloned) nodes does NOT respect CSS visibility — clone approach is unreliable for filtering hidden text | ✓ |
+| 86 | workflow | **TESTED**: the-internet dynamic_loading/1 — verified wait_for_text bug (textContent finds hidden text), confirmed innerText fix works correctly | ✓ |
+| 86 | workflow | **TESTED**: the-internet dynamic_loading/2 — textContent finds "Hello World!" in `<script>` tag before animation; innerText correctly excludes it | ✓ |
+| 86 | workflow | **TESTED**: shadow DOM page, slow resources page, JavaScript alerts page, sortable tables | ✓ |
+| 86 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

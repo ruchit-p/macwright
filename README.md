@@ -490,7 +490,17 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-85 (latest)
+### Loop-86 (latest)
+
+Bug fixes:
+- `wait_for_text`: was using `textContent` which includes text from `display:none` elements and `<script>` tags — switched to `innerText` for body-level search so only visible text is detected. Specific-selector search still uses `textContent` (user explicitly targets that element).
+
+Improvements:
+- `screenshot`: detects locked screen via ioreg and appends warning to output — prevents confusion when screenshots show the lock screen instead of the active app.
+- `get_page_text`: uses `innerText` directly on live DOM instead of clone + manual script/style stripping — cleaner output, less code.
+- `get_table_data`: same `innerText` simplification for cell text extraction.
+
+### Loop-85
 
 New features:
 - `find_element`: returns `href` for anchor elements — both single and `all:true` modes. Eliminates common `safari_js` follow-up to extract URLs from links.
