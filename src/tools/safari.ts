@@ -209,6 +209,7 @@ end tell`;
         "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari Develop menu enabled, then Develop > Developer Settings > Allow JavaScript from Apple Events (macOS Sonoma+). If you get a permission error, use run_applescript to open Developer Settings via the Develop menu. Code can be a single expression (`document.title`) or multi-line with return statements — top-level `return` is auto-wrapped in an IIFE. For complex code, use `(function() { ... return value; })()` pattern explicitly.",
       inputSchema: z.object({
         code: z.string().describe("JavaScript code to execute in the page"),
+        iframe: z.string().optional().describe("CSS selector of an iframe to execute code inside (e.g. '#mce_0_ifr', 'iframe[name=\"editor\"]'). Code runs in the iframe's context where document/window refer to the iframe's document/window. Only works for same-origin iframes."),
         wait: z
           .number()
           .optional()
@@ -219,7 +220,7 @@ end tell`;
           .describe("If true, capture a screenshot after executing and include it in the response."),
       }),
     },
-    async ({ code, wait, screenshot }) => {
+    async ({ code, iframe, wait, screenshot }) => {
       const trimmed = code.trim();
       // Wrap in try/catch so runtime exceptions are surfaced instead of returning empty.
       // Two paths: code with explicit `return` needs inner IIFE; expressions use `return (CODE)`.
@@ -243,9 +244,18 @@ end tell`;
         return false;
       }
       const hasReturn = hasTopLevelReturn(trimmed) && !/^\s*\(function/.test(trimmed);
-      const processedCode = hasReturn
-        ? `(function(){${ser};try{return __s((function(){${trimmed}})())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
-        : `(function(){${ser};try{return __s(${trimmed})}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
+      let processedCode: string;
+      if (iframe) {
+        // Execute code inside an iframe's contentWindow context (same-origin only)
+        const iframeSel = JSON.stringify(iframe);
+        const innerCode = hasReturn ? `(function(){${trimmed}})()` : trimmed;
+        const codeStr = JSON.stringify(innerCode);
+        processedCode = `(function(){${ser};try{var f=document.querySelector(${iframeSel});if(!f)return"__safari_js_error__: iframe not found: "+${iframeSel};var w=f.contentWindow;if(!w)return"__safari_js_error__: cannot access iframe (cross-origin?)";var fn=new w.Function("return "+${codeStr});return __s(fn())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
+      } else {
+        processedCode = hasReturn
+          ? `(function(){${ser};try{return __s((function(){${trimmed}})())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
+          : `(function(){${ser};try{return __s(${trimmed})}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
+      }
       const result = await runSafariJS(processedCode, 15000);
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
@@ -1036,8 +1046,13 @@ end tell`;
     if (el.id) { obj.selector = "#" + el.id; }
     else if (el.name && (el.type === "radio" || el.type === "checkbox")) { obj.selector = tag + "[name=" + JSON.stringify(el.name) + "][value=" + JSON.stringify(el.value) + "]"; }
     else if (el.name) { obj.selector = tag + "[name=" + JSON.stringify(el.name) + "]"; }
-    else if (tag === "button") { obj.selector = "button"; }
-    else { obj.selector = tag; }
+    else {
+      var sameTag = Array.from(el.parentElement.children).filter(function(c){return c.tagName===el.tagName;});
+      var idx = sameTag.indexOf(el) + 1;
+      var prefix = el.parentElement.id ? "#" + el.parentElement.id + " > " : "";
+      obj.selector = prefix + tag + ":nth-of-type(" + idx + ")";
+      if (sameTag.length === 1) obj.selector = prefix + tag;
+    }
     if (el.tagName === "SELECT") {
       obj.options = Array.from(el.options).map(function(o){return {value:o.value,text:o.text.trim()};});
       obj.value = el.value;
