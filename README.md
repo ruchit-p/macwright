@@ -149,9 +149,9 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 
 ### Safari
 
-**`safari_url`** — Navigate Safari to a URL or get the current URL. No Accessibility needed. Avg: 331–372ms.
+**`safari_url`** — Navigate Safari to a URL or get the current URL. No Accessibility needed. Avg: 331–372ms. Supports `waitUntil: 'load'` or `'domcontentloaded'` for reliable page load waiting (polls readyState, 15s max).
 ```json
-{ "url": "https://example.com" }
+{ "url": "https://example.com", "waitUntil": "load", "screenshot": true }
 { "url": "https://example.com", "wait": 1000, "screenshot": true }
 {}
 ```
@@ -490,7 +490,17 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-73 through Loop-75 (latest)
+### Loop-76 through Loop-77 (latest)
+
+New features:
+- `safari_url`: `waitUntil` param — `'load'` (readyState=complete) or `'domcontentloaded'` (DOM ready). Polls every 200ms with 15s max. Reports timing: `"Navigated to: url (load in 1234ms)"`. Much more reliable than guessing a fixed `wait` time.
+- `safari_reload`: also gains `waitUntil` param (with 100ms initial delay to avoid stale readyState from previous page).
+
+Documentation:
+- Safari-automation skill: added `click_text` tool section with examples for jsClick, doubleClick, modifiers, timeout.
+- README changelog updated for loops 73-77.
+
+### Loop-73 through Loop-75
 
 New features:
 - `click_text`: `doubleClick` param — perform double-click by visible text. Native path uses cliclick `dc:` command; jsClick path dispatches `dblclick` MouseEvent.

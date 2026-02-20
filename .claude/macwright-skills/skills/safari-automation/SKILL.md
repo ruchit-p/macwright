@@ -119,10 +119,18 @@ click_text(text: 'Hello World!', timeout: 10000)
 
 ## The `wait_for_element` Tool
 
-Wait for dynamically loaded content before interacting:
+**Preferred** — use `waitUntil` on `safari_url` for reliable page load waiting:
+```
+safari_url(url: "https://example.com", waitUntil: 'load', screenshot: true)
+→ "Navigated to: https://example.com (load in 1234ms)"
+// 'load' = readyState complete; 'domcontentloaded' = DOM ready (faster)
+// Polls every 200ms, 15s max — much more reliable than fixed wait ms
+```
+
+For dynamically loaded content after initial page load:
 
 ```
-safari_url(url: "https://spa.example.com", wait: 500)
+safari_url(url: "https://spa.example.com", waitUntil: 'load')
 wait_for_element(selector: '#main-content', timeout: 5000)
 // Now safe to click_element or find_element
 ```
@@ -157,7 +165,8 @@ document.querySelector('[name="custname"]').value
 
 **Navigate without touching address bar:**
 ```
-safari_url(url: "https://example.com", wait: 1500)
+safari_url(url: "https://example.com", waitUntil: 'load')
+// Or with fixed wait: safari_url(url: "https://example.com", wait: 1500)
 ```
 
 ## Pitfalls
