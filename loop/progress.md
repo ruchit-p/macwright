@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 66
+## Current Iteration: 67
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -231,6 +231,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 66 | safari.ts | **IMPROVEMENT**: scroll_to_element gains explicit `wait` param — overrides default smooth scroll delay when specified | ✓ |
 | 66 | workflow | **TESTED**: the-internet sortable tables — click_element sort, safari_js extraction, ascending/descending verification | ✓ |
 | 66 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 67 | safari.ts | **FEAT**: get_element_attr gains `all` param — returns attribute from ALL matching elements as JSON array {count, total, values}. Capped at 100 elements | ✓ |
+| 67 | README | **DOCS**: updated changelog with loops 61-67 (4 new features, 4 improvements) | ✓ |
+| 67 | workflow | **TESTED**: Wikipedia JavaScript — infobox extraction (11 fields), TOC sections (14), Features sub-headings (8), scroll_to_element, run_shell python3 formatting pipeline | ✓ |
+| 67 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
