@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 54
+## Current Iteration: 55
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -194,6 +194,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 53 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 54 | safari.ts | **FEAT**: click_text gains `timeout` param — auto-waits for visible element with matching text to appear before clicking. Consistent with click_element's timeout from loop-51 | ✓ |
 | 54 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 55 | safari.ts | **FEAT**: click_element gains `visible` param — when used with `timeout`, also waits for element to be visible (display/visibility/opacity/offsetParent checks). Handles dynamic_loading/1 pattern | ✓ |
+| 55 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
