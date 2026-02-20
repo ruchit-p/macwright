@@ -13,7 +13,8 @@ async function getAppWindowInfo(appName: string): Promise<{
   } = {};
 
   // Try to get window title and bounds in one call
-  const script = `tell application "${appName}"
+  const escapedApp = appName.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const script = `tell application "${escapedApp}"
 try
 set w to window 1
 set t to name of w
@@ -106,7 +107,8 @@ export function registerWindowTools(server: McpServer) {
       }),
     },
     async ({ app, wait, screenshot }) => {
-      const script = `tell application "${app}" to activate`;
+      const escapedApp = app.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "${escapedApp}" to activate`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script]);
       if (result.exitCode !== 0) {
         return {
@@ -186,7 +188,8 @@ export function registerWindowTools(server: McpServer) {
     async ({ app, x, y, width, height, screenshot }) => {
       const right = x + width;
       const bottom = y + height;
-      const script = `tell application "${app}" to set bounds of window 1 to {${x}, ${y}, ${right}, ${bottom}}`;
+      const escapedApp = app.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `tell application "${escapedApp}" to set bounds of window 1 to {${x}, ${y}, ${right}, ${bottom}}`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
         timeout: 5000,
       });
