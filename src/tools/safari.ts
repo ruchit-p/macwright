@@ -33,6 +33,20 @@ async function waitForPageReady(waitUntil: "load" | "domcontentloaded", initialD
   return ready ? ` (${waitUntil} in ${elapsed}ms)` : ` (${waitUntil} timeout after ${maxWait}ms)`;
 }
 
+// Shared helper: poll Safari until a JS expression returns "found", with timeout
+// Used by click_element, click_text, and hover_element for auto-wait behavior
+async function pollForElement(jsCheckCode: string, timeout: number): Promise<boolean> {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    const check = await runSafariJS(jsCheckCode, 3000);
+    if (check.exitCode === 0 && check.stdout.trim() === "found") return true;
+    await new Promise(r => setTimeout(r, 200));
+  }
+  // One final check after timeout
+  const check = await runSafariJS(jsCheckCode, 3000);
+  return check.exitCode === 0 && check.stdout.trim() === "found";
+}
+
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
@@ -759,21 +773,11 @@ end tell`;
 
       // Auto-wait: if timeout is specified, poll for element to appear (and optionally be visible)
       if (timeout) {
-        const start = Date.now();
         const checkJS = visible
           ? `(function(){var el=${findElJS};if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`
           : `(function(){var el=${findElJS};return el?"found":"not found"})()`;
-        let found = false;
-        while (Date.now() - start < timeout) {
-          const check = await runSafariJS(checkJS, 3000);
-          if (check.exitCode === 0 && check.stdout.trim() === "found") { found = true; break; }
-          await new Promise(r => setTimeout(r, 200));
-        }
-        if (!found) {
-          const check = await runSafariJS(checkJS, 3000);
-          if (!(check.exitCode === 0 && check.stdout.trim() === "found")) {
-            return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms` }], isError: true };
-          }
+        if (!await pollForElement(checkJS, timeout)) {
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms` }], isError: true };
         }
       }
       if (jsClick) {
@@ -940,18 +944,8 @@ end tell`;
       // Auto-wait: if timeout is specified, poll for element to appear
       if (timeout) {
         const checkJS = `(function(){var el=${findElJS};return el?"found":"not found"})()`;
-        const start = Date.now();
-        let found = false;
-        while (Date.now() - start < timeout) {
-          const check = await runSafariJS(checkJS, 3000);
-          if (check.exitCode === 0 && check.stdout.trim() === "found") { found = true; break; }
-          await new Promise(r => setTimeout(r, 200));
-        }
-        if (!found) {
-          const check = await runSafariJS(checkJS, 3000);
-          if (!(check.exitCode === 0 && check.stdout.trim() === "found")) {
-            return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found after ${timeout}ms` }], isError: true };
-          }
+        if (!await pollForElement(checkJS, timeout)) {
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found after ${timeout}ms` }], isError: true };
         }
       }
 
@@ -1005,18 +999,8 @@ end tell`;
           ? `el.textContent.trim() === ${textJson}`
           : `el.textContent.includes(${textJson})`;
         const checkJS = `(function(){var els=Array.from(document.querySelectorAll(${JSON.stringify(tag)}));return els.some(function(el){if(!${matchCheck})return false;var vis=el.offsetParent!==null;if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";}return vis;})?"found":"not found"})()`;
-        const start = Date.now();
-        let found = false;
-        while (Date.now() - start < timeout) {
-          const check = await runSafariJS(checkJS, 3000);
-          if (check.exitCode === 0 && check.stdout.trim() === "found") { found = true; break; }
-          await new Promise(r => setTimeout(r, 200));
-        }
-        if (!found) {
-          const check = await runSafariJS(checkJS, 3000);
-          if (!(check.exitCode === 0 && check.stdout.trim() === "found")) {
-            return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms` }], isError: true };
-          }
+        if (!await pollForElement(checkJS, timeout)) {
+          return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms` }], isError: true };
         }
       }
 
@@ -1067,8 +1051,6 @@ end tell`;
       const x = viewportLeft + Math.round(data.cx ?? (rect.left + rect.width / 2));
       const y = viewportTop + Math.round(data.cy ?? (rect.top + rect.height / 2));
 
-      // Wait 150ms after scrollIntoView before clicking
-      await new Promise(r => setTimeout(r, 150));
       const cliArgs: string[] = [];
       const modMap: Record<string, string> = { Alt: "alt", Control: "ctrl", ControlOrMeta: "cmd", Meta: "cmd", Shift: "shift" };
       if (modifiers?.length) {
