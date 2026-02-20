@@ -1481,9 +1481,28 @@ end tell`;
         attribute: z
           .string()
           .describe("Attribute or property name (e.g. 'value', 'checked', 'disabled', 'href', 'src', 'textContent', 'innerHTML', 'type', 'placeholder')"),
+        all: z.boolean().optional().describe("If true, return the attribute from ALL matching elements as a JSON array. Default false (first match only)."),
       }),
     },
-    async ({ selector, attribute }) => {
+    async ({ selector, attribute, all }) => {
+      if (all) {
+        const jsCode = `(function() {
+  var els = document.querySelectorAll(${JSON.stringify(selector)});
+  if (!els.length) return JSON.stringify({found: false, count: 0, selector: ${JSON.stringify(selector)}});
+  var attr = ${JSON.stringify(attribute)};
+  var values = Array.from(els).slice(0, 100).map(function(el) {
+    var val;
+    if (attr in el) { val = el[attr]; }
+    else { val = el.getAttribute(attr); }
+    return val === undefined ? null : val;
+  });
+  return JSON.stringify({found: true, count: values.length, total: els.length, values: values});
+})()`;
+        const result = await runSafariJS(jsCode);
+        if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+        return { content: [{ type: "text", text: result.stdout.trim() }] };
+      }
+
       // Use JSON.stringify for correct escaping of selectors/attributes with special chars
       const jsCode = `(function() {
   var el = document.querySelector(${JSON.stringify(selector)});
