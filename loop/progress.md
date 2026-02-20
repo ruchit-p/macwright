@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 50
+## Current Iteration: 51
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -178,6 +178,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 50 | safari.ts | **IMPROVEMENT**: find_element(all:true) now capped at 50 results with `total` field — prevents huge responses on pages with hundreds of matching elements | ✓ |
 | 50 | MEMORY | **UPDATED**: MEMORY.md with wait_for_element visible, find_element limit, loop-48 whitespace fix | ✓ |
 | 50 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 51 | safari.ts | **FEAT**: click_element gains `timeout` param — auto-waits for element to appear before clicking (Playwright-style). Eliminates common wait_for_element + click_element 2-step pattern | ✓ |
+| 51 | safari.ts | **FIX**: safari_navigate_forward and safari_reload now detect "Safari not running" errors consistently (was: raw AppleScript error passthrough) | ✓ |
+| 51 | workflow | **TESTED**: add/remove elements on the-internet — click_text Add, safari_js count, click_element Delete, screenshot verification | ✓ |
+| 51 | workflow | **TESTED**: dynamic_loading/2 — element rendered after async load, wait_for_element detects appearance | ✓ |
+| 51 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

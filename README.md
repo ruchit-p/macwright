@@ -194,13 +194,15 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 { "selector": "button.submit", "all": true }
 ```
 
-**`click_element`** — Click a DOM element by CSS selector in one step (scrolls into view, then clicks).
+**`click_element`** — Click a DOM element by CSS selector in one step (scrolls into view, then clicks). Supports auto-waiting.
 ```json
 { "selector": "a.btn-primary", "wait": 1000 }
 { "selector": "button", "doubleClick": true }
 { "selector": "a", "modifiers": ["Meta"] }
 { "selector": "a[data-hovercard-type='issue']", "jsClick": true }
+{ "selector": "#finish", "timeout": 10000 }
 ```
+- `timeout`: auto-wait for element to appear before clicking (polls every 200ms)
 - `doubleClick`: double-click instead of single click
 - `modifiers`: hold modifier keys (`Alt`, `Control`, `Meta`, `Shift`)
 - `jsClick`: use DOM `.click()` instead of native mouse — needed for SPAs (GitHub, React apps) where native clicks don't trigger JS navigation
@@ -486,7 +488,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-48 through Loop-49 (latest)
+### Loop-51 (latest)
+
+New features:
+- `click_element`: `timeout` param — auto-waits for element to appear before clicking (Playwright-style). Eliminates the common `wait_for_element` + `click_element` two-step pattern.
+
+Bug fixes:
+- `safari_navigate_forward` and `safari_reload`: now detect "Safari not running" errors consistently (was: raw AppleScript error passthrough)
+
+### Loop-48 through Loop-50
 
 New features:
 - `wait_for_element`: `visible` param — waits not just for DOM existence but for the element to be actually visible (display, visibility, opacity, offsetParent checks)
