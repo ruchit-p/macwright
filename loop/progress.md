@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 84
+## Current Iteration: 85
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -322,6 +322,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 84 | safari.ts | **REFACTOR**: DRY click_text matchExpr — was computed identically twice for timeout and main paths | ✓ |
 | 84 | safari.ts | **FEAT**: click_element + click_text gain `waitUntil` param — wait for page load after clicking links. More reliable than guessing `wait` ms. Uses shared `waitForPageReady` | ✓ |
 | 84 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 85 | safari.ts | **FIX**: page_snapshot h1 prefers first visible heading (offsetParent check) — hidden search/modal h1s no longer returned | ✓ |
+| 85 | safari.ts | **FEAT**: get_form_fields includes `label` text per field via for= attribute or closest parent label | ✓ |
+| 85 | safari.ts | **FEAT**: page_snapshot headings include `id` field — enables direct scroll_to_element from snapshot | ✓ |
+| 85 | safari.ts | **FEAT**: find_element returns `href` for anchor elements in both single and all:true modes | ✓ |
+| 85 | workflow | **TESTED**: httpbin form fill+submit, Wikipedia heading IDs, GitHub page_snapshot, HN link extraction | ✓ |
+| 85 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

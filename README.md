@@ -490,7 +490,17 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-84 (latest)
+### Loop-85 (latest)
+
+New features:
+- `find_element`: returns `href` for anchor elements — both single and `all:true` modes. Eliminates common `safari_js` follow-up to extract URLs from links.
+- `page_snapshot`: headings now include `id` field when present — enables immediate `scroll_to_element(selector: '#Features')` from snapshot data.
+- `get_form_fields`: includes `label` text for each field — detects associated `<label>` elements via `for=` attribute or closest parent label.
+
+Bug fixes:
+- `page_snapshot`: h1 now prefers first visible heading (uses offsetParent check). Previously returned hidden search/modal h1 on pages like GitHub.
+
+### Loop-84
 
 New features:
 - `click_element`, `click_text`: `waitUntil` param — wait for page load after clicking links that navigate. `click_element(selector: 'a.next', waitUntil: 'load')` is more reliable than guessing a fixed `wait` ms. Uses shared `waitForPageReady` helper.
