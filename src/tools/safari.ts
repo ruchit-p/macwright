@@ -209,9 +209,15 @@ end tell`;
           }
         }
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil) : "";
+        // Check final URL (may differ from requested URL after redirects)
+        let finalUrl = url;
+        if (waitUntil) {
+          const urlCheck = await runSafariJS("window.location.href", 2000);
+          if (urlCheck.exitCode === 0 && urlCheck.stdout.trim()) finalUrl = urlCheck.stdout.trim();
+        }
         const extra = await afterAction(wait, screenshot);
         return {
-          content: [{ type: "text", text: `Navigated to: ${url}${waitInfo}` }, ...extra],
+          content: [{ type: "text", text: `Navigated to: ${finalUrl}${waitInfo}` }, ...extra],
         };
       }
 
