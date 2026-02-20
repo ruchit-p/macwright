@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 76
+## Current Iteration: 77
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -273,6 +273,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 76 | skills | **UPDATED**: safari-automation skill — added `click_text` tool section with examples (jsClick, doubleClick, modifiers, timeout, when-to-use guide) | ✓ |
 | 76 | workflow | **TESTED**: GitHub SPA navigation (jsClick issues tab → click issue → extract body → navigate back), table sorting, dynamic loading wait_for_text | ✓ |
 | 76 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 77 | safari.ts | **FEAT**: safari_url gains `waitUntil` param — 'load' (readyState=complete) or 'domcontentloaded' (readyState!=loading). Polls every 200ms, 15s max. Reports timing in output | ✓ |
+| 77 | safari.ts | **FEAT**: safari_reload also gains `waitUntil` param (with 100ms initial delay to avoid stale readyState) | ✓ |
+| 77 | workflow | **TESTED**: drag_element A↔B swap on the-internet, GitHub SPA full pipeline | ✓ |
+| 77 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
