@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 55
+## Current Iteration: 57
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -196,6 +196,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 54 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 55 | safari.ts | **FEAT**: click_element gains `visible` param — when used with `timeout`, also waits for element to be visible (display/visibility/opacity/offsetParent checks). Handles dynamic_loading/1 pattern | ✓ |
 | 55 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 56 | safari.ts | **IMPROVEMENT**: get_links now includes `total` field when results are capped (like find_element) — shows total matching links before maxResults truncation | ✓ |
+| 56 | safari.ts | **FEAT**: hover_element gains `timeout` param — auto-waits for element to appear before hovering. Consistent with click_element/click_text | ✓ |
+| 56 | workflow | **TESTED**: Wikipedia Rust article — section extraction, scroll_to_element, section text via safari_js. HN link extraction. Hover on the-internet | ✓ |
+| 56 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 57 | safari.ts | **FEAT**: find_element gains `text` param — filter elements by text content (substring match). Useful for disambiguating `a` links by text like `find_element(selector: 'a', text: 'Issues')` | ✓ |
+| 57 | workflow | **TESTED**: DuckDuckGo search pipeline — fill search, submit, extract 5 results, click first result, navigate MCP spec, get_links, navigate_back | ✓ |
+| 57 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

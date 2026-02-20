@@ -490,7 +490,17 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-51 through Loop-54 (latest)
+### Loop-55 through Loop-57 (latest)
+
+New features:
+- `click_element`: `visible` param — when used with `timeout`, also waits for element to be visible (display/visibility/opacity/offsetParent checks). Handles show/hide patterns.
+- `find_element`: `text` param — filter elements by text content (substring match). Useful for disambiguating multiple `<a>` links: `find_element(selector: 'a', text: 'Issues')`.
+- `hover_element`: `timeout` param — auto-waits for element to appear before hovering (consistent with click_element/click_text).
+
+Improvements:
+- `get_links`: now includes `total` field when results are capped by `maxResults` — shows how many links existed before truncation
+
+### Loop-51 through Loop-54
 
 New features:
 - `click_element`: `timeout` param — auto-waits for element to appear before clicking (Playwright-style). Eliminates the common `wait_for_element` + `click_element` two-step pattern.
