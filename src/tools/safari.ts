@@ -574,7 +574,7 @@ end tell`;
   var total = els.length;
   var results = els.slice(0, 50).map(function(el) {
     var r = el.getBoundingClientRect();
-    var o={left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;return o;
+    var o={tag:el.tagName.toLowerCase(),left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;return o;
   });
   return JSON.stringify({vl:vl, vt:vt, total:total, elements: results});
 })()`
@@ -596,7 +596,7 @@ end tell`;
         };
       }
 
-      let data: { error?: string; vl?: number; vt?: number; total?: number; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ left: number; top: number; width: number; height: number; text: string; href?: string }>; text?: string; href?: string };
+      let data: { error?: string; vl?: number; vt?: number; total?: number; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ tag?: string; left: number; top: number; width: number; height: number; text: string; href?: string }>; text?: string; href?: string };
       try {
         data = JSON.parse(jsResult.stdout.trim());
       } catch {
@@ -620,6 +620,7 @@ end tell`;
             x: screenLeft + Math.round(e.width / 2),
             y: screenTop + Math.round(e.height / 2),
             bounds: { left: screenLeft, top: screenTop, width: e.width, height: e.height },
+            tag: e.tag,
             text: e.text,
           };
           if (e.href) item.href = e.href;
