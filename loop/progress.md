@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 51
+## Current Iteration: 52
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -183,6 +183,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 51 | workflow | **TESTED**: add/remove elements on the-internet — click_text Add, safari_js count, click_element Delete, screenshot verification | ✓ |
 | 51 | workflow | **TESTED**: dynamic_loading/2 — element rendered after async load, wait_for_element detects appearance | ✓ |
 | 51 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 52 | safari.ts | **IMPROVEMENT**: page_snapshot now includes `buttons` field — lists up to 10 visible buttons/submit inputs with text, for identifying available actions | ✓ |
+| 52 | workflow | **TESTED**: books.toscrape.com full scraping pipeline — homepage → Mystery category → book detail → back navigation, safari_js data extraction | ✓ |
+| 52 | workflow | **TESTED**: fill_form special chars stress test — O'Brien "Mac" \<test\>, newlines, angle brackets, backslash in textarea, all preserved correctly | ✓ |
+| 52 | workflow | **TESTED**: httpbin form submit + response verification — all 7 fields submitted with correct values | ✓ |
+| 52 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
