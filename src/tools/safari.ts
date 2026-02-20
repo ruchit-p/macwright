@@ -438,32 +438,39 @@ end tell`;
         selector: z
           .string()
           .describe("CSS selector to find the element (e.g. '#submit', '[name=\"custname\"]', '.btn-primary')"),
+        text: z
+          .string()
+          .optional()
+          .describe("Filter elements by text content (substring match). Only elements whose textContent includes this string are returned."),
         all: z
           .boolean()
           .optional()
           .describe("If true, return all matching elements instead of just the first. Default false."),
       }),
     },
-    async ({ selector, all }) => {
+    async ({ selector, text, all }) => {
       // JS-only viewport calculation: screenX/Y + (outerWidth/Height - innerWidth/Height)
       // Eliminates the need for AppleScript bounds call (~300ms savings)
       const selJson = JSON.stringify(selector);
+      const textFilter = text ? `var _tf=${JSON.stringify(text)};` : "";
+      const textCheck = text ? `.filter(function(el){return(el.textContent||"").includes(_tf);})` : "";
       const jsCode = all
         ? `(function() {
-  var els = document.querySelectorAll(${selJson});
-  if (!els.length) return JSON.stringify({error: "No elements found for selector: " + ${selJson}});
+  ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
+  if (!els.length) return JSON.stringify({error: "No elements found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}});
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var total = els.length;
-  var results = Array.from(els).slice(0, 50).map(function(el) {
+  var results = els.slice(0, 50).map(function(el) {
     var r = el.getBoundingClientRect();
     return {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};
   });
   return JSON.stringify({vl:vl, vt:vt, total:total, elements: results});
 })()`
         : `(function() {
-  var el = document.querySelector(${selJson});
-  if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}});
+  ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
+  var el = els[0];
+  if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}});
   var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
