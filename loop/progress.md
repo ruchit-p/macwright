@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 80
+## Current Iteration: 81
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -289,6 +289,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 80 | safari.ts | **FEAT**: safari_navigate_back + safari_navigate_forward gain `waitUntil` param — consistent API across all 4 navigation tools | ✓ |
 | 80 | safari.ts | **IMPROVEMENT**: page_snapshot now includes `tables` count | ✓ |
 | 80 | tests | **VERIFIED**: npm run build clean, net -10 lines | ✓ |
+| 81 | README | **DOCS**: updated changelog with loops 76-80 (waitUntil, fill_form auto-detect, waitForPageReady refactor) | ✓ |
+| 81 | workflow | **TESTED**: books.toscrape.com full pipeline — homepage → Science Fiction category (16 books) → Foundation detail page → extract UPC/price/availability → navigate_back → python3 sort pipeline | ✓ |
+| 81 | workflow | **TESTED**: HN pagination — click_text "More" → page 2 titles extracted correctly | ✓ |
+| 81 | finding | **CONFIRMED**: CSS attribute selector `a[title*="Foundation"]` more reliable than text filter on old server (text filter affected by `\s` regex bug in running server) | ✓ |
+| 81 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
