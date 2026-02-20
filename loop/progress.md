@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 83
+## Current Iteration: 84
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -314,6 +314,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 83 | workflow | **TESTED**: multi-tab pipeline — HN + Wikipedia MCP article extraction, cross-tab data processing via run_shell python3 | ✓ |
 | 83 | workflow | **TESTED**: dynamic_loading/1 — click Start + wait_for_text + get_page_text. Dropdown fill_form with explicit type | ✓ |
 | 83 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 84 | safari.ts | **REFACTOR**: extracted `buildFindElJS()` helper — generates JS for finding elements by selector+text filter. Replaces 7 inline duplications with single helper returning `{stmt, expr}` forms | ✓ |
+| 84 | safari.ts | **REFACTOR**: extracted `buildElementCheckJS()` helper — visibility-aware element check JS. Deduplicates `click_element` timeout and `wait_for_element` visible polling code | ✓ |
+| 84 | workflow | **TESTED**: dynamic_loading/1 — click_element(text:"Start"), wait_for_text, wait_for_element(text+visible), is_element_visible(text) all working with refactored helpers | ✓ |
+| 84 | workflow | **TESTED**: httpbin pizza form — fill_form special chars (O'Brien "Mac", newlines), submit via safari_js, all 6 fields preserved | ✓ |
+| 84 | workflow | **TESTED**: HN find_element(all:true) — 229 links extracted with valid coordinates | ✓ |
+| 84 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

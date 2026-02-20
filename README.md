@@ -490,7 +490,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-83 (latest)
+### Loop-84 (latest)
+
+Refactoring:
+- Extracted `buildFindElJS()` shared helper — generates JS to find elements by selector + optional text filter. Replaces 7 inline duplications across tools (stmt + expr forms).
+- Extracted `buildElementCheckJS()` shared helper — generates visibility-aware element check JS. Deduplicates `click_element` (timeout) and `wait_for_element` (visible) polling code.
+
+### Loop-83
 
 New features:
 - `safari_tabs`: `waitUntil`/`wait`/`screenshot` params — for `new` and `select` actions. `safari_tabs(action: "new", url: "...", waitUntil: "load")` opens tab and waits for page load. Consistent with `safari_url`.
