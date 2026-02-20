@@ -859,21 +859,44 @@ end tell`;
     {
       title: "Click Element by Text",
       description:
-        "Click a visible element in Safari by its text content. Finds the first element containing the specified text and clicks it. Useful when you don't know the CSS selector but know the button/link text (e.g., 'Submit', 'Learn more', 'Sign in'). Use jsClick for SPAs where native clicks don't trigger navigation.",
+        "Click a visible element in Safari by its text content. Finds the first element containing the specified text and clicks it. Useful when you don't know the CSS selector but know the button/link text (e.g., 'Submit', 'Learn more', 'Sign in'). Supports auto-waiting with timeout. Use jsClick for SPAs where native clicks don't trigger navigation.",
       inputSchema: z.object({
         text: z.string().describe("The visible text content to find and click (case-sensitive, substring match)"),
         elementType: z.string().optional().describe("Optional element tag to search within (e.g. 'button', 'a', 'li'). Default: any visible element."),
         exact: z.boolean().optional().describe("If true, match exact text instead of substring. Default: false (substring)."),
+        timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for matching text to appear. Polls every 200ms. If omitted, fails immediately when not found."),
         jsClick: z.boolean().optional().describe("Use DOM element.click() instead of native mouse click. Needed for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS navigation. Default: false."),
         wait: z.number().optional().describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ text, elementType, exact, jsClick, wait, screenshot }) => {
+    async ({ text, elementType, exact, timeout, jsClick, wait, screenshot }) => {
       // Default: search common clickable/interactive elements for more accurate text matching
       // (searching all * matches parent containers before leaf nodes)
       const tag = elementType || "a,button,input[type='submit'],input[type='button'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
       const textJson = JSON.stringify(text);
+
+      // Auto-wait: if timeout is specified, poll for visible element with matching text
+      if (timeout) {
+        const matchCheck = exact
+          ? `el.textContent.trim() === ${textJson}`
+          : `el.textContent.includes(${textJson})`;
+        const checkJS = `(function(){var els=Array.from(document.querySelectorAll(${JSON.stringify(tag)}));return els.some(function(el){if(!${matchCheck})return false;var vis=el.offsetParent!==null;if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";}return vis;})?"found":"not found"})()`;
+        const start = Date.now();
+        let found = false;
+        while (Date.now() - start < timeout) {
+          const check = await runSafariJS(checkJS, 3000);
+          if (check.exitCode === 0 && check.stdout.trim() === "found") { found = true; break; }
+          await new Promise(r => setTimeout(r, 200));
+        }
+        if (!found) {
+          const check = await runSafariJS(checkJS, 3000);
+          if (!(check.exitCode === 0 && check.stdout.trim() === "found")) {
+            return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms` }], isError: true };
+          }
+        }
+      }
+
       const matchExpr = exact
         ? `el.textContent.trim() === ${textJson}`
         : `el.textContent.includes(${textJson})`;
