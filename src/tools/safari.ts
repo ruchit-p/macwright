@@ -647,6 +647,10 @@ end tell`;
           .number()
           .optional()
           .describe("Auto-wait: max milliseconds to wait for the element to appear before clicking. Polls every 200ms. If omitted, fails immediately when element not found."),
+        visible: z
+          .boolean()
+          .optional()
+          .describe("When used with timeout, also waits for the element to be visible (not display:none, not hidden). Default: false."),
         doubleClick: z
           .boolean()
           .optional()
@@ -669,11 +673,13 @@ end tell`;
           .describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ selector, timeout, doubleClick, jsClick, modifiers, wait, screenshot }) => {
-      // Auto-wait: if timeout is specified, poll for element to appear before clicking
+    async ({ selector, timeout, visible, doubleClick, jsClick, modifiers, wait, screenshot }) => {
+      // Auto-wait: if timeout is specified, poll for element to appear (and optionally be visible)
       if (timeout) {
         const start = Date.now();
-        const checkJS = `document.querySelector(${JSON.stringify(selector)}) ? "found" : "not found"`;
+        const checkJS = visible
+          ? `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`
+          : `document.querySelector(${JSON.stringify(selector)}) ? "found" : "not found"`;
         let found = false;
         while (Date.now() - start < timeout) {
           const check = await runSafariJS(checkJS, 3000);
@@ -681,10 +687,9 @@ end tell`;
           await new Promise(r => setTimeout(r, 200));
         }
         if (!found) {
-          // One final check after timeout
           const check = await runSafariJS(checkJS, 3000);
           if (!(check.exitCode === 0 && check.stdout.trim() === "found")) {
-            return { content: [{ type: "text", text: `Timeout: element "${selector}" not found after ${timeout}ms` }], isError: true };
+            return { content: [{ type: "text", text: `Timeout: element "${selector}" not found${visible ? " or not visible" : ""} after ${timeout}ms` }], isError: true };
           }
         }
       }
