@@ -125,7 +125,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 36 | safari.ts | **FEAT**: safari_js `iframe` param — execute JS inside same-origin iframes (uses contentWindow.Function) | ✓ |
 | 36 | safari.ts | **FIX**: get_form_fields selector fallback — generates nth-of-type selectors with parent id prefix (was: bare tag) | ✓ |
 | 36 | workflow | **TESTED**: infinite scroll, nested iframes (all 4 frames read via contentDocument), key_presses, checkboxes, context menu, number input | ✓ |
+| 36 | safari.ts | **BUG FIX**: fill_form text+checkbox+radio silently skipped missing elements — now throws Error | ✓ |
 | 36 | finding | **KEY INSIGHT**: JS alert() blocks AppleScript `do JavaScript` — must dismiss with press_key(return) or screen click | ✓ |
+| 36 | workflow | **TESTED**: npm search workflow (search→click result→view package), checkboxes, number input, context menu right-click | ✓ |
 
 ## Session Summary (loops 10-25)
 
