@@ -207,14 +207,16 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 - `modifiers`: hold modifier keys (`Alt`, `Control`, `Meta`, `Shift`)
 - `jsClick`: use DOM `.click()` instead of native mouse — needed for SPAs (GitHub, React apps) where native clicks don't trigger JS navigation
 
-**`click_text`** — Click a visible element by its text content. No CSS selector needed.
+**`click_text`** — Click a visible element by its text content. No CSS selector needed. Supports auto-waiting.
 ```json
 { "text": "Submit" }
 { "text": "Sign in", "elementType": "button" }
 { "text": "Exact match", "exact": true }
 { "text": "Issues", "jsClick": true }
+{ "text": "Hello World!", "timeout": 10000 }
 ```
-Picks the most specific (shortest text) matching element to avoid matching parent containers.
+- `timeout`: auto-wait for matching text to appear (polls every 200ms)
+- Picks the most specific (shortest text) matching element to avoid matching parent containers.
 - `jsClick`: use DOM `.click()` for SPA navigation (same as click_element)
 
 **`hover_element`** — Move mouse over a DOM element without clicking. Triggers CSS `:hover` states, dropdown menus, tooltips.
@@ -488,10 +490,11 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-51 through Loop-52 (latest)
+### Loop-51 through Loop-54 (latest)
 
 New features:
 - `click_element`: `timeout` param — auto-waits for element to appear before clicking (Playwright-style). Eliminates the common `wait_for_element` + `click_element` two-step pattern.
+- `click_text`: `timeout` param — auto-waits for visible element with matching text to appear. Consistent with `click_element`'s timeout.
 
 Improvements:
 - `page_snapshot`: now includes `buttons` field listing up to 10 visible buttons/submit inputs with text — shows available page actions at a glance
