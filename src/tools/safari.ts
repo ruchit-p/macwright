@@ -1099,7 +1099,7 @@ end tell`;
     {
       title: "Page Snapshot",
       description:
-        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, scroll position, and viewport size. Use at the start of automation to understand what page is loaded and where you are on it.",
+        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, scroll position, viewport size, and page heading outline (h1-h3). Use at the start of automation to understand what page is loaded, its structure, and where you are on it.",
       inputSchema: z.object({}),
     },
     async () => {
@@ -1118,7 +1118,8 @@ end tell`;
   var viewportWidth=window.innerWidth;
   var viewportHeight=window.innerHeight;
   var pageHeight=document.documentElement.scrollHeight;
-  return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight});
+  var headings=Array.from(document.querySelectorAll("h1,h2,h3")).slice(0,15).map(function(h){return{level:h.tagName.toLowerCase(),text:h.textContent.replace(/\\s+/g," ").trim().slice(0,80)}});
+  return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings});
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) {
