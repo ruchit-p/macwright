@@ -486,7 +486,10 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-48 (latest)
+### Loop-48 through Loop-49 (latest)
+
+New features:
+- `wait_for_element`: `visible` param — waits not just for DOM existence but for the element to be actually visible (display, visibility, opacity, offsetParent checks)
 
 Bug fixes:
 - `click_element` + `click_text`: whitespace regex in template literals was double-escaped (`\\\\s+` → `/\\s+/g`), matching literal backslash+s instead of whitespace. Fixed to correctly match whitespace characters for text normalization.

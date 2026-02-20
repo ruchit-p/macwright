@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 48
+## Current Iteration: 49
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -171,6 +171,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 48 | audit | **AUDITED**: all 13 `\\s+` regex instances in safari.ts now consistent (was: 3 had extra escaping) | ✓ |
 | 48 | README | **DOCS**: added loop-48 changelog with whitespace regex fix | ✓ |
 | 48 | workflow | **TESTED**: click_text on HN "comments" link, page_snapshot, 22/22 smoke tests pass | ✓ |
+| 49 | safari.ts | **FEAT**: `wait_for_element` gains `visible` param — waits for element to be visible, not just DOM existence (display, visibility, opacity, offsetParent checks) | ✓ |
+| 49 | workflow | **TESTED**: dynamic loading page — is_element_visible confirms #finish hidden→visible transition, click_text "Start" triggers load, wait_for_text detects content | ✓ |
+| 49 | workflow | **TESTED**: dropdown fill_form(select) + get_element_attr verification on the-internet dropdown page | ✓ |
+| 49 | workflow | **TESTED**: hover_element reveals hidden user info — confirmed old running server still exhibits loop-34 `\s` bug (source already fixed) | ✓ |
 
 ## Session Summary (loops 10-25)
 
