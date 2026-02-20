@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 77
+## Current Iteration: 78
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -277,6 +277,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 77 | safari.ts | **FEAT**: safari_reload also gains `waitUntil` param (with 100ms initial delay to avoid stale readyState) | ✓ |
 | 77 | workflow | **TESTED**: drag_element A↔B swap on the-internet, GitHub SPA full pipeline | ✓ |
 | 77 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 78 | README | **DOCS**: safari_url/reload waitUntil documented, loop-76/77 changelog added | ✓ |
+| 78 | skills | **UPDATED**: safari-automation skill — waitUntil in wait_for_element section + navigate pattern | ✓ |
+| 78 | MEMORY | **UPDATED**: condensed loop-specific sections into Architecture/Gotchas (189→160 lines), added waitUntil + doubleClick + modifiers to tool list | ✓ |
+| 78 | workflow | **TESTED**: Wikipedia population table extraction with cleanText (no CSS text leak), drag_element A↔B swap | ✓ |
+| 78 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
