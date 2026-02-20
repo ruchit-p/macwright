@@ -816,8 +816,10 @@ end tell`;
   roots.forEach(function(root){Array.from(root.querySelectorAll("a[href]")).forEach(function(a){links.push({text:a.textContent.trim().replace(/\\s+/g," ").slice(0,80),href:a.href,title:a.title||null});});});
   links=links.filter(function(l){return l.href&&!l.href.startsWith("javascript:");});
   ${filter ? `links=links.filter(function(l){return l.href.includes(${JSON.stringify(filter)});});` : ""}
+  var total=links.length;
   links=links.slice(0,${maxResults});
-  return JSON.stringify({count:links.length,links:links});
+  var r={count:links.length,links:links};if(total>links.length)r.total=total;
+  return JSON.stringify(r);
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
@@ -833,11 +835,30 @@ end tell`;
         "Hover over a DOM element in Safari by CSS selector. Moves the mouse over the element without clicking — useful for triggering hover states, showing dropdown menus, revealing tooltips, or testing CSS :hover effects.",
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to hover over"),
+        timeout: z.number().optional().describe("Max milliseconds to wait for element to appear before hovering. Polls every 200ms. If not set, fails immediately when element not found."),
         wait: z.number().optional().describe("Milliseconds to wait after hovering. Useful for dropdown animations."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after hover."),
       }),
     },
-    async ({ selector, wait, screenshot }) => {
+    async ({ selector, timeout, wait, screenshot }) => {
+      // Auto-wait: if timeout is specified, poll for element to appear
+      if (timeout) {
+        const checkJS = `document.querySelector(${JSON.stringify(selector)}) ? "found" : "not found"`;
+        const start = Date.now();
+        let found = false;
+        while (Date.now() - start < timeout) {
+          const check = await runSafariJS(checkJS, 3000);
+          if (check.exitCode === 0 && check.stdout.trim() === "found") { found = true; break; }
+          await new Promise(r => setTimeout(r, 200));
+        }
+        if (!found) {
+          const check = await runSafariJS(checkJS, 3000);
+          if (!(check.exitCode === 0 && check.stdout.trim() === "found")) {
+            return { content: [{ type: "text", text: `Timeout: element "${selector}" not found after ${timeout}ms` }], isError: true };
+          }
+        }
+      }
+
       // Scroll element into view, get its screen coords, move mouse over it
       const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
       await runSafariJS(scrollJS, 5000);
