@@ -199,17 +199,21 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 { "selector": "a.btn-primary", "wait": 1000 }
 { "selector": "button", "doubleClick": true }
 { "selector": "a", "modifiers": ["Meta"] }
+{ "selector": "a[data-hovercard-type='issue']", "jsClick": true }
 ```
 - `doubleClick`: double-click instead of single click
 - `modifiers`: hold modifier keys (`Alt`, `Control`, `Meta`, `Shift`)
+- `jsClick`: use DOM `.click()` instead of native mouse — needed for SPAs (GitHub, React apps) where native clicks don't trigger JS navigation
 
 **`click_text`** — Click a visible element by its text content. No CSS selector needed.
 ```json
 { "text": "Submit" }
 { "text": "Sign in", "elementType": "button" }
 { "text": "Exact match", "exact": true }
+{ "text": "Issues", "jsClick": true }
 ```
 Picks the most specific (shortest text) matching element to avoid matching parent containers.
+- `jsClick`: use DOM `.click()` for SPA navigation (same as click_element)
 
 **`hover_element`** — Move mouse over a DOM element without clicking. Triggers CSS `:hover` states, dropdown menus, tooltips.
 ```json
@@ -482,7 +486,17 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-39 through Loop-41 (latest)
+### Loop-42 through Loop-43 (latest)
+
+Performance:
+- Eliminated AppleScript `bounds of window 1` call from all coordinate tools (`findElementScreenCoords`, `find_element`, `click_text`) — uses JS-only `screenX/Y + outerWidth/Height - innerWidth/Height` (~300ms saved per coordinate operation)
+- Removed now-unused `getSafariWindowBounds()` helper (net -22 lines)
+
+New features:
+- `click_element`: `jsClick` param — uses DOM `.click()` instead of native mouse click. Required for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS navigation handlers
+- `click_text`: `jsClick` param — same DOM `.click()` support for text-based clicking
+
+### Loop-39 through Loop-41
 
 Improvements:
 - `click_text`: expanded default tag list — now matches `<p>`, `<h5>`, `<h6>`, `<summary>`, `<dt>`, `<dd>`, `<figcaption>`, `<option>`, `<nav>`
