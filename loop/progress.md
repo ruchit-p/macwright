@@ -309,7 +309,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 83 | safari.ts | **FEAT**: screenshot_element gains `text` filter via findElementScreenCoords | ✓ |
 | 83 | safari.ts | **FEAT**: is_element_visible gains `text` filter for checking specific element visibility | ✓ |
 | 83 | safari.ts | **FEAT**: focus_element gains `text` filter for focusing specific element by text | ✓ |
+| 83 | safari.ts | **FEAT**: wait_for_element gains `text` filter — e.g. `wait_for_element(selector: 'button', text: 'Submit')`. More precise than wait_for_text | ✓ |
 | 83 | workflow | **TESTED**: multi-tab pipeline — HN + Wikipedia MCP article extraction, cross-tab data processing via run_shell python3 | ✓ |
+| 83 | workflow | **TESTED**: dynamic_loading/1 — click Start + wait_for_text + get_page_text. Dropdown fill_form with explicit type | ✓ |
 | 83 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)

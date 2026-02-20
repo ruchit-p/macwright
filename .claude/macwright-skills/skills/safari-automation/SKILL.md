@@ -212,7 +212,7 @@ screenshot_element(selector: 'h2', text: 'History', padding: 10)
 focus_element(selector: 'input', text: 'Search')
 ```
 
-Supported by: `find_element`, `click_element`, `hover_element`, `scroll_to_element`, `screenshot_element`, `is_element_visible`, `focus_element`.
+Supported by: `find_element`, `click_element`, `hover_element`, `scroll_to_element`, `screenshot_element`, `is_element_visible`, `focus_element`, `wait_for_element`.
 
 ## Bulk Extraction (all param)
 
