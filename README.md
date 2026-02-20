@@ -386,31 +386,59 @@ Multiline scripts use a temp file approach to avoid escaping issues.
 
 ## Real-World Workflow Examples
 
-### Navigate Safari and screenshot the result
-```json
+### Web form automation
+```
+safari_url({ "url": "https://example.com/form", "wait": 2000 })
+page_snapshot()              // understand the page
+get_form_fields()            // discover all form fields
+fill_form({ "fields": [
+  { "selector": "[name='email']", "value": "user@example.com" },
+  { "selector": "[name='plan']", "value": "Pro", "type": "select" },
+  { "selector": "[name='agree']", "value": "true", "type": "checkbox" }
+]})
+click_element({ "selector": "button[type='submit']", "wait": 2000 })
+wait_for_url({ "pattern": "/success" })
+get_page_text({ "selector": ".confirmation" })
+```
+
+### Data extraction pipeline
+```
+safari_url({ "url": "https://news.ycombinator.com", "wait": 2000 })
+safari_js({ "code": "Array.from(document.querySelectorAll('.titleline a')).map(a => ({title: a.textContent, url: a.href}))" })
+// Process with shell:
+run_shell({ "command": "python3 -c 'import json,sys; data=json.load(sys.stdin); [print(f\"{i+1}. {d[\"title\"]}\") for i,d in enumerate(data)]'", "input": "<output from safari_js>" })
+```
+
+### Navigate and interact by visible text
+```
+safari_url({ "url": "https://example.com", "wait": 2000 })
+click_text({ "text": "Sign in" })
+wait_for_element({ "selector": "#login-form" })
+fill_form({ "fields": [{ "selector": "#email", "value": "user@test.com" }] })
+click_text({ "text": "Continue", "elementType": "button" })
+```
+
+### Dynamic content with waits
+```
+click_element({ "selector": "#load-button" })
+wait_for_text({ "text": "Results loaded", "timeout": 10000 })
+get_table_data({ "selector": "#results-table" })
+```
+
+### Screenshot and read page state
+```
 safari_url({ "url": "https://example.com", "wait": 1500, "screenshot": true })
+page_snapshot()                    // URL, title, links, forms, scroll position
+get_links({ "selector": "nav" })   // extract navigation links
 ```
 
-### Open app and type text
-```json
+### Native app automation
+```
 open_app({ "name": "TextEdit" })
-// wait for window, then:
-type_text({ "text": "Hello from MacWright!" })
-```
-
-### Copy from Safari URL bar
-```json
-set_clipboard({ "text": "https://example.com" })
-open_app({ "name": "Safari" })
-press_key({ "key": "l", "modifiers": ["cmd"] })
-press_key({ "key": "v", "modifiers": ["cmd"] })
-press_key({ "key": "return" })
-```
-
-### Get screen center and click
-```json
-get_screen_size()  // → {"width": 1728, "height": 952}
-click({ "x": 864, "y": 476 })
+type_text({ "text": "Hello from MacWright!", "wait": 500 })
+press_key({ "key": "a", "modifiers": ["cmd"] })   // select all
+press_key({ "key": "c", "modifiers": ["cmd"] })   // copy
+get_clipboard()                                     // read copied text
 ```
 
 ---
