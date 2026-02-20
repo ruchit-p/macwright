@@ -1,6 +1,6 @@
 # MacWright
 
-MCP server for macOS desktop control. 50+ tools for screenshots, mouse, keyboard, clipboard, windows, Safari automation, shell commands, and more — all tested on real hardware with measured timing.
+MCP server for macOS desktop control. 51 tools for screenshots, mouse, keyboard, scroll, clipboard, windows, Safari automation, shell commands, and more — all tested on real hardware with measured timing.
 
 ## Installation
 
@@ -73,6 +73,19 @@ Avg: 431ms (JPEG 1280px) | 4110ms (PNG full)
 **`get_mouse_position`** — Returns current cursor position as `{"x": N, "y": N}`. Avg: 255ms.
 
 All mouse tools accept optional `wait` (ms) and `screenshot` (bool) params to chain actions.
+
+---
+
+### Scroll
+
+**`scroll`** — Scroll at screen coordinates using CGEvents. Moves mouse to position first, then scrolls. Target app must be frontmost. CGEvents scroll whatever element is under the cursor — use this for custom overflow containers (divs with `overflow:auto/scroll`). For page-level scrolling in Safari, prefer `scroll_page`.
+```json
+{ "x": 500, "y": 500, "amount": 5 }
+{ "x": 500, "y": 500, "amount": -5 }
+{ "x": 500, "y": 500, "amount": 3, "horizontalAmount": 2 }
+```
+- `amount`: lines to scroll (positive = down, negative = up)
+- `horizontalAmount`: optional horizontal scroll (positive = right, negative = left)
 
 ---
 
@@ -293,6 +306,31 @@ Returns `{exists, visible, inViewport, rect?}`.
 ```
 
 **`safari_navigate_forward`** — Go forward in Safari history (Cmd+]).
+
+**`page_snapshot`** — Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, scroll position, viewport size, and page height. Use at the start of automation to understand what page is loaded.
+```json
+{}
+```
+Returns `{url, title, h1, description, textPreview, links, formFields, images, readyState, scroll, viewport, pageHeight}`.
+
+**`scroll_element`** — Scroll a specific DOM element (overflow container) in Safari — for scrolling inside a div with `overflow:auto/scroll`, not the page. Returns new scrollTop/scrollLeft.
+```json
+{ "selector": ".chat-messages", "y": 300 }
+{ "selector": ".sidebar", "y": 0, "absolute": true }
+```
+- `absolute`: scroll to exact position instead of relative
+
+**`drag_element`** — Drag one DOM element to another in Safari using CSS selectors. Scrolls both elements into view, computes screen coordinates, then performs native drag + HTML5 DragEvent dispatch for maximum compatibility.
+```json
+{ "startSelector": "#item-1", "endSelector": "#dropzone" }
+```
+
+**`get_table_data`** — Extract data from an HTML table as JSON rows keyed by header text. If no `<th>` headers found, keys are `col0`, `col1`, etc.
+```json
+{}
+{ "selector": "#data-table", "maxRows": 50 }
+```
+Returns `{headers, rowCount, rows}`.
 
 ---
 
