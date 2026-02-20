@@ -490,15 +490,20 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-76 through Loop-77 (latest)
+### Loop-76 through Loop-80 (latest)
 
 New features:
 - `safari_url`: `waitUntil` param — `'load'` (readyState=complete) or `'domcontentloaded'` (DOM ready). Polls every 200ms with 15s max. Reports timing: `"Navigated to: url (load in 1234ms)"`. Much more reliable than guessing a fixed `wait` time.
-- `safari_reload`: also gains `waitUntil` param (with 100ms initial delay to avoid stale readyState from previous page).
+- `safari_reload`, `safari_navigate_back`, `safari_navigate_forward`: all gain `waitUntil` param — consistent API across all 4 navigation tools.
+- `fill_form`: auto-detects field type from DOM when `type` param omitted — `<select>`, `<input type="checkbox/radio">`, and text input/textarea handled automatically.
+
+Improvements:
+- `page_snapshot`: now includes `tables` count in output.
+- Extracted `waitForPageReady()` shared helper — removed ~35 lines of duplicated readyState polling code.
 
 Documentation:
 - Safari-automation skill: added `click_text` tool section with examples for jsClick, doubleClick, modifiers, timeout.
-- README changelog updated for loops 73-77.
+- MEMORY.md: condensed 6 loop-specific sections into Architecture/Gotchas (189→160 lines).
 
 ### Loop-73 through Loop-75
 
