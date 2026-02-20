@@ -164,7 +164,11 @@ end tell`;
       const script = `tell application "Safari"\ndo JavaScript "history.forward()" in current tab of window 1\nactivate\nend tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
-        return { content: [{ type: "text", text: `Navigate forward failed: ${result.stderr}` }], isError: true };
+        const stderr = result.stderr;
+        if (stderr.includes("Can't get window 1") || stderr.includes("Invalid index")) {
+          return { content: [{ type: "text", text: "Safari is not running or has no open windows. Use open_app(name: 'Safari') first." }], isError: true };
+        }
+        return { content: [{ type: "text", text: `Navigate forward failed: ${stderr}` }], isError: true };
       }
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: "Navigated forward" }, ...extra] };
@@ -185,7 +189,11 @@ end tell`;
       const script = `tell application "Safari"\ndo JavaScript "location.reload()" in current tab of window 1\nactivate\nend tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
-        return { content: [{ type: "text", text: `Reload failed: ${result.stderr}` }], isError: true };
+        const stderr = result.stderr;
+        if (stderr.includes("Can't get window 1") || stderr.includes("Invalid index")) {
+          return { content: [{ type: "text", text: "Safari is not running or has no open windows. Use open_app(name: 'Safari') first." }], isError: true };
+        }
+        return { content: [{ type: "text", text: `Reload failed: ${stderr}` }], isError: true };
       }
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: "Page reloaded" }, ...extra] };
@@ -630,11 +638,15 @@ end tell`;
     {
       title: "Click Element in Safari",
       description:
-        "Click a DOM element in Safari by CSS selector. Combines find_element + click in one step — the most common web automation pattern. Use this instead of find_element followed by click(). Use jsClick for SPAs (GitHub, React apps) where native clicks don't trigger JS navigation.",
+        "Click a DOM element in Safari by CSS selector. Combines find_element + click in one step — the most common web automation pattern. Use this instead of find_element followed by click(). Supports auto-waiting with timeout param. Use jsClick for SPAs (GitHub, React apps) where native clicks don't trigger JS navigation.",
       inputSchema: z.object({
         selector: z
           .string()
           .describe("CSS selector for the element to click (e.g. '#submit', 'button[type=\"submit\"]', '.btn-primary', 'a[href=\"/\"]')"),
+        timeout: z
+          .number()
+          .optional()
+          .describe("Auto-wait: max milliseconds to wait for the element to appear before clicking. Polls every 200ms. If omitted, fails immediately when element not found."),
         doubleClick: z
           .boolean()
           .optional()
@@ -657,7 +669,25 @@ end tell`;
           .describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ selector, doubleClick, jsClick, modifiers, wait, screenshot }) => {
+    async ({ selector, timeout, doubleClick, jsClick, modifiers, wait, screenshot }) => {
+      // Auto-wait: if timeout is specified, poll for element to appear before clicking
+      if (timeout) {
+        const start = Date.now();
+        const checkJS = `document.querySelector(${JSON.stringify(selector)}) ? "found" : "not found"`;
+        let found = false;
+        while (Date.now() - start < timeout) {
+          const check = await runSafariJS(checkJS, 3000);
+          if (check.exitCode === 0 && check.stdout.trim() === "found") { found = true; break; }
+          await new Promise(r => setTimeout(r, 200));
+        }
+        if (!found) {
+          // One final check after timeout
+          const check = await runSafariJS(checkJS, 3000);
+          if (!(check.exitCode === 0 && check.stdout.trim() === "found")) {
+            return { content: [{ type: "text", text: `Timeout: element "${selector}" not found after ${timeout}ms` }], isError: true };
+          }
+        }
+      }
       // Scroll element into view first so it's visible and its getBoundingClientRect() is valid
       const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
       await runSafariJS(scrollJS, 5000);
