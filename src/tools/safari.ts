@@ -1396,7 +1396,7 @@ end tell`;
       const jsCode = `(function(){
   var tbl=document.querySelector(${sel});
   if(!tbl)return JSON.stringify({error:"No table found for: "+${sel}});
-  function cleanText(el){var c=el.cloneNode(true);c.querySelectorAll("script,style,noscript").forEach(function(e){e.remove();});return(c.innerText||c.textContent||"").replace(/\\s+/g," ").trim();}
+  function cleanText(el){return(el.innerText||"").replace(/\\s+/g," ").trim();}
   var headers=[];
   var hrow=tbl.querySelector("thead tr")||tbl.querySelector("tr");
   if(hrow){var ths=hrow.querySelectorAll("th");if(ths.length>0){headers=Array.from(ths).map(function(th){return cleanText(th);});}}
