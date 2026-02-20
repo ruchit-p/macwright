@@ -59,7 +59,8 @@ click_element(selector: '#finish', timeout: 10000)
 **SPA navigation** — use `jsClick` for React/GitHub/Turbo apps:
 ```
 click_element(selector: 'a[data-hovercard-type="issue"]', jsClick: true)
-// Uses DOM .click() instead of native mouse — triggers JS event handlers
+// Dispatches MouseEvent instead of native mouse — triggers JS event handlers
+// Supports modifiers: jsClick + modifiers=['Meta'] for Cmd+click
 ```
 
 **Text filter** — disambiguate elements by text content:
@@ -144,6 +145,7 @@ Use the dedicated `safari_tabs` tool:
 safari_tabs(action: "list")     → {count, currentIndex, tabs: [{index, title, url, current}]}
 safari_tabs(action: "new", url: "https://...")   → opens new tab and switches to it
 safari_tabs(action: "select", index: 2)          → switch to tab 2
+safari_tabs(action: "select", url: "github.com") → switch to tab by URL match
 safari_tabs(action: "close")                     → close current tab
 safari_tabs(action: "close", index: 2)           → close tab 2
 ```
