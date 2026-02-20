@@ -1340,7 +1340,7 @@ end tell`;
       const jsCode = `(function(){
   var url=window.location.href;
   var title=document.title;
-  var h1=document.querySelector("h1")?.textContent?.replace(/\\s+/g," ").trim()||null;
+  var h1s=Array.from(document.querySelectorAll("h1"));var h1el=h1s.find(function(e){return e.offsetParent!==null||getComputedStyle(e).position==="fixed"})||h1s[0]||null;var h1=h1el?h1el.textContent.replace(/\\s+/g," ").trim():null;
   var desc=(document.querySelector('meta[name="description"]')||document.querySelector('meta[property="og:description"]'))?.getAttribute("content")||null;
   var textSample=(document.body?.innerText||"").replace(/\\s+/g," ").trim().slice(0,300);
   var linkCount=document.querySelectorAll("a[href]").length;
