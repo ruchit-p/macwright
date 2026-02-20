@@ -81,17 +81,21 @@ export function registerSafariTools(server: McpServer) {
           .describe(
             "URL to navigate to. If omitted, returns the current URL."
           ),
+        waitUntil: z
+          .enum(["load", "domcontentloaded"])
+          .optional()
+          .describe("Wait for page to reach this state before returning. 'load' waits for full page load (readyState=complete), 'domcontentloaded' waits for DOM ready (readyState!=loading). More reliable than fixed 'wait' ms."),
         wait: z
           .number()
           .optional()
-          .describe("Milliseconds to wait after navigating. Useful for letting the page load before the next action."),
+          .describe("Milliseconds to wait after navigating (and after waitUntil if specified). Useful for letting the page load before the next action."),
         screenshot: z
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after navigating and include it in the response."),
       }),
     },
-    async ({ url, wait, screenshot }) => {
+    async ({ url, waitUntil, wait, screenshot }) => {
       if (url) {
         const escapedUrl = url.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
         // Navigate and bring Safari to front (so screenshots show Safari, not the calling app)
@@ -116,6 +120,20 @@ end tell`;
               content: [{ type: "text", text: `Failed to navigate: ${result.stderr}` }],
               isError: true,
             };
+          }
+        }
+        // Wait for page readyState if waitUntil specified
+        if (waitUntil) {
+          const target = waitUntil === "load" ? "complete" : "interactive";
+          const checkExpr = target === "complete"
+            ? `document.readyState === 'complete'`
+            : `document.readyState !== 'loading'`;
+          const maxWait = 15000;
+          const start = Date.now();
+          while (Date.now() - start < maxWait) {
+            const check = await runSafariJS(checkExpr, 3000);
+            if (check.exitCode === 0 && check.stdout.trim() === "true") break;
+            await new Promise(r => setTimeout(r, 200));
           }
         }
         const extra = await afterAction(wait, screenshot);
