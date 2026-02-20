@@ -1041,21 +1041,18 @@ end tell`;
       // (searching all * matches parent containers before leaf nodes)
       const tag = elementType || "a,button,input[type='submit'],input[type='button'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
       const textJson = JSON.stringify(text);
+      const matchExpr = exact
+        ? `el.textContent.trim() === ${textJson}`
+        : `el.textContent.includes(${textJson})`;
 
       // Auto-wait: if timeout is specified, poll for visible element with matching text
       if (timeout) {
-        const matchCheck = exact
-          ? `el.textContent.trim() === ${textJson}`
-          : `el.textContent.includes(${textJson})`;
-        const checkJS = `(function(){var els=Array.from(document.querySelectorAll(${JSON.stringify(tag)}));return els.some(function(el){if(!${matchCheck})return false;var vis=el.offsetParent!==null;if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";}return vis;})?"found":"not found"})()`;
+        const checkJS = `(function(){var els=Array.from(document.querySelectorAll(${JSON.stringify(tag)}));return els.some(function(el){if(!${matchExpr})return false;var vis=el.offsetParent!==null;if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";}return vis;})?"found":"not found"})()`;
         if (!await pollForElement(checkJS, timeout)) {
           return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms` }], isError: true };
         }
       }
 
-      const matchExpr = exact
-        ? `el.textContent.trim() === ${textJson}`
-        : `el.textContent.includes(${textJson})`;
       const jsCode = `(function() {
   var els = Array.from(document.querySelectorAll(${JSON.stringify(tag)}));
   // Filter matching visible elements, then pick the one with shortest text (most specific match)
