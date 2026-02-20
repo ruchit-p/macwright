@@ -413,7 +413,36 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-23 through Loop-30 (latest)
+### Loop-31 through Loop-34 (latest)
+
+New tools:
+- `scroll_element` — scroll overflow div containers by CSS selector
+- `drag_element` — drag-and-drop between CSS selector elements
+- `scroll_to_element` — scrollIntoView with block alignment
+- `get_links` — extract all page links with text+URL, filterable
+- `focus_element` — focus a DOM element without clicking
+- `is_element_visible` — check element exists + visible + in viewport
+- `safari_navigate_forward` — go forward in Safari history
+- `get_form_fields` — discover form fields with reliable CSS selectors
+- `get_page_info` — title+URL+readyState in one call
+- `page_snapshot` — comprehensive page overview (URL, title, h1, scroll, viewport, links, forms)
+
+Improvements:
+- `safari_js`: auto-serializes objects/arrays as JSON (no more [object Object]); smart return detection
+- `type_text`: `clear` param (Cmd+A before typing)
+- `fill_form`: select throws on no-match instead of silent no-op
+- `page_snapshot`: includes scroll position, viewport dimensions, page height
+- `get_form_fields`: includes reliable CSS selector per field
+- `runSafariJS()` shared helper: DRY refactor of 20+ escape+execute patterns
+
+Bug fixes:
+- `is_element_visible`: `inViewport` now checks partial visibility (was: entire element must fit)
+- `is_element_visible`: `position:fixed/sticky` elements correctly detected as visible
+- `click_text`: `position:fixed/sticky` elements no longer filtered as invisible
+- Template literal regex: `\s` in JS template strings was matching letter 's' not whitespace ("Issues"→"I ue")
+- `safari_js`: `hasReturn` brace-depth tracking — arrow fn `return` no longer triggers IIFE wrapping
+
+### Loop-23 through Loop-30
 
 New tools:
 - `run_shell` — direct shell command execution (replaces Terminal+clipboard workflow)
