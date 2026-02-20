@@ -298,7 +298,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 82 | safari.ts | **PERF**: removed unnecessary 150ms sleep in click_text native path — click_element doesn't need it and works fine | ✓ |
 | 82 | workflow | **TESTED**: dynamic_loading/1 — click Start + wait_for_text("Hello World!") + get_page_text(#finish) — all working via JS (screen locked) | ✓ |
 | 82 | workflow | **TESTED**: add_remove_elements — safari_js .click() added element correctly | ✓ |
-| 82 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 82 | safari.ts | **REFACTOR**: extracted `buildMouseEventModStr()` + `buildCliclickArgs()` shared helpers — removed duplicate modifier handling from click_element + click_text (net -10 more lines) | ✓ |
+| 82 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean, 1680→1652 lines total | ✓ |
 
 ## Session Summary (loops 10-25)
 
