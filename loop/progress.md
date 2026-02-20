@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 82
+## Current Iteration: 83
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -304,6 +304,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 82 | finding | **CONFIRMED**: All JS-based tools work when screen is locked (safari_js, page_snapshot, get_page_text, wait_for_text). Only native clicks/screenshots fail | ✓ |
 | 82 | README | **DOCS**: added loop-82 changelog (4 helpers extracted, 150ms sleep removed) | ✓ |
 | 82 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean, 1680→1658 lines (4 new helpers offset by -22 lines of deduplication) | ✓ |
+| 83 | safari.ts | **FEAT**: safari_tabs gains `waitUntil`/`wait`/`screenshot` params — for "new" and "select" actions, consistent with safari_url | ✓ |
+| 83 | safari.ts | **FEAT**: scroll_to_element gains `text` filter — e.g. `scroll_to_element(selector: 'h2', text: 'Features')`. Returns text in output | ✓ |
+| 83 | safari.ts | **FEAT**: screenshot_element gains `text` filter via findElementScreenCoords | ✓ |
+| 83 | safari.ts | **FEAT**: is_element_visible gains `text` filter for checking specific element visibility | ✓ |
+| 83 | safari.ts | **FEAT**: focus_element gains `text` filter for focusing specific element by text | ✓ |
+| 83 | workflow | **TESTED**: multi-tab pipeline — HN + Wikipedia MCP article extraction, cross-tab data processing via run_shell python3 | ✓ |
+| 83 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

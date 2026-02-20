@@ -191,6 +191,29 @@ safari_tabs(action: "close")                     → close current tab
 safari_tabs(action: "close", index: 2)           → close tab 2
 ```
 
+## Text Filter (consistent across tools)
+
+Most element tools support a `text` param to filter by text content (substring match):
+
+```
+// Scroll to specific heading
+scroll_to_element(selector: 'h2', text: 'Features')
+
+// Click specific link among many
+click_element(selector: 'a', text: 'Issues')
+
+// Check if specific element is visible
+is_element_visible(selector: 'button', text: 'Submit')
+
+// Screenshot a specific section
+screenshot_element(selector: 'h2', text: 'History', padding: 10)
+
+// Focus specific input by label-like text
+focus_element(selector: 'input', text: 'Search')
+```
+
+Supported by: `find_element`, `click_element`, `hover_element`, `scroll_to_element`, `screenshot_element`, `is_element_visible`, `focus_element`.
+
 ## Bulk Extraction (all param)
 
 Several tools support `all: true` to extract data from ALL matching elements:

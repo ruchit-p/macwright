@@ -490,7 +490,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-82 (latest)
+### Loop-83 (latest)
+
+New features:
+- `safari_tabs`: `waitUntil`/`wait`/`screenshot` params — for `new` and `select` actions. `safari_tabs(action: "new", url: "...", waitUntil: "load")` opens tab and waits for page load. Consistent with `safari_url`.
+- `scroll_to_element`: `text` filter — `scroll_to_element(selector: 'h2', text: 'Features')` scrolls to specific heading by text content. Returns matched text in output.
+- `screenshot_element`, `is_element_visible`, `focus_element`: all gain `text` filter param — consistent with `click_element`/`find_element`/`hover_element`.
+
+### Loop-82
 
 Refactoring:
 - Extracted `pollForElement()` shared helper — replaced 3 duplicated auto-wait polling blocks in `click_element`, `click_text`, `hover_element` (net -18 lines).
