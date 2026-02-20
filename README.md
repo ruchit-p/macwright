@@ -490,7 +490,21 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-61 through Loop-67 (latest)
+### Loop-68 through Loop-72 (latest)
+
+Performance:
+- `findElementScreenCoords`: consolidated `scrollIntoView` + `getBoundingClientRect` into single JS call (was: separate scroll + 150ms pause). Saves ~450ms per operation across `click_element`, `hover_element`, `screenshot_element`, and `drag_element`.
+
+New features:
+- `click_text`: `modifiers` param — hold Alt/Control/Meta/Shift during native clicks (e.g., Cmd+click to open in new tab). Matches `click_element` API.
+- `safari_tabs`: `select` action now accepts `url` param — select a tab by URL substring match instead of index. Useful for multi-tab workflows.
+
+Improvements:
+- `jsClick` (click_element + click_text): replaced `el.click()` with `dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, view:window}))` — better SPA framework compatibility (GitHub Turbo, React Router).
+- `jsClick` modifiers: when using `jsClick` + `modifiers` together, modifier keys are passed as MouseEvent properties (ctrlKey, metaKey, shiftKey, altKey).
+- `screenshot_element`: `wait` param — milliseconds to wait before capturing (useful for animations).
+
+### Loop-61 through Loop-67
 
 New features:
 - `get_page_text`: `all` param — when true with selector, returns text from ALL matching elements as JSON array `{count, total, texts}`
