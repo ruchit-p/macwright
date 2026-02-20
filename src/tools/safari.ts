@@ -1339,13 +1339,37 @@ end tell`;
           .string()
           .optional()
           .describe("CSS selector to extract text from (e.g. 'h1', '.article-body', '#main'). If omitted, extracts from entire page body."),
+        all: z
+          .boolean()
+          .optional()
+          .describe("If true and selector is provided, return text from ALL matching elements as a JSON array. Default false."),
         maxLength: z
           .number()
           .optional()
           .describe("Max characters to return. Default 5000."),
       }),
     },
-    async ({ selector, maxLength = 5000 }) => {
+    async ({ selector, all, maxLength = 5000 }) => {
+      if (all && selector) {
+        // Return text from all matching elements
+        const jsCode = `(function() {
+  var els = document.querySelectorAll(${JSON.stringify(selector)});
+  if (!els.length) return JSON.stringify({error: "No elements found for: " + ${JSON.stringify(selector)}});
+  var texts = Array.from(els).slice(0, 100).map(function(el) {
+    var clone = el.cloneNode(true);
+    clone.querySelectorAll('script, style, noscript').forEach(function(e){e.remove();});
+    return (clone.innerText || clone.textContent || "").replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
+  }).filter(Boolean);
+  return JSON.stringify({count: texts.length, total: els.length, texts: texts});
+})()`;
+        const result = await runSafariJS(jsCode, 15000);
+        if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+        let parsed: { error?: string; count?: number; total?: number; texts?: string[] };
+        try { parsed = JSON.parse(result.stdout.trim()); } catch { return { content: [{ type: "text", text: result.stdout.trim() || "(no text)" }] }; }
+        if (parsed.error) return { content: [{ type: "text", text: parsed.error }], isError: true };
+        return { content: [{ type: "text", text: JSON.stringify(parsed) }] };
+      }
+
       const target = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
       const errMsg = selector ? `"No element found for selector: " + ${JSON.stringify(selector)}` : '"No body element"';
       const jsCode = `(function() {
