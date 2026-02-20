@@ -85,6 +85,38 @@ find_element(selector: 'a', text: 'Issues')
 
 Use `all: true` to find all matching elements (e.g., list all buttons).
 
+## The `click_text` Tool
+
+Click an element by its visible text content (no CSS selector needed):
+
+```
+click_text(text: 'Submit')
+→ {clicked_text: "Submit", at: {x: 400, y: 300}, element_text: "Submit"}
+
+// Restrict to specific element type
+click_text(text: 'Learn more', elementType: 'a')
+
+// Exact match (not substring)
+click_text(text: 'Log in', exact: true)
+```
+
+**SPA + modifiers** — same jsClick/modifiers/doubleClick support as `click_element`:
+```
+click_text(text: 'Dashboard', jsClick: true)          // SPA navigation
+click_text(text: 'file.txt', doubleClick: true)        // double-click by text
+click_text(text: 'Link', modifiers: ['Meta'])          // Cmd+click
+```
+
+**Auto-wait** — use `timeout` to wait for matching text to appear:
+```
+click_text(text: 'Hello World!', timeout: 10000)
+// Polls until visible element with matching text appears, then clicks
+```
+
+**When to use click_text vs click_element:**
+- `click_text` — when you know the visible text but not the CSS selector (buttons, links, menu items)
+- `click_element` — when you have a CSS selector or need precision (IDs, data attributes, complex selectors)
+
 ## The `wait_for_element` Tool
 
 Wait for dynamically loaded content before interacting:

@@ -490,7 +490,17 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-68 through Loop-72 (latest)
+### Loop-73 through Loop-75 (latest)
+
+New features:
+- `click_text`: `doubleClick` param — perform double-click by visible text. Native path uses cliclick `dc:` command; jsClick path dispatches `dblclick` MouseEvent.
+- `get_links`: `text` param — filter links by text content (case-insensitive substring match).
+
+Bug fixes:
+- `click_element`: jsClick path now dispatches `dblclick` MouseEvent when `doubleClick: true` (was: always dispatched `click` even with doubleClick).
+- `get_table_data`: cells with inline `<style>` tags (common in Wikipedia infoboxes) no longer include CSS text in output. Uses `cleanText()` that clones + strips script/style/noscript before extracting text.
+
+### Loop-68 through Loop-72
 
 Performance:
 - `findElementScreenCoords`: consolidated `scrollIntoView` + `getBoundingClientRect` into single JS call (was: separate scroll + 150ms pause). Saves ~450ms per operation across `click_element`, `hover_element`, `screenshot_element`, and `drag_element`.

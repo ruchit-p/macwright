@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 75
+## Current Iteration: 76
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -269,6 +269,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 75 | safari.ts | **BUG FIX**: click_element jsClick path dispatched 'click' even when doubleClick=true — now dispatches 'dblclick' MouseEvent correctly | ✓ |
 | 75 | safari.ts | **FEAT**: click_text gains `doubleClick` param — native path uses cliclick `dc:`, jsClick path dispatches 'dblclick' MouseEvent | ✓ |
 | 75 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 76 | README | **DOCS**: added loop-73 through loop-75 changelog (doubleClick fix, get_links text filter, get_table_data cleanText) | ✓ |
+| 76 | skills | **UPDATED**: safari-automation skill — added `click_text` tool section with examples (jsClick, doubleClick, modifiers, timeout, when-to-use guide) | ✓ |
+| 76 | workflow | **TESTED**: GitHub SPA navigation (jsClick issues tab → click issue → extract body → navigate back), table sorting, dynamic loading wait_for_text | ✓ |
+| 76 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
