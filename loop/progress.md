@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 79
+## Current Iteration: 80
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -285,6 +285,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 79 | safari.ts | **FEAT**: fill_form auto-detects field type from DOM (select, checkbox/radio, text/textarea) when `type` param omitted. Explicit type still takes precedence | ✓ |
 | 79 | workflow | **TESTED**: httpbin pizza form — 6 fields filled (text, radio, checkbox, textarea) all correct | ✓ |
 | 79 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 80 | safari.ts | **REFACTOR**: extracted `waitForPageReady()` shared helper — replaced ~35 lines of duplicated readyState polling code | ✓ |
+| 80 | safari.ts | **FEAT**: safari_navigate_back + safari_navigate_forward gain `waitUntil` param — consistent API across all 4 navigation tools | ✓ |
+| 80 | safari.ts | **IMPROVEMENT**: page_snapshot now includes `tables` count | ✓ |
+| 80 | tests | **VERIFIED**: npm run build clean, net -10 lines | ✓ |
 
 ## Session Summary (loops 10-25)
 
