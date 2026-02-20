@@ -745,7 +745,13 @@ end tell`;
         // DOM click: dispatch MouseEvent for SPAs (GitHub Turbo, React Router, etc.)
         // Uses dispatchEvent(new MouseEvent) instead of el.click() for better SPA framework compat
         // Scroll into view + capture text + defer click in one JS call
-        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});el.scrollIntoView({block:'center',behavior:'instant'});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}))},0);return JSON.stringify({text:t})})()`;
+        const modProps = [];
+        if (modifiers?.includes("Alt")) modProps.push("altKey:true");
+        if (modifiers?.includes("Control")) modProps.push("ctrlKey:true");
+        if (modifiers?.includes("ControlOrMeta") || modifiers?.includes("Meta")) modProps.push("metaKey:true");
+        if (modifiers?.includes("Shift")) modProps.push("shiftKey:true");
+        const modStr = modProps.length ? "," + modProps.join(",") : "";
+        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});el.scrollIntoView({block:'center',behavior:'instant'});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({text:t})})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
         let data: { error?: string; text?: string };
@@ -940,11 +946,15 @@ end tell`;
         exact: z.boolean().optional().describe("If true, match exact text instead of substring. Default: false (substring)."),
         timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for matching text to appear. Polls every 200ms. If omitted, fails immediately when not found."),
         jsClick: z.boolean().optional().describe("Use DOM element.click() instead of native mouse click. Needed for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS navigation. Default: false."),
+        modifiers: z
+          .array(z.enum(["Alt", "Control", "ControlOrMeta", "Meta", "Shift"]))
+          .optional()
+          .describe("Modifier keys to hold while clicking (e.g. Meta for Cmd+click to open in new tab)"),
         wait: z.number().optional().describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ text, elementType, exact, timeout, jsClick, wait, screenshot }) => {
+    async ({ text, elementType, exact, timeout, jsClick, modifiers, wait, screenshot }) => {
       // Default: search common clickable/interactive elements for more accurate text matching
       // (searching all * matches parent containers before leaf nodes)
       const tag = elementType || "a,button,input[type='submit'],input[type='button'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
@@ -981,7 +991,15 @@ end tell`;
   var el = matches.length ? matches.reduce(function(a, b) { return a.textContent.length <= b.textContent.length ? a : b; }) : null;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
-  ${jsClick ? `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}))},0);return JSON.stringify({jsClick:true, text:_t});` : `var r = el.getBoundingClientRect();
+  ${jsClick ? (() => {
+        const modProps = [];
+        if (modifiers?.includes("Alt")) modProps.push("altKey:true");
+        if (modifiers?.includes("Control")) modProps.push("ctrlKey:true");
+        if (modifiers?.includes("ControlOrMeta") || modifiers?.includes("Meta")) modProps.push("metaKey:true");
+        if (modifiers?.includes("Shift")) modProps.push("shiftKey:true");
+        const modStr = modProps.length ? "," + modProps.join(",") : "";
+        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t});`;
+      })() : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
   if (hit && !el.contains(hit) && hit !== el) { cx = r.left + Math.min(r.width/4, 20); cy = r.top + Math.min(r.height/4, 10); }
@@ -1011,7 +1029,16 @@ end tell`;
 
       // Wait 150ms after scrollIntoView before clicking
       await new Promise(r => setTimeout(r, 150));
-      const clickResult = await execCommand("cliclick", [`c:${x},${y}`]);
+      const cliArgs: string[] = [];
+      const modMap: Record<string, string> = { Alt: "alt", Control: "ctrl", ControlOrMeta: "cmd", Meta: "cmd", Shift: "shift" };
+      if (modifiers?.length) {
+        modifiers.forEach(m => cliArgs.push(`kd:${modMap[m] ?? m.toLowerCase()}`));
+      }
+      cliArgs.push(`c:${x},${y}`);
+      if (modifiers?.length) {
+        [...modifiers].reverse().forEach(m => cliArgs.push(`ku:${modMap[m] ?? m.toLowerCase()}`));
+      }
+      const clickResult = await execCommand("cliclick", cliArgs);
       if (clickResult.exitCode !== 0) return { content: [{ type: "text", text: `Click failed: ${clickResult.stderr}` }], isError: true };
 
       const extra = await afterAction(wait, screenshot);
