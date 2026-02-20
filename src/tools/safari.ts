@@ -1146,6 +1146,53 @@ end tell`;
   );
 
   server.registerTool(
+    "get_table_data",
+    {
+      title: "Extract Table Data",
+      description:
+        "Extract data from an HTML table as JSON rows. Each row is an object keyed by header text (from <th>). If no headers, keys are 'col0', 'col1', etc. Useful for scraping data tables, comparison charts, and structured page content.",
+      inputSchema: z.object({
+        selector: z.string().optional().describe("CSS selector for the table (e.g. 'table', '#results-table'). Default: first table on page."),
+        maxRows: z.number().optional().describe("Maximum rows to return. Default: 100."),
+      }),
+    },
+    async ({ selector, maxRows }) => {
+      const sel = JSON.stringify(selector || "table");
+      const limit = maxRows || 100;
+      const jsCode = `(function(){
+  var tbl=document.querySelector(${sel});
+  if(!tbl)return JSON.stringify({error:"No table found for: "+${sel}});
+  var headers=[];
+  var hrow=tbl.querySelector("thead tr")||tbl.querySelector("tr");
+  if(hrow){var ths=hrow.querySelectorAll("th");if(ths.length>0){headers=Array.from(ths).map(function(th){return th.textContent.replace(/\\s+/g," ").trim();});}}
+  var rows=[];var trs=tbl.querySelectorAll("tbody tr");
+  if(trs.length===0)trs=tbl.querySelectorAll("tr");
+  var start=headers.length>0&&trs[0]&&trs[0].querySelectorAll("th").length>0?1:0;
+  for(var i=start;i<trs.length&&rows.length<${limit};i++){
+    var cells=trs[i].querySelectorAll("td,th");
+    var row={};
+    for(var j=0;j<cells.length;j++){
+      var key=headers[j]||("col"+j);
+      row[key]=cells[j].textContent.replace(/\\s+/g," ").trim();
+    }
+    rows.push(row);
+  }
+  return JSON.stringify({headers:headers,rowCount:rows.length,rows:rows});
+})()`;
+      const result = await runSafariJS(jsCode);
+      if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      const output = result.stdout.trim();
+      try {
+        const data = JSON.parse(output);
+        if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
+        return { content: [{ type: "text", text: output }] };
+      } catch {
+        return { content: [{ type: "text", text: output }] };
+      }
+    }
+  );
+
+  server.registerTool(
     "wait_for_text",
     {
       title: "Wait for Text on Page",
