@@ -490,7 +490,7 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-55 through Loop-57 (latest)
+### Loop-55 through Loop-58 (latest)
 
 New features:
 - `click_element`: `visible` param — when used with `timeout`, also waits for element to be visible (display/visibility/opacity/offsetParent checks). Handles show/hide patterns.
@@ -499,6 +499,9 @@ New features:
 
 Improvements:
 - `get_links`: now includes `total` field when results are capped by `maxResults` — shows how many links existed before truncation
+
+Bug fixes:
+- `findElementScreenCoords`: inline elements (like `<a>` inside `<h3>`) wrapping to multiple lines had center point landing in gap between text lines — `elementFromPoint` returned parent instead of target. Now uses hit-testing with fallback to top-left quadrant of bounding rect.
 
 ### Loop-51 through Loop-54
 
