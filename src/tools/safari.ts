@@ -953,15 +953,18 @@ end tell`;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
   ${jsClick ? `el.click(); return JSON.stringify({jsClick:true, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});` : `var r = el.getBoundingClientRect();
+  var cx = r.left + r.width/2, cy = r.top + r.height/2;
+  var hit = document.elementFromPoint(cx, cy);
+  if (hit && !el.contains(hit) && hit !== el) { cx = r.left + Math.min(r.width/4, 20); cy = r.top + Math.min(r.height/4, 10); }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  return JSON.stringify({vl:vl, vt:vt, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});`}
+  return JSON.stringify({vl:vl, vt:vt, cx:cx, cy:cy, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
-      let data: { error?: string; jsClick?: boolean; vl?: number; vt?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+      let data: { error?: string; jsClick?: boolean; vl?: number; vt?: number; cx?: number; cy?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
       if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
 
@@ -973,8 +976,9 @@ end tell`;
       const viewportLeft = data.vl!;
       const viewportTop = data.vt!;
       const rect = (data as { rect: { left: number; top: number; width: number; height: number }; text: string }).rect;
-      const x = viewportLeft + rect.left + Math.round(rect.width / 2);
-      const y = viewportTop + rect.top + Math.round(rect.height / 2);
+      // Use hit-tested click point (cx/cy) instead of raw center — avoids inline element gap issue
+      const x = viewportLeft + Math.round(data.cx ?? (rect.left + rect.width / 2));
+      const y = viewportTop + Math.round(data.cy ?? (rect.top + rect.height / 2));
 
       // Wait 150ms after scrollIntoView before clicking
       await new Promise(r => setTimeout(r, 150));
