@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 40
+## Current Iteration: 41
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -143,6 +143,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 40 | safari.ts | **IMPROVEMENT**: click_text default tags expanded — add p, h5, h6, summary, dt, dd, figcaption, option, nav | ✓ |
 | 40 | workflow | **TESTED**: page_snapshot on Wikipedia+HN, fill_form select dropdown, safari_js table extraction, GitHub repo+issues navigation, run_shell python3 pipeline | ✓ |
 | 40 | workflow | **TESTED**: 22/22 smoke tests pass after refactoring | ✓ |
+| 41 | README | **DOCS**: rewrite workflow examples with real automation patterns (form fill, data extraction, click-by-text, dynamic waits, native app) | ✓ |
+| 41 | README | **DOCS**: add loop-39 through loop-41 changelog | ✓ |
+| 41 | workflow | **TESTED**: hover_element on the-internet hovers page — revealed hidden "user1" info correctly | ✓ |
+| 41 | workflow | **TESTED**: is_element_visible — correctly reports display:none as visible:false with zero rect | ✓ |
+| 41 | workflow | **TESTED**: dynamic loading (click start → wait_for_text/wait_for_element → get_page_text) on both variants | ✓ |
+| 41 | workflow | **TESTED**: screenshot_element with padding on h3 heading | ✓ |
 
 ## Session Summary (loops 10-25)
 
