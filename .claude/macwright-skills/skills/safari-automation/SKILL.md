@@ -39,7 +39,7 @@ JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight})
 
 **Why this works with sidebars:** `window_right - innerWidth` accounts for any left-side sidebar automatically, since `innerWidth` shrinks by the sidebar width.
 
-## The `click_element` Tool (NEW - preferred over find_element + click)
+## The `click_element` Tool (preferred over find_element + click)
 
 For the most common case of "find element and click it", use `click_element` directly:
 
@@ -47,6 +47,19 @@ For the most common case of "find element and click it", use `click_element` dir
 click_element(selector: 'a', wait: 1500, screenshot: true)
 → {clicked: "a", at: {x: 321, y: 339}, text: "Learn more"}
 // Page navigates, screenshot shows result
+```
+
+**Auto-wait** — use `timeout` to wait for element to appear before clicking (Playwright-style):
+```
+click_element(selector: '#finish', timeout: 10000)
+// Polls every 200ms until element appears, then clicks it
+// Eliminates wait_for_element + click_element 2-step pattern
+```
+
+**SPA navigation** — use `jsClick` for React/GitHub/Turbo apps:
+```
+click_element(selector: 'a[data-hovercard-type="issue"]', jsClick: true)
+// Uses DOM .click() instead of native mouse — triggers JS event handlers
 ```
 
 ## The `find_element` Tool
@@ -69,6 +82,14 @@ safari_url(url: "https://spa.example.com", wait: 500)
 wait_for_element(selector: '#main-content', timeout: 5000)
 // Now safe to click_element or find_element
 ```
+
+**Visibility-aware waiting** — use `visible: true` to wait for element to be visible (not just in DOM):
+```
+wait_for_element(selector: '#finish', visible: true, timeout: 10000)
+// Checks display, visibility, opacity, and offsetParent
+```
+
+**Tip:** If you just need to click the element after waiting, use `click_element(timeout: 10000)` instead — it combines both steps.
 
 ## Reliable Patterns
 
@@ -97,12 +118,12 @@ safari_url(url: "https://example.com", wait: 1500)
 
 ## Pitfalls
 
-- **Safari sidebar**: `cmd+ctrl+b` is the AppleScript-free shortcut to toggle sidebar, but it may not work. Use `find_element` which handles it via the formula.
-- **Cmd+Ctrl+B sidebar shortcut** may fail — the formula works regardless of sidebar state.
 - **Safari JS permission**: requires Develop > Developer Settings > Allow JavaScript from Apple Events (macOS Sonoma+). Error message will say so.
 - **focus_window doesn't focus text input** — must `click()` the field first after `focus_window`.
-- **scroll vs scroll_page**: Use `scroll_page` for web pages (no focus needed). Use `scroll` for native apps.
-- **Window resize** via AppleScript: `set bounds of window 1 to {left, top, right, bottom}` where right = left + width, bottom = top + height.
+- **scroll vs scroll_page**: Use `scroll_page` for web pages (no focus needed). Use `scroll` for native apps. Use `scroll_element` for overflow divs.
+- **Native clicks don't trigger SPA navigation** — use `jsClick: true` on `click_element`/`click_text` for React, GitHub Turbo, etc.
+- **Safari "Save Password?" sheet** blocks all native clicks — dismiss via AppleScript: `tell app "System Events" to click button "Not Now" of sheet 1 of window 1 of app "Safari"`
+- **JS alert() blocks AppleScript `do JavaScript`** — dismiss with `press_key(return)` or screen click first.
 
 ## Tab Management
 
