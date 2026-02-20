@@ -785,11 +785,13 @@ end tell`;
       }),
     },
     async ({ selector, filter, maxResults = 50 }) => {
-      const scope = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document`;
+      const selJson = JSON.stringify(selector || "");
       const jsCode = `(function(){
-  var root=${scope};
-  if(!root)return JSON.stringify({error:"Scope not found"});
-  var links=Array.from(root.querySelectorAll("a[href]")).map(function(a){return{text:a.textContent.trim().replace(/\\s+/g," ").slice(0,80),href:a.href,title:a.title||null};}).filter(function(l){return l.href&&!l.href.startsWith("javascript:");});
+  var roots=${selector ? `Array.from(document.querySelectorAll(${JSON.stringify(selector)}))` : `[document]`};
+  if(!roots.length)return JSON.stringify({error:"Scope not found: "+${selJson}});
+  var links=[];
+  roots.forEach(function(root){Array.from(root.querySelectorAll("a[href]")).forEach(function(a){links.push({text:a.textContent.trim().replace(/\\s+/g," ").slice(0,80),href:a.href,title:a.title||null});});});
+  links=links.filter(function(l){return l.href&&!l.href.startsWith("javascript:");});
   ${filter ? `links=links.filter(function(l){return l.href.includes(${JSON.stringify(filter)});});` : ""}
   links=links.slice(0,${maxResults});
   return JSON.stringify({count:links.length,links:links});
