@@ -123,6 +123,7 @@ end tell`;
           }
         }
         // Wait for page readyState if waitUntil specified
+        let waitInfo = "";
         if (waitUntil) {
           const target = waitUntil === "load" ? "complete" : "interactive";
           const checkExpr = target === "complete"
@@ -130,15 +131,18 @@ end tell`;
             : `document.readyState !== 'loading'`;
           const maxWait = 15000;
           const start = Date.now();
+          let ready = false;
           while (Date.now() - start < maxWait) {
             const check = await runSafariJS(checkExpr, 3000);
-            if (check.exitCode === 0 && check.stdout.trim() === "true") break;
+            if (check.exitCode === 0 && check.stdout.trim() === "true") { ready = true; break; }
             await new Promise(r => setTimeout(r, 200));
           }
+          const elapsed = Date.now() - start;
+          waitInfo = ready ? ` (${waitUntil} in ${elapsed}ms)` : ` (${waitUntil} timeout after ${maxWait}ms)`;
         }
         const extra = await afterAction(wait, screenshot);
         return {
-          content: [{ type: "text", text: `Navigated to: ${url}` }, ...extra],
+          content: [{ type: "text", text: `Navigated to: ${url}${waitInfo}` }, ...extra],
         };
       }
 
@@ -218,11 +222,15 @@ end tell`;
       title: "Safari Reload",
       description: "Reload the current Safari page. Equivalent to pressing Cmd+R. Useful after making changes or waiting for dynamic content.",
       inputSchema: z.object({
-        wait: z.number().optional().describe("Milliseconds to wait after reloading. Useful for page load."),
+        waitUntil: z
+          .enum(["load", "domcontentloaded"])
+          .optional()
+          .describe("Wait for page to reach this state after reload. 'load' = readyState complete, 'domcontentloaded' = DOM ready."),
+        wait: z.number().optional().describe("Milliseconds to wait after reloading (and after waitUntil if specified). Useful for page load."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reloading."),
       }),
     },
-    async ({ wait, screenshot }) => {
+    async ({ waitUntil, wait, screenshot }) => {
       const script = `tell application "Safari"\ndo JavaScript "location.reload()" in current tab of window 1\nactivate\nend tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
@@ -232,8 +240,28 @@ end tell`;
         }
         return { content: [{ type: "text", text: `Reload failed: ${stderr}` }], isError: true };
       }
+      // Wait for page readyState if waitUntil specified
+      let waitInfo = "";
+      if (waitUntil) {
+        // After reload, readyState may briefly be 'complete' from old page — wait a tick for it to reset to 'loading'
+        await new Promise(r => setTimeout(r, 100));
+        const target = waitUntil === "load" ? "complete" : "interactive";
+        const checkExpr = target === "complete"
+          ? `document.readyState === 'complete'`
+          : `document.readyState !== 'loading'`;
+        const maxWait = 15000;
+        const start = Date.now();
+        let ready = false;
+        while (Date.now() - start < maxWait) {
+          const check = await runSafariJS(checkExpr, 3000);
+          if (check.exitCode === 0 && check.stdout.trim() === "true") { ready = true; break; }
+          await new Promise(r => setTimeout(r, 200));
+        }
+        const elapsed = Date.now() - start;
+        waitInfo = ready ? ` (${waitUntil} in ${elapsed}ms)` : ` (${waitUntil} timeout after ${maxWait}ms)`;
+      }
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: "Page reloaded" }, ...extra] };
+      return { content: [{ type: "text", text: `Page reloaded${waitInfo}` }, ...extra] };
     }
   );
 
