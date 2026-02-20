@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 57
+## Current Iteration: 58
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -203,6 +203,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 57 | safari.ts | **FEAT**: find_element gains `text` param — filter elements by text content (substring match). Useful for disambiguating `a` links by text like `find_element(selector: 'a', text: 'Issues')` | ✓ |
 | 57 | workflow | **TESTED**: DuckDuckGo search pipeline — fill search, submit, extract 5 results, click first result, navigate MCP spec, get_links, navigate_back | ✓ |
 | 57 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 58 | safari.ts | **BUG FIX**: findElementScreenCoords hit-test — inline elements wrapping to multiple lines (e.g., `<a>` inside `<h3>`) had center point in gap between text lines, causing click to miss. Now uses `elementFromPoint()` to detect misses and falls back to top-left quadrant | ✓ |
+| 58 | finding | **KEY INSIGHT**: `elementFromPoint(cx, cy)` on multi-line inline `<a>` returns parent `<h3>` because center Y falls between text lines. Native cliclick hits parent (not a link) — navigation silently fails | ✓ |
+| 58 | workflow | **TESTED**: books.toscrape.com category → book link click. Reproduced bug: Vagabonding title link (wraps 2 lines) failed; Under the Tuscan Sun (single line) succeeded. Root cause: bounding rect center in gap | ✓ |
+| 58 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
