@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 47
+## Current Iteration: 48
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -166,6 +166,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 46 | README | **DOCS**: updated changelog through loop-46, documented page_snapshot headings, get_form_fields required/disabled | ✓ |
 | 47 | MEMORY | **CLEANUP**: condensed loops 27-29 bug fix sections into key principles, added SPA navigation + password sheet recipes, updated tool list | ✓ |
 | 47 | workflow | **TESTED**: edge cases — click_element on nonexistent selector (proper error), fill_form on nonexistent (source has fix, old server doesn't) | ✓ |
+| 48 | safari.ts | **BUG FIX**: whitespace regex `\\\\s+` (4 backslashes) in click_element jsClick + click_text produced `/\\s+/g` matching literal backslash+s. Fixed to `\\s+` (2 backslashes) for correct `/\s+/g` whitespace match | ✓ |
+| 48 | verification | **CONFIRMED**: regex test via safari_js shows wrong regex leaves whitespace intact, correct regex normalizes "hello\n  world\ttab" → "hello world tab" | ✓ |
+| 48 | audit | **AUDITED**: all 13 `\\s+` regex instances in safari.ts now consistent (was: 3 had extra escaping) | ✓ |
+| 48 | README | **DOCS**: added loop-48 changelog with whitespace regex fix | ✓ |
+| 48 | workflow | **TESTED**: click_text on HN "comments" link, page_snapshot, 22/22 smoke tests pass | ✓ |
 
 ## Session Summary (loops 10-25)
 

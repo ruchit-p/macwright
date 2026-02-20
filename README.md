@@ -486,7 +486,12 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-42 through Loop-46 (latest)
+### Loop-48 (latest)
+
+Bug fixes:
+- `click_element` + `click_text`: whitespace regex in template literals was double-escaped (`\\\\s+` → `/\\s+/g`), matching literal backslash+s instead of whitespace. Fixed to correctly match whitespace characters for text normalization.
+
+### Loop-42 through Loop-46
 
 Performance:
 - Eliminated AppleScript `bounds of window 1` call from all coordinate tools (`findElementScreenCoords`, `find_element`, `click_text`) — uses JS-only `screenX/Y + outerWidth/Height - innerWidth/Height` (~300ms saved per coordinate operation)
