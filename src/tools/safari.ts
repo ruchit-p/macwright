@@ -665,7 +665,7 @@ end tell`;
       if (jsClick) {
         // DOM click: use element.click() for SPAs where native clicks don't trigger JS handlers
         const selectorJson = JSON.stringify(selector);
-        const clickJS = `(function(){var el=document.querySelector(${selectorJson});if(!el)return JSON.stringify({error:"No element: "+${selectorJson}});el.scrollIntoView({block:'center',behavior:'instant'});el.click();return JSON.stringify({text:(el.textContent||"").replace(/\\\\s+/g," ").trim().slice(0,50)})})()`;
+        const clickJS = `(function(){var el=document.querySelector(${selectorJson});if(!el)return JSON.stringify({error:"No element: "+${selectorJson}});el.scrollIntoView({block:'center',behavior:'instant'});el.click();return JSON.stringify({text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)})})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
         let data: { error?: string; text?: string };
@@ -852,10 +852,10 @@ end tell`;
   var el = matches.length ? matches.reduce(function(a, b) { return a.textContent.length <= b.textContent.length ? a : b; }) : null;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
-  ${jsClick ? `el.click(); return JSON.stringify({jsClick:true, text: el.textContent.replace(/\\\\s+/g," ").trim().slice(0,50)});` : `var r = el.getBoundingClientRect();
+  ${jsClick ? `el.click(); return JSON.stringify({jsClick:true, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});` : `var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  return JSON.stringify({vl:vl, vt:vt, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\\\s+/g," ").trim().slice(0,50)});`}
+  return JSON.stringify({vl:vl, vt:vt, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
