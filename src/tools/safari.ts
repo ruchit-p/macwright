@@ -1027,7 +1027,7 @@ end tell`;
   if (!root) return JSON.stringify({error: "Scope not found: " + ${JSON.stringify(selector || "document")}});
   var fields = Array.from(root.querySelectorAll("input:not([type=hidden]),textarea,select,button")).map(function(el) {
     var tag = el.tagName.toLowerCase();
-    var obj = {tag: tag, type: el.type || null, name: el.name || null, id: el.id || null, placeholder: el.placeholder || null};
+    var obj = {tag: tag, type: el.type || null, name: el.name || null, id: el.id || null, placeholder: el.placeholder || null, required: el.required || false, disabled: el.disabled || false};
     // Build a reliable CSS selector for this field
     if (el.id) { obj.selector = "#" + el.id; }
     else if (el.name && (el.type === "radio" || el.type === "checkbox")) { obj.selector = tag + "[name=" + JSON.stringify(el.name) + "][value=" + JSON.stringify(el.value) + "]"; }
@@ -1068,26 +1068,23 @@ end tell`;
       inputSchema: z.object({}),
     },
     async () => {
-      const urlScript = `tell application "Safari" to get URL of current tab of window 1`;
-      const urlResult = await execCommand("/usr/bin/osascript", ["-e", urlScript], { timeout: 3000 });
-
       const jsCode = `JSON.stringify({title: document.title, readyState: document.readyState, url: window.location.href})`;
       const jsResult = await runSafariJS(jsCode, 5000);
 
-      const appleScriptUrl = urlResult.exitCode === 0 ? urlResult.stdout.trim() : null;
-
       if (jsResult.exitCode === 0) {
         try {
-          const data = JSON.parse(jsResult.stdout.trim()) as { title: string; readyState: string; url: string };
-          return { content: [{ type: "text", text: JSON.stringify({ url: data.url || appleScriptUrl, title: data.title, readyState: data.readyState }) }] };
+          JSON.parse(jsResult.stdout.trim()); // validate JSON
+          return { content: [{ type: "text", text: jsResult.stdout.trim() }] };
         } catch { /* fall through */ }
       }
 
-      // Fallback: AppleScript URL only
-      if (appleScriptUrl) {
+      // Fallback: AppleScript for URL and title
+      const urlScript = `tell application "Safari" to get URL of current tab of window 1`;
+      const urlResult = await execCommand("/usr/bin/osascript", ["-e", urlScript], { timeout: 3000 });
+      if (urlResult.exitCode === 0) {
         const titleScript = `tell application "Safari" to get name of current tab of window 1`;
         const titleResult = await execCommand("/usr/bin/osascript", ["-e", titleScript], { timeout: 3000 });
-        return { content: [{ type: "text", text: JSON.stringify({ url: appleScriptUrl, title: titleResult.stdout.trim() || null, readyState: null }) }] };
+        return { content: [{ type: "text", text: JSON.stringify({ url: urlResult.stdout.trim(), title: titleResult.stdout.trim() || null, readyState: null }) }] };
       }
 
       return { content: [{ type: "text", text: `Failed to get page info` }], isError: true };
