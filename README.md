@@ -495,7 +495,10 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 New features:
 - `safari_tabs`: `waitUntil`/`wait`/`screenshot` params — for `new` and `select` actions. `safari_tabs(action: "new", url: "...", waitUntil: "load")` opens tab and waits for page load. Consistent with `safari_url`.
 - `scroll_to_element`: `text` filter — `scroll_to_element(selector: 'h2', text: 'Features')` scrolls to specific heading by text content. Returns matched text in output.
-- `screenshot_element`, `is_element_visible`, `focus_element`: all gain `text` filter param — consistent with `click_element`/`find_element`/`hover_element`.
+- `screenshot_element`, `is_element_visible`, `focus_element`, `wait_for_element`: all gain `text` filter param — consistent with `click_element`/`find_element`/`hover_element`.
+
+Bug fixes:
+- `click_element`/`hover_element`: `findElJS` with text filter was a statement (`var _tf=...;Array.from(...)`) not an expression, producing `var el=var _tf=...` syntax error. Fixed by wrapping in IIFE. Affected `timeout+text` and `jsClick+text` combinations.
 
 ### Loop-82
 
