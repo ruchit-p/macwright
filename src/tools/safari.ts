@@ -13,6 +13,26 @@ async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: str
   return execCommand("/usr/bin/osascript", ["-e", script], { timeout });
 }
 
+// Shared helper: wait for page readyState after navigation
+// Returns a string to append to the response text (timing info or timeout warning)
+async function waitForPageReady(waitUntil: "load" | "domcontentloaded", initialDelay = 0): Promise<string> {
+  if (initialDelay > 0) await new Promise(r => setTimeout(r, initialDelay));
+  const target = waitUntil === "load" ? "complete" : "interactive";
+  const checkExpr = target === "complete"
+    ? `document.readyState === 'complete'`
+    : `document.readyState !== 'loading'`;
+  const maxWait = 15000;
+  const start = Date.now();
+  let ready = false;
+  while (Date.now() - start < maxWait) {
+    const check = await runSafariJS(checkExpr, 3000);
+    if (check.exitCode === 0 && check.stdout.trim() === "true") { ready = true; break; }
+    await new Promise(r => setTimeout(r, 200));
+  }
+  const elapsed = Date.now() - start;
+  return ready ? ` (${waitUntil} in ${elapsed}ms)` : ` (${waitUntil} timeout after ${maxWait}ms)`;
+}
+
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
@@ -122,24 +142,7 @@ end tell`;
             };
           }
         }
-        // Wait for page readyState if waitUntil specified
-        let waitInfo = "";
-        if (waitUntil) {
-          const target = waitUntil === "load" ? "complete" : "interactive";
-          const checkExpr = target === "complete"
-            ? `document.readyState === 'complete'`
-            : `document.readyState !== 'loading'`;
-          const maxWait = 15000;
-          const start = Date.now();
-          let ready = false;
-          while (Date.now() - start < maxWait) {
-            const check = await runSafariJS(checkExpr, 3000);
-            if (check.exitCode === 0 && check.stdout.trim() === "true") { ready = true; break; }
-            await new Promise(r => setTimeout(r, 200));
-          }
-          const elapsed = Date.now() - start;
-          waitInfo = ready ? ` (${waitUntil} in ${elapsed}ms)` : ` (${waitUntil} timeout after ${maxWait}ms)`;
-        }
+        const waitInfo = waitUntil ? await waitForPageReady(waitUntil) : "";
         const extra = await afterAction(wait, screenshot);
         return {
           content: [{ type: "text", text: `Navigated to: ${url}${waitInfo}` }, ...extra],
@@ -172,11 +175,12 @@ end tell`;
       title: "Safari Navigate Back",
       description: "Go back to the previous page in the Safari history. Equivalent to clicking the back button or pressing Cmd+[.",
       inputSchema: z.object({
+        waitUntil: z.enum(["load", "domcontentloaded"]).optional().describe("Wait for page to reach this state after navigating back."),
         wait: z.number().optional().describe("Milliseconds to wait after navigating. Useful for page load."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after navigating."),
       }),
     },
-    async ({ wait, screenshot }) => {
+    async ({ waitUntil, wait, screenshot }) => {
       const script = `tell application "Safari"\ndo JavaScript "history.back()" in current tab of window 1\nactivate\nend tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
@@ -186,8 +190,9 @@ end tell`;
         }
         return { content: [{ type: "text", text: `Navigate back failed: ${stderr}` }], isError: true };
       }
+      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: "Navigated back" }, ...extra] };
+      return { content: [{ type: "text", text: `Navigated back${waitInfo}` }, ...extra] };
     }
   );
 
@@ -197,11 +202,12 @@ end tell`;
       title: "Safari Navigate Forward",
       description: "Go forward in the Safari history. Equivalent to clicking the forward button or pressing Cmd+].",
       inputSchema: z.object({
+        waitUntil: z.enum(["load", "domcontentloaded"]).optional().describe("Wait for page to reach this state after navigating forward."),
         wait: z.number().optional().describe("Milliseconds to wait after navigating. Useful for page load."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after navigating."),
       }),
     },
-    async ({ wait, screenshot }) => {
+    async ({ waitUntil, wait, screenshot }) => {
       const script = `tell application "Safari"\ndo JavaScript "history.forward()" in current tab of window 1\nactivate\nend tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
@@ -211,8 +217,9 @@ end tell`;
         }
         return { content: [{ type: "text", text: `Navigate forward failed: ${stderr}` }], isError: true };
       }
+      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: "Navigated forward" }, ...extra] };
+      return { content: [{ type: "text", text: `Navigated forward${waitInfo}` }, ...extra] };
     }
   );
 
@@ -240,26 +247,8 @@ end tell`;
         }
         return { content: [{ type: "text", text: `Reload failed: ${stderr}` }], isError: true };
       }
-      // Wait for page readyState if waitUntil specified
-      let waitInfo = "";
-      if (waitUntil) {
-        // After reload, readyState may briefly be 'complete' from old page — wait a tick for it to reset to 'loading'
-        await new Promise(r => setTimeout(r, 100));
-        const target = waitUntil === "load" ? "complete" : "interactive";
-        const checkExpr = target === "complete"
-          ? `document.readyState === 'complete'`
-          : `document.readyState !== 'loading'`;
-        const maxWait = 15000;
-        const start = Date.now();
-        let ready = false;
-        while (Date.now() - start < maxWait) {
-          const check = await runSafariJS(checkExpr, 3000);
-          if (check.exitCode === 0 && check.stdout.trim() === "true") { ready = true; break; }
-          await new Promise(r => setTimeout(r, 200));
-        }
-        const elapsed = Date.now() - start;
-        waitInfo = ready ? ` (${waitUntil} in ${elapsed}ms)` : ` (${waitUntil} timeout after ${maxWait}ms)`;
-      }
+      // 100ms initial delay: after reload, readyState may briefly be 'complete' from old page
+      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: `Page reloaded${waitInfo}` }, ...extra] };
     }
@@ -1328,6 +1317,7 @@ end tell`;
   var linkCount=document.querySelectorAll("a[href]").length;
   var formFields=document.querySelectorAll("input:not([type=hidden]),textarea,select").length;
   var imgCount=document.querySelectorAll("img").length;
+  var tableCount=document.querySelectorAll("table").length;
   var readyState=document.readyState;
   var scrollX=Math.round(window.scrollX);
   var scrollY=Math.round(window.scrollY);
@@ -1336,7 +1326,7 @@ end tell`;
   var pageHeight=document.documentElement.scrollHeight;
   var headings=Array.from(document.querySelectorAll("h1,h2,h3")).slice(0,15).map(function(h){return{level:h.tagName.toLowerCase(),text:h.textContent.replace(/\\s+/g," ").trim().slice(0,80)}});
   var btns=Array.from(document.querySelectorAll("button,input[type='submit'],input[type='button'],[role='button']")).filter(function(b){return b.offsetParent!==null||getComputedStyle(b).position==="fixed"}).slice(0,10).map(function(b){return b.textContent?.replace(/\\s+/g," ").trim().slice(0,40)||b.value||b.getAttribute("aria-label")||null}).filter(Boolean);
-  return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings});
+  return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings});
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) {
