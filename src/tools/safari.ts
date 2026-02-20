@@ -20,19 +20,28 @@ async function findElementScreenCoords(selector: string): Promise<
   { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; text: string } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
+  // Compute click point with hit-test: for inline elements that wrap to multiple lines,
+  // the bounding rect center may fall in a gap between lines. Try center first, then
+  // fall back to top-left quadrant (first line of text).
   const jsCode = `(function() {
   var el = document.querySelector(${selectorJson});
   if (!el) return JSON.stringify({error: "No element found for: " + ${selectorJson}});
   var r = el.getBoundingClientRect();
+  var cx = r.left + r.width/2, cy = r.top + r.height/2;
+  var hit = document.elementFromPoint(cx, cy);
+  if (hit && !el.contains(hit) && hit !== el) {
+    cx = r.left + Math.min(r.width/4, 20);
+    cy = r.top + Math.min(r.height/4, 10);
+  }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  return JSON.stringify({vl:vl, vt:vt, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)});
+  return JSON.stringify({vl:vl, vt:vt, cx:cx, cy:cy, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)});
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
   if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
 
-  let data: { error?: string; vl?: number; vt?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+  let data: { error?: string; vl?: number; vt?: number; cx?: number; cy?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
   try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { error: `Failed to parse: ${jsResult.stdout}` }; }
   if (data.error) return { error: data.error };
 
@@ -40,9 +49,12 @@ async function findElementScreenCoords(selector: string): Promise<
   const rect = (data as { rect: { left: number; top: number; width: number; height: number }; text: string }).rect;
   const screenLeft = viewportLeft + rect.left;
   const screenTop = viewportTop + rect.top;
+  // Use hit-tested click point (cx/cy) instead of raw center — avoids inline element gap issue
+  const clickX = viewportLeft + Math.round(data.cx ?? (rect.left + rect.width / 2));
+  const clickY = viewportTop + Math.round(data.cy ?? (rect.top + rect.height / 2));
   return {
-    x: screenLeft + Math.round(rect.width / 2),
-    y: screenTop + Math.round(rect.height / 2),
+    x: clickX,
+    y: clickY,
     bounds: { left: screenLeft, top: screenTop, width: rect.width, height: rect.height },
     text: (data as { text: string }).text,
   };
