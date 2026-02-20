@@ -299,7 +299,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 82 | workflow | **TESTED**: dynamic_loading/1 — click Start + wait_for_text("Hello World!") + get_page_text(#finish) — all working via JS (screen locked) | ✓ |
 | 82 | workflow | **TESTED**: add_remove_elements — safari_js .click() added element correctly | ✓ |
 | 82 | safari.ts | **REFACTOR**: extracted `buildMouseEventModStr()` + `buildCliclickArgs()` shared helpers — removed duplicate modifier handling from click_element + click_text (net -10 more lines) | ✓ |
-| 82 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean, 1680→1652 lines total | ✓ |
+| 82 | safari.ts | **REFACTOR**: extracted `isSafariNotRunning()` helper + `SAFARI_NOT_RUNNING_MSG` constant — replaced 7 duplicated error checks. Updated message to recommend safari_url (auto-opens Safari) instead of outdated open_app | ✓ |
+| 82 | workflow | **TESTED**: HN data extraction pipeline — safari_js extract 10 titles+points → run_shell python3 sort by points → formatted output | ✓ |
+| 82 | finding | **CONFIRMED**: All JS-based tools work when screen is locked (safari_js, page_snapshot, get_page_text, wait_for_text). Only native clicks/screenshots fail | ✓ |
+| 82 | README | **DOCS**: added loop-82 changelog (4 helpers extracted, 150ms sleep removed) | ✓ |
+| 82 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean, 1680→1658 lines (4 new helpers offset by -22 lines of deduplication) | ✓ |
 
 ## Session Summary (loops 10-25)
 
