@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 41
+## Current Iteration: 42
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -149,6 +149,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 41 | workflow | **TESTED**: is_element_visible — correctly reports display:none as visible:false with zero rect | ✓ |
 | 41 | workflow | **TESTED**: dynamic loading (click start → wait_for_text/wait_for_element → get_page_text) on both variants | ✓ |
 | 41 | workflow | **TESTED**: screenshot_element with padding on h3 heading | ✓ |
+| 42 | safari.ts | **PERF**: eliminate AppleScript bounds call from all coordinate tools (findElementScreenCoords, find_element, click_text) — use JS-only `screenX/Y + outerW/H - innerW/H` (~300ms saved per op) | ✓ |
+| 42 | safari.ts | **CLEANUP**: remove unused `getSafariWindowBounds()` helper — net -22 lines | ✓ |
+| 42 | workflow | **TESTED**: find_element, click_text, click_element all work correctly with JS-only viewport calc on HN | ✓ |
 
 ## Session Summary (loops 10-25)
 
