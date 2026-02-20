@@ -81,10 +81,18 @@ export function registerScreenshotTools(server: McpServer) {
         const base64String = imageBuffer.toString("base64");
         const mimeType = format === "png" ? "image/png" : "image/jpeg";
         const sizeKB = Math.round(imageBuffer.length / 1024);
+        // Check if screen is locked (screenshot will show lock screen, not app)
+        let lockWarning = "";
+        try {
+          const ioreg = await execCommand("/usr/sbin/ioreg", ["-n", "Root", "-d1", "-c", "IORegistryEntry", "-a"], { timeout: 2000 });
+          if (ioreg.stdout.includes("<key>CGSSessionScreenIsLocked</key>") && ioreg.stdout.includes("<true/>")) {
+            lockWarning = "\n⚠️ Screen is LOCKED — this shows the lock screen, not the active app. Native clicks/keystrokes will go to the lock screen. JS-based Safari tools still work.";
+          }
+        } catch { /* ignore */ }
         return {
           content: [
             { type: "image", data: base64String, mimeType },
-            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext})` },
+            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext})${lockWarning}` },
           ],
         };
       } finally {
