@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 39
+## Current Iteration: 40
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -137,6 +137,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 39 | window.ts | **SECURITY**: escape app names in AppleScript strings (prevents injection from special chars) | ✓ |
 | 39 | workflow | **TESTED**: DuckDuckGo search→MCP spec page→extract sections→shell pipeline, tab management (open/switch/close) | ✓ |
 | 39 | workflow | **TESTED**: 22/22 smoke tests pass after all changes | ✓ |
+| 40 | README | **DOCS**: add 5 missing tools (scroll, page_snapshot, scroll_element, drag_element, get_table_data) — all 51 tools now documented | ✓ |
+| 40 | README | **DOCS**: document safari_js `iframe` param, type_text `clear` param | ✓ |
+| 40 | safari.ts | **REFACTOR**: extract `getSafariWindowBounds()` shared helper — removes ~30 lines of duplicated bounds-fetching code | ✓ |
+| 40 | safari.ts | **IMPROVEMENT**: click_text default tags expanded — add p, h5, h6, summary, dt, dd, figcaption, option, nav | ✓ |
+| 40 | workflow | **TESTED**: page_snapshot on Wikipedia+HN, fill_form select dropdown, safari_js table extraction, GitHub repo+issues navigation, run_shell python3 pipeline | ✓ |
+| 40 | workflow | **TESTED**: 22/22 smoke tests pass after refactoring | ✓ |
 
 ## Session Summary (loops 10-25)
 
