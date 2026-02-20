@@ -1491,9 +1491,7 @@ end tell`;
   var els = document.querySelectorAll(${JSON.stringify(selector)});
   if (!els.length) return JSON.stringify({error: "No elements found for: " + ${JSON.stringify(selector)}});
   var texts = Array.from(els).slice(0, 100).map(function(el) {
-    var clone = el.cloneNode(true);
-    clone.querySelectorAll('script, style, noscript').forEach(function(e){e.remove();});
-    return (clone.innerText || clone.textContent || "").replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
+    return (el.innerText || "").replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
   }).filter(Boolean);
   return JSON.stringify({count: texts.length, total: els.length, texts: texts});
 })()`;
@@ -1508,13 +1506,10 @@ end tell`;
       const target = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
       const errMsg = selector ? `"No element found for selector: " + ${JSON.stringify(selector)}` : '"No body element"';
       const jsCode = `(function() {
-  const el = ${target};
+  var el = ${target};
   if (!el) return JSON.stringify({error: ${errMsg}});
-  // Clone and remove scripts/styles
-  const clone = el.cloneNode(true);
-  clone.querySelectorAll('script, style, noscript').forEach(e => e.remove());
-  const text = (clone.innerText || clone.textContent || "").replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
-  return JSON.stringify({text});
+  var text = (el.innerText || "").replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
+  return JSON.stringify({text: text});
 })()`;
       const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
