@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 42
+## Current Iteration: 43
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -152,6 +152,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 42 | safari.ts | **PERF**: eliminate AppleScript bounds call from all coordinate tools (findElementScreenCoords, find_element, click_text) — use JS-only `screenX/Y + outerW/H - innerW/H` (~300ms saved per op) | ✓ |
 | 42 | safari.ts | **CLEANUP**: remove unused `getSafariWindowBounds()` helper — net -22 lines | ✓ |
 | 42 | workflow | **TESTED**: find_element, click_text, click_element all work correctly with JS-only viewport calc on HN | ✓ |
+| 43 | safari.ts | **FEAT**: `jsClick` param on click_element and click_text — uses DOM `.click()` instead of native cliclick, required for SPA navigation (GitHub Turbo, React Router) | ✓ |
+| 43 | finding | **KEY INSIGHT**: native cliclick mouse events DON'T trigger SPA navigation handlers (GitHub issues link click fails); DOM `.click()` does (navigates correctly) | ✓ |
+| 43 | workflow | **TESTED**: books.toscrape.com full scraping pipeline — category nav, book detail extraction, python3 data processing | ✓ |
+| 43 | README | **DOCS**: added jsClick documentation + loop-42/43 changelog | ✓ |
 
 ## Session Summary (loops 10-25)
 
