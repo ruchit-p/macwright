@@ -446,11 +446,12 @@ end tell`;
   if (!els.length) return JSON.stringify({error: "No elements found for selector: " + ${selJson}});
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var results = Array.from(els).map(function(el) {
+  var total = els.length;
+  var results = Array.from(els).slice(0, 50).map(function(el) {
     var r = el.getBoundingClientRect();
     return {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};
   });
-  return JSON.stringify({vl:vl, vt:vt, elements: results});
+  return JSON.stringify({vl:vl, vt:vt, total:total, elements: results});
 })()`
         : `(function() {
   var el = document.querySelector(${selJson});
@@ -469,7 +470,7 @@ end tell`;
         };
       }
 
-      let data: { error?: string; vl?: number; vt?: number; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ left: number; top: number; width: number; height: number; text: string }>; text?: string };
+      let data: { error?: string; vl?: number; vt?: number; total?: number; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ left: number; top: number; width: number; height: number; text: string }>; text?: string };
       try {
         data = JSON.parse(jsResult.stdout.trim());
       } catch {
@@ -496,7 +497,8 @@ end tell`;
             text: e.text,
           };
         });
-        return { content: [{ type: "text", text: JSON.stringify({ count: elements.length, elements }) }] };
+        const total = data.total ?? elements.length;
+        return { content: [{ type: "text", text: JSON.stringify({ count: elements.length, total, elements }) }] };
       }
 
       const rect = (data as { rect: { left: number; top: number; width: number; height: number }; text: string }).rect;
