@@ -641,9 +641,21 @@ end tell`;
           .string()
           .optional()
           .describe("URL for new tab (action=new). Also used to select a tab by URL substring match (action=select, when index is omitted)."),
+        waitUntil: z
+          .enum(["load", "domcontentloaded"])
+          .optional()
+          .describe("For action=new: wait for page to reach this state. 'load' = full page load, 'domcontentloaded' = DOM ready."),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after the action (and after waitUntil if specified)."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ action, index, url }) => {
+    async ({ action, index, url, waitUntil, wait, screenshot }) => {
       let script: string;
 
       if (action === "list") {
@@ -743,7 +755,14 @@ end tell`;
       if (output.startsWith("error:")) {
         return { content: [{ type: "text", text: output.substring(6) }], isError: true };
       }
-      return { content: [{ type: "text", text: output }] };
+      // For "new" action, support waitUntil + wait + screenshot (consistent with safari_url)
+      if (action === "new" || action === "select") {
+        const waitInfo = waitUntil ? await waitForPageReady(waitUntil) : "";
+        const extra = await afterAction(wait, screenshot);
+        return { content: [{ type: "text", text: `${output}${waitInfo}` }, ...extra] };
+      }
+      const extra = await afterAction(wait, screenshot);
+      return { content: [{ type: "text", text: output }, ...extra] };
     }
   );
 
@@ -856,12 +875,16 @@ end tell`;
         "Focus a DOM element in Safari by CSS selector — triggers the focus event which can reveal dropdowns, enable keyboard input, or activate UI components. Unlike click, focus does not generate a click event.",
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to focus"),
+        text: z.string().optional().describe("Filter by text content (substring match). Focus a specific element among multiple matches."),
         wait: z.number().optional().describe("Milliseconds to wait after focusing."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after focusing."),
       }),
     },
-    async ({ selector, wait, screenshot }) => {
-      const jsCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.focus();return JSON.stringify({focused:true,tag:el.tagName.toLowerCase(),name:el.name||el.id||null});})()`;
+    async ({ selector, text: textFilter, wait, screenshot }) => {
+      const findEl = textFilter
+        ? `var _tf=${JSON.stringify(textFilter)};var el=Array.from(document.querySelectorAll(${JSON.stringify(selector)})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`
+        : `var el=document.querySelector(${JSON.stringify(selector)});`;
+      const jsCode = `(function(){${findEl}if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.focus();return JSON.stringify({focused:true,tag:el.tagName.toLowerCase(),name:el.name||el.id||null});})()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       const extra = await afterAction(wait, screenshot);
@@ -877,15 +900,20 @@ end tell`;
         "Scroll the Safari page until a specific element is visible in the viewport. Uses element.scrollIntoView() with smooth or instant behavior. Returns the element's new viewport position.",
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to scroll into view"),
+        text: z.string().optional().describe("Filter by text content (substring match). Useful for scrolling to a specific heading, e.g. selector='h2', text='Features'."),
         block: z.enum(["start", "center", "end", "nearest"]).optional().describe("Vertical alignment in viewport. Default: 'center'"),
         smooth: z.boolean().optional().describe("Use smooth scrolling. Default: instant."),
         wait: z.number().optional().describe("Milliseconds to wait after scrolling. Useful for letting content load or animations settle."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after scrolling."),
       }),
     },
-    async ({ selector, block = "center", smooth, wait, screenshot }) => {
+    async ({ selector, text: textFilter, block = "center", smooth, wait, screenshot }) => {
       const behavior = smooth ? "smooth" : "instant";
-      const scrollJS = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();return JSON.stringify({scrolled:true,viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)});})()`;
+      const findEl = textFilter
+        ? `var _tf=${JSON.stringify(textFilter)};var el=Array.from(document.querySelectorAll(${JSON.stringify(selector)})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`
+        : `var el=document.querySelector(${JSON.stringify(selector)});`;
+      const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
+      const scrollJS = `(function(){${findEl}if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}${errSuffix}});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();return JSON.stringify({scrolled:true,viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)});})()`;
       const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
 
@@ -1584,11 +1612,15 @@ end tell`;
         "Check whether a DOM element exists AND is visible in the current Safari viewport. Returns {exists, visible, inViewport} — useful for conditional logic without waiting.",
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to check"),
+        text: z.string().optional().describe("Filter by text content (substring match). Check visibility of a specific element among multiple matches."),
       }),
     },
-    async ({ selector }) => {
+    async ({ selector, text: textFilter }) => {
+      const findEl = textFilter
+        ? `var _tf=${JSON.stringify(textFilter)};var el=Array.from(document.querySelectorAll(${JSON.stringify(selector)})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`
+        : `var el=document.querySelector(${JSON.stringify(selector)});`;
       const jsCode = `(function(){
-  var el=document.querySelector(${JSON.stringify(selector)});
+  ${findEl}
   if(!el)return JSON.stringify({exists:false,visible:false,inViewport:false});
   var style=window.getComputedStyle(el);
   var visible=style.display!=="none"&&style.visibility!=="hidden"&&parseFloat(style.opacity)>0&&(el.offsetParent!==null||style.position==="fixed"||style.position==="sticky");
@@ -1610,15 +1642,16 @@ end tell`;
         "Take a cropped screenshot of a specific DOM element in Safari by CSS selector. Returns just the element's region, not the full screen. Great for visual verification of specific UI components.",
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to screenshot"),
+        text: z.string().optional().describe("Filter by text content (substring match). Disambiguate elements, e.g. selector='h2', text='Features'."),
         padding: z.number().optional().describe("Extra pixels to include around the element. Default 0."),
         format: z.enum(["png", "jpg"]).optional().default("jpg").describe("Image format. Default jpg."),
         wait: z.number().optional().describe("Milliseconds to wait before taking the screenshot. Useful for letting animations settle."),
       }),
     },
-    async ({ selector, padding = 0, format = "jpg", wait: waitMs }) => {
+    async ({ selector, text: textFilter, padding = 0, format = "jpg", wait: waitMs }) => {
       if (waitMs) await new Promise(r => setTimeout(r, waitMs));
       // findElementScreenCoords scrolls into view by default (scroll=true)
-      const result = await findElementScreenCoords(selector);
+      const result = await findElementScreenCoords(selector, textFilter);
       if ("error" in result) {
         return { content: [{ type: "text", text: result.error }], isError: true };
       }
