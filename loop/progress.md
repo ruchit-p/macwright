@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 62
+## Current Iteration: 63
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -219,6 +219,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 61 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 62 | skills | **UPDATED**: safari-automation skill with find_element text filter example and multi-line element pitfall note | ✓ |
 | 62 | workflow | **TESTED**: Wikipedia TypeScript — infobox data extraction, TOC sections, Features section text, run_shell python3 formatting pipeline | ✓ |
+| 63 | safari.ts | **IMPROVEMENT**: page_snapshot gains `screenshot` param — reduces common page_snapshot + screenshot 2-call pattern to single call | ✓ |
+| 63 | workflow | **TESTED**: drag_and_drop on the-internet — drag_element correctly swapped columns A↔B, verified via safari_js | ✓ |
+| 63 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
