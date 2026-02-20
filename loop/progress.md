@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 68
+## Current Iteration: 69
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -239,6 +239,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 68 | skills | **UPDATED**: safari-automation skill with click_element text filter example and bulk extraction section | ✓ |
 | 68 | workflow | **TESTED**: get_table_data on the-internet tables page — all 4 rows extracted correctly with headers | ✓ |
 | 68 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 69 | workflow | **TESTED**: GitHub SPA navigation — click_text(Issues) matched sidebar nav instead of repo tab; raw click on #issues-tab coordinates worked. Extracted 5 issue titles + run_shell python3 pipeline | ✓ |
+| 69 | finding | **KEY INSIGHT**: On complex pages with multiple same-text links (GitHub), click_text shortest-match can pick wrong link. Use click_element with specific CSS selector (e.g., #issues-tab) for reliability | ✓ |
+| 69 | MEMORY | **UPDATED**: MEMORY.md with loops 59-68 changes, text filter params, all params, GitHub SPA gotcha | ✓ |
+| 69 | workflow | **TESTED**: httpbin pizza form — fill_form (text+radio+checkbox), submit, verify response data. All 6 fields correct | ✓ |
+| 69 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
