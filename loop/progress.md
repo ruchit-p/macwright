@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 44
+## Current Iteration: 45
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -160,6 +160,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 44 | finding | **KEY INSIGHT**: Safari "Save Password?" sheet blocks ALL native clicks to page. Must dismiss via AppleScript System Events: `click button "Not Now" of sheet 1 of window 1` | ✓ |
 | 44 | workflow | **TESTED**: login/logout form flow on the-internet.herokuapp.com (fill_form + click + error handling + password sheet dismissal) | ✓ |
 | 44 | workflow | **TESTED**: multi-tab data aggregation — HN + Lobsters headlines extracted, tab switch, python3 pipeline processing | ✓ |
+| 45 | safari.ts | **IMPROVEMENT**: get_form_fields now includes `required` and `disabled` attributes per field | ✓ |
+| 45 | safari.ts | **REFACTOR**: get_page_info uses JS-first approach, AppleScript only as fallback (eliminates redundant parallel call) | ✓ |
 
 ## Session Summary (loops 10-25)
 
