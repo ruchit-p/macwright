@@ -69,6 +69,10 @@ When you need coordinates without clicking (e.g., to verify position, or use for
 ```
 find_element(selector: '[name="custname"]')
 → {x: 458, y: 168, bounds: {left: 341, top: 152, width: 148, height: 19}, text: "..."}
+
+// Filter by text content (disambiguate multiple links)
+find_element(selector: 'a', text: 'Issues')
+→ {x: 303, y: 458, bounds: {...}, text: "Issues"}
 ```
 
 Use `all: true` to find all matching elements (e.g., list all buttons).
@@ -124,6 +128,7 @@ safari_url(url: "https://example.com", wait: 1500)
 - **Native clicks don't trigger SPA navigation** — use `jsClick: true` on `click_element`/`click_text` for React, GitHub Turbo, etc.
 - **Safari "Save Password?" sheet** blocks all native clicks — dismiss via AppleScript: `tell app "System Events" to click button "Not Now" of sheet 1 of window 1 of app "Safari"`
 - **JS alert() blocks AppleScript `do JavaScript`** — dismiss with `press_key(return)` or screen click first.
+- **Multi-line inline elements** (e.g., `<a>` wrapping to 2 lines inside `<h3>`) — hit-test fix auto-handles this. If click still misses, use `jsClick: true` or `safari_js` direct `.click()`.
 
 ## Tab Management
 
