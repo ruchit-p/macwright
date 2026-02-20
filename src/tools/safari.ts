@@ -13,20 +13,26 @@ async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: str
   return execCommand("/usr/bin/osascript", ["-e", script], { timeout });
 }
 
-// Shared helper: resolve CSS selector to screen center coordinates in Safari
-async function findElementScreenCoords(selector: string): Promise<
-  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; text: string } | { error: string }
-> {
+// Shared helper: get Safari window bounds (right, bottom edges) for viewport calculation
+async function getSafariWindowBounds(): Promise<{ winRight: number; winBottom: number } | { error: string }> {
   const boundsScript = `tell application "Safari"
 set b to bounds of window 1
 return ((item 1 of b) as string) & "," & ((item 2 of b) as string) & "," & ((item 3 of b) as string) & "," & ((item 4 of b) as string)
 end tell`;
   const boundsResult = await execCommand("/usr/bin/osascript", ["-e", boundsScript], { timeout: 3000 });
   if (boundsResult.exitCode !== 0) return { error: `Failed to get Safari window bounds: ${boundsResult.stderr}` };
-
   const rawParts = boundsResult.stdout.trim().replace(/\s/g, "").split(",").map(Number);
-  if (rawParts.length !== 4 || rawParts.some(isNaN)) return { error: `Unexpected Safari bounds: ${boundsResult.stdout}` };
-  const [, , winRight, winBottom] = rawParts;
+  if (rawParts.length !== 4 || rawParts.some(isNaN)) return { error: `Unexpected Safari bounds format: ${boundsResult.stdout}` };
+  return { winRight: rawParts[2], winBottom: rawParts[3] };
+}
+
+// Shared helper: resolve CSS selector to screen center coordinates in Safari
+async function findElementScreenCoords(selector: string): Promise<
+  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; text: string } | { error: string }
+> {
+  const bounds = await getSafariWindowBounds();
+  if ("error" in bounds) return bounds;
+  const { winRight, winBottom } = bounds;
 
   const selectorJson = JSON.stringify(selector);
   const jsCode = `(function() {
@@ -446,26 +452,9 @@ end tell`;
       }),
     },
     async ({ selector, all }) => {
-      // Get Safari window bounds via AppleScript
-      const boundsScript = `tell application "Safari"
-set b to bounds of window 1
-return ((item 1 of b) as string) & "," & ((item 2 of b) as string) & "," & ((item 3 of b) as string) & "," & ((item 4 of b) as string)
-end tell`;
-      const boundsResult = await execCommand("/usr/bin/osascript", ["-e", boundsScript], { timeout: 3000 });
-      if (boundsResult.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `Failed to get Safari window bounds: ${boundsResult.stderr}` }],
-          isError: true,
-        };
-      }
-      const rawParts = boundsResult.stdout.trim().replace(/\s/g, "").split(",").map(Number);
-      if (rawParts.length !== 4 || rawParts.some(isNaN)) {
-        return {
-          content: [{ type: "text", text: `Unexpected Safari bounds format: ${boundsResult.stdout}` }],
-          isError: true,
-        };
-      }
-      const [, , winRight, winBottom] = rawParts;
+      const bounds = await getSafariWindowBounds();
+      if ("error" in bounds) return { content: [{ type: "text", text: bounds.error }], isError: true };
+      const { winRight, winBottom } = bounds;
 
       // Get viewport dimensions and element rect via JS (JSON.stringify for safe selector escaping)
       const selJson = JSON.stringify(selector);
@@ -853,7 +842,7 @@ end tell`;
     async ({ text, elementType, exact, wait, screenshot }) => {
       // Default: search common clickable/interactive elements for more accurate text matching
       // (searching all * matches parent containers before leaf nodes)
-      const tag = elementType || "a,button,input[type='submit'],input[type='button'],label,li,td,th,h1,h2,h3,h4,span,div";
+      const tag = elementType || "a,button,input[type='submit'],input[type='button'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
       const textJson = JSON.stringify(text);
       const matchExpr = exact
         ? `el.textContent.trim() === ${textJson}`
@@ -868,15 +857,9 @@ end tell`;
   var r = el.getBoundingClientRect();
   return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});
 })()`;
-      const boundsScript = `tell application "Safari"
-set b to bounds of window 1
-return ((item 1 of b) as string) & "," & ((item 2 of b) as string) & "," & ((item 3 of b) as string) & "," & ((item 4 of b) as string)
-end tell`;
-      const boundsResult = await execCommand("/usr/bin/osascript", ["-e", boundsScript], { timeout: 3000 });
-      if (boundsResult.exitCode !== 0) return { content: [{ type: "text", text: `Failed to get Safari bounds: ${boundsResult.stderr}` }], isError: true };
-      const rawParts = boundsResult.stdout.trim().replace(/\s/g, "").split(",").map(Number);
-      if (rawParts.length !== 4 || rawParts.some(isNaN)) return { content: [{ type: "text", text: `Unexpected bounds: ${boundsResult.stdout}` }], isError: true };
-      const [, , winRight, winBottom] = rawParts;
+      const bounds = await getSafariWindowBounds();
+      if ("error" in bounds) return { content: [{ type: "text", text: bounds.error }], isError: true };
+      const { winRight, winBottom } = bounds;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
