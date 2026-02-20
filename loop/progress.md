@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 36
+## Current Iteration: 37
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -128,6 +128,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 36 | safari.ts | **BUG FIX**: fill_form text+checkbox+radio silently skipped missing elements — now throws Error | ✓ |
 | 36 | finding | **KEY INSIGHT**: JS alert() blocks AppleScript `do JavaScript` — must dismiss with press_key(return) or screen click | ✓ |
 | 36 | workflow | **TESTED**: npm search workflow (search→click result→view package), checkboxes, number input, context menu right-click | ✓ |
+| 37 | safari.ts | **NEW TOOL**: get_table_data — extract HTML table as JSON rows keyed by headers | ✓ |
+| 37 | workflow | **TESTED**: Wikipedia population table extraction (5 rows with 6 columns), navigate_back/forward verification | ✓ |
+| 37 | workflow | **TESTED**: BBC News headline extraction (10 h2 headlines via safari_js) | ✓ |
 
 ## Session Summary (loops 10-25)
 
