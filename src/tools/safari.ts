@@ -105,7 +105,7 @@ function buildElementCheckJS(findElExpr: string, visible?: boolean): string {
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
 async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true): Promise<
-  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; text: string } | { error: string }
+  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; text: string; href?: string } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
@@ -128,13 +128,13 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  return JSON.stringify({vl:vl, vt:vt, cx:cx, cy:cy, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)});
+  var o={vl:vl, vt:vt, cx:cx, cy:cy, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;return JSON.stringify(o);
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
   if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
 
-  let data: { error?: string; vl?: number; vt?: number; cx?: number; cy?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+  let data: { error?: string; vl?: number; vt?: number; cx?: number; cy?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string; href?: string };
   try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { error: `Failed to parse: ${jsResult.stdout}` }; }
   if (data.error) return { error: data.error };
 
@@ -150,6 +150,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
     y: clickY,
     bounds: { left: screenLeft, top: screenTop, width: rect.width, height: rect.height },
     text: (data as { text: string }).text,
+    href: data.href,
   };
 }
 
@@ -860,15 +861,17 @@ end tell`;
         // DOM click: dispatch MouseEvent for SPAs (GitHub Turbo, React Router, etc.)
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
-        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});el.scrollIntoView({block:'center',behavior:'instant'});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({text:t})})()`;
+        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});el.scrollIntoView({block:'center',behavior:'instant'});var o={text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
-        let data: { error?: string; text?: string };
+        let data: { error?: string; text?: string; href?: string };
         try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
         if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
         const extra = await afterAction(wait, screenshot);
-        return { content: [{ type: "text", text: JSON.stringify({ clicked: selector, jsClick: true, text: data.text }) + waitInfo }, ...extra] };
+        const result: Record<string, unknown> = { clicked: selector, jsClick: true, text: data.text };
+        if (data.href) result.href = data.href;
+        return { content: [{ type: "text", text: JSON.stringify(result) + waitInfo }, ...extra] };
       }
 
       const result = await findElementScreenCoords(selector, textFilter);
@@ -887,11 +890,11 @@ end tell`;
         content: [
           {
             type: "text",
-            text: JSON.stringify({
+            text: JSON.stringify(Object.assign({
               clicked: selector,
               at: { x: result.x, y: result.y },
               text: result.text,
-            }) + waitInfo,
+            }, result.href ? { href: result.href } : {})) + waitInfo,
           },
           ...extra,
         ],
