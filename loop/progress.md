@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 78
+## Current Iteration: 79
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -282,6 +282,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 78 | MEMORY | **UPDATED**: condensed loop-specific sections into Architecture/Gotchas (189→160 lines), added waitUntil + doubleClick + modifiers to tool list | ✓ |
 | 78 | workflow | **TESTED**: Wikipedia population table extraction with cleanText (no CSS text leak), drag_element A↔B swap | ✓ |
 | 78 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 79 | safari.ts | **FEAT**: fill_form auto-detects field type from DOM (select, checkbox/radio, text/textarea) when `type` param omitted. Explicit type still takes precedence | ✓ |
+| 79 | workflow | **TESTED**: httpbin pizza form — 6 fields filled (text, radio, checkbox, textarea) all correct | ✓ |
+| 79 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
