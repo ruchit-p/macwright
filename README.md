@@ -490,7 +490,7 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-55 through Loop-58 (latest)
+### Loop-55 through Loop-60 (latest)
 
 New features:
 - `click_element`: `visible` param — when used with `timeout`, also waits for element to be visible (display/visibility/opacity/offsetParent checks). Handles show/hide patterns.
@@ -501,7 +501,8 @@ Improvements:
 - `get_links`: now includes `total` field when results are capped by `maxResults` — shows how many links existed before truncation
 
 Bug fixes:
-- `findElementScreenCoords`: inline elements (like `<a>` inside `<h3>`) wrapping to multiple lines had center point landing in gap between text lines — `elementFromPoint` returned parent instead of target. Now uses hit-testing with fallback to top-left quadrant of bounding rect.
+- `findElementScreenCoords` + `click_text`: inline elements (like `<a>` inside `<h3>`) wrapping to multiple lines had center point landing in gap between text lines — `elementFromPoint` returned parent instead of target. Now uses hit-testing with fallback to top-left quadrant of bounding rect.
+- `jsClick` (click_element + click_text): synchronous `el.click()` + `return` in IIFE could block the click's default navigation action. Now defers click via `setTimeout(fn, 0)` so `do JavaScript` completes before navigation triggers.
 
 ### Loop-51 through Loop-54
 
