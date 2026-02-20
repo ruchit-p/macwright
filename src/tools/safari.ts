@@ -720,8 +720,10 @@ end tell`;
 
       if (jsClick) {
         // DOM click: use element.click() for SPAs where native clicks don't trigger JS handlers
+        // Capture text first, then defer click with setTimeout — synchronous el.click() + return
+        // in an IIFE can interfere with the click's default navigation action
         const selectorJson = JSON.stringify(selector);
-        const clickJS = `(function(){var el=document.querySelector(${selectorJson});if(!el)return JSON.stringify({error:"No element: "+${selectorJson}});el.scrollIntoView({block:'center',behavior:'instant'});el.click();return JSON.stringify({text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)})})()`;
+        const clickJS = `(function(){var el=document.querySelector(${selectorJson});if(!el)return JSON.stringify({error:"No element: "+${selectorJson}});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.click()},0);return JSON.stringify({text:t})})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
         let data: { error?: string; text?: string };
@@ -952,7 +954,7 @@ end tell`;
   var el = matches.length ? matches.reduce(function(a, b) { return a.textContent.length <= b.textContent.length ? a : b; }) : null;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
-  ${jsClick ? `el.click(); return JSON.stringify({jsClick:true, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});` : `var r = el.getBoundingClientRect();
+  ${jsClick ? `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.click()},0);return JSON.stringify({jsClick:true, text:_t});` : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
   if (hit && !el.contains(hit) && hit !== el) { cx = r.left + Math.min(r.width/4, 20); cy = r.top + Math.min(r.height/4, 10); }
