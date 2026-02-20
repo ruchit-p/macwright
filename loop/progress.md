@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 46
+## Current Iteration: 47
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -164,6 +164,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 45 | safari.ts | **REFACTOR**: get_page_info uses JS-first approach, AppleScript only as fallback (eliminates redundant parallel call) | ✓ |
 | 46 | workflow | **TESTED**: Wikipedia MCP article — TOC extraction, scroll_to_element by section ID, section text extraction, reference extraction | ✓ |
 | 46 | README | **DOCS**: updated changelog through loop-46, documented page_snapshot headings, get_form_fields required/disabled | ✓ |
+| 47 | MEMORY | **CLEANUP**: condensed loops 27-29 bug fix sections into key principles, added SPA navigation + password sheet recipes, updated tool list | ✓ |
+| 47 | workflow | **TESTED**: edge cases — click_element on nonexistent selector (proper error), fill_form on nonexistent (source has fix, old server doesn't) | ✓ |
 
 ## Session Summary (loops 10-25)
 
