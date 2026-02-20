@@ -825,17 +825,21 @@ end tell`;
           .array(z.enum(["Alt", "Control", "ControlOrMeta", "Meta", "Shift"]))
           .optional()
           .describe("Modifier keys to press"),
+        waitUntil: z
+          .enum(["load", "domcontentloaded"])
+          .optional()
+          .describe("Wait for page to reach this state after clicking (for link clicks that navigate). 'load' = full page load, 'domcontentloaded' = DOM ready. More reliable than guessing a fixed 'wait' ms."),
         wait: z
           .number()
           .optional()
-          .describe("Milliseconds to wait after clicking. Useful for navigation or animations."),
+          .describe("Milliseconds to wait after clicking (and after waitUntil if specified). Useful for animations."),
         screenshot: z
           .boolean()
           .optional()
           .describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ selector, text: textFilter, timeout, visible, doubleClick, jsClick, modifiers, wait, screenshot }) => {
+    async ({ selector, text: textFilter, timeout, visible, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
       const { expr: findElJS } = buildFindElJS(selector, textFilter);
 
@@ -856,8 +860,9 @@ end tell`;
         let data: { error?: string; text?: string };
         try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
         if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
+        const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
         const extra = await afterAction(wait, screenshot);
-        return { content: [{ type: "text", text: JSON.stringify({ clicked: selector, jsClick: true, text: data.text }) }, ...extra] };
+        return { content: [{ type: "text", text: JSON.stringify({ clicked: selector, jsClick: true, text: data.text }) + waitInfo }, ...extra] };
       }
 
       const result = await findElementScreenCoords(selector, textFilter);
@@ -870,6 +875,7 @@ end tell`;
       if (clickResult.exitCode !== 0) {
         return { content: [{ type: "text", text: `Click failed: ${clickResult.stderr}` }], isError: true };
       }
+      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
@@ -879,7 +885,7 @@ end tell`;
               clicked: selector,
               at: { x: result.x, y: result.y },
               text: result.text,
-            }),
+            }) + waitInfo,
           },
           ...extra,
         ],
@@ -1032,11 +1038,12 @@ end tell`;
           .array(z.enum(["Alt", "Control", "ControlOrMeta", "Meta", "Shift"]))
           .optional()
           .describe("Modifier keys to hold while clicking (e.g. Meta for Cmd+click to open in new tab)"),
-        wait: z.number().optional().describe("Milliseconds to wait after clicking."),
+        waitUntil: z.enum(["load", "domcontentloaded"]).optional().describe("Wait for page to reach this state after clicking (for link clicks that navigate). 'load' = full page load, 'domcontentloaded' = DOM ready."),
+        wait: z.number().optional().describe("Milliseconds to wait after clicking (and after waitUntil if specified)."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ text, elementType, exact, timeout, doubleClick, jsClick, modifiers, wait, screenshot }) => {
+    async ({ text, elementType, exact, timeout, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
       // Default: search common clickable/interactive elements for more accurate text matching
       // (searching all * matches parent containers before leaf nodes)
       const tag = elementType || "a,button,input[type='submit'],input[type='button'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
@@ -1081,8 +1088,9 @@ end tell`;
       if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
 
       if (data.jsClick) {
+        const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
         const extra = await afterAction(wait, screenshot);
-        return { content: [{ type: "text", text: JSON.stringify({ clicked_text: text, jsClick: true, element_text: data.text }) }, ...extra] };
+        return { content: [{ type: "text", text: JSON.stringify({ clicked_text: text, jsClick: true, element_text: data.text }) + waitInfo }, ...extra] };
       }
 
       const viewportLeft = data.vl!;
@@ -1096,10 +1104,11 @@ end tell`;
       const clickResult = await execCommand("cliclick", buildCliclickArgs(clickCmd, modifiers));
       if (clickResult.exitCode !== 0) return { content: [{ type: "text", text: `Click failed: ${clickResult.stderr}` }], isError: true };
 
+      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
-          { type: "text", text: JSON.stringify({ clicked_text: text, at: { x, y }, element_text: (data as { text: string }).text }) },
+          { type: "text", text: JSON.stringify({ clicked_text: text, at: { x, y }, element_text: (data as { text: string }).text }) + waitInfo },
           ...extra,
         ],
       };
