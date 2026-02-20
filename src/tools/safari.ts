@@ -1262,7 +1262,8 @@ end tell`;
   if (!root) return JSON.stringify({error: "Scope not found: " + ${JSON.stringify(selector || "document")}});
   var fields = Array.from(root.querySelectorAll("input:not([type=hidden]),textarea,select,button")).map(function(el) {
     var tag = el.tagName.toLowerCase();
-    var obj = {tag: tag, type: el.type || null, name: el.name || null, id: el.id || null, placeholder: el.placeholder || null, required: el.required || false, disabled: el.disabled || false};
+    var lbl=el.id?document.querySelector("label[for="+JSON.stringify(el.id)+"]"):null;if(!lbl)lbl=el.closest("label");
+    var obj = {tag: tag, type: el.type || null, name: el.name || null, id: el.id || null, label: lbl?lbl.textContent.replace(/\\s+/g," ").trim().slice(0,60):null, placeholder: el.placeholder || null, required: el.required || false, disabled: el.disabled || false};
     // Build a reliable CSS selector for this field
     if (el.id) { obj.selector = "#" + el.id; }
     else if (el.name && (el.type === "radio" || el.type === "checkbox")) { obj.selector = tag + "[name=" + JSON.stringify(el.name) + "][value=" + JSON.stringify(el.value) + "]"; }
