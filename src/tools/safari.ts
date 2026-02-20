@@ -47,6 +47,27 @@ async function pollForElement(jsCheckCode: string, timeout: number): Promise<boo
   return check.exitCode === 0 && check.stdout.trim() === "found";
 }
 
+// Shared helper: build MouseEvent modifier string for jsClick (e.g. ",altKey:true,metaKey:true")
+function buildMouseEventModStr(modifiers?: string[]): string {
+  if (!modifiers?.length) return "";
+  const props: string[] = [];
+  if (modifiers.includes("Alt")) props.push("altKey:true");
+  if (modifiers.includes("Control")) props.push("ctrlKey:true");
+  if (modifiers.includes("ControlOrMeta") || modifiers.includes("Meta")) props.push("metaKey:true");
+  if (modifiers.includes("Shift")) props.push("shiftKey:true");
+  return props.length ? "," + props.join(",") : "";
+}
+
+// Shared helper: build cliclick args with modifier key-down/key-up wrapping
+const CLICLICK_MOD_MAP: Record<string, string> = { Alt: "alt", Control: "ctrl", ControlOrMeta: "cmd", Meta: "cmd", Shift: "shift" };
+function buildCliclickArgs(clickCmd: string, modifiers?: string[]): string[] {
+  const args: string[] = [];
+  if (modifiers?.length) modifiers.forEach(m => args.push(`kd:${CLICLICK_MOD_MAP[m] ?? m.toLowerCase()}`));
+  args.push(clickCmd);
+  if (modifiers?.length) [...modifiers].reverse().forEach(m => args.push(`ku:${CLICLICK_MOD_MAP[m] ?? m.toLowerCase()}`));
+  return args;
+}
+
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
@@ -782,14 +803,7 @@ end tell`;
       }
       if (jsClick) {
         // DOM click: dispatch MouseEvent for SPAs (GitHub Turbo, React Router, etc.)
-        // Uses dispatchEvent(new MouseEvent) instead of el.click() for better SPA framework compat
-        // Scroll into view + capture text + defer click in one JS call
-        const modProps = [];
-        if (modifiers?.includes("Alt")) modProps.push("altKey:true");
-        if (modifiers?.includes("Control")) modProps.push("ctrlKey:true");
-        if (modifiers?.includes("ControlOrMeta") || modifiers?.includes("Meta")) modProps.push("metaKey:true");
-        if (modifiers?.includes("Shift")) modProps.push("shiftKey:true");
-        const modStr = modProps.length ? "," + modProps.join(",") : "";
+        const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
         const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});el.scrollIntoView({block:'center',behavior:'instant'});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({text:t})})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
@@ -806,19 +820,8 @@ end tell`;
         return { content: [{ type: "text", text: result.error }], isError: true };
       }
 
-      // Build cliclick command: double-click uses dc:, single uses c:; modifiers held via kd:/ku:
       const clickCmd = doubleClick ? `dc:${result.x},${result.y}` : `c:${result.x},${result.y}`;
-      const cliArgs: string[] = [];
-      const modMap: Record<string, string> = { Alt: "alt", Control: "ctrl", ControlOrMeta: "cmd", Meta: "cmd", Shift: "shift" };
-      if (modifiers?.length) {
-        modifiers.forEach(m => cliArgs.push(`kd:${modMap[m] ?? m.toLowerCase()}`));
-      }
-      cliArgs.push(clickCmd);
-      if (modifiers?.length) {
-        [...modifiers].reverse().forEach(m => cliArgs.push(`ku:${modMap[m] ?? m.toLowerCase()}`));
-      }
-
-      const clickResult = await execCommand("cliclick", cliArgs);
+      const clickResult = await execCommand("cliclick", buildCliclickArgs(clickCmd, modifiers));
       if (clickResult.exitCode !== 0) {
         return { content: [{ type: "text", text: `Click failed: ${clickResult.stderr}` }], isError: true };
       }
@@ -1015,12 +1018,7 @@ end tell`;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
   ${jsClick ? (() => {
-        const modProps = [];
-        if (modifiers?.includes("Alt")) modProps.push("altKey:true");
-        if (modifiers?.includes("Control")) modProps.push("ctrlKey:true");
-        if (modifiers?.includes("ControlOrMeta") || modifiers?.includes("Meta")) modProps.push("metaKey:true");
-        if (modifiers?.includes("Shift")) modProps.push("shiftKey:true");
-        const modStr = modProps.length ? "," + modProps.join(",") : "";
+        const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
         return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t});`;
       })() : `var r = el.getBoundingClientRect();
@@ -1051,16 +1049,8 @@ end tell`;
       const x = viewportLeft + Math.round(data.cx ?? (rect.left + rect.width / 2));
       const y = viewportTop + Math.round(data.cy ?? (rect.top + rect.height / 2));
 
-      const cliArgs: string[] = [];
-      const modMap: Record<string, string> = { Alt: "alt", Control: "ctrl", ControlOrMeta: "cmd", Meta: "cmd", Shift: "shift" };
-      if (modifiers?.length) {
-        modifiers.forEach(m => cliArgs.push(`kd:${modMap[m] ?? m.toLowerCase()}`));
-      }
-      cliArgs.push(doubleClick ? `dc:${x},${y}` : `c:${x},${y}`);
-      if (modifiers?.length) {
-        [...modifiers].reverse().forEach(m => cliArgs.push(`ku:${modMap[m] ?? m.toLowerCase()}`));
-      }
-      const clickResult = await execCommand("cliclick", cliArgs);
+      const clickCmd = doubleClick ? `dc:${x},${y}` : `c:${x},${y}`;
+      const clickResult = await execCommand("cliclick", buildCliclickArgs(clickCmd, modifiers));
       if (clickResult.exitCode !== 0) return { content: [{ type: "text", text: `Click failed: ${clickResult.stderr}` }], isError: true };
 
       const extra = await afterAction(wait, screenshot);
