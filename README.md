@@ -413,7 +413,17 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-31 through Loop-34 (latest)
+### Loop-35 through Loop-36 (latest)
+
+Improvements:
+- `safari_js`: `iframe` param — execute JS inside same-origin iframes via contentWindow
+- `get_form_fields`: fallback selector uses `nth-of-type()` with parent id prefix (was: bare tag name)
+- `drag_element`: dispatches HTML5 DragEvent API events (native mouse drag can't trigger web DnD)
+
+Bug fixes:
+- `fill_form`: text and checkbox/radio fields now error on missing elements (was: silent skip)
+
+### Loop-31 through Loop-34
 
 New tools:
 - `scroll_element` — scroll overflow div containers by CSS selector
