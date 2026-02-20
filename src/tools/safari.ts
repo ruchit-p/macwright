@@ -1209,9 +1209,11 @@ end tell`;
       title: "Page Snapshot",
       description:
         "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, scroll position, viewport size, page heading outline (h1-h3), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available.",
-      inputSchema: z.object({}),
+      inputSchema: z.object({
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot along with the snapshot data."),
+      }),
     },
-    async () => {
+    async ({ screenshot }) => {
       const jsCode = `(function(){
   var url=window.location.href;
   var title=document.title;
@@ -1238,7 +1240,8 @@ end tell`;
         const urlResult = await execCommand("/usr/bin/osascript", ["-e", urlScript], { timeout: 3000 });
         return { content: [{ type: "text", text: JSON.stringify({ url: urlResult.stdout.trim(), title: null, error: result.stderr }) }] };
       }
-      return { content: [{ type: "text", text: result.stdout.trim() }] };
+      const extra = await afterAction(undefined, screenshot);
+      return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
     }
   );
 
