@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 71
+## Current Iteration: 72
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -252,6 +252,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 71 | finding | **KEY INSIGHT**: `el.click()` vs `dispatchEvent(new MouseEvent)` — both work on GitHub Turbo, but MouseEvent creates proper event with bubbles/view properties for better framework compat | ✓ |
 | 71 | workflow | **TESTED**: GitHub claude-cookbooks repo — jsClick navigation into capabilities and claude_agent_sdk folders via dispatchEvent, verified URL changes correctly | ✓ |
 | 71 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 72 | safari.ts | **FEAT**: click_text gains `modifiers` param (Alt/Control/Meta/Shift) for native clicks, matching click_element API | ✓ |
+| 72 | safari.ts | **IMPROVEMENT**: jsClick modifiers — click_element and click_text pass modifier keys as MouseEvent properties (ctrlKey, metaKey, etc.) when using jsClick+modifiers | ✓ |
+| 72 | workflow | **TESTED**: GitHub claude-cookbooks repo — README extraction, DOM structure exploration, SPA folder navigation | ✓ |
+| 72 | MEMORY | **UPDATED**: MEMORY.md with loops 70-72 changes (scroll consolidation, MouseEvent jsClick, modifiers, tab URL select) | ✓ |
+| 72 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
