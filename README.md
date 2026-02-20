@@ -482,7 +482,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-35 through Loop-38 (latest)
+### Loop-39 through Loop-41 (latest)
+
+Improvements:
+- `click_text`: expanded default tag list — now matches `<p>`, `<h5>`, `<h6>`, `<summary>`, `<dt>`, `<dd>`, `<figcaption>`, `<option>`, `<nav>`
+- `window.ts`: escape app names in AppleScript strings (prevents injection from special characters)
+- Code: extracted `getSafariWindowBounds()` shared helper (DRY, removes ~30 lines of duplicated bounds-fetching)
+- Docs: all 51 tools now documented in README with examples
+
+### Loop-35 through Loop-38
 
 New tools:
 - `get_table_data` — extract HTML tables as JSON rows keyed by header text
