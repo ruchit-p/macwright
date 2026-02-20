@@ -488,10 +488,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-51 (latest)
+### Loop-51 through Loop-52 (latest)
 
 New features:
 - `click_element`: `timeout` param — auto-waits for element to appear before clicking (Playwright-style). Eliminates the common `wait_for_element` + `click_element` two-step pattern.
+
+Improvements:
+- `page_snapshot`: now includes `buttons` field listing up to 10 visible buttons/submit inputs with text — shows available page actions at a glance
 
 Bug fixes:
 - `safari_navigate_forward` and `safari_reload`: now detect "Safari not running" errors consistently (was: raw AppleScript error passthrough)

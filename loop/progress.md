@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 52
+## Current Iteration: 53
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -188,6 +188,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 52 | workflow | **TESTED**: fill_form special chars stress test — O'Brien "Mac" \<test\>, newlines, angle brackets, backslash in textarea, all preserved correctly | ✓ |
 | 52 | workflow | **TESTED**: httpbin form submit + response verification — all 7 fields submitted with correct values | ✓ |
 | 52 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 53 | workflow | **TESTED**: Wikipedia MCP article — TOC extraction, scroll_to_element, section text extraction via safari_js | ✓ |
+| 53 | finding | **KEY INSIGHT**: Modern Wikipedia wraps headings in `div.mw-heading.mw-heading2` — h2 is NOT a direct child of `.mw-parser-output`. Must check for `.mw-heading2` class on container div when iterating children | ✓ |
+| 53 | workflow | **TESTED**: dropdown select fill_form + get_element_attr verification, click_text navigation on the-internet | ✓ |
+| 53 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
