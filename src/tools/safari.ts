@@ -628,7 +628,7 @@ end tell`;
     {
       title: "Click Element in Safari",
       description:
-        "Click a DOM element in Safari by CSS selector. Combines find_element + click in one step — the most common web automation pattern. Use this instead of find_element followed by click().",
+        "Click a DOM element in Safari by CSS selector. Combines find_element + click in one step — the most common web automation pattern. Use this instead of find_element followed by click(). Use jsClick for SPAs (GitHub, React apps) where native clicks don't trigger JS navigation.",
       inputSchema: z.object({
         selector: z
           .string()
@@ -637,6 +637,10 @@ end tell`;
           .boolean()
           .optional()
           .describe("Whether to perform a double click instead of a single click"),
+        jsClick: z
+          .boolean()
+          .optional()
+          .describe("Use DOM element.click() instead of native mouse click. Needed for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS event handlers for navigation. Default: false (native click)."),
         modifiers: z
           .array(z.enum(["Alt", "Control", "ControlOrMeta", "Meta", "Shift"]))
           .optional()
@@ -651,12 +655,25 @@ end tell`;
           .describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ selector, doubleClick, modifiers, wait, screenshot }) => {
+    async ({ selector, doubleClick, jsClick, modifiers, wait, screenshot }) => {
       // Scroll element into view first so it's visible and its getBoundingClientRect() is valid
       const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
       await runSafariJS(scrollJS, 5000);
       // Brief pause for scroll to settle
       await new Promise(r => setTimeout(r, 150));
+
+      if (jsClick) {
+        // DOM click: use element.click() for SPAs where native clicks don't trigger JS handlers
+        const selectorJson = JSON.stringify(selector);
+        const clickJS = `(function(){var el=document.querySelector(${selectorJson});if(!el)return JSON.stringify({error:"No element: "+${selectorJson}});el.scrollIntoView({block:'center',behavior:'instant'});el.click();return JSON.stringify({text:(el.textContent||"").replace(/\\\\s+/g," ").trim().slice(0,50)})})()`;
+        const jsResult = await runSafariJS(clickJS, 5000);
+        if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
+        let data: { error?: string; text?: string };
+        try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
+        if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
+        const extra = await afterAction(wait, screenshot);
+        return { content: [{ type: "text", text: JSON.stringify({ clicked: selector, jsClick: true, text: data.text }) }, ...extra] };
+      }
 
       const result = await findElementScreenCoords(selector);
       if ("error" in result) {
@@ -810,16 +827,17 @@ end tell`;
     {
       title: "Click Element by Text",
       description:
-        "Click a visible element in Safari by its text content. Finds the first element containing the specified text and clicks it. Useful when you don't know the CSS selector but know the button/link text (e.g., 'Submit', 'Learn more', 'Sign in').",
+        "Click a visible element in Safari by its text content. Finds the first element containing the specified text and clicks it. Useful when you don't know the CSS selector but know the button/link text (e.g., 'Submit', 'Learn more', 'Sign in'). Use jsClick for SPAs where native clicks don't trigger navigation.",
       inputSchema: z.object({
         text: z.string().describe("The visible text content to find and click (case-sensitive, substring match)"),
         elementType: z.string().optional().describe("Optional element tag to search within (e.g. 'button', 'a', 'li'). Default: any visible element."),
         exact: z.boolean().optional().describe("If true, match exact text instead of substring. Default: false (substring)."),
+        jsClick: z.boolean().optional().describe("Use DOM element.click() instead of native mouse click. Needed for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS navigation. Default: false."),
         wait: z.number().optional().describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ text, elementType, exact, wait, screenshot }) => {
+    async ({ text, elementType, exact, jsClick, wait, screenshot }) => {
       // Default: search common clickable/interactive elements for more accurate text matching
       // (searching all * matches parent containers before leaf nodes)
       const tag = elementType || "a,button,input[type='submit'],input[type='button'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
@@ -834,18 +852,23 @@ end tell`;
   var el = matches.length ? matches.reduce(function(a, b) { return a.textContent.length <= b.textContent.length ? a : b; }) : null;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
-  var r = el.getBoundingClientRect();
+  ${jsClick ? `el.click(); return JSON.stringify({jsClick:true, text: el.textContent.replace(/\\\\s+/g," ").trim().slice(0,50)});` : `var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  return JSON.stringify({vl:vl, vt:vt, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});
+  return JSON.stringify({vl:vl, vt:vt, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\\\s+/g," ").trim().slice(0,50)});`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
-      let data: { error?: string; vl?: number; vt?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+      let data: { error?: string; jsClick?: boolean; vl?: number; vt?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
       if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
+
+      if (data.jsClick) {
+        const extra = await afterAction(wait, screenshot);
+        return { content: [{ type: "text", text: JSON.stringify({ clicked_text: text, jsClick: true, element_text: data.text }) }, ...extra] };
+      }
 
       const viewportLeft = data.vl!;
       const viewportTop = data.vt!;
