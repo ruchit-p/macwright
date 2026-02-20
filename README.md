@@ -492,6 +492,9 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ### Loop-84 (latest)
 
+New features:
+- `click_element`, `click_text`: `waitUntil` param — wait for page load after clicking links that navigate. `click_element(selector: 'a.next', waitUntil: 'load')` is more reliable than guessing a fixed `wait` ms. Uses shared `waitForPageReady` helper.
+
 Refactoring:
 - Extracted `buildFindElJS()` shared helper — generates JS to find elements by selector + optional text filter. Replaces 7 inline duplications across tools (stmt + expr forms).
 - Extracted `buildElementCheckJS()` shared helper — generates visibility-aware element check JS. Deduplicates `click_element` (timeout) and `wait_for_element` (visible) polling code.

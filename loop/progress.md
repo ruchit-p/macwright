@@ -319,6 +319,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 84 | workflow | **TESTED**: dynamic_loading/1 — click_element(text:"Start"), wait_for_text, wait_for_element(text+visible), is_element_visible(text) all working with refactored helpers | ✓ |
 | 84 | workflow | **TESTED**: httpbin pizza form — fill_form special chars (O'Brien "Mac", newlines), submit via safari_js, all 6 fields preserved | ✓ |
 | 84 | workflow | **TESTED**: HN find_element(all:true) — 229 links extracted with valid coordinates | ✓ |
+| 84 | safari.ts | **REFACTOR**: DRY click_text matchExpr — was computed identically twice for timeout and main paths | ✓ |
+| 84 | safari.ts | **FEAT**: click_element + click_text gain `waitUntil` param — wait for page load after clicking links. More reliable than guessing `wait` ms. Uses shared `waitForPageReady` | ✓ |
 | 84 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)

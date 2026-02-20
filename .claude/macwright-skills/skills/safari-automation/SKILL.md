@@ -63,11 +63,19 @@ click_element(selector: 'a[data-hovercard-type="issue"]', jsClick: true)
 // Supports modifiers: jsClick + modifiers=['Meta'] for Cmd+click
 ```
 
+**Wait for page load** — use `waitUntil` after clicking links that navigate:
+```
+click_element(selector: 'a.next-page', waitUntil: 'load')
+// Clicks link, then waits for new page to fully load
+// More reliable than guessing a fixed 'wait' ms value
+// Also works on click_text: click_text(text: 'Next', waitUntil: 'load')
+```
+
 **Text filter** — disambiguate elements by text content:
 ```
 click_element(selector: 'a', text: 'Issues')
 // Clicks first <a> whose textContent includes 'Issues'
-// Also works with timeout, visible, jsClick
+// Also works with timeout, visible, jsClick, waitUntil
 ```
 
 ## The `find_element` Tool
