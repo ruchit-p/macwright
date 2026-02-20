@@ -6,6 +6,12 @@ import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
+// Shared helper: detect "Safari not running" errors from AppleScript stderr
+const SAFARI_NOT_RUNNING_MSG = "Safari is not running or has no open windows. Use safari_url(url: '...') to open Safari and navigate.";
+function isSafariNotRunning(stderr: string): boolean {
+  return stderr.includes("Can't get window 1") || stderr.includes("Invalid index");
+}
+
 // Shared helper: escape JS code and execute it in Safari's current tab via AppleScript
 async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   const escaped = code.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
@@ -163,7 +169,7 @@ end tell`;
         });
         if (result.exitCode !== 0) {
           const stderr = result.stderr;
-          if (stderr.includes("Invalid index") || stderr.includes("Can't get window 1")) {
+          if (isSafariNotRunning(stderr)) {
             // Auto-launch Safari and retry
             await execCommand("open", ["-a", "Safari"], { timeout: 5000 });
             // Wait for Safari to open a window
@@ -220,8 +226,8 @@ end tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
-        if (stderr.includes("Can't get window 1") || stderr.includes("Invalid index")) {
-          return { content: [{ type: "text", text: "Safari is not running or has no open windows. Use open_app(name: 'Safari') first." }], isError: true };
+        if (isSafariNotRunning(stderr)) {
+          return { content: [{ type: "text", text: SAFARI_NOT_RUNNING_MSG }], isError: true };
         }
         return { content: [{ type: "text", text: `Navigate back failed: ${stderr}` }], isError: true };
       }
@@ -247,8 +253,8 @@ end tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
-        if (stderr.includes("Can't get window 1") || stderr.includes("Invalid index")) {
-          return { content: [{ type: "text", text: "Safari is not running or has no open windows. Use open_app(name: 'Safari') first." }], isError: true };
+        if (isSafariNotRunning(stderr)) {
+          return { content: [{ type: "text", text: SAFARI_NOT_RUNNING_MSG }], isError: true };
         }
         return { content: [{ type: "text", text: `Navigate forward failed: ${stderr}` }], isError: true };
       }
@@ -277,8 +283,8 @@ end tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
-        if (stderr.includes("Can't get window 1") || stderr.includes("Invalid index")) {
-          return { content: [{ type: "text", text: "Safari is not running or has no open windows. Use open_app(name: 'Safari') first." }], isError: true };
+        if (isSafariNotRunning(stderr)) {
+          return { content: [{ type: "text", text: SAFARI_NOT_RUNNING_MSG }], isError: true };
         }
         return { content: [{ type: "text", text: `Reload failed: ${stderr}` }], isError: true };
       }
@@ -350,8 +356,8 @@ end tell`;
         let message = `JavaScript error: ${stderr}`;
         if (stderr.includes("Allow JavaScript from Apple Events")) {
           message = "Safari JavaScript blocked: 'Allow JavaScript from Apple Events' is not enabled.\n\nTo enable (macOS Sonoma+): Use run_applescript to click menu item \"Developer Settings…\" of menu \"Develop\" of menu bar 1 in Safari, then check 'Allow JavaScript from Apple Events'.\n\nOriginal error: " + stderr;
-        } else if (stderr.includes("Invalid index") || stderr.includes("Can't get window 1")) {
-          message = "Safari is not running or has no open windows. Use open_app(name: 'Safari') first.";
+        } else if (isSafariNotRunning(stderr)) {
+          message = SAFARI_NOT_RUNNING_MSG;
         }
         return {
           content: [{ type: "text", text: message }],
@@ -414,8 +420,8 @@ end tell`;
         let message = `Scroll failed: ${stderr}`;
         if (stderr.includes("Allow JavaScript from Apple Events")) {
           message = "Safari JavaScript blocked. Enable: Develop > Developer Settings > Allow JavaScript from Apple Events.";
-        } else if (stderr.includes("Can't get window 1") || stderr.includes("Invalid index")) {
-          message = "Safari is not running or has no open windows. Use open_app(name: 'Safari') first.";
+        } else if (isSafariNotRunning(stderr)) {
+          message = SAFARI_NOT_RUNNING_MSG;
         }
         return { content: [{ type: "text", text: message }], isError: true };
       }
@@ -715,8 +721,8 @@ end tell`;
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         let message = `Tab operation failed: ${stderr}`;
-        if (stderr.includes("Can't get window 1") || stderr.includes("Invalid index")) {
-          message = "Safari is not running or has no open windows. Use open_app(name: 'Safari') first.";
+        if (isSafariNotRunning(stderr)) {
+          message = SAFARI_NOT_RUNNING_MSG;
         }
         return { content: [{ type: "text", text: message }], isError: true };
       }
