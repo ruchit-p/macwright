@@ -993,8 +993,7 @@ end tell`;
 
       // Auto-wait: if timeout is specified, poll for element to appear
       if (timeout) {
-        const checkJS = `(function(){var el=${findElJS};return el?"found":"not found"})()`;
-        if (!await pollForElement(checkJS, timeout)) {
+        if (!await pollForElement(buildElementCheckJS(findElJS), timeout)) {
           return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found after ${timeout}ms` }], isError: true };
         }
       }
