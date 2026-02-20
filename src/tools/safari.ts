@@ -1444,7 +1444,7 @@ end tell`;
     async ({ text, selector, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
       const root = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
-      const jsCode = `(function(){var el=${root};return el&&el.textContent.includes(${JSON.stringify(text)})?"found":"not found"})()`;
+      const jsCode = `(function(){var el=${root};if(!el)return "not found";var t=${selector ? `el.textContent` : `el.innerText`};return t&&t.includes(${JSON.stringify(text)})?"found":"not found"})()`;
 
       while (Date.now() - start < timeout) {
         const result = await runSafariJS(jsCode, 3000);
