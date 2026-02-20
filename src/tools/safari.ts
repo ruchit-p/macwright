@@ -815,16 +815,18 @@ end tell`;
         selector: z.string().describe("CSS selector for the element to scroll into view"),
         block: z.enum(["start", "center", "end", "nearest"]).optional().describe("Vertical alignment in viewport. Default: 'center'"),
         smooth: z.boolean().optional().describe("Use smooth scrolling. Default: instant."),
+        wait: z.number().optional().describe("Milliseconds to wait after scrolling. Useful for letting content load or animations settle."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after scrolling."),
       }),
     },
-    async ({ selector, block = "center", smooth, screenshot }) => {
+    async ({ selector, block = "center", smooth, wait, screenshot }) => {
       const behavior = smooth ? "smooth" : "instant";
       const scrollJS = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();return JSON.stringify({scrolled:true,viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)});})()`;
       const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
 
-      const extra = await afterAction(smooth ? 500 : undefined, screenshot);
+      const defaultWait = smooth ? 500 : undefined;
+      const extra = await afterAction(wait ?? defaultWait, screenshot);
       return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
     }
   );
@@ -869,15 +871,22 @@ end tell`;
         "Hover over a DOM element in Safari by CSS selector. Moves the mouse over the element without clicking — useful for triggering hover states, showing dropdown menus, revealing tooltips, or testing CSS :hover effects.",
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to hover over"),
+        text: z.string().optional().describe("Filter elements by text content (substring match). Hovers the first element matching selector whose textContent includes this string."),
         timeout: z.number().optional().describe("Max milliseconds to wait for element to appear before hovering. Polls every 200ms. If not set, fails immediately when element not found."),
         wait: z.number().optional().describe("Milliseconds to wait after hovering. Useful for dropdown animations."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after hover."),
       }),
     },
-    async ({ selector, timeout, wait, screenshot }) => {
+    async ({ selector, text: textFilter, timeout, wait, screenshot }) => {
+      // Build element-finding JS that respects optional text filter
+      const selectorJson = JSON.stringify(selector);
+      const findElJS = textFilter
+        ? `var _tf=${JSON.stringify(textFilter)};Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0]`
+        : `document.querySelector(${selectorJson})`;
+
       // Auto-wait: if timeout is specified, poll for element to appear
       if (timeout) {
-        const checkJS = `document.querySelector(${JSON.stringify(selector)}) ? "found" : "not found"`;
+        const checkJS = `(function(){var el=${findElJS};return el?"found":"not found"})()`;
         const start = Date.now();
         let found = false;
         while (Date.now() - start < timeout) {
@@ -888,17 +897,17 @@ end tell`;
         if (!found) {
           const check = await runSafariJS(checkJS, 3000);
           if (!(check.exitCode === 0 && check.stdout.trim() === "found")) {
-            return { content: [{ type: "text", text: `Timeout: element "${selector}" not found after ${timeout}ms` }], isError: true };
+            return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found after ${timeout}ms` }], isError: true };
           }
         }
       }
 
       // Scroll element into view, get its screen coords, move mouse over it
-      const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
+      const scrollJS = `(function(){var _e=${findElJS};if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})})()`;
       await runSafariJS(scrollJS, 5000);
       await new Promise(r => setTimeout(r, 150));
 
-      const result = await findElementScreenCoords(selector);
+      const result = await findElementScreenCoords(selector, textFilter);
       if ("error" in result) return { content: [{ type: "text", text: result.error }], isError: true };
 
       const hoverResult = await execCommand("cliclick", [`m:${result.x},${result.y}`]);
