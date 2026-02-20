@@ -13,45 +13,30 @@ async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: str
   return execCommand("/usr/bin/osascript", ["-e", script], { timeout });
 }
 
-// Shared helper: get Safari window bounds (right, bottom edges) for viewport calculation
-async function getSafariWindowBounds(): Promise<{ winRight: number; winBottom: number } | { error: string }> {
-  const boundsScript = `tell application "Safari"
-set b to bounds of window 1
-return ((item 1 of b) as string) & "," & ((item 2 of b) as string) & "," & ((item 3 of b) as string) & "," & ((item 4 of b) as string)
-end tell`;
-  const boundsResult = await execCommand("/usr/bin/osascript", ["-e", boundsScript], { timeout: 3000 });
-  if (boundsResult.exitCode !== 0) return { error: `Failed to get Safari window bounds: ${boundsResult.stderr}` };
-  const rawParts = boundsResult.stdout.trim().replace(/\s/g, "").split(",").map(Number);
-  if (rawParts.length !== 4 || rawParts.some(isNaN)) return { error: `Unexpected Safari bounds format: ${boundsResult.stdout}` };
-  return { winRight: rawParts[2], winBottom: rawParts[3] };
-}
-
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
+// Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
+// which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
 async function findElementScreenCoords(selector: string): Promise<
   { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; text: string } | { error: string }
 > {
-  const bounds = await getSafariWindowBounds();
-  if ("error" in bounds) return bounds;
-  const { winRight, winBottom } = bounds;
-
   const selectorJson = JSON.stringify(selector);
   const jsCode = `(function() {
-  const el = document.querySelector(${selectorJson});
+  var el = document.querySelector(${selectorJson});
   if (!el) return JSON.stringify({error: "No element found for: " + ${selectorJson}});
-  const r = el.getBoundingClientRect();
-  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)});
+  var r = el.getBoundingClientRect();
+  var vl = window.screenX + (window.outerWidth - window.innerWidth);
+  var vt = window.screenY + (window.outerHeight - window.innerHeight);
+  return JSON.stringify({vl:vl, vt:vt, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)});
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
   if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
 
-  let data: { error?: string; innerWidth?: number; innerHeight?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+  let data: { error?: string; vl?: number; vt?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
   try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { error: `Failed to parse: ${jsResult.stdout}` }; }
   if (data.error) return { error: data.error };
 
-  const { innerWidth, innerHeight } = data as { innerWidth: number; innerHeight: number };
-  const viewportLeft = winRight - innerWidth;
-  const viewportTop = winBottom - innerHeight;
+  const { vl: viewportLeft, vt: viewportTop } = data as { vl: number; vt: number };
   const rect = (data as { rect: { left: number; top: number; width: number; height: number }; text: string }).rect;
   const screenLeft = viewportLeft + rect.left;
   const screenTop = viewportTop + rect.top;
@@ -452,29 +437,28 @@ end tell`;
       }),
     },
     async ({ selector, all }) => {
-      const bounds = await getSafariWindowBounds();
-      if ("error" in bounds) return { content: [{ type: "text", text: bounds.error }], isError: true };
-      const { winRight, winBottom } = bounds;
-
-      // Get viewport dimensions and element rect via JS (JSON.stringify for safe selector escaping)
+      // JS-only viewport calculation: screenX/Y + (outerWidth/Height - innerWidth/Height)
+      // Eliminates the need for AppleScript bounds call (~300ms savings)
       const selJson = JSON.stringify(selector);
       const jsCode = all
         ? `(function() {
-  const els = document.querySelectorAll(${selJson});
+  var els = document.querySelectorAll(${selJson});
   if (!els.length) return JSON.stringify({error: "No elements found for selector: " + ${selJson}});
-  const vw = window.innerWidth; const vh = window.innerHeight;
-  const results = Array.from(els).map(el => {
-    const r = el.getBoundingClientRect();
+  var vl = window.screenX + (window.outerWidth - window.innerWidth);
+  var vt = window.screenY + (window.outerHeight - window.innerHeight);
+  var results = Array.from(els).map(function(el) {
+    var r = el.getBoundingClientRect();
     return {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};
   });
-  return JSON.stringify({innerWidth: vw, innerHeight: vh, elements: results});
+  return JSON.stringify({vl:vl, vt:vt, elements: results});
 })()`
         : `(function() {
-  const el = document.querySelector(${selJson});
+  var el = document.querySelector(${selJson});
   if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}});
-  const r = el.getBoundingClientRect();
-  const vw = window.innerWidth; const vh = window.innerHeight;
-  return JSON.stringify({innerWidth: vw, innerHeight: vh, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)});
+  var r = el.getBoundingClientRect();
+  var vl = window.screenX + (window.outerWidth - window.innerWidth);
+  var vt = window.screenY + (window.outerHeight - window.innerHeight);
+  return JSON.stringify({vl:vl, vt:vt, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)});
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -485,7 +469,7 @@ end tell`;
         };
       }
 
-      let data: { error?: string; innerWidth?: number; innerHeight?: number; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ left: number; top: number; width: number; height: number; text: string }>; text?: string };
+      let data: { error?: string; vl?: number; vt?: number; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ left: number; top: number; width: number; height: number; text: string }>; text?: string };
       try {
         data = JSON.parse(jsResult.stdout.trim());
       } catch {
@@ -498,12 +482,8 @@ end tell`;
         return { content: [{ type: "text", text: data.error }], isError: true };
       }
 
-      const { innerWidth, innerHeight } = data as { innerWidth: number; innerHeight: number };
-      // Viewport offset from window origin
-      // viewport_left = window_right - innerWidth (works with or without sidebar)
-      // viewport_top = window_bottom - innerHeight (accounts for toolbar height)
-      const viewportLeft = winRight - innerWidth;
-      const viewportTop = winBottom - innerHeight;
+      const viewportLeft = data.vl as number;
+      const viewportTop = data.vt as number;
 
       if (all && data.elements) {
         const elements = data.elements.map(e => {
@@ -855,22 +835,20 @@ end tell`;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
   var r = el.getBoundingClientRect();
-  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});
+  var vl = window.screenX + (window.outerWidth - window.innerWidth);
+  var vt = window.screenY + (window.outerHeight - window.innerHeight);
+  return JSON.stringify({vl:vl, vt:vt, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});
 })()`;
-      const bounds = await getSafariWindowBounds();
-      if ("error" in bounds) return { content: [{ type: "text", text: bounds.error }], isError: true };
-      const { winRight, winBottom } = bounds;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
-      let data: { error?: string; innerWidth?: number; innerHeight?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+      let data: { error?: string; vl?: number; vt?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
       if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
 
-      const { innerWidth, innerHeight } = data as { innerWidth: number; innerHeight: number };
-      const viewportLeft = winRight - innerWidth;
-      const viewportTop = winBottom - innerHeight;
+      const viewportLeft = data.vl!;
+      const viewportTop = data.vt!;
       const rect = (data as { rect: { left: number; top: number; width: number; height: number }; text: string }).rect;
       const x = viewportLeft + rect.left + Math.round(rect.width / 2);
       const y = viewportTop + rect.top + Math.round(rect.height / 2);
