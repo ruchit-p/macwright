@@ -811,10 +811,11 @@ end tell`;
       }),
     },
     async ({ selector, text: textFilter, timeout, visible, doubleClick, jsClick, modifiers, wait, screenshot }) => {
-      // Build element-finding JS that respects optional text filter
+      // Build element-finding JS expression that respects optional text filter
+      // MUST be a pure expression (no var statements) so it can be used in `var el=${findElJS}`
       const selectorJson = JSON.stringify(selector);
       const findElJS = textFilter
-        ? `var _tf=${JSON.stringify(textFilter)};Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0]`
+        ? `(function(){var _tf=${JSON.stringify(textFilter)};return Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0]})()`
         : `document.querySelector(${selectorJson})`;
 
       // Auto-wait: if timeout is specified, poll for element to appear (and optionally be visible)
@@ -972,10 +973,11 @@ end tell`;
       }),
     },
     async ({ selector, text: textFilter, timeout, wait, screenshot }) => {
-      // Build element-finding JS that respects optional text filter
+      // Build element-finding JS expression that respects optional text filter
+      // MUST be a pure expression (no var statements) so it can be used in `var el=${findElJS}`
       const selectorJson = JSON.stringify(selector);
       const findElJS = textFilter
-        ? `var _tf=${JSON.stringify(textFilter)};Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0]`
+        ? `(function(){var _tf=${JSON.stringify(textFilter)};return Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0]})()`
         : `document.querySelector(${selectorJson})`;
 
       // Auto-wait: if timeout is specified, poll for element to appear
