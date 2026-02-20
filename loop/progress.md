@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 70
+## Current Iteration: 71
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -247,6 +247,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 70 | safari.ts | **PERF**: consolidated scrollIntoView into findElementScreenCoords (scroll=true default) — removed 5 separate scroll + 150ms pause blocks from click_element, hover_element, screenshot_element, drag_element. Saves ~450ms per operation | ✓ |
 | 70 | workflow | **TESTED**: click_element(.morelink) scrolled to bottom + clicked; hover_element(.morelink) scrolled + hovered; screenshot_element(.morelink) scrolled + captured | ✓ |
 | 70 | tests | **VERIFIED**: npm run build clean, all tools tested on HN page 2 | ✓ |
+| 71 | safari.ts | **FIX**: jsClick now uses `dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}))` instead of `el.click()` — better SPA framework compatibility (both click_element and click_text) | ✓ |
+| 71 | safari.ts | **FEAT**: safari_tabs `select` action accepts `url` param — select tab by URL substring match (in addition to index) | ✓ |
+| 71 | finding | **KEY INSIGHT**: `el.click()` vs `dispatchEvent(new MouseEvent)` — both work on GitHub Turbo, but MouseEvent creates proper event with bubbles/view properties for better framework compat | ✓ |
+| 71 | workflow | **TESTED**: GitHub claude-cookbooks repo — jsClick navigation into capabilities and claude_agent_sdk folders via dispatchEvent, verified URL changes correctly | ✓ |
+| 71 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
