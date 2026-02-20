@@ -751,7 +751,8 @@ end tell`;
         if (modifiers?.includes("ControlOrMeta") || modifiers?.includes("Meta")) modProps.push("metaKey:true");
         if (modifiers?.includes("Shift")) modProps.push("shiftKey:true");
         const modStr = modProps.length ? "," + modProps.join(",") : "";
-        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});el.scrollIntoView({block:'center',behavior:'instant'});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({text:t})})()`;
+        const eventType = doubleClick ? "dblclick" : "click";
+        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}});el.scrollIntoView({block:'center',behavior:'instant'});var t=(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({text:t})})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
         let data: { error?: string; text?: string };
@@ -947,6 +948,7 @@ end tell`;
         elementType: z.string().optional().describe("Optional element tag to search within (e.g. 'button', 'a', 'li'). Default: any visible element."),
         exact: z.boolean().optional().describe("If true, match exact text instead of substring. Default: false (substring)."),
         timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for matching text to appear. Polls every 200ms. If omitted, fails immediately when not found."),
+        doubleClick: z.boolean().optional().describe("Whether to perform a double click instead of a single click"),
         jsClick: z.boolean().optional().describe("Use DOM element.click() instead of native mouse click. Needed for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS navigation. Default: false."),
         modifiers: z
           .array(z.enum(["Alt", "Control", "ControlOrMeta", "Meta", "Shift"]))
@@ -956,7 +958,7 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ text, elementType, exact, timeout, jsClick, modifiers, wait, screenshot }) => {
+    async ({ text, elementType, exact, timeout, doubleClick, jsClick, modifiers, wait, screenshot }) => {
       // Default: search common clickable/interactive elements for more accurate text matching
       // (searching all * matches parent containers before leaf nodes)
       const tag = elementType || "a,button,input[type='submit'],input[type='button'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
@@ -1000,7 +1002,8 @@ end tell`;
         if (modifiers?.includes("ControlOrMeta") || modifiers?.includes("Meta")) modProps.push("metaKey:true");
         if (modifiers?.includes("Shift")) modProps.push("shiftKey:true");
         const modStr = modProps.length ? "," + modProps.join(",") : "";
-        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t});`;
+        const eventType = doubleClick ? "dblclick" : "click";
+        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t});`;
       })() : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
@@ -1036,7 +1039,7 @@ end tell`;
       if (modifiers?.length) {
         modifiers.forEach(m => cliArgs.push(`kd:${modMap[m] ?? m.toLowerCase()}`));
       }
-      cliArgs.push(`c:${x},${y}`);
+      cliArgs.push(doubleClick ? `dc:${x},${y}` : `c:${x},${y}`);
       if (modifiers?.length) {
         [...modifiers].reverse().forEach(m => cliArgs.push(`ku:${modMap[m] ?? m.toLowerCase()}`));
       }
