@@ -327,6 +327,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 85 | safari.ts | **FEAT**: page_snapshot headings include `id` field — enables direct scroll_to_element from snapshot | ✓ |
 | 85 | safari.ts | **FEAT**: find_element returns `href` for anchor elements in both single and all:true modes | ✓ |
 | 85 | workflow | **TESTED**: httpbin form fill+submit, Wikipedia heading IDs, GitHub page_snapshot, HN link extraction | ✓ |
+| 85 | safari.ts | **FEAT**: find_element(all:true) includes `tag` name per element (a, button, div, etc.) | ✓ |
+| 85 | safari.ts | **FEAT**: safari_url reports final URL (after redirects) when waitUntil is used | ✓ |
+| 85 | safari.ts | **FEAT**: click_element + findElementScreenCoords report `href` for anchor elements | ✓ |
+| 85 | workflow | **TESTED**: Wikipedia section extraction (scroll_to_element by ID, safari_js text extraction, run_shell python3 pipeline) | ✓ |
+| 85 | workflow | **TESTED**: multi-tab data aggregation — HN + Wikipedia extracted, cross-tab processing via run_shell | ✓ |
 | 85 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)

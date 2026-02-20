@@ -496,6 +496,9 @@ New features:
 - `find_element`: returns `href` for anchor elements — both single and `all:true` modes. Eliminates common `safari_js` follow-up to extract URLs from links.
 - `page_snapshot`: headings now include `id` field when present — enables immediate `scroll_to_element(selector: '#Features')` from snapshot data.
 - `get_form_fields`: includes `label` text for each field — detects associated `<label>` elements via `for=` attribute or closest parent label.
+- `find_element(all:true)`: includes `tag` name per element (e.g., `a`, `button`, `div`).
+- `safari_url`: reports final URL after redirects when using `waitUntil` (checks `window.location.href` after page loads).
+- `click_element`: includes `href` in response when clicking anchor elements (both jsClick and native paths).
 
 Bug fixes:
 - `page_snapshot`: h1 now prefers first visible heading (uses offsetParent check). Previously returned hidden search/modal h1 on pages like GitHub.
