@@ -490,7 +490,21 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-55 through Loop-60 (latest)
+### Loop-61 through Loop-67 (latest)
+
+New features:
+- `get_page_text`: `all` param — when true with selector, returns text from ALL matching elements as JSON array `{count, total, texts}`
+- `click_element`: `text` param — filter elements by text content substring. Example: `click_element(selector: 'a', text: 'Issues')`
+- `hover_element`: `text` param — filter elements by text content (consistent with click_element/find_element)
+- `get_element_attr`: `all` param — return attribute/property from ALL matching elements as JSON array `{count, total, values}`
+
+Improvements:
+- `fill_form`: `wait` param for consistency with other action tools
+- `page_snapshot`: `screenshot` param — reduces common 2-call pattern to one call
+- `scroll_to_element`: explicit `wait` param — overrides default smooth scroll delay
+- `findElementScreenCoords()` helper: now accepts optional `textFilter` param (shared by click_element, hover_element)
+
+### Loop-55 through Loop-60
 
 New features:
 - `click_element`: `visible` param — when used with `timeout`, also waits for element to be visible (display/visibility/opacity/offsetParent checks). Handles show/hide patterns.
