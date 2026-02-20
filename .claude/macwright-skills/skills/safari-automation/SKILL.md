@@ -88,10 +88,10 @@ find_element(selector: '[name="custname"]')
 
 // Filter by text content (disambiguate multiple links)
 find_element(selector: 'a', text: 'Issues')
-→ {x: 303, y: 458, bounds: {...}, text: "Issues"}
+→ {x: 303, y: 458, bounds: {...}, text: "Issues", href: "/org/repo/issues"}
 ```
 
-Use `all: true` to find all matching elements (e.g., list all buttons).
+Use `all: true` to find all matching elements. Returns `tag`, `text`, and `href` (for links) per element.
 
 ## The `click_text` Tool
 
@@ -235,9 +235,13 @@ get_page_text(selector: 'h2', all: true)
 get_element_attr(selector: 'nav a', attribute: 'href', all: true)
 → {count: 12, total: 12, values: ["/home", "/about", ...]}
 
-// Get coordinates of all buttons
+// Get coordinates + tag + href of all elements
 find_element(selector: 'button', all: true)
-→ {count: 5, total: 5, elements: [{x, y, bounds, text}, ...]}
+→ {count: 5, total: 5, elements: [{x, y, bounds, tag: "button", text: "Submit"}, ...]}
+
+// Links include href automatically
+find_element(selector: '.titleline a', all: true)
+→ {count: 30, elements: [{x, y, tag: "a", text: "Article title", href: "https://..."}, ...]}
 ```
 
 ## safari_js Patterns
