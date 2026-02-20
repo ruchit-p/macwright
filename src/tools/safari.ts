@@ -33,7 +33,7 @@ end tell`;
   const el = document.querySelector(${selectorJson});
   if (!el) return JSON.stringify({error: "No element found for: " + ${selectorJson}});
   const r = el.getBoundingClientRect();
-  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\s+/g," ").trim().slice(0,50)});
+  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)});
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
@@ -450,7 +450,7 @@ end tell`;
   const vw = window.innerWidth; const vh = window.innerHeight;
   const results = Array.from(els).map(el => {
     const r = el.getBoundingClientRect();
-    return {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\s+/g," ").trim().slice(0,50)};
+    return {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};
   });
   return JSON.stringify({innerWidth: vw, innerHeight: vh, elements: results});
 })()`
@@ -459,7 +459,7 @@ end tell`;
   if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}});
   const r = el.getBoundingClientRect();
   const vw = window.innerWidth; const vh = window.innerHeight;
-  return JSON.stringify({innerWidth: vw, innerHeight: vh, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\s+/g," ").trim().slice(0,50)});
+  return JSON.stringify({innerWidth: vw, innerHeight: vh, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)});
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -838,7 +838,7 @@ end tell`;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
   var r = el.getBoundingClientRect();
-  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\s+/g," ").trim().slice(0,50)});
+  return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});
 })()`;
       const boundsScript = `tell application "Safari"
 set b to bounds of window 1
@@ -1075,7 +1075,7 @@ end tell`;
     {
       title: "Page Snapshot",
       description:
-        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, and image count. Use at the start of automation to understand what page is loaded.",
+        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, scroll position, and viewport size. Use at the start of automation to understand what page is loaded and where you are on it.",
       inputSchema: z.object({}),
     },
     async () => {
@@ -1089,7 +1089,12 @@ end tell`;
   var formFields=document.querySelectorAll("input:not([type=hidden]),textarea,select").length;
   var imgCount=document.querySelectorAll("img").length;
   var readyState=document.readyState;
-  return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,readyState});
+  var scrollX=Math.round(window.scrollX);
+  var scrollY=Math.round(window.scrollY);
+  var viewportWidth=window.innerWidth;
+  var viewportHeight=window.innerHeight;
+  var pageHeight=document.documentElement.scrollHeight;
+  return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight});
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) {
