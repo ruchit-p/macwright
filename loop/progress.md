@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 38
+## Current Iteration: 39
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -134,6 +134,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 38 | safari.ts | **BUG FIX**: get_links selector scope now uses querySelectorAll — returns links from ALL matching containers | ✓ |
 | 38 | workflow | **TESTED**: add/remove elements (dynamic DOM), HN link extraction, smoke tests 22/22 pass | ✓ |
 | 38 | MEMORY.md | **UPDATED**: tool count 51, added loops 35-37 changes and new patterns | ✓ |
+| 39 | window.ts | **SECURITY**: escape app names in AppleScript strings (prevents injection from special chars) | ✓ |
+| 39 | workflow | **TESTED**: DuckDuckGo search→MCP spec page→extract sections→shell pipeline, tab management (open/switch/close) | ✓ |
+| 39 | workflow | **TESTED**: 22/22 smoke tests pass after all changes | ✓ |
 
 ## Session Summary (loops 10-25)
 
