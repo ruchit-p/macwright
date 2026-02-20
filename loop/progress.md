@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 59
+## Current Iteration: 60
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -210,6 +210,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 59 | safari.ts | **BUG FIX**: click_text also had the multi-line inline element gap issue — applied same `elementFromPoint` hit-test with top-left fallback as findElementScreenCoords | ✓ |
 | 59 | workflow | **TESTED**: the-internet sortable tables — extracted table data, clicked headers to sort ascending/descending, verified sort order | ✓ |
 | 59 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 60 | safari.ts | **BUG FIX**: jsClick defers `el.click()` via `setTimeout(fn, 0)` — synchronous click+return in IIFE blocked navigation default action. Captures text before click, defers click to next event loop tick. Applied to both click_element and click_text | ✓ |
+| 60 | workflow | **TESTED**: the-internet dynamic_controls — remove/add checkbox, enable/disable input, fill_form + get_element_attr verification | ✓ |
+| 60 | workflow | **TESTED**: the-internet sortable tables — extracted table data, clicked headers to sort, verified ascending/descending order | ✓ |
+| 60 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
