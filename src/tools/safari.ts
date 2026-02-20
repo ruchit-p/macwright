@@ -6,6 +6,13 @@ import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
+// Shared helper: escape JS code and execute it in Safari's current tab via AppleScript
+async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+  const escaped = code.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
+  return execCommand("/usr/bin/osascript", ["-e", script], { timeout });
+}
+
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 async function findElementScreenCoords(selector: string): Promise<
   { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; text: string } | { error: string }
@@ -29,9 +36,7 @@ end tell`;
   return JSON.stringify({innerWidth: window.innerWidth, innerHeight: window.innerHeight, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\s+/g," ").trim().slice(0,50)});
 })()`;
 
-  const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-  const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
-  const jsResult = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 10000 });
+  const jsResult = await runSafariJS(jsCode);
   if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
 
   let data: { error?: string; innerWidth?: number; innerHeight?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
@@ -241,11 +246,7 @@ end tell`;
       const processedCode = hasReturn
         ? `(function(){${ser};try{return __s((function(){${trimmed}})())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
         : `(function(){${ser};try{return __s(${trimmed})}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
-      const escaped = processedCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
-        timeout: 15000,
-      });
+      const result = await runSafariJS(processedCode, 15000);
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         let message = `JavaScript error: ${stderr}`;
@@ -309,11 +310,7 @@ end tell`;
       const behavior = smooth ? "smooth" : "instant";
       const fn = absolute ? "scrollTo" : "scrollBy";
       const code = `window.${fn}({ top: ${py}, left: ${px}, behavior: '${behavior}' }); [window.scrollX, window.scrollY].join(',')`;
-      const escaped = code.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
-        timeout: 5000,
-      });
+      const result = await runSafariJS(code, 5000);
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         let message = `Scroll failed: ${stderr}`;
@@ -354,7 +351,7 @@ end tell`;
     async ({ startSelector, endSelector, wait, screenshot }) => {
       // Scroll start element into view and get coords
       const startScrollJS = `var _e=document.querySelector(${JSON.stringify(startSelector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
-      await execCommand("/usr/bin/osascript", ["-e", `tell application "Safari" to do JavaScript "${startScrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" in current tab of window 1`], { timeout: 5000 });
+      await runSafariJS(startScrollJS, 5000);
       await new Promise(r => setTimeout(r, 150));
 
       const start = await findElementScreenCoords(startSelector);
@@ -362,7 +359,7 @@ end tell`;
 
       // Scroll end element into view and get coords
       const endScrollJS = `var _e=document.querySelector(${JSON.stringify(endSelector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
-      await execCommand("/usr/bin/osascript", ["-e", `tell application "Safari" to do JavaScript "${endScrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" in current tab of window 1`], { timeout: 5000 });
+      await runSafariJS(endScrollJS, 5000);
       await new Promise(r => setTimeout(r, 150));
 
       const end = await findElementScreenCoords(endSelector);
@@ -399,9 +396,7 @@ end tell`;
     async ({ selector, y = 0, x = 0, absolute, screenshot }) => {
       const fn = absolute ? "scrollTo" : "scrollBy";
       const jsCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.${fn}({top:${y},left:${x},behavior:"instant"});return JSON.stringify({scrollTop:el.scrollTop,scrollLeft:el.scrollLeft});})()`;
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
       const extra = await afterAction(undefined, screenshot);
       return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
@@ -467,9 +462,7 @@ end tell`;
   return JSON.stringify({innerWidth: vw, innerHeight: vh, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\s+/g," ").trim().slice(0,50)});
 })()`;
 
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
-      const jsResult = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 10000 });
+      const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) {
         return {
           content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }],
@@ -666,8 +659,7 @@ end tell`;
     async ({ selector, doubleClick, modifiers, wait, screenshot }) => {
       // Scroll element into view first so it's visible and its getBoundingClientRect() is valid
       const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
-      const scrollScript = `tell application "Safari" to do JavaScript "${scrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" in current tab of window 1`;
-      await execCommand("/usr/bin/osascript", ["-e", scrollScript], { timeout: 5000 });
+      await runSafariJS(scrollJS, 5000);
       // Brief pause for scroll to settle
       await new Promise(r => setTimeout(r, 150));
 
@@ -723,9 +715,7 @@ end tell`;
     },
     async ({ selector, wait, screenshot }) => {
       const jsCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.focus();return JSON.stringify({focused:true,tag:el.tagName.toLowerCase(),name:el.name||el.id||null});})()`;
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
@@ -748,9 +738,7 @@ end tell`;
     async ({ selector, block = "center", smooth, screenshot }) => {
       const behavior = smooth ? "smooth" : "instant";
       const scrollJS = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();return JSON.stringify({scrolled:true,viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)});})()`;
-      const escaped = scrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
 
       const extra = await afterAction(smooth ? 500 : undefined, screenshot);
@@ -780,9 +768,7 @@ end tell`;
   links=links.slice(0,${maxResults});
   return JSON.stringify({count:links.length,links:links});
 })()`;
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 10000 });
+      const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       return { content: [{ type: "text", text: result.stdout.trim() }] };
     }
@@ -803,7 +789,7 @@ end tell`;
     async ({ selector, wait, screenshot }) => {
       // Scroll element into view, get its screen coords, move mouse over it
       const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
-      await execCommand("/usr/bin/osascript", ["-e", `tell application "Safari" to do JavaScript "${scrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" in current tab of window 1`], { timeout: 5000 });
+      await runSafariJS(scrollJS, 5000);
       await new Promise(r => setTimeout(r, 150));
 
       const result = await findElementScreenCoords(selector);
@@ -864,9 +850,7 @@ end tell`;
       if (rawParts.length !== 4 || rawParts.some(isNaN)) return { content: [{ type: "text", text: `Unexpected bounds: ${boundsResult.stdout}` }], isError: true };
       const [, , winRight, winBottom] = rawParts;
 
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
-      const jsResult = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 10000 });
+      const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
       let data: { error?: string; innerWidth?: number; innerHeight?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
@@ -922,11 +906,9 @@ end tell`;
     async ({ selector, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
       const jsCode = `document.querySelector(${JSON.stringify(selector)}) ? "found" : "not found"`;
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
 
       while (Date.now() - start < timeout) {
-        const result = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 3000 });
+        const result = await runSafariJS(jsCode, 3000);
         if (result.exitCode === 0 && result.stdout.trim() === "found") {
           const elapsed = Date.now() - start;
           const extra = await afterAction(undefined, screenshot);
@@ -958,11 +940,9 @@ end tell`;
     async ({ expression, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
       const jsCode = `!!(${expression})`;
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
 
       while (Date.now() - start < timeout) {
-        const result = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 3000 });
+        const result = await runSafariJS(jsCode, 3000);
         if (result.exitCode === 0 && result.stdout.trim() === "true") {
           const elapsed = Date.now() - start;
           const extra = await afterAction(undefined, screenshot);
@@ -1049,9 +1029,7 @@ end tell`;
   });
   return JSON.stringify({count: fields.length, fields: fields});
 })()`;
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 10000 });
+      const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       return { content: [{ type: "text", text: result.stdout.trim() }] };
     }
@@ -1070,9 +1048,7 @@ end tell`;
       const urlResult = await execCommand("/usr/bin/osascript", ["-e", urlScript], { timeout: 3000 });
 
       const jsCode = `JSON.stringify({title: document.title, readyState: document.readyState, url: window.location.href})`;
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
-      const jsResult = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 5000 });
+      const jsResult = await runSafariJS(jsCode, 5000);
 
       const appleScriptUrl = urlResult.exitCode === 0 ? urlResult.stdout.trim() : null;
 
@@ -1115,9 +1091,7 @@ end tell`;
   var readyState=document.readyState;
   return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,readyState});
 })()`;
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 10000 });
+      const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) {
         // Fallback to AppleScript for basic info
         const urlScript = `tell application "Safari" to get URL of current tab of window 1`;
@@ -1146,11 +1120,9 @@ end tell`;
       const start = Date.now();
       const root = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
       const jsCode = `(function(){var el=${root};return el&&el.textContent.includes(${JSON.stringify(text)})?"found":"not found"})()`;
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const jsScript = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
 
       while (Date.now() - start < timeout) {
-        const result = await execCommand("/usr/bin/osascript", ["-e", jsScript], { timeout: 3000 });
+        const result = await runSafariJS(jsCode, 3000);
         if (result.exitCode === 0 && result.stdout.trim() === "found") {
           const elapsed = Date.now() - start;
           const extra = await afterAction(undefined, screenshot);
@@ -1195,9 +1167,7 @@ end tell`;
   const text = (clone.innerText || clone.textContent || "").replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
   return JSON.stringify({text});
 })()`;
-      const escaped = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+      const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
         return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
       }
@@ -1245,9 +1215,7 @@ end tell`;
       // Wrap all ops in try/catch — 'do JavaScript' silently swallows JS exceptions (exit 0)
       const innerCode = ops.join(";");
       const jsCode = `(function(){try{${innerCode};return "ok"}catch(e){return "error:"+e.message}})()`;
-      const escaped = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+      const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
         return { content: [{ type: "text", text: `Fill failed: ${result.stderr}` }], isError: true };
       }
@@ -1290,9 +1258,7 @@ end tell`;
   else { val = el.getAttribute(attr); }
   return JSON.stringify({found: true, value: val === undefined ? null : val});
 })()`;
-      const escaped = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 10000 });
+      const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) {
         return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       }
@@ -1315,14 +1281,12 @@ end tell`;
   var el=document.querySelector(${JSON.stringify(selector)});
   if(!el)return JSON.stringify({exists:false,visible:false,inViewport:false});
   var style=window.getComputedStyle(el);
-  var visible=style.display!=="none"&&style.visibility!=="hidden"&&parseFloat(style.opacity)>0&&el.offsetParent!==null;
+  var visible=style.display!=="none"&&style.visibility!=="hidden"&&parseFloat(style.opacity)>0&&(el.offsetParent!==null||style.position==="fixed"||style.position==="sticky");
   var r=el.getBoundingClientRect();
-  var inViewport=r.top>=0&&r.left>=0&&r.bottom<=window.innerHeight&&r.right<=window.innerWidth;
+  var inViewport=r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;
   return JSON.stringify({exists:true,visible:visible,inViewport:inViewport,rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}});
 })()`;
-      const escapedJs = jsCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "Safari" to do JavaScript "${escapedJs}" in current tab of window 1`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       return { content: [{ type: "text", text: result.stdout.trim() }] };
     }
@@ -1343,8 +1307,7 @@ end tell`;
     async ({ selector, padding = 0, format = "jpg" }) => {
       // Scroll element into view so screencapture captures the correct on-screen region
       const scrollJS = `var _e=document.querySelector(${JSON.stringify(selector)});if(_e)_e.scrollIntoView({block:'center',behavior:'instant'})`;
-      const scrollScript = `tell application "Safari" to do JavaScript "${scrollJS.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" in current tab of window 1`;
-      await execCommand("/usr/bin/osascript", ["-e", scrollScript], { timeout: 5000 });
+      await runSafariJS(scrollJS, 5000);
       await new Promise(r => setTimeout(r, 150));
 
       const result = await findElementScreenCoords(selector);
