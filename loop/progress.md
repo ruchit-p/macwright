@@ -115,6 +115,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 34 | workflow | **TESTED**: page_snapshot, is_element_visible, focus_element, safari_navigate_forward, scroll_to_element all working | ✓ |
 | 34 | safari.ts | **BUG FIX**: `\s` in template literals → matches letter 's' not whitespace! "Issues"→"I ue". Fixed with `\\s` in 4 places | ✓ |
 | 34 | safari.ts | **IMPROVEMENT**: page_snapshot now includes scroll position, viewport dimensions, and page height | ✓ |
+| 34 | safari.ts | **IMPROVEMENT**: get_form_fields now includes reliable CSS selector per field | ✓ |
+| 34 | safari.ts | **BUG FIX**: click_text visibility check missed position:fixed/sticky elements | ✓ |
+| 34 | README | **UPDATED**: Changelog with loops 31-34 (10 new tools, 6 improvements, 5 bug fixes) | ✓ |
+| 34 | workflow | **TESTED**: httpbin form fill with special chars (quotes, apostrophes, newlines) — all preserved correctly | ✓ |
+| 34 | workflow | **TESTED**: GitHub repo exploration (page_snapshot + safari_js extraction + navigation) | ✓ |
 
 ## Session Summary (loops 10-25)
 
