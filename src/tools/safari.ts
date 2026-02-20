@@ -901,6 +901,10 @@ end tell`;
         selector: z
           .string()
           .describe("CSS selector to wait for (e.g. '#result', '.loaded', '[data-ready]')"),
+        visible: z
+          .boolean()
+          .optional()
+          .describe("If true, also wait for the element to be visible (not display:none, not visibility:hidden, opacity > 0). Default: false (any DOM presence)."),
         timeout: z
           .number()
           .optional()
@@ -915,22 +919,24 @@ end tell`;
           .describe("If true, capture a screenshot when the element is found."),
       }),
     },
-    async ({ selector, timeout = 5000, pollInterval = 200, screenshot }) => {
+    async ({ selector, visible, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
-      const jsCode = `document.querySelector(${JSON.stringify(selector)}) ? "found" : "not found"`;
+      const jsCode = visible
+        ? `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`
+        : `document.querySelector(${JSON.stringify(selector)}) ? "found" : "not found"`;
 
       while (Date.now() - start < timeout) {
         const result = await runSafariJS(jsCode, 3000);
         if (result.exitCode === 0 && result.stdout.trim() === "found") {
           const elapsed = Date.now() - start;
           const extra = await afterAction(undefined, screenshot);
-          return { content: [{ type: "text", text: `Element "${selector}" found after ${elapsed}ms` }, ...extra] };
+          return { content: [{ type: "text", text: `Element "${selector}" found${visible ? " and visible" : ""} after ${elapsed}ms` }, ...extra] };
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
       return {
-        content: [{ type: "text", text: `Timeout: element "${selector}" not found after ${timeout}ms` }],
+        content: [{ type: "text", text: `Timeout: element "${selector}" not found${visible ? " or not visible" : ""} after ${timeout}ms` }],
         isError: true,
       };
     }
