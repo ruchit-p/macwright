@@ -574,7 +574,7 @@ end tell`;
   var total = els.length;
   var results = els.slice(0, 50).map(function(el) {
     var r = el.getBoundingClientRect();
-    return {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};
+    var o={left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;return o;
   });
   return JSON.stringify({vl:vl, vt:vt, total:total, elements: results});
 })()`
@@ -585,7 +585,7 @@ end tell`;
   var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  return JSON.stringify({vl:vl, vt:vt, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)});
+  var o={vl:vl, vt:vt, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;return JSON.stringify(o);
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -596,7 +596,7 @@ end tell`;
         };
       }
 
-      let data: { error?: string; vl?: number; vt?: number; total?: number; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ left: number; top: number; width: number; height: number; text: string }>; text?: string };
+      let data: { error?: string; vl?: number; vt?: number; total?: number; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ left: number; top: number; width: number; height: number; text: string; href?: string }>; text?: string; href?: string };
       try {
         data = JSON.parse(jsResult.stdout.trim());
       } catch {
@@ -616,12 +616,14 @@ end tell`;
         const elements = data.elements.map(e => {
           const screenLeft = viewportLeft + e.left;
           const screenTop = viewportTop + e.top;
-          return {
+          const item: Record<string, unknown> = {
             x: screenLeft + Math.round(e.width / 2),
             y: screenTop + Math.round(e.height / 2),
             bounds: { left: screenLeft, top: screenTop, width: e.width, height: e.height },
             text: e.text,
           };
+          if (e.href) item.href = e.href;
+          return item;
         });
         const total = data.total ?? elements.length;
         return { content: [{ type: "text", text: JSON.stringify({ count: elements.length, total, elements }) }] };
@@ -632,18 +634,15 @@ end tell`;
       const screenTop = viewportTop + rect.top;
       const cx = screenLeft + Math.round(rect.width / 2);
       const cy = screenTop + Math.round(rect.height / 2);
+      const result: Record<string, unknown> = {
+        x: cx,
+        y: cy,
+        bounds: { left: screenLeft, top: screenTop, width: rect.width, height: rect.height },
+        text: (data as { text: string }).text,
+      };
+      if (data.href) result.href = data.href;
       return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({
-              x: cx,
-              y: cy,
-              bounds: { left: screenLeft, top: screenTop, width: rect.width, height: rect.height },
-              text: (data as { text: string }).text,
-            }),
-          },
-        ],
+        content: [{ type: "text", text: JSON.stringify(result) }],
       };
     }
   );
