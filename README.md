@@ -314,7 +314,7 @@ Returns `{exists, visible, inViewport, rect?}`.
 
 **`safari_navigate_forward`** — Go forward in Safari history (Cmd+]).
 
-**`page_snapshot`** — Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, scroll position, viewport size, and page height. Use at the start of automation to understand what page is loaded.
+**`page_snapshot`** — Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, scroll position, viewport size, page height, and heading outline (h1-h3). Use at the start of automation to understand what page is loaded and its structure.
 ```json
 {}
 ```
@@ -486,7 +486,7 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-42 through Loop-43 (latest)
+### Loop-42 through Loop-46 (latest)
 
 Performance:
 - Eliminated AppleScript `bounds of window 1` call from all coordinate tools (`findElementScreenCoords`, `find_element`, `click_text`) — uses JS-only `screenX/Y + outerWidth/Height - innerWidth/Height` (~300ms saved per coordinate operation)
@@ -495,6 +495,9 @@ Performance:
 New features:
 - `click_element`: `jsClick` param — uses DOM `.click()` instead of native mouse click. Required for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS navigation handlers
 - `click_text`: `jsClick` param — same DOM `.click()` support for text-based clicking
+- `page_snapshot`: heading outline (h1-h3, up to 15 headings) for structural page overview
+- `get_form_fields`: `required` and `disabled` attributes in output
+- `get_page_info`: simplified to JS-first approach (AppleScript only as fallback)
 
 ### Loop-39 through Loop-41
 
