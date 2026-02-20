@@ -74,6 +74,24 @@ function buildCliclickArgs(clickCmd: string, modifiers?: string[]): string[] {
   return args;
 }
 
+// Shared helper: generate JS code to find an element by selector, optionally filtered by text content.
+// Two forms: statement (`var el=querySelector(...);`) and expression (`querySelector(...)` or IIFE).
+// Use stmt form when building standalone JS blocks; use expr form when assigning `var el=${expr}`.
+function buildFindElJS(selector: string, textFilter?: string): { stmt: string; expr: string } {
+  const selJson = JSON.stringify(selector);
+  if (textFilter) {
+    const tfJson = JSON.stringify(textFilter);
+    return {
+      stmt: `var _tf=${tfJson};var el=Array.from(document.querySelectorAll(${selJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`,
+      expr: `(function(){var _tf=${tfJson};return Array.from(document.querySelectorAll(${selJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0]})()`,
+    };
+  }
+  return {
+    stmt: `var el=document.querySelector(${selJson});`,
+    expr: `document.querySelector(${selJson})`,
+  };
+}
+
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
@@ -84,9 +102,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
   // the bounding rect center may fall in a gap between lines. Try center first, then
   // fall back to top-left quadrant (first line of text).
-  const findEl = textFilter
-    ? `var _tf=${JSON.stringify(textFilter)};var el=Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`
-    : `var el=document.querySelector(${selectorJson});`;
+  const { stmt: findEl } = buildFindElJS(selector, textFilter);
   const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
   // Scroll into view first (if enabled), then read rect — combined in one JS call saves ~300ms
   const scrollCode = scroll ? `el.scrollIntoView({block:'center',behavior:'instant'});` : "";
@@ -811,12 +827,8 @@ end tell`;
       }),
     },
     async ({ selector, text: textFilter, timeout, visible, doubleClick, jsClick, modifiers, wait, screenshot }) => {
-      // Build element-finding JS expression that respects optional text filter
-      // MUST be a pure expression (no var statements) so it can be used in `var el=${findElJS}`
       const selectorJson = JSON.stringify(selector);
-      const findElJS = textFilter
-        ? `(function(){var _tf=${JSON.stringify(textFilter)};return Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0]})()`
-        : `document.querySelector(${selectorJson})`;
+      const { expr: findElJS } = buildFindElJS(selector, textFilter);
 
       // Auto-wait: if timeout is specified, poll for element to appear (and optionally be visible)
       if (timeout) {
@@ -882,9 +894,7 @@ end tell`;
       }),
     },
     async ({ selector, text: textFilter, wait, screenshot }) => {
-      const findEl = textFilter
-        ? `var _tf=${JSON.stringify(textFilter)};var el=Array.from(document.querySelectorAll(${JSON.stringify(selector)})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`
-        : `var el=document.querySelector(${JSON.stringify(selector)});`;
+      const { stmt: findEl } = buildFindElJS(selector, textFilter);
       const jsCode = `(function(){${findEl}if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.focus();return JSON.stringify({focused:true,tag:el.tagName.toLowerCase(),name:el.name||el.id||null});})()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
@@ -910,9 +920,7 @@ end tell`;
     },
     async ({ selector, text: textFilter, block = "center", smooth, wait, screenshot }) => {
       const behavior = smooth ? "smooth" : "instant";
-      const findEl = textFilter
-        ? `var _tf=${JSON.stringify(textFilter)};var el=Array.from(document.querySelectorAll(${JSON.stringify(selector)})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`
-        : `var el=document.querySelector(${JSON.stringify(selector)});`;
+      const { stmt: findEl } = buildFindElJS(selector, textFilter);
       const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
       const scrollJS = `(function(){${findEl}if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}${errSuffix}});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();return JSON.stringify({scrolled:true,viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)});})()`;
       const result = await runSafariJS(scrollJS, 5000);
@@ -973,12 +981,8 @@ end tell`;
       }),
     },
     async ({ selector, text: textFilter, timeout, wait, screenshot }) => {
-      // Build element-finding JS expression that respects optional text filter
-      // MUST be a pure expression (no var statements) so it can be used in `var el=${findElJS}`
       const selectorJson = JSON.stringify(selector);
-      const findElJS = textFilter
-        ? `(function(){var _tf=${JSON.stringify(textFilter)};return Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0]})()`
-        : `document.querySelector(${selectorJson})`;
+      const { expr: findElJS } = buildFindElJS(selector, textFilter);
 
       // Auto-wait: if timeout is specified, poll for element to appear
       if (timeout) {
@@ -1133,9 +1137,7 @@ end tell`;
     },
     async ({ selector, text: textFilter, visible, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
-      const findEl = textFilter
-        ? `var _tf=${JSON.stringify(textFilter)};var el=Array.from(document.querySelectorAll(${JSON.stringify(selector)})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`
-        : `var el=document.querySelector(${JSON.stringify(selector)});`;
+      const { stmt: findEl } = buildFindElJS(selector, textFilter);
       const jsCode = visible
         ? `(function(){${findEl}if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`
         : `(function(){${findEl}return el?"found":"not found"})()`;
@@ -1627,9 +1629,7 @@ end tell`;
       }),
     },
     async ({ selector, text: textFilter }) => {
-      const findEl = textFilter
-        ? `var _tf=${JSON.stringify(textFilter)};var el=Array.from(document.querySelectorAll(${JSON.stringify(selector)})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`
-        : `var el=document.querySelector(${JSON.stringify(selector)});`;
+      const { stmt: findEl } = buildFindElJS(selector, textFilter);
       const jsCode = `(function(){
   ${findEl}
   if(!el)return JSON.stringify({exists:false,visible:false,inViewport:false});
