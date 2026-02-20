@@ -92,6 +92,15 @@ function buildFindElJS(selector: string, textFilter?: string): { stmt: string; e
   };
 }
 
+// Shared helper: build JS that checks if an element exists (and optionally is visible).
+// Returns "found", "not found", or "hidden". Used by click_element timeout and wait_for_element.
+function buildElementCheckJS(findElExpr: string, visible?: boolean): string {
+  if (visible) {
+    return `(function(){var el=${findElExpr};if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`;
+  }
+  return `(function(){var el=${findElExpr};return el?"found":"not found"})()`;
+}
+
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
@@ -832,9 +841,7 @@ end tell`;
 
       // Auto-wait: if timeout is specified, poll for element to appear (and optionally be visible)
       if (timeout) {
-        const checkJS = visible
-          ? `(function(){var el=${findElJS};if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`
-          : `(function(){var el=${findElJS};return el?"found":"not found"})()`;
+        const checkJS = buildElementCheckJS(findElJS, visible);
         if (!await pollForElement(checkJS, timeout)) {
           return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms` }], isError: true };
         }
@@ -1137,10 +1144,8 @@ end tell`;
     },
     async ({ selector, text: textFilter, visible, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
-      const { stmt: findEl } = buildFindElJS(selector, textFilter);
-      const jsCode = visible
-        ? `(function(){${findEl}if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`
-        : `(function(){${findEl}return el?"found":"not found"})()`;
+      const { expr: findElExpr } = buildFindElJS(selector, textFilter);
+      const jsCode = buildElementCheckJS(findElExpr, visible);
 
       while (Date.now() - start < timeout) {
         const result = await runSafariJS(jsCode, 3000);
