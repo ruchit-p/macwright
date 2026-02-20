@@ -62,6 +62,13 @@ click_element(selector: 'a[data-hovercard-type="issue"]', jsClick: true)
 // Uses DOM .click() instead of native mouse — triggers JS event handlers
 ```
 
+**Text filter** — disambiguate elements by text content:
+```
+click_element(selector: 'a', text: 'Issues')
+// Clicks first <a> whose textContent includes 'Issues'
+// Also works with timeout, visible, jsClick
+```
+
 ## The `find_element` Tool
 
 When you need coordinates without clicking (e.g., to verify position, or use for drag), use `find_element`:
@@ -139,6 +146,24 @@ safari_tabs(action: "new", url: "https://...")   → opens new tab and switches 
 safari_tabs(action: "select", index: 2)          → switch to tab 2
 safari_tabs(action: "close")                     → close current tab
 safari_tabs(action: "close", index: 2)           → close tab 2
+```
+
+## Bulk Extraction (all param)
+
+Several tools support `all: true` to extract data from ALL matching elements:
+
+```
+// Get text from all h2 headings
+get_page_text(selector: 'h2', all: true)
+→ {count: 8, total: 8, texts: ["History", "Features", ...]}
+
+// Get href from all nav links
+get_element_attr(selector: 'nav a', attribute: 'href', all: true)
+→ {count: 12, total: 12, values: ["/home", "/about", ...]}
+
+// Get coordinates of all buttons
+find_element(selector: 'button', all: true)
+→ {count: 5, total: 5, elements: [{x, y, bounds, text}, ...]}
 ```
 
 ## safari_js Patterns
