@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 43
+## Current Iteration: 44
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -156,6 +156,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 43 | finding | **KEY INSIGHT**: native cliclick mouse events DON'T trigger SPA navigation handlers (GitHub issues link click fails); DOM `.click()` does (navigates correctly) | ✓ |
 | 43 | workflow | **TESTED**: books.toscrape.com full scraping pipeline — category nav, book detail extraction, python3 data processing | ✓ |
 | 43 | README | **DOCS**: added jsClick documentation + loop-42/43 changelog | ✓ |
+| 44 | safari.ts | **FEAT**: page_snapshot now includes heading outline (h1-h3, up to 15 headings) — gives structural page overview | ✓ |
+| 44 | finding | **KEY INSIGHT**: Safari "Save Password?" sheet blocks ALL native clicks to page. Must dismiss via AppleScript System Events: `click button "Not Now" of sheet 1 of window 1` | ✓ |
+| 44 | workflow | **TESTED**: login/logout form flow on the-internet.herokuapp.com (fill_form + click + error handling + password sheet dismissal) | ✓ |
+| 44 | workflow | **TESTED**: multi-tab data aggregation — HN + Lobsters headlines extracted, tab switch, python3 pipeline processing | ✓ |
 
 ## Session Summary (loops 10-25)
 
