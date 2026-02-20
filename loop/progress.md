@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 49
+## Current Iteration: 50
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -175,6 +175,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 49 | workflow | **TESTED**: dynamic loading page — is_element_visible confirms #finish hidden→visible transition, click_text "Start" triggers load, wait_for_text detects content | ✓ |
 | 49 | workflow | **TESTED**: dropdown fill_form(select) + get_element_attr verification on the-internet dropdown page | ✓ |
 | 49 | workflow | **TESTED**: hover_element reveals hidden user info — confirmed old running server still exhibits loop-34 `\s` bug (source already fixed) | ✓ |
+| 50 | safari.ts | **IMPROVEMENT**: find_element(all:true) now capped at 50 results with `total` field — prevents huge responses on pages with hundreds of matching elements | ✓ |
+| 50 | MEMORY | **UPDATED**: MEMORY.md with wait_for_element visible, find_element limit, loop-48 whitespace fix | ✓ |
+| 50 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
