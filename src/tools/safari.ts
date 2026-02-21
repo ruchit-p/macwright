@@ -1733,7 +1733,7 @@ end tell`;
           const findExpr = lastTextField.selector
             ? `document.querySelector(${JSON.stringify(lastTextField.selector)})`
             : `_fbl(${JSON.stringify(lastTextField.label!)},${JSON.stringify(lastTextField.value)})`;
-          ops.push(`(function(){var el=${findExpr};if(el){el.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:true}))}})()`);
+          ops.push(`(function(){var el=${findExpr};if(el){var kp={key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:true,cancelable:true};el.dispatchEvent(new KeyboardEvent("keydown",kp));el.dispatchEvent(new KeyboardEvent("keypress",kp));el.dispatchEvent(new KeyboardEvent("keyup",kp))}})()`);
         }
       }
 
