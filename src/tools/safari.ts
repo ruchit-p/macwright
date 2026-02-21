@@ -1291,6 +1291,7 @@ end tell`;
       obj.value = el.value; obj.checked = el.checked;
     } else if (el.tagName !== "BUTTON") {
       obj.value = el.value || null;
+      if(el.min)obj.min=el.min;if(el.max)obj.max=el.max;if(el.step)obj.step=el.step;
     } else {
       obj.text = el.textContent.trim().slice(0,50);
     }
