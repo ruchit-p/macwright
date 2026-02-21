@@ -240,15 +240,16 @@ end tell`;
         // Wait for navigation to start (AppleScript set URL is async — readyState may still be
         // "complete" from old page). Then wait for new page to reach desired state.
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 150) : "";
-        // Check final URL (may differ from requested URL after redirects)
+        // Check final URL + title (URL may differ from requested after redirects)
         let finalUrl = url;
+        let titleStr = "";
         if (waitUntil) {
-          const urlCheck = await runSafariJS("window.location.href", 2000);
-          if (urlCheck.exitCode === 0 && urlCheck.stdout.trim()) finalUrl = urlCheck.stdout.trim();
+          const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
+          try { const nav = JSON.parse(navCheck.stdout.trim()); finalUrl = nav.u; titleStr = nav.t ? ` "${nav.t}"` : ""; } catch {}
         }
         const extra = await afterAction(wait, screenshot);
         return {
-          content: [{ type: "text", text: `Navigated to: ${finalUrl}${waitInfo}` }, ...extra],
+          content: [{ type: "text", text: `Navigated to: ${finalUrl}${titleStr}${waitInfo}` }, ...extra],
         };
       }
 
@@ -294,9 +295,10 @@ end tell`;
         return { content: [{ type: "text", text: `Navigate back failed: ${stderr}` }], isError: true };
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
-      // Fetch URL after navigation to confirm where we landed
-      const urlCheck = await runSafariJS("window.location.href", 2000);
-      const urlStr = urlCheck.exitCode === 0 && urlCheck.stdout.trim() ? ` to ${urlCheck.stdout.trim()}` : "";
+      // Fetch URL + title after navigation to confirm where we landed
+      const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
+      let urlStr = "";
+      try { const nav = JSON.parse(navCheck.stdout.trim()); urlStr = ` to ${nav.u} "${nav.t}"`; } catch {}
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: `Navigated back${urlStr}${waitInfo}` }, ...extra] };
     }
@@ -324,8 +326,9 @@ end tell`;
         return { content: [{ type: "text", text: `Navigate forward failed: ${stderr}` }], isError: true };
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
-      const urlCheck = await runSafariJS("window.location.href", 2000);
-      const urlStr = urlCheck.exitCode === 0 && urlCheck.stdout.trim() ? ` to ${urlCheck.stdout.trim()}` : "";
+      const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
+      let urlStr = "";
+      try { const nav = JSON.parse(navCheck.stdout.trim()); urlStr = ` to ${nav.u} "${nav.t}"`; } catch {}
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: `Navigated forward${urlStr}${waitInfo}` }, ...extra] };
     }
@@ -1408,7 +1411,7 @@ end tell`;
     {
       title: "Page Snapshot",
       description:
-        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available.",
+        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), visible buttons, and any selected text. Use at the start of automation to understand what page is loaded, its structure, and what actions are available.",
       inputSchema: z.object({
         screenshot: z.boolean().optional().describe("If true, capture a screenshot along with the snapshot data."),
       }),
