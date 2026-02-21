@@ -1559,7 +1559,7 @@ end tell`;
   var _ds=_thead?0:_hdrTrs.length;
   // Key-value detection on data rows
   var kvDataRows=[];var kvSkipRows=0;
-  for(var k=_ds;k<allTrs.length;k++){var kths=allTrs[k].querySelectorAll("th"),ktds=allTrs[k].querySelectorAll("td");if(kths.length===1&&ktds.length>=1){kvDataRows.push(allTrs[k]);}else if(kths.length===0||(kths.length===1&&ktds.length===0)){kvSkipRows++;}else{kvDataRows=[];break;}}
+  for(var k=_ds;k<allTrs.length;k++){var kths=allTrs[k].querySelectorAll("th"),ktds=allTrs[k].querySelectorAll("td");if(kths.length===1&&ktds.length>=1&&ktds.length<=2){kvDataRows.push(allTrs[k]);}else if(kths.length===0||(kths.length===1&&ktds.length===0)){kvSkipRows++;}else{kvDataRows=[];break;}}
   if(kvDataRows.length>=2){
     var kvRows=[];
     for(var k=0;k<kvDataRows.length&&kvRows.length<${limit};k++){
