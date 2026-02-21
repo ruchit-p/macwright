@@ -493,7 +493,12 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-104 (latest)
+### Loop-105 (latest)
+
+Improvements:
+- `page_snapshot`: buttons now prioritize `<main>`, `[role='main']`, or `<article>` content area. Remaining slots filled from full page (deduped). On GitHub: shows "Go to file, Code, Outline" instead of "Toggle navigation, Platform, Solutions".
+
+### Loop-104
 
 Improvements:
 - `get_form_fields`: now excludes buttons (submit, button, reset, image types) — only returns actual input fields. DuckDuckGo: 37 → 3 fields. Buttons are already available via `page_snapshot.buttons`.
