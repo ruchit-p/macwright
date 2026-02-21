@@ -643,7 +643,7 @@ end tell`;
   var total = els.length;
   var results = els.slice(0, 50).map(function(el) {
     var r = el.getBoundingClientRect();
-    var o={tag:el.tagName.toLowerCase(),left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.href)o.href=el.href;return o;
+    var o={tag:el.tagName.toLowerCase(),left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.href)o.href=el.href;if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"){if(el.type)o.type=el.type;if(el.name)o.name=el.name;if(el.type==="checkbox"||el.type==="radio")o.checked=el.checked;else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];o.value=so?so.text:""}else if(el.value)o.value=el.value}return o;
   });
   return JSON.stringify({vl:vl, vt:vt, total:total, elements: results});
 })()`
@@ -654,7 +654,7 @@ end tell`;
   var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var o={vl:vl, vt:vt, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(els.length>1)o.total=els.length;if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
+  var o={vl:vl, vt:vt, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"){if(el.type)o.type=el.type;if(el.name)o.name=el.name;if(el.type==="checkbox"||el.type==="radio")o.checked=el.checked;else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];o.value=so?so.text:""}else if(el.value)o.value=el.value}if(els.length>1)o.total=els.length;if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -665,7 +665,7 @@ end tell`;
         };
       }
 
-      let data: { error?: string; vl?: number; vt?: number; total?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ tag?: string; left: number; top: number; width: number; height: number; text: string; href?: string }>; text?: string; href?: string };
+      let data: { error?: string; vl?: number; vt?: number; total?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ tag?: string; left: number; top: number; width: number; height: number; text: string; href?: string; type?: string; name?: string; checked?: boolean; value?: string }>; text?: string; href?: string; type?: string; name?: string; checked?: boolean; value?: string };
       try {
         data = JSON.parse(jsResult.stdout.trim());
       } catch {
@@ -693,6 +693,10 @@ end tell`;
             text: e.text,
           };
           if (e.href) item.href = e.href;
+          if (e.type) item.type = e.type;
+          if (e.name) item.name = e.name;
+          if (e.checked !== undefined) item.checked = e.checked;
+          if (e.value) item.value = e.value;
           return item;
         });
         const total = data.total ?? elements.length;
@@ -712,6 +716,10 @@ end tell`;
         text: (data as { text: string }).text,
       };
       if (data.href) result.href = data.href;
+      if (data.type) result.type = data.type;
+      if (data.name) result.name = data.name;
+      if (data.checked !== undefined) result.checked = data.checked;
+      if (data.value) result.value = data.value;
       if (data.total) result.total = data.total;
       if ((data as Record<string, unknown>).hidden) result.hidden = true;
       return {
