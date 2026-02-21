@@ -1504,7 +1504,7 @@ end tell`;
       const jsCode = `(function(){
   var tbl=document.querySelector(${sel});
   if(!tbl)return JSON.stringify({error:"No table found for: "+${sel}+" (on "+location.href+")"});
-  function cleanText(el){return(el.innerText||"").replace(/\\s+/g," ").trim();}
+  function cleanText(el){var ul=el.querySelector("ul,ol");if(ul){var lis=Array.from(ul.children).filter(function(c){return c.tagName==="LI"});if(lis.length>=2)return lis.map(function(li){return(li.innerText||"").replace(/\\s+/g," ").trim()}).filter(Boolean).join(", ")}return(el.innerText||"").replace(/\\s+/g," ").trim();}
   // Separate header rows from data rows (handles thead and auto-detected headers)
   var _thead=tbl.querySelector("thead");var _hdrTrs=[];
   if(_thead)_hdrTrs=Array.from(_thead.querySelectorAll("tr"));
