@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 106
+## Current Iteration: 107
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -459,6 +459,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 106 | workflow | **TESTED**: MDN input page (script leak fix verified), Wikipedia TypeScript (paragraph preview), GitHub claude-code (README paragraph), HN (fallback to container), fill_form with all HTML5 input types (date, time, color, range, number, email, url, search — all work correctly) | ✓ |
 | 106 | safari.ts | **IMPROVEMENT**: page_snapshot formLabels show current field values — text: `(text: Alice)`, checkbox: `(checkbox: checked)`, select: `(select: US|UK = US)`. Also fix wrapping `<label>` text extraction to use text nodes only (strips child element text like select options). Same fix applied to get_form_fields | ✓ |
 | 106 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 107 | safari.ts | **IMPROVEMENT**: fill_form select option matching now tries case-insensitive + trimmed match as fallback. "option 1" matches "Option 1", "united states" matches "United States". Both explicit type and auto-detect paths | ✓ |
+| 107 | workflow | **TESTED**: httpbin pizza form (8 fields + submit + verify response), the-internet (dynamic_loading wait_for_text + gone, challenging_dom table, status_codes click_element + click_text), DuckDuckGo search (confirmed InputEvent fix works via safari_js, server restart needed), dropdown fill_form select case-insensitive matching, fill_form HTML5 input types (date/time/color/range/number/email/url/search all work) | ✓ |
+| 107 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 102 | workflow | **TESTED**: DuckDuckGo search (fill_form label bug), httpbin pizza form (8 fields, radio/checkbox with "true" still works), the-internet (entry ad modal dismiss, jQuery UI nested menus hover + jsClick), Wikipedia Rust infobox extraction, GitHub issues extraction | ✓ |
 | 102 | tests | **VERIFIED**: npm run build clean | ✓ |
 

@@ -493,7 +493,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-106 (latest)
+### Loop-107 (latest)
+
+Improvements:
+- `fill_form`: select option matching now tries case-insensitive + trimmed match as fallback when exact match fails. `"option 1"` matches `"Option 1"`, `"united states"` matches `"United States"`.
+- `page_snapshot`: `formLabels` now show current field values — text: `(text: Alice)`, checkbox: `(checkbox: checked)`, select: `(select: US|UK = US)`.
+- `get_form_fields` / `page_snapshot`: wrapping `<label>` text extraction now uses text nodes only (no child element text like select options). `"Country:"` instead of `"Country: Choose...United StatesUnited Kingdom"`.
+
+### Loop-106
 
 Bug fixes:
 - `get_page_text` / `page_snapshot`: Safari's `innerText` includes `<script>` content despite `display:none` (browser-specific bug). Fixed by temporarily stripping script/style/noscript elements before extracting text. Verified on MDN where inline JS was leaking into text output.
