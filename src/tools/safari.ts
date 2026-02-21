@@ -606,7 +606,7 @@ end tell`;
     {
       title: "Find Element Screen Coordinates",
       description:
-        "Find a DOM element in Safari by CSS selector and return its screen coordinates for clicking. Automatically computes screen position from Safari window bounds + viewport offset. Returns center point (x, y) ready for use with click(), plus full bounds. Use this instead of guessing coordinates for web automation.",
+        "Find a DOM element in Safari by CSS selector and return its screen coordinates for clicking. Automatically computes screen position from Safari window bounds + viewport offset. Returns center point (x, y) ready for use with click(), plus full bounds. Form elements (input/textarea/select) also include type, name, checked, and value. Use this instead of guessing coordinates for web automation.",
       inputSchema: z.object({
         selector: z
           .string()
@@ -1697,7 +1697,7 @@ end tell`;
     {
       title: "Fill Form Fields in Safari",
       description:
-        "Fill multiple form fields in the current Safari page at once. Each field can be identified by CSS selector or label text (case-insensitive substring match against label, placeholder, name, id, or aria-label). Supports text inputs, checkboxes, radio buttons, and select dropdowns. Triggers input/change events so frameworks (React, Vue, etc.) detect the changes. Much faster than filling fields one-by-one.",
+        "Fill multiple form fields in the current Safari page at once. Each field can be identified by CSS selector or label text (case-insensitive substring match against label, placeholder, name, id, or aria-label). Supports text inputs, checkboxes, radio buttons, and select dropdowns. For <select multiple>, use comma-separated values (e.g. 'Red, Blue, Purple'). Triggers input/change events so frameworks (React, Vue, etc.) detect the changes. Much faster than filling fields one-by-one.",
       inputSchema: z.object({
         fields: z
           .array(
