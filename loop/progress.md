@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 117
+## Current Iteration: 118
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -512,6 +512,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 117 | safari.ts | **FEAT**: click_element gains `index` param — click Nth matching element (0-based). Works with native and jsClick paths. Propagated through buildFindElJS and findElementScreenCoords helpers | ✓ |
 | 117 | workflow | **TESTED**: challenging_dom 3 buttons verified via find_element(all:true), index=2 correctly targets "baz". Wikipedia comparison table, httpbin form fields | ✓ |
 | 117 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 118 | safari.ts | **IMPROVEMENT**: find_element gains `index` param — inspect Nth match (0-based) in single mode | ✓ |
+| 118 | safari.ts | **IMPROVEMENT**: hover_element gains `index` param — hover over Nth match. Consistent with click_element | ✓ |
+| 118 | safari.ts | **IMPROVEMENT**: screenshot_element gains `index` param — capture Nth match. Consistent with click_element | ✓ |
+| 118 | safari.ts | **FIX**: wait_for_element text extraction called buildFindElJS twice redundantly — now uses stmt form properly | ✓ |
+| 118 | workflow | **TESTED**: React TodoMVC (fill_form submit:true, toggle, filter Active/All), Wikipedia Claude article (infobox, models table, page_snapshot), books.toscrape.com (find_element all:true), the-internet (challenging_dom table, dynamic_loading/2 wait_for_text, dropdown fill_form, login form) | ✓ |
+| 118 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

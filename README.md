@@ -493,7 +493,17 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-117 (latest)
+### Loop-118 (latest)
+
+Improvements:
+- `find_element`: gains `index` param — inspect the Nth matching element (0-based) instead of the first. Useful after `find_element(all:true)` to get full details on a specific match.
+- `hover_element`: gains `index` param — hover over the Nth matching element. Consistent with click_element/find_element.
+- `screenshot_element`: gains `index` param — capture the Nth matching element. Consistent with click_element/find_element.
+
+Bug fixes:
+- `wait_for_element`: text extraction after element found was calling `buildFindElJS` twice redundantly, generating bloated JS. Fixed to use statement form properly.
+
+### Loop-117
 
 New features:
 - `click_element`: gains `index` param — click the Nth matching element (0-based). Use with `find_element(all:true)` to identify the right index. Works with both native and jsClick paths.
