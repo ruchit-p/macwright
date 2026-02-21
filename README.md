@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-108 (latest)
+### Loop-109 (latest)
+
+Improvements:
+- `fill_form`: result now shows matched element for each field. Example: `Filled 2 field(s): [label: Username] → input#username, [label: Password] → input#password`. Shows tag + id or name attribute for verification.
+- `wait_for_element`: returns element text content in result. Example: `Element "#finish" found after 1200ms — "Hello World!"`. Saves a follow-up `get_page_text` call.
+- `get_table_data`: includes `caption` field when a `<caption>` element exists (e.g. `caption:"Rust Foundation"`).
+- `click_text`: returns `matchTags` array when `matchCount > 1` — shows tag names of all matching elements for ambiguity debugging.
+
+### Loop-108
 
 Improvements:
 - `page_snapshot`: buttons with identical text are now merged into a single entry with a `count` field. Example: `{"text":"Add to basket","count":20}` instead of 10 identical entries. Dedup is global across all page buttons, with content-area buttons sorted first.

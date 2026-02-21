@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 108
+## Current Iteration: 109
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -469,6 +469,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 108 | safari.ts | **IMPROVEMENT**: click_text returns `matchTags` array when `matchCount > 1` — shows tag names of all matching elements (e.g. `matchTags:["p","button"]`) for ambiguity debugging | ✓ |
 | 108 | workflow | **TESTED**: books.toscrape.com (button dedup verified), GitHub (content-area priority preserved), Wikipedia (dedup correct), httpbin pizza form (8 fields + submit), the-internet (dynamic_loading wait_for_text+gone, horizontal slider fill_form range, challenging_dom table, login form submit) | ✓ |
 | 108 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 109 | safari.ts | **IMPROVEMENT**: fill_form result shows matched DOM element for each field — `[label: Username] → input#username`. Shows tag + id/name for verification when using label-based matching | ✓ |
+| 109 | safari.ts | **IMPROVEMENT**: wait_for_element returns element text content in result — `Element "#finish" found after 1200ms — "Hello World!"`. Saves follow-up get_page_text call | ✓ |
+| 109 | safari.ts | **IMPROVEMENT**: get_table_data includes `caption` field when `<caption>` element exists (e.g. "Rust Foundation"). Both regular and key-value table formats | ✓ |
+| 109 | workflow | **TESTED**: httpbin pizza form (label matching verification), the-internet login (requestSubmit), Wikipedia infobox/tables (caption extraction), HN data extraction pipeline, dynamic_loading (wait_for_text gone + wait_for_element), horizontal slider fill_form range, dropdown page_snapshot | ✓ |
+| 109 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
