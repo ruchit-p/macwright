@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 86
+## Current Iteration: 87
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -346,6 +346,15 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 86 | workflow | **TESTED**: shadow DOM page, slow resources page, JavaScript alerts page, sortable tables | ✓ |
 | 86 | workflow | **TESTED**: Wikipedia Programming Language — heading extraction, scroll_to_element, section text extraction, link filtering | ✓ |
 | 86 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 87 | safari.ts | **BUG FIX**: wait_for_text selector path used `textContent` (includes hidden/script text) — switched to `innerText` for consistent visible-only matching | ✓ |
+| 87 | safari.ts | **FEAT**: wait_for_text gains `gone` param — wait for text to DISAPPEAR (loading spinners, progress messages) | ✓ |
+| 87 | safari.ts | **BUG FIX**: click_text picked parent `<li>` (wide, center at x:641) instead of child `<a>` (narrow, center at x:286) when textContent lengths were equal. Changed reduce `<=` to `<` so later elements (children) win on ties | ✓ |
+| 87 | safari.ts | **IMPROVEMENT**: click_text tiebreaker now prefers interactive elements (A, BUTTON, INPUT) over containers (LI, DIV, SPAN) when text length is equal | ✓ |
+| 87 | finding | **KEY INSIGHT**: `<li><a>text</a></li>` — both have identical textContent. `querySelectorAll` returns document order (parent first). Reduce with `<=` keeps first (parent LI at x:641), `<` prefers last (child A at x:286) | ✓ |
+| 87 | workflow | **TESTED**: the-internet dynamic_loading/1 — confirmed wait_for_text bug (textContent finds hidden text via selector), dynamic_loading/2 loading→finish workflow | ✓ |
+| 87 | workflow | **TESTED**: the-internet status_codes — click_text("200") fails on old server (x:641), click_element("a", text:"200") succeeds (x:219) | ✓ |
+| 87 | workflow | **TESTED**: the-internet notification_message — same click_text bug reproduced, click_element works correctly | ✓ |
+| 87 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
