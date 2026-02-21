@@ -1291,8 +1291,9 @@ end tell`;
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
+      let pageUrl = ""; try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
       return {
-        content: [{ type: "text", text: `Timeout: condition not met after ${timeout}ms: ${expression}` }],
+        content: [{ type: "text", text: `Timeout: condition not met after ${timeout}ms: ${expression}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
         isError: true,
       };
     }
@@ -1449,7 +1450,7 @@ end tell`;
   var viewportHeight=window.innerHeight;
   var pageHeight=document.documentElement.scrollHeight;
   var headings=Array.from(document.querySelectorAll("h1,h2,h3")).filter(function(h){return h.offsetParent!==null||getComputedStyle(h).position==="fixed"}).slice(0,25).map(function(h){var o={level:h.tagName.toLowerCase(),text:h.textContent.replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;return o});
-  var btns=Array.from(document.querySelectorAll("button,input[type='submit'],input[type='button'],[role='button']")).filter(function(b){return b.offsetParent!==null||getComputedStyle(b).position==="fixed"}).slice(0,10).map(function(b){var t=b.textContent?.replace(/\\s+/g," ").trim().slice(0,40)||b.getAttribute("aria-label")||b.value||null;if(!t)return null;var o={text:t};if(b.id)o.id=b.id;if(b.type&&b.type!=="submit")o.type=b.type;if(b.disabled)o.disabled=true;return o}).filter(Boolean);
+  var btns=Array.from(document.querySelectorAll("button,input[type='submit'],input[type='button'],[role='button']")).filter(function(b){return b.offsetParent!==null||getComputedStyle(b).position==="fixed"}).slice(0,10).map(function(b){var t=b.textContent?.replace(/\\s+/g," ").trim()||b.getAttribute("aria-label")||b.value||null;if(!t)return null;t=t.slice(0,50);var o={text:t};if(b.id)o.id=b.id;if(b.type&&b.type!=="submit")o.type=b.type;if(b.disabled)o.disabled=true;return o}).filter(Boolean);
   var sel=window.getSelection();var selectedText=sel&&sel.toString()?sel.toString().slice(0,200):null;
   return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings,selectedText});
 })()`;
