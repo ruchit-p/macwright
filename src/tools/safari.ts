@@ -1454,7 +1454,7 @@ end tell`;
   var title=document.title;
   var h1s=Array.from(document.querySelectorAll("h1"));var h1el=h1s.find(function(e){return e.offsetParent!==null||getComputedStyle(e).position==="fixed"})||h1s[0]||null;var h1=h1el?h1el.textContent.replace(/\\s+/g," ").trim():null;
   var desc=(document.querySelector('meta[name="description"]')||document.querySelector('meta[property="og:description"]'))?.getAttribute("content")||null;
-  var textSample=(document.body?.innerText||"").slice(0,2000).replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim().slice(0,500);
+  var _mainEl=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var textSample=(_mainEl?.innerText||"").slice(0,2000).replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim().slice(0,500);
   var linkCount=document.querySelectorAll("a[href]").length;
   var formFields=document.querySelectorAll("input:not([type=hidden]),textarea,select").length;
   var imgCount=document.querySelectorAll("img").length;
