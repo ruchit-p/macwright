@@ -69,6 +69,11 @@ async function pollForElement(jsCheckCode: string, timeout: number): Promise<boo
   return check.exitCode === 0 && check.stdout.trim() === "found";
 }
 
+// Shared helper: get current page URL for error messages (best-effort, returns "" on failure)
+async function getCurrentPageUrl(): Promise<string> {
+  try { const u = await runSafariJS("location.href", 2000); return u.stdout.trim(); } catch { return ""; }
+}
+
 // Shared helper: build MouseEvent modifier string for jsClick (e.g. ",altKey:true,metaKey:true")
 function buildMouseEventModStr(modifiers?: string[]): string {
   if (!modifiers?.length) return "";
@@ -909,7 +914,7 @@ end tell`;
       if (timeout) {
         const checkJS = buildElementCheckJS(findElJS, visible);
         if (!await pollForElement(checkJS, timeout)) {
-          let pageUrl = ""; try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
+          const pageUrl = await getCurrentPageUrl();
           return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
         }
       }
@@ -1074,7 +1079,7 @@ end tell`;
       // Auto-wait: if timeout is specified, poll for element to appear
       if (timeout) {
         if (!await pollForElement(buildElementCheckJS(findElJS), timeout)) {
-          let pageUrl = ""; try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
+          const pageUrl = await getCurrentPageUrl();
           return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
         }
       }
@@ -1131,7 +1136,7 @@ end tell`;
       if (timeout) {
         const checkJS = `(function(){var els=Array.from(document.querySelectorAll(${JSON.stringify(tag)}));return els.some(function(el){if(!${matchExpr})return false;var vis=el.offsetParent!==null;if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";}return vis;})?"found":"not found"})()`;
         if (!await pollForElement(checkJS, timeout)) {
-          let pageUrl = ""; try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
+          const pageUrl = await getCurrentPageUrl();
           return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
         }
       }
@@ -1253,12 +1258,9 @@ end tell`;
       }
 
       const textDesc = textFilter ? ` with text "${textFilter}"` : "";
-      // Include current page URL in timeout error for debugging
-      let pageUrl = "";
-      try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
-      const onPage = pageUrl ? ` (on ${pageUrl})` : "";
+      const pageUrl = await getCurrentPageUrl();
       return {
-        content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms${onPage}` }],
+        content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }],
         isError: true,
       };
     }
@@ -1291,7 +1293,7 @@ end tell`;
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
-      let pageUrl = ""; try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
+      const pageUrl = await getCurrentPageUrl();
       return {
         content: [{ type: "text", text: `Timeout: condition not met after ${timeout}ms: ${expression}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
         isError: true,
@@ -1566,8 +1568,7 @@ end tell`;
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
-      let pageUrl = "";
-      try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
+      const pageUrl = await getCurrentPageUrl();
       const onPage = pageUrl ? ` (on ${pageUrl})` : "";
       const timeoutMsg = gone
         ? `Timeout: text "${text}" still present after ${timeout}ms${onPage}`
