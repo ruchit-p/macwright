@@ -1065,7 +1065,7 @@ end tell`;
   var roots=${selector ? `Array.from(document.querySelectorAll(${JSON.stringify(selector)}))` : `[document]`};
   if(!roots.length)return JSON.stringify({error:"Scope not found: "+${selJson}+" (on "+location.href+")"});
   var links=[];
-  roots.forEach(function(root){Array.from(root.querySelectorAll("a[href]")).forEach(function(a){links.push({text:a.textContent.trim().replace(/\\s+/g," ").slice(0,80),href:a.href,title:a.title||null});});});
+  roots.forEach(function(root){Array.from(root.querySelectorAll("a[href]")).forEach(function(a){var o={text:a.textContent.trim().replace(/\\s+/g," ").slice(0,80),href:a.href,title:a.title||null};if(a.target)o.target=a.target;links.push(o);});});
   links=links.filter(function(l){return l.href&&!l.href.startsWith("javascript:");});
   ${filter ? `links=links.filter(function(l){return l.href.includes(${JSON.stringify(filter)});});` : ""}
   ${textFilter ? `var _tf=${JSON.stringify(textFilter)}.toLowerCase();links=links.filter(function(l){return l.text.toLowerCase().includes(_tf);});` : ""}
