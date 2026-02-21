@@ -1114,7 +1114,7 @@ end tell`;
     async ({ text, elementType, exact, timeout, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
       // Default: search common clickable/interactive elements for more accurate text matching
       // (searching all * matches parent containers before leaf nodes)
-      const tag = elementType || "a,button,input[type='submit'],input[type='button'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
+      const tag = elementType || "a,button,input[type='submit'],input[type='button'],[role='button'],[role='link'],[role='tab'],[role='menuitem'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
       const textJson = JSON.stringify(text);
       const matchExpr = exact
         ? `el.textContent.trim() === ${textJson}`
