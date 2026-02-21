@@ -387,6 +387,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 94 | safari.ts | **FEAT**: click_text default tags include ARIA roles (`[role='button']`, `[role='link']`, `[role='tab']`, `[role='menuitem']`) for SPA compatibility | ✓ |
 | 94 | workflow | **TESTED**: the-internet (page_snapshot, get_links, get_table_data), Wikipedia (section extraction, scroll_to_element), books.toscrape.com (book extraction, python3 pipeline), HN (find_element all:true), dynamic_loading (wait_for_text, is_element_visible) | ✓ |
 | 94 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 95 | safari.ts | **IMPROVEMENT**: get_table_data reports `totalRows` when maxRows truncates results — enables pagination detection | ✓ |
+| 95 | safari.ts | **IMPROVEMENT**: page_snapshot buttons return `{text, id?, type?, disabled?}` objects instead of plain strings — directly actionable | ✓ |
+| 95 | safari.ts | **FEAT**: click_text reports `matchCount` in result when multiple elements match text — helps detect ambiguous queries | ✓ |
+| 95 | workflow | **TESTED**: the-internet (challenging_dom, dynamic_loading/1, dynamic_loading/2), Wikipedia MCP article (page_snapshot, get_table_data), HN (page_snapshot) | ✓ |
+| 95 | finding | **CONFIRMED**: native cliclick clicks fail silently on locked screen — JS-based tools (safari_js .click(), fill_form, wait_for_text) work correctly | ✓ |
+| 95 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

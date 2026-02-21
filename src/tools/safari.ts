@@ -638,7 +638,7 @@ end tell`;
   var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var o={vl:vl, vt:vt, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;return JSON.stringify(o);
+  var o={vl:vl, vt:vt, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(els.length>1)o.total=els.length;return JSON.stringify(o);
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -696,6 +696,7 @@ end tell`;
         text: (data as { text: string }).text,
       };
       if (data.href) result.href = data.href;
+      if (data.total) result.total = data.total;
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
       };
