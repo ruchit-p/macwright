@@ -493,7 +493,12 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-99 (latest)
+### Loop-100 (latest)
+
+New features:
+- `fill_form`: `submit` param — dispatches `KeyboardEvent('keydown', {key: 'Enter'})` on the last text field after filling. Works with React/Vue controlled inputs where OS-level `press_key` doesn't reach DOM-focused inputs. Use for search boxes and forms that submit on Enter.
+
+### Loop-99
 
 Bug fixes:
 - `fill_form`: radio/checkbox value matching — `{label: "Large", value: "large"}` now works correctly. Previously, only `"true"`/`"false"` toggled checked state; now `value` matching the element's value attribute also checks it (both explicit-type and auto-detect paths).

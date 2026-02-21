@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 99
+## Current Iteration: 100
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -422,6 +422,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 99 | safari.ts | **IMPROVEMENT**: fill_form error messages now include current page URL for better diagnostics | ✓ |
 | 99 | workflow | **TESTED**: HN full pipeline (30 stories with points/comments/age, python3 sort by points), GitHub issues extraction (8 titles via safari_url), complex Wikipedia table (multi-row headers, 42 rows), the-internet dropdown fill_form(select, label) | ✓ |
 | 99 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 100 | safari.ts | **FEAT**: fill_form gains `submit` param — dispatches KeyboardEvent('keydown', {key:'Enter'}) on last text field after filling. Works with React/Vue controlled inputs where OS-level press_key doesn't reach the focused web input | ✓ |
+| 100 | finding | **KEY INSIGHT**: React controlled inputs accept fill_form's native setter + Event('input'), but submitting requires KeyboardEvent in JS — OS-level press_key doesn't reach DOM-focused inputs when value was set via JS | ✓ |
+| 100 | workflow | **TESTED**: React TodoMVC — add 4 todos (JS native setter + KeyboardEvent), toggle complete, filter Active/Completed, clear completed. DuckDuckGo search pipeline (fill_form + click_text Search) | ✓ |
+| 100 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
