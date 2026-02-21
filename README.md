@@ -493,7 +493,19 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-100 (latest)
+### Loop-101 (latest)
+
+New features:
+- `safari_js`: `timeout` param (default 15000ms) — allows extending execution time for slow API calls or heavy computations.
+
+Bug fixes:
+- `get_form_fields`: selector generation now walks up DOM ancestors to find nearest element with ID, producing specific selectors like `#form-id input` instead of ambiguous bare `input`. Verifies uniqueness on page and adds parent context when needed.
+- `get_table_data`: `cleanText` now detects `<ul>`/`<ol>` with 2+ `<li>` children and joins with ", " — fixes Wikipedia infobox cells where inline-block list items produce "ConcurrentfunctionalgenericXYZ" instead of "Concurrent, functional, generic, XYZ".
+
+Improvements:
+- `page_snapshot`: `textPreview` now uses `<main>`, `<article>`, or `[role='main']` for the text sample instead of always starting from `document.body`. Shows actual article/page content on content-heavy sites instead of header/nav cruft.
+
+### Loop-100
 
 New features:
 - `fill_form`: `submit` param — dispatches `KeyboardEvent('keydown', {key: 'Enter'})` on the last text field after filling. Works with React/Vue controlled inputs where OS-level `press_key` doesn't reach DOM-focused inputs. Use for search boxes and forms that submit on Enter.
