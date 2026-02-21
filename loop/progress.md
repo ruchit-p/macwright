@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 112
+## Current Iteration: 113
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -488,6 +488,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 112 | safari.ts | **DOCS**: updated descriptions for find_element (mentions ariaLabel, form attributes), fill_form (mentions multi-select), click_text (mentions aria-label matching) | ✓ |
 | 112 | workflow | **TESTED**: GitHub claude-code repo (aria-label extraction, Homepage link identification), the-internet (dynamic_loading wait_for_text/gone, tables), Wikipedia Claude article (infobox + models table), HN (find_element all:true) | ✓ |
 | 112 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 113 | safari.ts | **IMPROVEMENT**: fill_form label error now lists available labels/placeholders on the page — "No field found for label: X. Available: Username, Password" | ✓ |
+| 113 | safari.ts | **IMPROVEMENT**: find_element returns `placeholder` for form elements (inputs/textareas) — identifies search boxes etc. | ✓ |
+| 113 | safari.ts | **IMPROVEMENT**: get_links omits null `title` field — cleaner output, consistent with conditional ariaLabel/target | ✓ |
+| 113 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

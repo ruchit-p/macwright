@@ -493,7 +493,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-112 (latest)
+### Loop-113 (latest)
+
+Improvements:
+- `fill_form`: when label matching fails, the error now lists available labels/placeholders on the page. Example: `"No field found for label: Nonexistent. Available: Username, Password"`.
+- `find_element`: returns `placeholder` for form elements (inputs/textareas with placeholder attribute).
+- `get_links`: omits null `title` field for cleaner output (only included when non-empty, like `target` and `ariaLabel`).
+
+### Loop-112
 
 Improvements:
 - **aria-label support**: `find_element`, `click_element`, `click_text`, `hover_element`, `get_links` now include `ariaLabel` in results when present. Icon buttons and links with no visible text (like GitHub's logo link) are now identifiable.
