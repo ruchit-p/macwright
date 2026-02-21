@@ -192,6 +192,7 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 ```json
 { "selector": "[name='custname']" }
 { "selector": "button.submit", "all": true }
+{ "selector": "a", "href": "/issues" }
 ```
 
 **`click_element`** — Click a DOM element by CSS selector in one step (scrolls into view, then clicks). Supports auto-waiting.
@@ -201,11 +202,13 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 { "selector": "a", "modifiers": ["Meta"] }
 { "selector": "a[data-hovercard-type='issue']", "jsClick": true }
 { "selector": "#finish", "timeout": 10000 }
+{ "selector": "a", "href": "/dashboard" }
 ```
 - `timeout`: auto-wait for element to appear before clicking (polls every 200ms)
 - `doubleClick`: double-click instead of single click
 - `modifiers`: hold modifier keys (`Alt`, `Control`, `Meta`, `Shift`)
 - `jsClick`: use DOM `.click()` instead of native mouse — needed for SPAs (GitHub, React apps) where native clicks don't trigger JS navigation
+- `href`: filter by URL pattern (substring match on href attribute)
 
 **`click_text`** — Click a visible element by its text content. No CSS selector needed. Supports auto-waiting.
 ```json
@@ -490,7 +493,21 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-87 (latest)
+### Loop-88/89 (latest)
+
+Improvements:
+- Error messages from `find_element`, `click_element`, `click_text` now include the current page URL — helps diagnose when navigation didn't work as expected.
+- `find_element` single mode and `findElementScreenCoords` return `tag` field (e.g., "a", "button") — consistent with `all:true` mode.
+- `page_snapshot` `textPreview` preserves line breaks instead of collapsing all whitespace. Expanded from 300 to 500 chars.
+- Single-element text output expanded from 50 to 100 chars to avoid truncating article titles and link text.
+
+New features:
+- `click_element`/`find_element`: `href` param — filter elements by URL pattern (substring match on href attribute). Useful for clicking links by URL rather than text: `click_element(selector: 'a', href: '/issues')`.
+
+Bug fixes:
+- `safari_url`/`safari_tabs`: `waitUntil` was checking `readyState` before navigation started (still "complete" from old page). Added 150ms initial delay to `waitForPageReady`.
+
+### Loop-87
 
 Bug fixes:
 - `wait_for_text`: selector path was using `textContent` (includes hidden/script text) — now uses `innerText` consistently for visible-only matching in both body-level and selector-scoped modes.

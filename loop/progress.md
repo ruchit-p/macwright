@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 87
+## Current Iteration: 89
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -358,6 +358,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 87 | safari.ts | **FEAT**: get_form_fields includes `min`, `max`, `step` for range/number inputs — essential for knowing valid slider/number bounds before fill_form | ✓ |
 | 87 | README | **DOCS**: updated changelog with loop-87 (3 bug fixes, 1 new feature), updated wait_for_text description | ✓ |
 | 87 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 88 | safari.ts | **FIX**: safari_url/safari_tabs waitUntil — waitForPageReady called with 0ms delay; checked readyState before navigation started (still "complete" from old page). Added 150ms initial delay | ✓ |
+| 88 | safari.ts | **IMPROVEMENT**: page_snapshot textPreview preserves line breaks (was: collapsed all whitespace). Expanded from 300 to 500 chars | ✓ |
+| 88 | safari.ts | **FEAT**: find_element single mode and findElementScreenCoords return `tag` field — consistent with all:true mode | ✓ |
+| 88 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 89 | safari.ts | **IMPROVEMENT**: error messages from find_element, click_element, click_text now include current page URL — helps diagnose navigation failures | ✓ |
+| 89 | safari.ts | **IMPROVEMENT**: single-element text output expanded from 50 to 100 chars (findElementScreenCoords + find_element single mode) — avoids truncating article titles | ✓ |
+| 89 | safari.ts | **FEAT**: `href` filter param on click_element and find_element — filter elements by URL pattern (substring match on href). Updated buildFindElJS helper to support combined text+href filtering | ✓ |
+| 89 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
