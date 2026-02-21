@@ -1362,7 +1362,7 @@ end tell`;
     {
       title: "Get Form Fields",
       description:
-        "Discover all form fields (inputs, textareas, selects) on the current Safari page. Returns each field's tag, type, name, id, placeholder, current value, and a reliable CSS selector for targeting. Useful for understanding a form's structure before using fill_form.",
+        "Discover all form input fields (inputs, textareas, selects — excludes buttons) on the current Safari page. Returns each field's tag, type, name, id, placeholder, current value, and a reliable CSS selector for targeting. Useful for understanding a form's structure before using fill_form. For buttons, use page_snapshot.",
       inputSchema: z.object({
         selector: z.string().optional().describe("CSS selector to scope the search (e.g. 'form', '#login-form'). Default: entire page."),
       }),
@@ -1372,7 +1372,7 @@ end tell`;
       const jsCode = `(function() {
   var root = ${scope};
   if (!root) return JSON.stringify({error: "Scope not found: " + ${JSON.stringify(selector || "document")} + " (on " + location.href + ")"});
-  var fields = Array.from(root.querySelectorAll("input:not([type=hidden]),textarea,select,button")).map(function(el) {
+  var fields = Array.from(root.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select")).map(function(el) {
     var tag = el.tagName.toLowerCase();
     var lbl=el.id?document.querySelector("label[for="+JSON.stringify(el.id)+"]"):null;if(!lbl)lbl=el.closest("label");
     var obj = {tag: tag, type: el.type || null, name: el.name || null, id: el.id || null, label: lbl?lbl.textContent.replace(/\\s+/g," ").trim().slice(0,60):null, placeholder: el.placeholder || null, required: el.required || false, disabled: el.disabled || false};
@@ -1393,11 +1393,9 @@ end tell`;
       obj.value = el.value;
     } else if (el.type === "checkbox" || el.type === "radio") {
       obj.value = el.value; obj.checked = el.checked;
-    } else if (el.tagName !== "BUTTON") {
+    } else {
       obj.value = el.value || null;
       if(el.min)obj.min=el.min;if(el.max)obj.max=el.max;if(el.step)obj.step=el.step;
-    } else {
-      obj.text = el.textContent.trim().slice(0,50);
     }
     return obj;
   });
