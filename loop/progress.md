@@ -433,7 +433,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 101 | safari.ts | **FEAT**: safari_js gains `timeout` param (default 15000ms) — users can extend execution time for slow API calls or heavy computations | ✓ |
 | 101 | safari.ts | **FIX**: get_table_data cleanText detects `<ul>`/`<ol>` with 2+ `<li>` children and joins with ", " — fixes Wikipedia infobox "ConcurrentfunctionalgenericXYZ" → "Concurrent, functional, generic, XYZ" | ✓ |
 | 101 | safari.ts | **IMPROVEMENT**: page_snapshot textPreview uses `<main>`, `<article>`, or `[role='main']` instead of `document.body` — shows actual content instead of header/nav cruft on content-heavy sites | ✓ |
-| 101 | workflow | **TESTED**: the-internet login form (fill_form label + click_text waitUntil), httpbin pizza form (8 fields incl. radio/checkbox/time/textarea with special chars), Wikipedia Rust infobox extraction, GitHub issues extraction, HN data pipeline | ✓ |
+| 101 | safari.ts | **IMPROVEMENT**: fill_form select error now lists available options: "No option matching 'X'. Available: Option 1, Option 2, ..." — saves separate get_form_fields call for debugging. Both explicit type and auto-detect paths | ✓ |
+| 101 | safari.ts | **IMPROVEMENT**: click_text result includes `tag` name of clicked element (e.g. "button", "a", "li") — helps verify correct target when matchCount > 1. Both jsClick and native paths | ✓ |
+| 101 | workflow | **TESTED**: the-internet login form (fill_form label + click_text waitUntil), httpbin pizza form (8 fields incl. radio/checkbox/time/textarea with special chars), Wikipedia Rust infobox extraction, GitHub issues extraction, HN data pipeline, books.toscrape.com 16-book scraping + python3 pipeline, dynamic_loading wait_for_text, dropdown fill_form, range/number input fill_form, challenging_dom table extraction | ✓ |
 | 101 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
