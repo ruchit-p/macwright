@@ -122,12 +122,12 @@ function buildFindElJS(selector: string, textFilter?: string, hrefFilter?: strin
     const filterExpr = filters.join("&&");
     const varsStr = vars.join("");
     return {
-      stmt: `${varsStr}var el=Array.from(document.querySelectorAll(${selJson})).filter(function(e){return ${filterExpr}})[0];`,
+      stmt: `${varsStr}var _els=Array.from(document.querySelectorAll(${selJson})).filter(function(e){return ${filterExpr}});var el=_els[0];`,
       expr: `(function(){${varsStr}return Array.from(document.querySelectorAll(${selJson})).filter(function(e){return ${filterExpr}})[0]})()`,
     };
   }
   return {
-    stmt: `var el=document.querySelector(${selJson});`,
+    stmt: `var _els=document.querySelectorAll(${selJson});var el=_els[0]||null;`,
     expr: `document.querySelector(${selJson})`,
   };
 }
@@ -145,7 +145,7 @@ function buildElementCheckJS(findElExpr: string, visible?: boolean): string {
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
 async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true, hrefFilter?: string): Promise<
-  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string; target?: string; ariaLabel?: string; hidden?: boolean } | { error: string }
+  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string; target?: string; ariaLabel?: string; total?: number; hidden?: boolean } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
@@ -168,13 +168,13 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var o={vl:vl, vt:vt, cx:cx, cy:cy, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
+  var o={vl:vl, vt:vt, cx:cx, cy:cy, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1)o.total=_els.length;if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
   if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
 
-  let data: { error?: string; vl?: number; vt?: number; cx?: number; cy?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; text?: string; href?: string; target?: string; ariaLabel?: string; hidden?: boolean };
+  let data: { error?: string; vl?: number; vt?: number; cx?: number; cy?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; text?: string; href?: string; target?: string; ariaLabel?: string; total?: number; hidden?: boolean };
   try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { error: `Failed to parse: ${jsResult.stdout}` }; }
   if (data.error) return { error: data.error };
 
@@ -185,7 +185,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   // Use hit-tested click point (cx/cy) instead of raw center — avoids inline element gap issue
   const clickX = viewportLeft + Math.round(data.cx ?? (rect.left + rect.width / 2));
   const clickY = viewportTop + Math.round(data.cy ?? (rect.top + rect.height / 2));
-  const result: { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string; target?: string; ariaLabel?: string; hidden?: boolean } = {
+  const result: { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string; target?: string; ariaLabel?: string; total?: number; hidden?: boolean } = {
     x: clickX,
     y: clickY,
     bounds: { left: screenLeft, top: screenTop, width: rect.width, height: rect.height },
@@ -195,6 +195,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   if (data.href) result.href = data.href;
   if (data.target) result.target = data.target;
   if (data.ariaLabel) result.ariaLabel = data.ariaLabel;
+  if (data.total) result.total = data.total;
   if (data.hidden) result.hidden = true;
   return result;
 }
@@ -947,10 +948,20 @@ end tell`;
         // DOM click: dispatch MouseEvent for SPAs (GitHub Turbo, React Router, etc.)
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
-        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}+" (on "+location.href+")"});el.scrollIntoView({block:'center',behavior:'instant'});var o={text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
+        // Build count code for total matches (consistent with find_element)
+        let jsClickCountCode: string;
+        if (textFilter || hrefFilter) {
+          const cp: string[] = [];
+          if (textFilter) cp.push(`(e.textContent||"").includes(${JSON.stringify(textFilter)})`);
+          if (hrefFilter) cp.push(`e.href&&e.href.includes(${JSON.stringify(hrefFilter)})`);
+          jsClickCountCode = `var _total=Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return ${cp.join("&&")}}).length;`;
+        } else {
+          jsClickCountCode = `var _total=document.querySelectorAll(${selectorJson}).length;`;
+        }
+        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}+" (on "+location.href+")"});${jsClickCountCode}el.scrollIntoView({block:'center',behavior:'instant'});var o={text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_total>1)o.total=_total;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
-        let data: { error?: string; text?: string; href?: string; target?: string; ariaLabel?: string };
+        let data: { error?: string; text?: string; href?: string; target?: string; ariaLabel?: string; total?: number };
         try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
         if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
@@ -959,6 +970,7 @@ end tell`;
         if (data.href) result.href = data.href;
         if (data.target) result.target = data.target;
         if (data.ariaLabel) result.ariaLabel = data.ariaLabel;
+        if (data.total) result.total = data.total;
         if (waitUntil && waitInfo.includes("in ")) {
           const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
           try { const nav = JSON.parse(navCheck.stdout.trim()); result.navigatedTo = nav.u; result.pageTitle = nav.t; } catch {}
@@ -982,6 +994,7 @@ end tell`;
       if (result.href) obj.href = result.href;
       if (result.target) obj.target = result.target;
       if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
+      if (result.total) obj.total = result.total;
       if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
       // Detect locked screen — native clicks go to lock screen, not the app
       if (await isScreenLocked()) obj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
@@ -1125,7 +1138,7 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
-          { type: "text", text: JSON.stringify({ hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text, ...(result.href ? { href: result.href } : {}), ...(result.target ? { target: result.target } : {}), ...(result.ariaLabel ? { ariaLabel: result.ariaLabel } : {}) }) },
+          { type: "text", text: JSON.stringify({ hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text, ...(result.href ? { href: result.href } : {}), ...(result.target ? { target: result.target } : {}), ...(result.ariaLabel ? { ariaLabel: result.ariaLabel } : {}), ...(result.total ? { total: result.total } : {}) }) },
           ...extra,
         ],
       };
