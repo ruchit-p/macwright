@@ -209,7 +209,9 @@ end tell`;
             };
           }
         }
-        const waitInfo = waitUntil ? await waitForPageReady(waitUntil) : "";
+        // Wait for navigation to start (AppleScript set URL is async — readyState may still be
+        // "complete" from old page). Then wait for new page to reach desired state.
+        const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 150) : "";
         // Check final URL (may differ from requested URL after redirects)
         let finalUrl = url;
         if (waitUntil) {
@@ -787,9 +789,9 @@ end tell`;
       if (output.startsWith("error:")) {
         return { content: [{ type: "text", text: output.substring(6) }], isError: true };
       }
-      // For "new" action, support waitUntil + wait + screenshot (consistent with safari_url)
+      // For "new"/"select" action, support waitUntil + wait + screenshot (consistent with safari_url)
       if (action === "new" || action === "select") {
-        const waitInfo = waitUntil ? await waitForPageReady(waitUntil) : "";
+        const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 150) : "";
         const extra = await afterAction(wait, screenshot);
         return { content: [{ type: "text", text: `${output}${waitInfo}` }, ...extra] };
       }
