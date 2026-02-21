@@ -294,8 +294,11 @@ end tell`;
         return { content: [{ type: "text", text: `Navigate back failed: ${stderr}` }], isError: true };
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
+      // Fetch URL after navigation to confirm where we landed
+      const urlCheck = await runSafariJS("window.location.href", 2000);
+      const urlStr = urlCheck.exitCode === 0 && urlCheck.stdout.trim() ? ` to ${urlCheck.stdout.trim()}` : "";
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: `Navigated back${waitInfo}` }, ...extra] };
+      return { content: [{ type: "text", text: `Navigated back${urlStr}${waitInfo}` }, ...extra] };
     }
   );
 
@@ -321,8 +324,10 @@ end tell`;
         return { content: [{ type: "text", text: `Navigate forward failed: ${stderr}` }], isError: true };
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
+      const urlCheck = await runSafariJS("window.location.href", 2000);
+      const urlStr = urlCheck.exitCode === 0 && urlCheck.stdout.trim() ? ` to ${urlCheck.stdout.trim()}` : "";
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: `Navigated forward${waitInfo}` }, ...extra] };
+      return { content: [{ type: "text", text: `Navigated forward${urlStr}${waitInfo}` }, ...extra] };
     }
   );
 
