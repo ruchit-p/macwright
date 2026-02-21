@@ -1375,7 +1375,8 @@ end tell`;
   var fields = Array.from(root.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select")).map(function(el) {
     var tag = el.tagName.toLowerCase();
     var lbl=el.id?document.querySelector("label[for="+JSON.stringify(el.id)+"]"):null;if(!lbl)lbl=el.closest("label");
-    var obj = {tag: tag, type: el.type || null, name: el.name || null, id: el.id || null, label: lbl?lbl.textContent.replace(/\\s+/g," ").trim().slice(0,60):null, placeholder: el.placeholder || null, required: el.required || false, disabled: el.disabled || false};
+    var lblText=null;if(lbl){var _lt="";for(var _li=0;_li<lbl.childNodes.length;_li++){if(lbl.childNodes[_li].nodeType===3)_lt+=lbl.childNodes[_li].textContent}_lt=_lt.trim();if(!_lt)_lt=lbl.textContent.trim();lblText=_lt.replace(/\\s+/g," ").slice(0,60)}
+    var obj = {tag: tag, type: el.type || null, name: el.name || null, id: el.id || null, label: lblText, placeholder: el.placeholder || null, required: el.required || false, disabled: el.disabled || false};
     // Build a reliable CSS selector for this field
     if (el.id) { obj.selector = "#" + el.id; }
     else if (el.name && (el.type === "radio" || el.type === "checkbox")) { obj.selector = tag + "[name=" + JSON.stringify(el.name) + "][value=" + JSON.stringify(el.value) + "]"; }
