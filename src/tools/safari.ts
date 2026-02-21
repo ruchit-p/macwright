@@ -1266,9 +1266,14 @@ end tell`;
         const result = await runSafariJS(jsCode, 3000);
         if (result.exitCode === 0 && result.stdout.trim() === "found") {
           const elapsed = Date.now() - start;
+          // Get element text for informative result
+          const textJS = `(function(){${buildFindElJS(selector, textFilter).stmt};var el=${buildFindElJS(selector, textFilter).expr};return el?(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100):""})()`;
+          const textResult = await runSafariJS(textJS, 2000);
+          const elText = textResult.exitCode === 0 ? textResult.stdout.trim() : "";
           const extra = await afterAction(undefined, screenshot);
           const textDesc = textFilter ? ` with text "${textFilter}"` : "";
-          return { content: [{ type: "text", text: `Element "${selector}"${textDesc} found${visible ? " and visible" : ""} after ${elapsed}ms` }, ...extra] };
+          const textInfo = elText ? ` — "${elText}"` : "";
+          return { content: [{ type: "text", text: `Element "${selector}"${textDesc} found${visible ? " and visible" : ""} after ${elapsed}ms${textInfo}` }, ...extra] };
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
