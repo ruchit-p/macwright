@@ -914,6 +914,10 @@ end tell`;
         const extra = await afterAction(wait, screenshot);
         const result: Record<string, unknown> = { clicked: selector, jsClick: true, text: data.text };
         if (data.href) result.href = data.href;
+        if (waitUntil && waitInfo.includes("in ")) {
+          const urlCheck = await runSafariJS("window.location.href", 2000);
+          if (urlCheck.exitCode === 0 && urlCheck.stdout.trim()) result.navigatedTo = urlCheck.stdout.trim();
+        }
         return { content: [{ type: "text", text: JSON.stringify(result) + waitInfo }, ...extra] };
       }
 
@@ -929,15 +933,18 @@ end tell`;
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
+      const obj: Record<string, unknown> = { clicked: selector, at: { x: result.x, y: result.y }, text: result.text };
+      if (result.href) obj.href = result.href;
+      // After navigation, report the final URL (useful for confirming redirect/navigation)
+      if (waitUntil && waitInfo.includes("in ")) {
+        const urlCheck = await runSafariJS("window.location.href", 2000);
+        if (urlCheck.exitCode === 0 && urlCheck.stdout.trim()) obj.navigatedTo = urlCheck.stdout.trim();
+      }
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify(Object.assign({
-              clicked: selector,
-              at: { x: result.x, y: result.y },
-              text: result.text,
-            }, result.href ? { href: result.href } : {})) + waitInfo,
+            text: JSON.stringify(obj) + waitInfo,
           },
           ...extra,
         ],
@@ -1142,7 +1149,12 @@ end tell`;
       if (data.jsClick) {
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
         const extra = await afterAction(wait, screenshot);
-        return { content: [{ type: "text", text: JSON.stringify({ clicked_text: text, jsClick: true, element_text: data.text }) + waitInfo }, ...extra] };
+        const resultObj: Record<string, unknown> = { clicked_text: text, jsClick: true, element_text: data.text };
+        if (waitUntil && waitInfo.includes("in ")) {
+          const urlCheck = await runSafariJS("window.location.href", 2000);
+          if (urlCheck.exitCode === 0 && urlCheck.stdout.trim()) resultObj.navigatedTo = urlCheck.stdout.trim();
+        }
+        return { content: [{ type: "text", text: JSON.stringify(resultObj) + waitInfo }, ...extra] };
       }
 
       const viewportLeft = data.vl!;
@@ -1158,9 +1170,14 @@ end tell`;
 
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
+      const resultObj: Record<string, unknown> = { clicked_text: text, at: { x, y }, element_text: (data as { text: string }).text };
+      if (waitUntil && waitInfo.includes("in ")) {
+        const urlCheck = await runSafariJS("window.location.href", 2000);
+        if (urlCheck.exitCode === 0 && urlCheck.stdout.trim()) resultObj.navigatedTo = urlCheck.stdout.trim();
+      }
       return {
         content: [
-          { type: "text", text: JSON.stringify({ clicked_text: text, at: { x, y }, element_text: (data as { text: string }).text }) + waitInfo },
+          { type: "text", text: JSON.stringify(resultObj) + waitInfo },
           ...extra,
         ],
       };
