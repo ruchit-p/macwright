@@ -229,7 +229,7 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 { "selector": "#results", "timeout": 5000 }
 ```
 
-**`wait_for_text`** — Wait until specific text appears on the page (or in a scoped element).
+**`wait_for_text`** — Wait until specific text appears (or disappears with `gone: true`) on the page.
 ```json
 { "text": "Success", "timeout": 5000 }
 { "text": "Error:", "selector": ".error-area", "screenshot": true }
@@ -490,10 +490,20 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-86 (latest)
+### Loop-87 (latest)
 
 Bug fixes:
-- `wait_for_text`: was using `textContent` which includes text from `display:none` elements and `<script>` tags — switched to `innerText` for body-level search so only visible text is detected. Specific-selector search still uses `textContent` (user explicitly targets that element).
+- `wait_for_text`: selector path was using `textContent` (includes hidden/script text) — now uses `innerText` consistently for visible-only matching in both body-level and selector-scoped modes.
+- `click_text`: was picking parent `<li>` over child `<a>` when both had identical textContent — `<li>` is much wider, so clicks landed in empty space. Fixed element selection to prefer interactive elements (A, BUTTON, INPUT) and later elements in document order (children over parents) on equal text length.
+- `get_table_data`: key-value tables (each row has `<th>` key + `<td>` value, like product detail pages) were incorrectly parsed using the first `<th>` as a column header. Now auto-detects this pattern and outputs `{type:"key-value", rows:[{key,value}]}`.
+
+New features:
+- `wait_for_text`: `gone` param — wait for text to *disappear* instead of appear. Useful for loading spinners, progress messages, or any text that should go away: `wait_for_text(text: 'Loading...', gone: true, timeout: 10000)`.
+
+### Loop-86
+
+Bug fixes:
+- `wait_for_text`: was using `textContent` which includes text from `display:none` elements and `<script>` tags — switched to `innerText` for body-level search so only visible text is detected.
 
 Improvements:
 - `screenshot`: detects locked screen via ioreg and appends warning to output — prevents confusion when screenshots show the lock screen instead of the active app.
