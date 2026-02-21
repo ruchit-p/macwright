@@ -1671,11 +1671,12 @@ end tell`;
             })
           )
           .describe("Array of fields to fill"),
+        submit: z.boolean().optional().describe("If true, press Enter on the last filled text field after filling. Useful for search boxes and forms that submit on Enter. Dispatches KeyboardEvent so React/Vue/etc. detect it."),
         wait: z.number().optional().describe("Milliseconds to wait after filling. Useful for letting the page react."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after filling."),
       }),
     },
-    async ({ fields, wait, screenshot }) => {
+    async ({ fields, submit, wait, screenshot }) => {
       // Validate each field has selector or label
       for (const f of fields) {
         if (!f.selector && !f.label) {
@@ -1708,6 +1709,17 @@ end tell`;
         }
       });
 
+      // If submit requested, add Enter keydown on last text field
+      if (submit) {
+        const lastTextField = [...fields].reverse().find(f => !f.type || f.type === "text");
+        if (lastTextField) {
+          const findExpr = lastTextField.selector
+            ? `document.querySelector(${JSON.stringify(lastTextField.selector)})`
+            : `_fbl(${JSON.stringify(lastTextField.label!)})`;
+          ops.push(`(function(){var el=${findExpr};if(el){el.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:true}))}})()`);
+        }
+      }
+
       // Wrap all ops in try/catch — 'do JavaScript' silently swallows JS exceptions (exit 0)
       const prefix = needsLabel ? labelFn + ";" : "";
       const innerCode = prefix + ops.join(";");
@@ -1723,9 +1735,10 @@ end tell`;
         return { content: [{ type: "text", text: `Fill error: ${jsResult.slice(6)}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
       }
       const extra = await afterAction(wait, screenshot);
+      const submitNote = submit ? " (submitted)" : "";
       return {
         content: [
-          { type: "text", text: `Filled ${fields.length} field(s): ${fields.map(f => f.selector || `[label: ${f.label}]`).join(", ")}` },
+          { type: "text", text: `Filled ${fields.length} field(s): ${fields.map(f => f.selector || `[label: ${f.label}]`).join(", ")}${submitNote}` },
           ...extra,
         ],
       };
