@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 89
+## Current Iteration: 90
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -366,6 +366,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 89 | safari.ts | **IMPROVEMENT**: single-element text output expanded from 50 to 100 chars (findElementScreenCoords + find_element single mode) — avoids truncating article titles | ✓ |
 | 89 | safari.ts | **FEAT**: `href` filter param on click_element and find_element — filter elements by URL pattern (substring match on href). Updated buildFindElJS helper to support combined text+href filtering | ✓ |
 | 89 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 90 | safari.ts | **FIX**: waitForPageReady two-phase approach — Phase 1 polls readyState until it leaves 'complete' (navigation started) or JS errors (page unloading), instead of fixed delay. Phase 2 waits for target readyState. Fixes false-positive where old page's 'complete' was returned | ✓ |
+| 90 | safari.ts | **IMPROVEMENT**: get_table_data key-value detection now skips title/image rows (0 `<th>` or 1 `<th>` + 0 `<td>`) — Wikipedia infobox tables now correctly detected as key-value | ✓ |
+| 90 | workflow | **TESTED**: Wikipedia MCP article — section extraction, infobox table, reference links, run_shell python3 pipeline (all JS-based, works with locked screen) | ✓ |
+| 90 | workflow | **TESTED**: the-internet sortable tables — regular header-based table still works correctly after key-value detection changes | ✓ |
+| 90 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
