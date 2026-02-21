@@ -354,6 +354,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 87 | workflow | **TESTED**: the-internet dynamic_loading/1 — confirmed wait_for_text bug (textContent finds hidden text via selector), dynamic_loading/2 loading→finish workflow | ✓ |
 | 87 | workflow | **TESTED**: the-internet status_codes — click_text("200") fails on old server (x:641), click_element("a", text:"200") succeeds (x:219) | ✓ |
 | 87 | workflow | **TESTED**: the-internet notification_message — same click_text bug reproduced, click_element works correctly | ✓ |
+| 87 | safari.ts | **FIX**: get_table_data detects key-value tables (each row has `<th>` key + `<td>` value) — outputs `{type:"key-value", rows:[{key,value}]}` instead of broken header-based format | ✓ |
+| 87 | safari.ts | **FEAT**: get_form_fields includes `min`, `max`, `step` for range/number inputs — essential for knowing valid slider/number bounds before fill_form | ✓ |
+| 87 | README | **DOCS**: updated changelog with loop-87 (3 bug fixes, 1 new feature), updated wait_for_text description | ✓ |
 | 87 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
