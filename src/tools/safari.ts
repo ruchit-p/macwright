@@ -1429,7 +1429,7 @@ end tell`;
     {
       title: "Page Snapshot",
       description:
-        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, table count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available.",
+        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count + labels (for fill_form), image count, table count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available.",
       inputSchema: z.object({
         screenshot: z.boolean().optional().describe("If true, capture a screenshot along with the snapshot data."),
       }),
@@ -1453,8 +1453,13 @@ end tell`;
   var pageHeight=document.documentElement.scrollHeight;
   var headings=Array.from(document.querySelectorAll("h1,h2,h3")).filter(function(h){return h.offsetParent!==null||getComputedStyle(h).position==="fixed"}).slice(0,25).map(function(h){var o={level:h.tagName.toLowerCase(),text:h.textContent.replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;return o});
   var btns=Array.from(document.querySelectorAll("button,input[type='submit'],input[type='button'],[role='button']")).filter(function(b){return b.offsetParent!==null||getComputedStyle(b).position==="fixed"}).slice(0,10).map(function(b){var t=b.textContent?.replace(/\\s+/g," ").trim()||b.getAttribute("aria-label")||b.value||null;if(!t)return null;t=t.slice(0,50);var o={text:t};if(b.id)o.id=b.id;if(b.type&&b.type!=="submit")o.type=b.type;if(b.disabled)o.disabled=true;return o}).filter(Boolean);
+  var formLabels=[];
+  if(formFields>0){var flds=document.querySelectorAll("input:not([type=hidden]),textarea,select");Array.from(flds).slice(0,10).forEach(function(f){var tag=f.tagName.toLowerCase();var type=f.type||tag;var label=null;if(f.id){var lbl=document.querySelector('label[for="'+CSS.escape(f.id)+'"]');if(lbl)label=lbl.textContent.trim();}if(!label){var pl=f.closest("label");if(pl){var t=pl.textContent.trim();if(t)label=t;}}if(!label&&f.placeholder)label=f.placeholder;if(!label&&f.getAttribute("aria-label"))label=f.getAttribute("aria-label");if(!label&&f.name)label=f.name;if(label)label=label.replace(/\\s+/g," ").trim().slice(0,40);formLabels.push(label?(label+" ("+type+")"):(type));});}
   var sel=window.getSelection();var selectedText=sel&&sel.toString()?sel.toString().slice(0,200):null;
-  return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings,selectedText});
+  var snap={url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings};
+  if(formLabels.length>0)snap.formLabels=formLabels;
+  if(selectedText)snap.selectedText=selectedText;
+  return JSON.stringify(snap);
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) {
