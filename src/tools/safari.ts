@@ -1455,7 +1455,7 @@ end tell`;
   var title=document.title;
   var h1s=Array.from(document.querySelectorAll("h1"));var h1el=h1s.find(function(e){return e.offsetParent!==null||getComputedStyle(e).position==="fixed"})||h1s[0]||null;var h1=h1el?h1el.textContent.replace(/\\s+/g," ").trim():null;
   var desc=(document.querySelector('meta[name="description"]')||document.querySelector('meta[property="og:description"]'))?.getAttribute("content")||null;
-  var _mainEl=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var textSample=(_mainEl?.innerText||"").slice(0,2000).replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim().slice(0,500);
+  var _mainEl=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var _ss=[];_mainEl.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var textSample=(_mainEl?.innerText||"").slice(0,2000).replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim().slice(0,500);_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});
   var linkCount=document.querySelectorAll("a[href]").length;
   var formFields=document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select").length;
   var imgCount=document.querySelectorAll("img").length;
@@ -1655,7 +1655,7 @@ end tell`;
       const jsCode = `(function() {
   var el = ${target};
   if (!el) return JSON.stringify({error: ${errMsg}});
-  var text = (el.innerText || "").replace(/[ \\t]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim().slice(0, ${maxLength});
+  var _ss=[];el.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var text = (el.innerText || "").replace(/[ \\t]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim().slice(0, ${maxLength});_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});
   return JSON.stringify({text: text});
 })()`;
       const result = await runSafariJS(jsCode, 15000);
