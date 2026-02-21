@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 110
+## Current Iteration: 111
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -478,6 +478,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 110 | safari.ts | **IMPROVEMENT**: click_element, click_text, hover_element, find_element report `target` attribute for links (e.g. `target:"_blank"`) — warns user when click opens new tab instead of navigating current page | ✓ |
 | 110 | workflow | **TESTED**: httpbin pizza form (find_element shows type/name/checked), the-internet multiple windows (target="_blank" detection), dynamic_loading (wait_for_text gone), HN (page_snapshot) | ✓ |
 | 110 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 111 | safari.ts | **IMPROVEMENT**: get_links includes `target` attribute for new-tab links — consistent with find_element/click_element/click_text/hover_element | ✓ |
+| 111 | safari.ts | **FEAT**: fill_form supports `<select multiple>` with comma-separated values — `value:"Red, Blue, Purple"` selects all three. Both explicit type:"select" and auto-detect paths | ✓ |
+| 111 | workflow | **TESTED**: the-internet dynamic_controls (enable/disable/fill), shifting_content list, multiple windows (target="_blank" detection + tab management), login form fill_form(submit), multi-select test page | ✓ |
+| 111 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

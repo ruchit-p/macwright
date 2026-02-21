@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-110 (latest)
+### Loop-111 (latest)
+
+Improvements:
+- `fill_form`: supports `<select multiple>` with comma-separated values. Example: `value:"Red, Blue, Purple"` selects all three options. Deselects all first, then selects each match. Single-select behavior unchanged.
+- `get_links`: now includes `target` attribute for links (e.g. `target:"_blank"`), consistent with find_element/click_element.
+
+### Loop-110
 
 Improvements:
 - `find_element`: now returns form-relevant attributes for input/textarea/select elements — `type`, `name`, `checked` (for checkboxes/radios), and `value` (current text/select value). Works in both single and `all:true` modes. Makes form inspection practical without separate `get_element_attr` calls.
