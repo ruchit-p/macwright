@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 96
+## Current Iteration: 97
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -398,6 +398,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 96 | skills | **UPDATED**: safari-automation skill with find_element total/hidden, click_text matchCount, navigatedTo+pageTitle result documentation | ✓ |
 | 96 | workflow | **TESTED**: Wikipedia Rust article — page_snapshot, scroll_to_element, safari_js section extraction, get_table_data infobox, get_links text filter, run_shell python3 pipeline | ✓ |
 | 96 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 97 | safari.ts | **FIX**: page_snapshot buttons prefer `aria-label` over `value` — Wikipedia toggle checkboxes now show "Main menu" instead of "on" | ✓ |
+| 97 | safari.ts | **IMPROVEMENT**: all error messages now include current page URL — JS inline errors, timeout errors in wait_for_element/text/function, click_element/text/hover timeouts | ✓ |
+| 97 | safari.ts | **REFACTOR**: extracted `getCurrentPageUrl()` helper — replaces 6 duplicate URL-fetch blocks | ✓ |
+| 97 | safari.ts | **IMPROVEMENT**: button text truncation moved after fallback chain (now applies to aria-label), limit increased to 50 chars | ✓ |
+| 97 | safari.ts | **IMPROVEMENT**: wait_for_text description mentions `gone` param, page_snapshot description mentions table count | ✓ |
+| 97 | workflow | **TESTED**: Wikipedia MCP page_snapshot (buttons now show aria-label), GitHub claude-code repo (buttons, links, table), books.toscrape.com (16 sci-fi books + python3 pipeline), the-internet (dynamic_loading wait_for_text, challenging_dom) | ✓ |
+| 97 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

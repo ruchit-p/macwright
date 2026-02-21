@@ -493,7 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-94–95 (latest)
+### Loop-96–97 (latest)
+
+Improvements:
+- `page_snapshot` buttons prefer `aria-label` over `value` for input elements — toggle buttons (e.g., Wikipedia `input[role=button]`) now show descriptive text instead of "on".
+- All error messages now include current page URL — easier to diagnose "wrong page" issues across `find_element`, `click_element`, `wait_for_element`, `wait_for_text`, `wait_for_function`, `scroll_to_element`, `get_links`, `get_form_fields`, `get_page_text`, `get_table_data`, and `scroll_element`.
+- Extracted `getCurrentPageUrl()` shared helper — replaces 6 duplicate URL-fetch blocks.
+- `find_element` single mode returns `hidden:true` for zero-size elements; `click_element` warns when clicking hidden elements.
+- `wait_for_text` description mentions `gone` param; `page_snapshot` description lists `tables` count.
+
+### Loop-94–95
 
 Improvements:
 - All navigation tools (`safari_url`, `safari_navigate_back`/`forward`) report page title alongside URL.
