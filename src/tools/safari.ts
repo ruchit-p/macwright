@@ -106,8 +106,9 @@ function buildCliclickArgs(clickCmd: string, modifiers?: string[]): string[] {
 // Shared helper: generate JS code to find an element by selector, optionally filtered by text content and/or href.
 // Two forms: statement (`var el=querySelector(...);`) and expression (`querySelector(...)` or IIFE).
 // Use stmt form when building standalone JS blocks; use expr form when assigning `var el=${expr}`.
-function buildFindElJS(selector: string, textFilter?: string, hrefFilter?: string): { stmt: string; expr: string } {
+function buildFindElJS(selector: string, textFilter?: string, hrefFilter?: string, index?: number): { stmt: string; expr: string } {
   const selJson = JSON.stringify(selector);
+  const idx = index ?? 0;
   if (textFilter || hrefFilter) {
     const filters: string[] = [];
     const vars: string[] = [];
@@ -122,8 +123,14 @@ function buildFindElJS(selector: string, textFilter?: string, hrefFilter?: strin
     const filterExpr = filters.join("&&");
     const varsStr = vars.join("");
     return {
-      stmt: `${varsStr}var _els=Array.from(document.querySelectorAll(${selJson})).filter(function(e){return ${filterExpr}});var el=_els[0];`,
-      expr: `(function(){${varsStr}return Array.from(document.querySelectorAll(${selJson})).filter(function(e){return ${filterExpr}})[0]})()`,
+      stmt: `${varsStr}var _els=Array.from(document.querySelectorAll(${selJson})).filter(function(e){return ${filterExpr}});var el=_els[${idx}];`,
+      expr: `(function(){${varsStr}return Array.from(document.querySelectorAll(${selJson})).filter(function(e){return ${filterExpr}})[${idx}]})()`,
+    };
+  }
+  if (idx > 0) {
+    return {
+      stmt: `var _els=document.querySelectorAll(${selJson});var el=_els[${idx}]||null;`,
+      expr: `(function(){return document.querySelectorAll(${selJson})[${idx}]||null})()`,
     };
   }
   return {
@@ -144,14 +151,14 @@ function buildElementCheckJS(findElExpr: string, visible?: boolean): string {
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
-async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true, hrefFilter?: string): Promise<
+async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true, hrefFilter?: string, index?: number): Promise<
   { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string; target?: string; ariaLabel?: string; total?: number; hidden?: boolean } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
   // the bounding rect center may fall in a gap between lines. Try center first, then
   // fall back to top-left quadrant (first line of text).
-  const { stmt: findEl } = buildFindElJS(selector, textFilter, hrefFilter);
+  const { stmt: findEl } = buildFindElJS(selector, textFilter, hrefFilter, index);
   const errSuffix = (textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "") + (hrefFilter ? ` + " with href: " + ${JSON.stringify(hrefFilter)}` : "");
   // Scroll into view first (if enabled), then read rect — combined in one JS call saves ~300ms
   const scrollCode = scroll ? `el.scrollIntoView({block:'center',behavior:'instant'});` : "";
@@ -902,6 +909,10 @@ end tell`;
           .string()
           .optional()
           .describe("Filter elements by href attribute (substring match). Clicks the first element whose href contains this string. Useful for clicking links by URL pattern: click_element(selector: 'a', href: '/issues')."),
+        index: z
+          .number()
+          .optional()
+          .describe("0-based index of which matching element to click when multiple match. Default: 0 (first). Use with find_element(all:true) to identify the right index."),
         timeout: z
           .number()
           .optional()
@@ -936,9 +947,9 @@ end tell`;
           .describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ selector, text: textFilter, href: hrefFilter, timeout, visible, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
+    async ({ selector, text: textFilter, href: hrefFilter, index, timeout, visible, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
-      const { expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter);
+      const { expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter, index);
 
       // Auto-wait: if timeout is specified, poll for element to appear (and optionally be visible)
       if (timeout) {
@@ -971,6 +982,7 @@ end tell`;
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
         const extra = await afterAction(wait, screenshot);
         const result: Record<string, unknown> = { clicked: selector, jsClick: true, text: data.text };
+        if (index) result.index = index;
         if (data.href) result.href = data.href;
         if (data.target) result.target = data.target;
         if (data.ariaLabel) result.ariaLabel = data.ariaLabel;
@@ -982,7 +994,7 @@ end tell`;
         return { content: [{ type: "text", text: JSON.stringify(result) + waitInfo }, ...extra] };
       }
 
-      const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter);
+      const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter, index);
       if ("error" in result) {
         return { content: [{ type: "text", text: result.error }], isError: true };
       }
@@ -995,6 +1007,7 @@ end tell`;
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
       const obj: Record<string, unknown> = { clicked: selector, at: { x: result.x, y: result.y }, text: result.text };
+      if (index) obj.index = index;
       if (result.href) obj.href = result.href;
       if (result.target) obj.target = result.target;
       if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
