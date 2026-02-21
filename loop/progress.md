@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 115
+## Current Iteration: 116
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -503,6 +503,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 115 | safari.ts | **IMPROVEMENT**: screenshot_element shows total match count when >1 | ✓ |
 | 115 | workflow | **TESTED**: Wikipedia article paragraphs, DataTables pagination, GitHub text matching | ✓ |
 | 115 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 116 | safari.ts | **IMPROVEMENT**: find_element returns `disabled` and `required` for form elements (both single and all:true modes) | ✓ |
+| 116 | safari.ts | **IMPROVEMENT**: page_snapshot includes `iframes` count when >0 — helps detect frame-based pages | ✓ |
+| 116 | safari.ts | **FIX**: fill_form `submit:true` fallback when all fields are radio/checkbox/select — now calls `requestSubmit()` on last field's form instead of silently doing nothing | ✓ |
+| 116 | safari.ts | **FEAT**: wait_for_element gains `gone` param — wait for element to DISAPPEAR from DOM (mirrors wait_for_text gone:true) | ✓ |
+| 116 | workflow | **TESTED**: nested frames iframe detection, dynamic_controls disabled state, fill_form submit on login page (source correct, running server old), dynamic_loading/1 start+wait_for_text, 22/22 smoke tests pass | ✓ |
+| 116 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

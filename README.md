@@ -493,7 +493,19 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-115 (latest)
+### Loop-116 (latest)
+
+New features:
+- `wait_for_element`: gains `gone` param — wait for element to DISAPPEAR from DOM (mirrors `wait_for_text` gone:true). Useful for loading overlays and spinners.
+
+Improvements:
+- `find_element`: returns `disabled` and `required` for form elements (both single and all:true modes).
+- `page_snapshot`: includes `iframes` count when >0 — helps detect frame-based pages.
+
+Bug fixes:
+- `fill_form`: `submit:true` now works when all fields are radio/checkbox/select — falls back to `requestSubmit()` on the last field's closest form instead of silently doing nothing.
+
+### Loop-115
 
 Improvements:
 - `get_page_text`: when selector matches multiple elements (e.g. `p`), skips empty ones to return the first element with actual text content.
