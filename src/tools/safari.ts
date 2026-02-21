@@ -608,7 +608,7 @@ end tell`;
     {
       title: "Find Element Screen Coordinates",
       description:
-        "Find a DOM element in Safari by CSS selector and return its screen coordinates for clicking. Automatically computes screen position from Safari window bounds + viewport offset. Returns center point (x, y) ready for use with click(), plus full bounds. Includes aria-label when present. Form elements (input/textarea/select) also include type, name, checked, and value. Use this instead of guessing coordinates for web automation.",
+        "Find a DOM element in Safari by CSS selector and return its screen coordinates for clicking. Automatically computes screen position from Safari window bounds + viewport offset. Returns center point (x, y) ready for use with click(), plus full bounds. Includes aria-label when present. Form elements (input/textarea/select) also include type, name, checked, value, disabled, and required. Use this instead of guessing coordinates for web automation.",
       inputSchema: z.object({
         selector: z
           .string()
@@ -646,7 +646,7 @@ end tell`;
   var total = els.length;
   var results = els.slice(0, 50).map(function(el) {
     var r = el.getBoundingClientRect();
-    var o={tag:el.tagName.toLowerCase(),left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"){if(el.type)o.type=el.type;if(el.name)o.name=el.name;if(el.placeholder)o.placeholder=el.placeholder;if(el.type==="checkbox"||el.type==="radio")o.checked=el.checked;else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];o.value=so?so.text:""}else if(el.value)o.value=el.value}return o;
+    var o={tag:el.tagName.toLowerCase(),left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"){if(el.type)o.type=el.type;if(el.name)o.name=el.name;if(el.placeholder)o.placeholder=el.placeholder;if(el.type==="checkbox"||el.type==="radio")o.checked=el.checked;else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];o.value=so?so.text:""}else if(el.value)o.value=el.value;if(el.disabled)o.disabled=true;if(el.required)o.required=true}return o;
   });
   return JSON.stringify({vl:vl, vt:vt, total:total, elements: results});
 })()`
@@ -657,7 +657,7 @@ end tell`;
   var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var o={vl:vl, vt:vt, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"){if(el.type)o.type=el.type;if(el.name)o.name=el.name;if(el.placeholder)o.placeholder=el.placeholder;if(el.type==="checkbox"||el.type==="radio")o.checked=el.checked;else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];o.value=so?so.text:""}else if(el.value)o.value=el.value}if(els.length>1)o.total=els.length;if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
+  var o={vl:vl, vt:vt, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"){if(el.type)o.type=el.type;if(el.name)o.name=el.name;if(el.placeholder)o.placeholder=el.placeholder;if(el.type==="checkbox"||el.type==="radio")o.checked=el.checked;else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];o.value=so?so.text:""}else if(el.value)o.value=el.value;if(el.disabled)o.disabled=true;if(el.required)o.required=true}if(els.length>1)o.total=els.length;if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -668,7 +668,7 @@ end tell`;
         };
       }
 
-      let data: { error?: string; vl?: number; vt?: number; total?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ tag?: string; left: number; top: number; width: number; height: number; text: string; href?: string; target?: string; ariaLabel?: string; type?: string; name?: string; placeholder?: string; checked?: boolean; value?: string }>; text?: string; href?: string; target?: string; ariaLabel?: string; type?: string; name?: string; placeholder?: string; checked?: boolean; value?: string };
+      let data: { error?: string; vl?: number; vt?: number; total?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ tag?: string; left: number; top: number; width: number; height: number; text: string; href?: string; target?: string; ariaLabel?: string; type?: string; name?: string; placeholder?: string; checked?: boolean; value?: string; disabled?: boolean; required?: boolean }>; text?: string; href?: string; target?: string; ariaLabel?: string; type?: string; name?: string; placeholder?: string; checked?: boolean; value?: string; disabled?: boolean; required?: boolean };
       try {
         data = JSON.parse(jsResult.stdout.trim());
       } catch {
@@ -703,6 +703,8 @@ end tell`;
           if (e.placeholder) item.placeholder = e.placeholder;
           if (e.checked !== undefined) item.checked = e.checked;
           if (e.value) item.value = e.value;
+          if (e.disabled) item.disabled = true;
+          if (e.required) item.required = true;
           return item;
         });
         const total = data.total ?? elements.length;
@@ -729,6 +731,8 @@ end tell`;
       if (data.placeholder) result.placeholder = data.placeholder;
       if (data.checked !== undefined) result.checked = data.checked;
       if (data.value) result.value = data.value;
+      if (data.disabled) result.disabled = true;
+      if (data.required) result.required = true;
       if (data.total) result.total = data.total;
       if ((data as Record<string, unknown>).hidden) result.hidden = true;
       return {
@@ -1487,7 +1491,7 @@ end tell`;
     {
       title: "Page Snapshot",
       description:
-        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count + labels (for fill_form), image count, table count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available. Buttons with identical text are merged with a count field (e.g. {text:'Add to basket', count:20}).",
+        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count + labels (for fill_form), image count, table count, iframe count (when >0), scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available. Buttons with identical text are merged with a count field (e.g. {text:'Add to basket', count:20}).",
       inputSchema: z.object({
         screenshot: z.boolean().optional().describe("If true, capture a screenshot along with the snapshot data."),
       }),
@@ -1503,6 +1507,7 @@ end tell`;
   var formFields=document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select").length;
   var imgCount=document.querySelectorAll("img").length;
   var tableCount=document.querySelectorAll("table").length;
+  var iframeCount=document.querySelectorAll("iframe,frame").length;
   var readyState=document.readyState;
   var scrollX=Math.round(window.scrollX);
   var scrollY=Math.round(window.scrollY);
@@ -1514,7 +1519,7 @@ end tell`;
   var formLabels=[];
   if(formFields>0){var flds=document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select");Array.from(flds).slice(0,20).forEach(function(f){var tag=f.tagName.toLowerCase();var type=f.type||tag;var label=null;if(f.id){var lbl=document.querySelector('label[for="'+CSS.escape(f.id)+'"]');if(lbl)label=lbl.textContent.trim();}if(!label){var pl=f.closest("label");if(pl){var t="";for(var _cn=0;_cn<pl.childNodes.length;_cn++){var _nd=pl.childNodes[_cn];if(_nd.nodeType===3)t+=_nd.textContent}t=t.trim();if(!t)t=pl.textContent.trim();if(t)label=t;}}if(!label&&f.placeholder)label=f.placeholder;if(!label&&f.getAttribute("aria-label"))label=f.getAttribute("aria-label");if(!label&&f.name)label=f.name;if(label)label=label.replace(/\\s+/g," ").trim().slice(0,40);var suffix="("+type;if(tag==="select"){var opts=Array.from(f.options).filter(function(o){return o.value}).map(function(o){return o.text.trim()}).slice(0,5);if(opts.length>0){suffix="(select: "+opts.join("|")+(f.options.length>5?"| ..."+f.options.length+" total":"")+""}var sv=f.options[f.selectedIndex]?.text.trim();if(sv)suffix+=" = "+sv}else if(type==="checkbox"||type==="radio"){if(f.checked)suffix+=": checked"}else{var cv=f.value;if(cv)suffix+=": "+cv.slice(0,20)+(cv.length>20?"...":"")}suffix+=")";formLabels.push(label?(label+" "+suffix):suffix);});}
   var sel=window.getSelection();var selectedText=sel&&sel.toString()?sel.toString().slice(0,200):null;
-  var snap={url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings};
+  var snap={url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings};if(iframeCount>0)snap.iframes=iframeCount;
   if(formLabels.length>0)snap.formLabels=formLabels;
   if(selectedText)snap.selectedText=selectedText;
   return JSON.stringify(snap);
