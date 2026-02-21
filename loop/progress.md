@@ -419,7 +419,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 99 | finding | **KEY INSIGHT**: GitHub Turbo jsClick changes URL via pushState but content may not render — use `safari_url` for cross-page GitHub navigation | ✓ |
 | 99 | workflow | **TESTED**: GitHub claude-code repo — SPA issues nav (jsClick unreliable, safari_url works), issue extraction (8 titles). Wikipedia comparison table (multi-row headers, 42 rows). the-internet dynamic_loading/controls (jsClick required) | ✓ |
 | 99 | MEMORY | **UPDATED**: fill_form radio value match, formLabels select options, GitHub Turbo + jQuery gotchas | ✓ |
-| 99 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 99 | safari.ts | **IMPROVEMENT**: fill_form error messages now include current page URL for better diagnostics | ✓ |
+| 99 | workflow | **TESTED**: HN full pipeline (30 stories with points/comments/age, python3 sort by points), GitHub issues extraction (8 titles via safari_url), complex Wikipedia table (multi-row headers, 42 rows), the-internet dropdown fill_form(select, label) | ✓ |
+| 99 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
