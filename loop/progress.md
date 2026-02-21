@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 107
+## Current Iteration: 108
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -464,6 +464,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 107 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 102 | workflow | **TESTED**: DuckDuckGo search (fill_form label bug), httpbin pizza form (8 fields, radio/checkbox with "true" still works), the-internet (entry ad modal dismiss, jQuery UI nested menus hover + jsClick), Wikipedia Rust infobox extraction, GitHub issues extraction | ✓ |
 | 102 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 108 | safari.ts | **IMPROVEMENT**: page_snapshot button deduplication — buttons with identical text merged into single entry with `count` field. Dedup global across all page buttons, content-area buttons sorted first. books.toscrape.com: `{"text":"Add to basket","count":20}` instead of 10 identical entries | ✓ |
+| 108 | safari.ts | **FIX**: fill_form `submit:true` now calls `form.requestSubmit()` in addition to KeyboardEvent(Enter). Fixes native HTML form submission (React/Vue KeyboardEvent was already working). Verified on the-internet login form via safari_js | ✓ |
+| 108 | safari.ts | **IMPROVEMENT**: click_text returns `matchTags` array when `matchCount > 1` — shows tag names of all matching elements (e.g. `matchTags:["p","button"]`) for ambiguity debugging | ✓ |
+| 108 | workflow | **TESTED**: books.toscrape.com (button dedup verified), GitHub (content-area priority preserved), Wikipedia (dedup correct), httpbin pizza form (8 fields + submit), the-internet (dynamic_loading wait_for_text+gone, horizontal slider fill_form range, challenging_dom table, login form submit) | ✓ |
+| 108 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
