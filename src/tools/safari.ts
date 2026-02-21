@@ -1741,7 +1741,7 @@ end tell`;
           : `_fbl(${JSON.stringify(f.label!)},${valJson})`;
         const errMsg = f.selector
           ? `"Element not found: "+${JSON.stringify(f.selector)}`
-          : `"No field found for label: "+${JSON.stringify(f.label!)}`;
+          : `(function(){var msg="No field found for label: "+${JSON.stringify(f.label!)};var avail=[];document.querySelectorAll("label").forEach(function(l){var t=l.textContent.trim().replace(/\\s+/g," ").slice(0,30);if(t&&avail.indexOf(t)<0)avail.push(t)});document.querySelectorAll("input[placeholder],textarea[placeholder]").forEach(function(f){var t=f.placeholder.slice(0,30);if(t&&avail.indexOf(t)<0)avail.push(t)});if(avail.length)msg+=". Available: "+avail.slice(0,10).join(", ");return msg})()`;
         if (f.type === "checkbox" || f.type === "radio") {
           // value "true" = check, "false" = uncheck, or match el.value (e.g. "large" for radio value="large")
           return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});_rp(el);var v=${valJson};el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
