@@ -132,7 +132,7 @@ function buildElementCheckJS(findElExpr: string, visible?: boolean): string {
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
 async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true, hrefFilter?: string): Promise<
-  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string } | { error: string }
+  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string; hidden?: boolean } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
@@ -155,13 +155,13 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var o={vl:vl, vt:vt, cx:cx, cy:cy, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;return JSON.stringify(o);
+  var o={vl:vl, vt:vt, cx:cx, cy:cy, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
   if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
 
-  let data: { error?: string; vl?: number; vt?: number; cx?: number; cy?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; text?: string; href?: string };
+  let data: { error?: string; vl?: number; vt?: number; cx?: number; cy?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; text?: string; href?: string; hidden?: boolean };
   try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { error: `Failed to parse: ${jsResult.stdout}` }; }
   if (data.error) return { error: data.error };
 
@@ -172,14 +172,16 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   // Use hit-tested click point (cx/cy) instead of raw center — avoids inline element gap issue
   const clickX = viewportLeft + Math.round(data.cx ?? (rect.left + rect.width / 2));
   const clickY = viewportTop + Math.round(data.cy ?? (rect.top + rect.height / 2));
-  return {
+  const result: { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string; hidden?: boolean } = {
     x: clickX,
     y: clickY,
     bounds: { left: screenLeft, top: screenTop, width: rect.width, height: rect.height },
     tag: data.tag || "unknown",
     text: (data as { text: string }).text,
-    href: data.href,
   };
+  if (data.href) result.href = data.href;
+  if (data.hidden) result.hidden = true;
+  return result;
 }
 
 export function registerSafariTools(server: McpServer) {
@@ -638,7 +640,7 @@ end tell`;
   var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var o={vl:vl, vt:vt, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(els.length>1)o.total=els.length;return JSON.stringify(o);
+  var o={vl:vl, vt:vt, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(els.length>1)o.total=els.length;if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -697,6 +699,7 @@ end tell`;
       };
       if (data.href) result.href = data.href;
       if (data.total) result.total = data.total;
+      if ((data as Record<string, unknown>).hidden) result.hidden = true;
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
       };
@@ -944,6 +947,7 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       const obj: Record<string, unknown> = { clicked: selector, at: { x: result.x, y: result.y }, text: result.text };
       if (result.href) obj.href = result.href;
+      if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
       // After navigation, report the final URL and title (useful for confirming redirect/navigation)
       if (waitUntil && waitInfo.includes("in ")) {
         const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
