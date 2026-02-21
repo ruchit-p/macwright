@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 104
+## Current Iteration: 106
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -450,6 +450,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 104 | safari.ts | **IMPROVEMENT**: page_snapshot formFields count and formLabels list also exclude buttons — consistent with get_form_fields. DuckDuckGo formLabels drops from 18 to 3 entries | ✓ |
 | 104 | workflow | **TESTED**: DuckDuckGo (37→3 form fields), httpbin pizza (13→12, only submit removed), the-internet hovers+dynamic_loading, HN data extraction, Wikipedia table extraction | ✓ |
 | 104 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 105 | safari.ts | **IMPROVEMENT**: page_snapshot buttons prioritize `<main>`/`[role='main']`/`<article>` content area — on GitHub, shows "Go to file, Code, Outline" instead of "Toggle navigation, Platform, Solutions" | ✓ |
+| 105 | workflow | **TESTED**: GitHub claude-code (buttons now show content actions), httpbin pizza form, the-internet dynamic_loading/alerts, Wikipedia table extraction, HN data extraction, React TodoMVC, DuckDuckGo search | ✓ |
+| 105 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 106 | safari.ts | **BUG FIX**: Safari `innerText` includes `<script>` content despite `display:none` — fixed by temporarily stripping script/style/noscript elements before getting innerText. Affects `get_page_text` and `page_snapshot` textPreview. Verified on MDN (had JS code leaking into text) | ✓ |
+| 106 | safari.ts | **IMPROVEMENT**: page_snapshot textPreview now prefers first `<p>` with 80+ chars over raw container innerText. Wikipedia: "TypeScript is a..." vs "Toggle the table of contents...". GitHub: "Claude Code is an agentic..." vs repo metadata. Falls back to container text for non-article pages (HN) | ✓ |
+| 106 | finding | **KEY FINDING**: Safari `innerText` bug is element-specific — `document.body.innerText` excludes scripts correctly, but `document.querySelector("main").innerText` includes them. `wait_for_text` (uses body) unaffected | ✓ |
+| 106 | workflow | **TESTED**: MDN input page (script leak fix verified), Wikipedia TypeScript (paragraph preview), GitHub claude-code (README paragraph), HN (fallback to container), fill_form with all HTML5 input types (date, time, color, range, number, email, url, search — all work correctly) | ✓ |
+| 106 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 102 | workflow | **TESTED**: DuckDuckGo search (fill_form label bug), httpbin pizza form (8 fields, radio/checkbox with "true" still works), the-internet (entry ad modal dismiss, jQuery UI nested menus hover + jsClick), Wikipedia Rust infobox extraction, GitHub issues extraction | ✓ |
 | 102 | tests | **VERIFIED**: npm run build clean | ✓ |
 

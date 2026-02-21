@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-105 (latest)
+### Loop-106 (latest)
+
+Bug fixes:
+- `get_page_text` / `page_snapshot`: Safari's `innerText` includes `<script>` content despite `display:none` (browser-specific bug). Fixed by temporarily stripping script/style/noscript elements before extracting text. Verified on MDN where inline JS was leaking into text output.
+
+Improvements:
+- `page_snapshot`: `textPreview` now looks for the first `<p>` element with 80+ characters, falling back to container `innerText` when no substantial paragraphs exist. On Wikipedia: shows article text instead of "Toggle the table of contents...". On GitHub: shows README content instead of repo metadata.
+
+### Loop-105
 
 Improvements:
 - `page_snapshot`: buttons now prioritize `<main>`, `[role='main']`, or `<article>` content area. Remaining slots filled from full page (deduped). On GitHub: shows "Go to file, Code, Outline" instead of "Toggle navigation, Platform, Solutions".
