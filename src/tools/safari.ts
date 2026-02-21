@@ -1698,8 +1698,12 @@ end tell`;
 
       const target = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
       const errMsg = selector ? `"No element found for selector: " + ${JSON.stringify(selector)} + " (on " + location.href + ")"` : '"No body element"';
+      // When selector targets multiple elements (e.g. 'p'), skip empty ones to find first with content
+      const findTarget = selector
+        ? `var _candidates=document.querySelectorAll(${JSON.stringify(selector)});var el=null;for(var _i=0;_i<_candidates.length;_i++){if((_candidates[_i].innerText||"").trim()){el=_candidates[_i];break;}}if(!el)el=_candidates[0]||null;`
+        : `var el=document.body;`;
       const jsCode = `(function() {
-  var el = ${target};
+  ${findTarget}
   if (!el) return JSON.stringify({error: ${errMsg}});
   var _ss=[];el.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var text = (el.innerText || "").replace(/[ \\t]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim().slice(0, ${maxLength});_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});
   return JSON.stringify({text: text});
