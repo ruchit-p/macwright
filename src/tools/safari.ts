@@ -1436,28 +1436,35 @@ end tell`;
       inputSchema: z.object({
         text: z.string().describe("Text to wait for on the page (substring match)"),
         selector: z.string().optional().describe("CSS selector to scope the search (default: document.body)"),
+        gone: z.boolean().optional().describe("If true, wait for text to DISAPPEAR instead of appear. Useful for loading spinners, progress messages, or any text that should go away."),
         timeout: z.number().optional().describe("Max milliseconds to wait. Default 5000."),
         pollInterval: z.number().optional().describe("How often to check in ms. Default 200."),
-        screenshot: z.boolean().optional().describe("If true, capture a screenshot when text is found."),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot when the condition is met."),
       }),
     },
-    async ({ text, selector, timeout = 5000, pollInterval = 200, screenshot }) => {
+    async ({ text, selector, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
       const root = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
-      const jsCode = `(function(){var el=${root};if(!el)return "not found";var t=${selector ? `el.textContent` : `el.innerText`};return t&&t.includes(${JSON.stringify(text)})?"found":"not found"})()`;
+      // Always use innerText for visible-only text matching (excludes display:none, <script>, etc.)
+      const jsCode = `(function(){var el=${root};if(!el)return "not found";var t=el.innerText;return t&&t.includes(${JSON.stringify(text)})?"found":"not found"})()`;
+      const successCondition = gone ? "not found" : "found";
 
       while (Date.now() - start < timeout) {
         const result = await runSafariJS(jsCode, 3000);
-        if (result.exitCode === 0 && result.stdout.trim() === "found") {
+        if (result.exitCode === 0 && result.stdout.trim() === successCondition) {
           const elapsed = Date.now() - start;
           const extra = await afterAction(undefined, screenshot);
-          return { content: [{ type: "text", text: `Text "${text}" found after ${elapsed}ms` }, ...extra] };
+          const msg = gone ? `Text "${text}" disappeared after ${elapsed}ms` : `Text "${text}" found after ${elapsed}ms`;
+          return { content: [{ type: "text", text: msg }, ...extra] };
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
+      const timeoutMsg = gone
+        ? `Timeout: text "${text}" still present after ${timeout}ms`
+        : `Timeout: text "${text}" not found after ${timeout}ms`;
       return {
-        content: [{ type: "text", text: `Timeout: text "${text}" not found after ${timeout}ms` }],
+        content: [{ type: "text", text: timeoutMsg }],
         isError: true,
       };
     }
