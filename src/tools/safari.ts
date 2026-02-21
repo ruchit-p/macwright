@@ -22,13 +22,29 @@ async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: str
 // Shared helper: wait for page readyState after navigation
 // Returns a string to append to the response text (timing info or timeout warning)
 async function waitForPageReady(waitUntil: "load" | "domcontentloaded", initialDelay = 0): Promise<string> {
-  if (initialDelay > 0) await new Promise(r => setTimeout(r, initialDelay));
   const target = waitUntil === "load" ? "complete" : "interactive";
   const checkExpr = target === "complete"
     ? `document.readyState === 'complete'`
     : `document.readyState !== 'loading'`;
   const maxWait = 15000;
   const start = Date.now();
+
+  // Phase 1: If initialDelay > 0, wait for navigation to actually start.
+  // Poll readyState until it's NOT 'complete' (navigation in progress) or JS errors out
+  // (page unloading). This prevents the false-positive where readyState is still 'complete'
+  // from the old page because navigation hasn't started yet.
+  if (initialDelay > 0) {
+    const phase1Max = Math.max(initialDelay, 500);
+    const phase1Deadline = start + phase1Max;
+    while (Date.now() < phase1Deadline) {
+      const check = await runSafariJS(`document.readyState`, 2000);
+      // Navigation started if: readyState is no longer 'complete', OR the JS call errored (page unloading)
+      if (check.exitCode !== 0 || check.stdout.trim() !== "complete") break;
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+
+  // Phase 2: Wait for readyState to reach target
   let ready = false;
   while (Date.now() - start < maxWait) {
     const check = await runSafariJS(checkExpr, 3000);
