@@ -1699,17 +1699,17 @@ end tell`;
       }
       // Label finder function (only included when needed)
       const needsLabel = fields.some(f => f.label && !f.selector);
-      const labelFn = `function _fbl(l){var ll=l.toLowerCase();var labels=document.querySelectorAll("label");for(var i=0;i<labels.length;i++){if(labels[i].textContent.trim().toLowerCase().includes(ll)){if(labels[i].htmlFor){var el=document.getElementById(labels[i].htmlFor);if(el)return el;}var ch=labels[i].querySelector("input,select,textarea");if(ch)return ch;}}var phs=document.querySelectorAll("input[placeholder],textarea[placeholder]");for(var i=0;i<phs.length;i++){if(phs[i].placeholder.toLowerCase().includes(ll))return phs[i];}var all=document.querySelectorAll("input,select,textarea");for(var i=0;i<all.length;i++){if((all[i].name&&all[i].name.toLowerCase().includes(ll))||(all[i].id&&all[i].id.toLowerCase().includes(ll)))return all[i];var al=all[i].getAttribute("aria-label");if(al&&al.toLowerCase().includes(ll))return all[i];}return null;}`;
+      const labelFn = `function _fbl(l,v){var ll=l.toLowerCase();var fb=null;var labels=document.querySelectorAll("label");for(var i=0;i<labels.length;i++){if(labels[i].textContent.trim().toLowerCase().includes(ll)){var el=null;if(labels[i].htmlFor){el=document.getElementById(labels[i].htmlFor);}if(!el){el=labels[i].querySelector("input,select,textarea");}if(el){var t=(el.type||"").toLowerCase();if((t==="radio"||t==="checkbox")&&v!=="true"&&v!=="false"&&v!==el.value){if(!fb)fb=el;continue;}return el;}}}var phs=document.querySelectorAll("input[placeholder],textarea[placeholder]");for(var i=0;i<phs.length;i++){if(phs[i].placeholder.toLowerCase().includes(ll))return phs[i];}var all=document.querySelectorAll("input,select,textarea");for(var i=0;i<all.length;i++){if((all[i].name&&all[i].name.toLowerCase().includes(ll))||(all[i].id&&all[i].id.toLowerCase().includes(ll)))return all[i];var al=all[i].getAttribute("aria-label");if(al&&al.toLowerCase().includes(ll))return all[i];}return fb;}`;
 
       const ops = fields.map(f => {
         // Determine element-finding expression and error message
+        const valJson = JSON.stringify(f.value);
         const findExpr = f.selector
           ? `document.querySelector(${JSON.stringify(f.selector)})`
-          : `_fbl(${JSON.stringify(f.label!)})`;
+          : `_fbl(${JSON.stringify(f.label!)},${valJson})`;
         const errMsg = f.selector
           ? `"Element not found: "+${JSON.stringify(f.selector)}`
           : `"No field found for label: "+${JSON.stringify(f.label!)}`;
-        const valJson = JSON.stringify(f.value);
         if (f.type === "checkbox" || f.type === "radio") {
           // value "true" = check, "false" = uncheck, or match el.value (e.g. "large" for radio value="large")
           return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
@@ -1719,7 +1719,7 @@ end tell`;
           return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
         } else {
           // Auto-detect type from DOM when type is omitted or "text"
-          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};var tag=el.tagName.toLowerCase();var itype=(el.type||"").toLowerCase();if(tag==="select"){var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found){var avail=Array.from(opts).filter(function(o){return o.value}).map(function(o){return o.text.trim()||o.value}).slice(0,8).join(", ");throw new Error("No option matching "+JSON.stringify(v)+". Available: "+avail+(opts.length>8?" ("+opts.length+" total)":""));}el.dispatchEvent(new Event("change",{bubbles:true}));}else if(itype==="checkbox"||itype==="radio"){el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event("change",{bubbles:true}));}else{var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};var tag=el.tagName.toLowerCase();var itype=(el.type||"").toLowerCase();if(tag==="select"){var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found){var avail=Array.from(opts).filter(function(o){return o.value}).map(function(o){return o.text.trim()||o.value}).slice(0,8).join(", ");throw new Error("No option matching "+JSON.stringify(v)+". Available: "+avail+(opts.length>8?" ("+opts.length+" total)":""));}el.dispatchEvent(new Event("change",{bubbles:true}));}else if(itype==="checkbox"||itype==="radio"){if(v!=="true"&&v!=="false"&&v!==el.value){throw new Error("Found "+itype+" (value="+JSON.stringify(el.value)+") but value "+JSON.stringify(v.substring(0,30))+" does not match. Use type:\\'radio\\' or a specific selector.");}el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event("change",{bubbles:true}));}else{var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}})()`;
         }
       });
 
@@ -1729,7 +1729,7 @@ end tell`;
         if (lastTextField) {
           const findExpr = lastTextField.selector
             ? `document.querySelector(${JSON.stringify(lastTextField.selector)})`
-            : `_fbl(${JSON.stringify(lastTextField.label!)})`;
+            : `_fbl(${JSON.stringify(lastTextField.label!)},${JSON.stringify(lastTextField.value)})`;
           ops.push(`(function(){var el=${findExpr};if(el){el.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:true}))}})()`);
         }
       }

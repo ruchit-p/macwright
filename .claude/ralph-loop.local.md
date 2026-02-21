@@ -1,9 +1,9 @@
 ---
 active: true
 iteration: 1
-max_iterations: 25
+max_iterations: 50
 completion_promise: null
-started_at: "2026-02-21T18:56:54Z"
+started_at: "2026-02-21T20:36:03Z"
 ---
 
 You are running the MacWright self-improvement loop.
