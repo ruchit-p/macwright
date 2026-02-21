@@ -1363,7 +1363,7 @@ end tell`;
   var viewportWidth=window.innerWidth;
   var viewportHeight=window.innerHeight;
   var pageHeight=document.documentElement.scrollHeight;
-  var headings=Array.from(document.querySelectorAll("h1,h2,h3")).slice(0,15).map(function(h){var o={level:h.tagName.toLowerCase(),text:h.textContent.replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;return o});
+  var headings=Array.from(document.querySelectorAll("h1,h2,h3")).filter(function(h){return h.offsetParent!==null||getComputedStyle(h).position==="fixed"}).slice(0,15).map(function(h){var o={level:h.tagName.toLowerCase(),text:h.textContent.replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;return o});
   var btns=Array.from(document.querySelectorAll("button,input[type='submit'],input[type='button'],[role='button']")).filter(function(b){return b.offsetParent!==null||getComputedStyle(b).position==="fixed"}).slice(0,10).map(function(b){return b.textContent?.replace(/\\s+/g," ").trim().slice(0,40)||b.value||b.getAttribute("aria-label")||null}).filter(Boolean);
   return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings});
 })()`;

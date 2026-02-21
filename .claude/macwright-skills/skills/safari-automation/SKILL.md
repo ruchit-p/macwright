@@ -186,6 +186,8 @@ safari_url(url: "https://example.com", waitUntil: 'load')
 - **Safari "Save Password?" sheet** blocks all native clicks — dismiss via AppleScript: `tell app "System Events" to click button "Not Now" of sheet 1 of window 1 of app "Safari"`
 - **JS alert() blocks AppleScript `do JavaScript`** — dismiss with `press_key(return)` or screen click first.
 - **Multi-line inline elements** (e.g., `<a>` wrapping to 2 lines inside `<h3>`) — hit-test fix auto-handles this. If click still misses, use `jsClick: true` or `safari_js` direct `.click()`.
+- **Screen locked** — screenshots show lock screen, native clicks/keystrokes go nowhere. JS-based tools (`safari_js`, `page_snapshot`, `get_page_text`, `wait_for_text`, `fill_form`) still work. `screenshot` tool now warns when screen is locked.
+- **`wait_for_text` visibility** — only detects visible text (uses `innerText`). Text inside `display:none` elements or `<script>` tags won't be found. Use `safari_js` with `textContent` if you need to detect hidden text.
 
 ## Tab Management
 
