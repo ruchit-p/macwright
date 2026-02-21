@@ -1779,7 +1779,7 @@ end tell`;
         }
       });
 
-      // If submit requested, add Enter keydown on last text field
+      // If submit requested, add Enter keydown on last text field + requestSubmit
       if (submit) {
         const lastTextField = [...fields].reverse().find(f => !f.type || f.type === "text");
         if (lastTextField) {
@@ -1787,6 +1787,13 @@ end tell`;
             ? `document.querySelector(${JSON.stringify(lastTextField.selector)})`
             : `_fbl(${JSON.stringify(lastTextField.label!)},${JSON.stringify(lastTextField.value)})`;
           ops.push(`(function(){var el=${findExpr};if(el){var kp={key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:true,cancelable:true};el.dispatchEvent(new KeyboardEvent("keydown",kp));el.dispatchEvent(new KeyboardEvent("keypress",kp));el.dispatchEvent(new KeyboardEvent("keyup",kp));var fm=el.closest("form");if(fm&&fm.requestSubmit)fm.requestSubmit()}})()`);
+        } else {
+          // No text field — still submit the form via the last field's closest form
+          const lastField = fields[fields.length - 1];
+          const findExpr = lastField.selector
+            ? `document.querySelector(${JSON.stringify(lastField.selector)})`
+            : `_fbl(${JSON.stringify(lastField.label!)},${JSON.stringify(lastField.value)})`;
+          ops.push(`(function(){var el=${findExpr};if(el){var fm=el.closest("form");if(fm&&fm.requestSubmit)fm.requestSubmit()}})()`);
         }
       }
 
