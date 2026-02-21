@@ -1444,13 +1444,13 @@ end tell`;
   var allTrs=tbl.querySelectorAll("tbody tr");
   if(allTrs.length===0)allTrs=tbl.querySelectorAll("tr");
   // Detect key-value table: every row has exactly 1 <th> (key) + <td> (value)
-  var isKV=allTrs.length>0;
-  for(var k=0;k<allTrs.length;k++){var kths=allTrs[k].querySelectorAll("th"),ktds=allTrs[k].querySelectorAll("td");if(kths.length!==1||ktds.length===0){isKV=false;break;}}
-  if(isKV){
+  var kvDataRows=[];var kvSkipRows=0;
+  for(var k=0;k<allTrs.length;k++){var kths=allTrs[k].querySelectorAll("th"),ktds=allTrs[k].querySelectorAll("td");if(kths.length===1&&ktds.length>=1){kvDataRows.push(allTrs[k]);}else if(kths.length===0||(kths.length===1&&ktds.length===0)){kvSkipRows++;}else{kvDataRows=[];break;}}
+  if(kvDataRows.length>=2){
     var kvRows=[];
-    for(var k=0;k<allTrs.length&&kvRows.length<${limit};k++){
-      var key=cleanText(allTrs[k].querySelector("th"));
-      var tds=allTrs[k].querySelectorAll("td");
+    for(var k=0;k<kvDataRows.length&&kvRows.length<${limit};k++){
+      var key=cleanText(kvDataRows[k].querySelector("th"));
+      var tds=kvDataRows[k].querySelectorAll("td");
       var val=tds.length===1?cleanText(tds[0]):Array.from(tds).map(function(td){return cleanText(td);});
       kvRows.push({key:key,value:val});
     }
