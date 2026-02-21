@@ -1654,12 +1654,13 @@ end tell`;
     {
       title: "Fill Form Fields in Safari",
       description:
-        "Fill multiple form fields in the current Safari page at once using CSS selectors. Supports text inputs, checkboxes, radio buttons, and select dropdowns. Triggers input/change events so frameworks (React, Vue, etc.) detect the changes. Much faster than filling fields one-by-one.",
+        "Fill multiple form fields in the current Safari page at once. Each field can be identified by CSS selector or label text (case-insensitive substring match against label, placeholder, name, id, or aria-label). Supports text inputs, checkboxes, radio buttons, and select dropdowns. Triggers input/change events so frameworks (React, Vue, etc.) detect the changes. Much faster than filling fields one-by-one.",
       inputSchema: z.object({
         fields: z
           .array(
             z.object({
-              selector: z.string().describe("CSS selector for the field"),
+              selector: z.string().optional().describe("CSS selector for the field"),
+              label: z.string().optional().describe("Find field by label text, placeholder, name, id, or aria-label (alternative to selector). Case-insensitive substring match."),
               value: z.string().describe("Value to set. For checkboxes: 'true'/'false'. For selects: the option value or text."),
               type: z.enum(["text", "checkbox", "radio", "select"]).optional().describe("Field type. If omitted, auto-detects from DOM element (select, checkbox, radio, or text input/textarea)."),
             })
@@ -1670,24 +1671,40 @@ end tell`;
       }),
     },
     async ({ fields, wait, screenshot }) => {
+      // Validate each field has selector or label
+      for (const f of fields) {
+        if (!f.selector && !f.label) {
+          return { content: [{ type: "text", text: "Each field must have either 'selector' or 'label'" }], isError: true };
+        }
+      }
+      // Label finder function (only included when needed)
+      const needsLabel = fields.some(f => f.label && !f.selector);
+      const labelFn = `function _fbl(l){var ll=l.toLowerCase();var labels=document.querySelectorAll("label");for(var i=0;i<labels.length;i++){if(labels[i].textContent.trim().toLowerCase().includes(ll)){if(labels[i].htmlFor){var el=document.getElementById(labels[i].htmlFor);if(el)return el;}var ch=labels[i].querySelector("input,select,textarea");if(ch)return ch;}}var phs=document.querySelectorAll("input[placeholder],textarea[placeholder]");for(var i=0;i<phs.length;i++){if(phs[i].placeholder.toLowerCase().includes(ll))return phs[i];}var all=document.querySelectorAll("input,select,textarea");for(var i=0;i<all.length;i++){if((all[i].name&&all[i].name.toLowerCase().includes(ll))||(all[i].id&&all[i].id.toLowerCase().includes(ll)))return all[i];var al=all[i].getAttribute("aria-label");if(al&&al.toLowerCase().includes(ll))return all[i];}return null;}`;
+
       const ops = fields.map(f => {
-        const selJson = JSON.stringify(f.selector); // safe escaping for any CSS selector
-        const valJson = JSON.stringify(f.value);    // safe escaping for any value
+        // Determine element-finding expression and error message
+        const findExpr = f.selector
+          ? `document.querySelector(${JSON.stringify(f.selector)})`
+          : `_fbl(${JSON.stringify(f.label!)})`;
+        const errMsg = f.selector
+          ? `"Element not found: "+${JSON.stringify(f.selector)}`
+          : `"No field found for label: "+${JSON.stringify(f.label!)}`;
+        const valJson = JSON.stringify(f.value);
         if (f.type === "checkbox" || f.type === "radio") {
-          return `(function(){var el=document.querySelector(${selJson});if(!el)throw new Error("Element not found: "+${selJson});el.checked=${f.value === "true"};el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});el.checked=${f.value === "true"};el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
         } else if (f.type === "select") {
-          return `(function(){var el=document.querySelector(${selJson});if(!el)throw new Error("Element not found: "+${selJson});var v=${valJson};var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found)throw new Error("No option matching "+JSON.stringify(v)+" in "+${selJson});el.dispatchEvent(new Event("change",{bubbles:true}));})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found)throw new Error("No option matching "+JSON.stringify(v));el.dispatchEvent(new Event("change",{bubbles:true}));})()`;
         } else if (f.type && f.type !== "text") {
-          // Unknown explicit type — treat as text
-          return `(function(){var el=document.querySelector(${selJson});if(!el)throw new Error("Element not found: "+${selJson});var v=${valJson};var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
         } else {
           // Auto-detect type from DOM when type is omitted or "text"
-          return `(function(){var el=document.querySelector(${selJson});if(!el)throw new Error("Element not found: "+${selJson});var v=${valJson};var tag=el.tagName.toLowerCase();var itype=(el.type||"").toLowerCase();if(tag==="select"){var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found)throw new Error("No option matching "+JSON.stringify(v)+" in "+${selJson});el.dispatchEvent(new Event("change",{bubbles:true}));}else if(itype==="checkbox"||itype==="radio"){el.checked=(v==="true");el.dispatchEvent(new Event("change",{bubbles:true}));}else{var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};var tag=el.tagName.toLowerCase();var itype=(el.type||"").toLowerCase();if(tag==="select"){var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found)throw new Error("No option matching "+JSON.stringify(v));el.dispatchEvent(new Event("change",{bubbles:true}));}else if(itype==="checkbox"||itype==="radio"){el.checked=(v==="true");el.dispatchEvent(new Event("change",{bubbles:true}));}else{var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}})()`;
         }
       });
 
       // Wrap all ops in try/catch — 'do JavaScript' silently swallows JS exceptions (exit 0)
-      const innerCode = ops.join(";");
+      const prefix = needsLabel ? labelFn + ";" : "";
+      const innerCode = prefix + ops.join(";");
       const jsCode = `(function(){try{${innerCode};return "ok"}catch(e){return "error:"+e.message}})()`;
       const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
@@ -1700,7 +1717,7 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
-          { type: "text", text: `Filled ${fields.length} field(s): ${fields.map(f => f.selector).join(", ")}` },
+          { type: "text", text: `Filled ${fields.length} field(s): ${fields.map(f => f.selector || `[label: ${f.label}]`).join(", ")}` },
           ...extra,
         ],
       };
