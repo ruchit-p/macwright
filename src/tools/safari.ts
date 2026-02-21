@@ -1714,11 +1714,13 @@ end tell`;
       const jsCode = `(function(){try{${innerCode};return "ok"}catch(e){return "error:"+e.message}})()`;
       const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
-        return { content: [{ type: "text", text: `Fill failed: ${result.stderr}` }], isError: true };
+        const pageUrl = await getCurrentPageUrl();
+        return { content: [{ type: "text", text: `Fill failed: ${result.stderr}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
       }
       const jsResult = result.stdout.trim();
       if (jsResult.startsWith("error:")) {
-        return { content: [{ type: "text", text: `Fill JS error: ${jsResult.slice(6)}` }], isError: true };
+        const pageUrl = await getCurrentPageUrl();
+        return { content: [{ type: "text", text: `Fill error: ${jsResult.slice(6)}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
       }
       const extra = await afterAction(wait, screenshot);
       return {
