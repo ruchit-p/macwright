@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 0 (starting new loop)
+## Current Iteration: 102
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -437,6 +437,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 101 | safari.ts | **IMPROVEMENT**: click_text result includes `tag` name of clicked element (e.g. "button", "a", "li") — helps verify correct target when matchCount > 1. Both jsClick and native paths | ✓ |
 | 101 | workflow | **TESTED**: the-internet login form (fill_form label + click_text waitUntil), httpbin pizza form (8 fields incl. radio/checkbox/time/textarea with special chars), Wikipedia Rust infobox extraction, GitHub issues extraction, HN data pipeline, books.toscrape.com 16-book scraping + python3 pipeline, dynamic_loading wait_for_text, dropdown fill_form, range/number input fill_form, challenging_dom table extraction | ✓ |
 | 101 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 102 | safari.ts | **BUG FIX**: fill_form label matching — `_fbl` now deprioritizes radio/checkbox when value doesn't fit (not "true"/"false", not matching el.value). Saves as fallback, continues searching for text inputs via placeholder/name/id. DuckDuckGo `label:"Search"` now correctly finds text input instead of radio button | ✓ |
+| 102 | safari.ts | **IMPROVEMENT**: fill_form auto-detect safety — throws error when radio/checkbox found but value doesn't match expected patterns, instead of silently setting checked=false | ✓ |
+| 102 | safari.ts | **IMPROVEMENT**: click_text returns `href` for `<a>` elements in result — consistent with click_element. Both jsClick and native paths | ✓ |
+| 102 | workflow | **TESTED**: DuckDuckGo search (fill_form label bug), httpbin pizza form (8 fields, radio/checkbox with "true" still works), the-internet (entry ad modal dismiss, jQuery UI nested menus hover + jsClick), Wikipedia Rust infobox extraction, GitHub issues extraction | ✓ |
+| 102 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
