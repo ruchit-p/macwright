@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-107 (latest)
+### Loop-108 (latest)
+
+Improvements:
+- `page_snapshot`: buttons with identical text are now merged into a single entry with a `count` field. Example: `{"text":"Add to basket","count":20}` instead of 10 identical entries. Dedup is global across all page buttons, with content-area buttons sorted first.
+- `fill_form`: `submit:true` now calls `form.requestSubmit()` in addition to dispatching KeyboardEvent(Enter). Previously only JS key events were dispatched (works for React/Vue), now also triggers native HTML form submission.
+
+### Loop-107
 
 Improvements:
 - `fill_form`: select option matching now tries case-insensitive + trimmed match as fallback when exact match fails. `"option 1"` matches `"Option 1"`, `"united states"` matches `"United States"`.

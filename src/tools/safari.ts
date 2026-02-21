@@ -1159,11 +1159,11 @@ end tell`;
   var el = matches.length ? matches.reduce(function(a, b) { var al=a.textContent.length,bl=b.textContent.length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson} + " (on " + location.href + ")"});
   el.scrollIntoView({block:'center',behavior:'instant'});
-  var mc=matches.length;
+  var mc=matches.length;var mt=mc>1?matches.map(function(m){return m.tagName.toLowerCase()}):undefined;
   ${jsClick ? (() => {
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
-        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _href=_tag==="a"?el.href:undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, href:_href, matchCount:mc});`;
+        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _href=_tag==="a"?el.href:undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, href:_href, matchCount:mc, matchTags:mt});`;
       })() : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
@@ -1171,13 +1171,13 @@ end tell`;
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _href=el.tagName.toLowerCase()==="a"?el.href:undefined;
-  return JSON.stringify({vl:vl, vt:vt, cx:cx, cy:cy, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), href:_href, matchCount:mc});`}
+  return JSON.stringify({vl:vl, vt:vt, cx:cx, cy:cy, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), href:_href, matchCount:mc, matchTags:mt});`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
-      let data: { error?: string; jsClick?: boolean; matchCount?: number; tag?: string; href?: string; vl?: number; vt?: number; cx?: number; cy?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+      let data: { error?: string; jsClick?: boolean; matchCount?: number; matchTags?: string[]; tag?: string; href?: string; vl?: number; vt?: number; cx?: number; cy?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
       if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
 
@@ -1186,7 +1186,7 @@ end tell`;
         const extra = await afterAction(wait, screenshot);
         const resultObj: Record<string, unknown> = { clicked_text: text, jsClick: true, tag: data.tag, element_text: data.text };
         if (data.href) resultObj.href = data.href;
-        if (data.matchCount && data.matchCount > 1) resultObj.matchCount = data.matchCount;
+        if (data.matchCount && data.matchCount > 1) { resultObj.matchCount = data.matchCount; if (data.matchTags) resultObj.matchTags = data.matchTags; }
         if (waitUntil && waitInfo.includes("in ")) {
           const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
           try { const nav = JSON.parse(navCheck.stdout.trim()); resultObj.navigatedTo = nav.u; resultObj.pageTitle = nav.t; } catch {}
@@ -1209,7 +1209,7 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       const resultObj: Record<string, unknown> = { clicked_text: text, at: { x, y }, tag: data.tag, element_text: (data as { text: string }).text };
       if (data.href) resultObj.href = data.href;
-      if (data.matchCount && data.matchCount > 1) resultObj.matchCount = data.matchCount;
+      if (data.matchCount && data.matchCount > 1) { resultObj.matchCount = data.matchCount; if (data.matchTags) resultObj.matchTags = data.matchTags; }
       // Detect locked screen — native clicks go to lock screen, not the app
       if (await isScreenLocked()) resultObj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       if (waitUntil && waitInfo.includes("in ")) {
