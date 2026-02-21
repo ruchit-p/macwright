@@ -425,6 +425,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 100 | safari.ts | **FEAT**: fill_form gains `submit` param — dispatches KeyboardEvent('keydown', {key:'Enter'}) on last text field after filling. Works with React/Vue controlled inputs where OS-level press_key doesn't reach the focused web input | ✓ |
 | 100 | finding | **KEY INSIGHT**: React controlled inputs accept fill_form's native setter + Event('input'), but submitting requires KeyboardEvent in JS — OS-level press_key doesn't reach DOM-focused inputs when value was set via JS | ✓ |
 | 100 | workflow | **TESTED**: React TodoMVC — add 4 todos (JS native setter + KeyboardEvent), toggle complete, filter Active/Completed, clear completed. DuckDuckGo search pipeline (fill_form + click_text Search) | ✓ |
+| 100 | safari.ts | **IMPROVEMENT**: click_element/click_text native paths detect locked screen via ioreg and warn "Screen is LOCKED — use jsClick:true instead" — prevents confusing silent failures | ✓ |
+| 100 | safari.ts | **REFACTOR**: extracted `isScreenLocked()` shared helper | ✓ |
+| 100 | finding | **CONFIRMED**: On locked screen, native cliclick silently goes to lock screen; coordinates are correct but clicks don't reach the web page. All JS-based tools (jsClick, safari_js, fill_form, wait_for_text) work fine | ✓ |
 | 100 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
