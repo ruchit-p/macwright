@@ -1052,24 +1052,25 @@ end tell`;
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to hover over"),
         text: z.string().optional().describe("Filter elements by text content (substring match). Hovers the first element matching selector whose textContent includes this string."),
+        href: z.string().optional().describe("Filter elements by href attribute (substring match). Useful for hovering specific links by URL pattern."),
         timeout: z.number().optional().describe("Max milliseconds to wait for element to appear before hovering. Polls every 200ms. If not set, fails immediately when element not found."),
         wait: z.number().optional().describe("Milliseconds to wait after hovering. Useful for dropdown animations."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after hover."),
       }),
     },
-    async ({ selector, text: textFilter, timeout, wait, screenshot }) => {
+    async ({ selector, text: textFilter, href: hrefFilter, timeout, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
-      const { expr: findElJS } = buildFindElJS(selector, textFilter);
+      const { expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter);
 
       // Auto-wait: if timeout is specified, poll for element to appear
       if (timeout) {
         if (!await pollForElement(buildElementCheckJS(findElJS), timeout)) {
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found after ${timeout}ms` }], isError: true };
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found after ${timeout}ms` }], isError: true };
         }
       }
 
       // findElementScreenCoords scrolls into view by default (scroll=true)
-      const result = await findElementScreenCoords(selector, textFilter);
+      const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter);
       if ("error" in result) return { content: [{ type: "text", text: result.error }], isError: true };
 
       const hoverResult = await execCommand("cliclick", [`m:${result.x},${result.y}`]);
