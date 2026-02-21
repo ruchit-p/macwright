@@ -74,16 +74,27 @@ function buildCliclickArgs(clickCmd: string, modifiers?: string[]): string[] {
   return args;
 }
 
-// Shared helper: generate JS code to find an element by selector, optionally filtered by text content.
+// Shared helper: generate JS code to find an element by selector, optionally filtered by text content and/or href.
 // Two forms: statement (`var el=querySelector(...);`) and expression (`querySelector(...)` or IIFE).
 // Use stmt form when building standalone JS blocks; use expr form when assigning `var el=${expr}`.
-function buildFindElJS(selector: string, textFilter?: string): { stmt: string; expr: string } {
+function buildFindElJS(selector: string, textFilter?: string, hrefFilter?: string): { stmt: string; expr: string } {
   const selJson = JSON.stringify(selector);
-  if (textFilter) {
-    const tfJson = JSON.stringify(textFilter);
+  if (textFilter || hrefFilter) {
+    const filters: string[] = [];
+    const vars: string[] = [];
+    if (textFilter) {
+      vars.push(`var _tf=${JSON.stringify(textFilter)};`);
+      filters.push(`(e.textContent||"").includes(_tf)`);
+    }
+    if (hrefFilter) {
+      vars.push(`var _hf=${JSON.stringify(hrefFilter)};`);
+      filters.push(`e.href&&e.href.includes(_hf)`);
+    }
+    const filterExpr = filters.join("&&");
+    const varsStr = vars.join("");
     return {
-      stmt: `var _tf=${tfJson};var el=Array.from(document.querySelectorAll(${selJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0];`,
-      expr: `(function(){var _tf=${tfJson};return Array.from(document.querySelectorAll(${selJson})).filter(function(e){return(e.textContent||"").includes(_tf)})[0]})()`,
+      stmt: `${varsStr}var el=Array.from(document.querySelectorAll(${selJson})).filter(function(e){return ${filterExpr}})[0];`,
+      expr: `(function(){${varsStr}return Array.from(document.querySelectorAll(${selJson})).filter(function(e){return ${filterExpr}})[0]})()`,
     };
   }
   return {
@@ -104,15 +115,15 @@ function buildElementCheckJS(findElExpr: string, visible?: boolean): string {
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
-async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true): Promise<
+async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true, hrefFilter?: string): Promise<
   { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
   // the bounding rect center may fall in a gap between lines. Try center first, then
   // fall back to top-left quadrant (first line of text).
-  const { stmt: findEl } = buildFindElJS(selector, textFilter);
-  const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
+  const { stmt: findEl } = buildFindElJS(selector, textFilter, hrefFilter);
+  const errSuffix = (textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "") + (hrefFilter ? ` + " with href: " + ${JSON.stringify(hrefFilter)}` : "");
   // Scroll into view first (if enabled), then read rect — combined in one JS call saves ~300ms
   const scrollCode = scroll ? `el.scrollIntoView({block:'center',behavior:'instant'});` : "";
   const jsCode = `(function() {
@@ -563,22 +574,30 @@ end tell`;
           .string()
           .optional()
           .describe("Filter elements by text content (substring match). Only elements whose textContent includes this string are returned."),
+        href: z
+          .string()
+          .optional()
+          .describe("Filter elements by href attribute (substring match). Only elements whose href contains this string are returned. Useful for finding links by URL pattern."),
         all: z
           .boolean()
           .optional()
           .describe("If true, return all matching elements instead of just the first. Default false."),
       }),
     },
-    async ({ selector, text, all }) => {
+    async ({ selector, text, href, all }) => {
       // JS-only viewport calculation: screenX/Y + (outerWidth/Height - innerWidth/Height)
       // Eliminates the need for AppleScript bounds call (~300ms savings)
       const selJson = JSON.stringify(selector);
-      const textFilter = text ? `var _tf=${JSON.stringify(text)};` : "";
-      const textCheck = text ? `.filter(function(el){return(el.textContent||"").includes(_tf);})` : "";
+      const filterVars: string[] = [];
+      const filterChecks: string[] = [];
+      if (text) { filterVars.push(`var _tf=${JSON.stringify(text)};`); filterChecks.push(`(el.textContent||"").includes(_tf)`); }
+      if (href) { filterVars.push(`var _hf=${JSON.stringify(href)};`); filterChecks.push(`el.href&&el.href.includes(_hf)`); }
+      const textFilter = filterVars.join("");
+      const textCheck = filterChecks.length ? `.filter(function(el){return ${filterChecks.join("&&")}})` : "";
       const jsCode = all
         ? `(function() {
   ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
-  if (!els.length) return JSON.stringify({error: "No elements found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}});
+  if (!els.length) return JSON.stringify({error: "No elements found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}${href ? ` + " with href: " + ${JSON.stringify(href)}` : ""}});
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var total = els.length;
@@ -591,7 +610,7 @@ end tell`;
         : `(function() {
   ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
   var el = els[0];
-  if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""} + " (on " + location.href + ")"});
+  if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}${href ? ` + " with href: " + ${JSON.stringify(href)}` : ""} + " (on " + location.href + ")"});
   var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
@@ -816,6 +835,10 @@ end tell`;
           .string()
           .optional()
           .describe("Filter elements by text content (substring match). When provided, clicks the first element matching selector whose textContent includes this string. Useful for disambiguating links: click_element(selector: 'a', text: 'Issues')."),
+        href: z
+          .string()
+          .optional()
+          .describe("Filter elements by href attribute (substring match). Clicks the first element whose href contains this string. Useful for clicking links by URL pattern: click_element(selector: 'a', href: '/issues')."),
         timeout: z
           .number()
           .optional()
@@ -850,9 +873,9 @@ end tell`;
           .describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ selector, text: textFilter, timeout, visible, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
+    async ({ selector, text: textFilter, href: hrefFilter, timeout, visible, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
-      const { expr: findElJS } = buildFindElJS(selector, textFilter);
+      const { expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter);
 
       // Auto-wait: if timeout is specified, poll for element to appear (and optionally be visible)
       if (timeout) {
@@ -878,7 +901,7 @@ end tell`;
         return { content: [{ type: "text", text: JSON.stringify(result) + waitInfo }, ...extra] };
       }
 
-      const result = await findElementScreenCoords(selector, textFilter);
+      const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter);
       if ("error" in result) {
         return { content: [{ type: "text", text: result.error }], isError: true };
       }
