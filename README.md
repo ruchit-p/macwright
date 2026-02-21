@@ -493,7 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-98 (latest)
+### Loop-99 (latest)
+
+Bug fixes:
+- `fill_form`: radio/checkbox value matching — `{label: "Large", value: "large"}` now works correctly. Previously, only `"true"`/`"false"` toggled checked state; now `value` matching the element's value attribute also checks it (both explicit-type and auto-detect paths).
+
+Improvements:
+- `page_snapshot`: `formLabels` cap increased from 10 to 20 — standard forms (e.g., httpbin pizza with 13 fields) no longer truncated.
+- `page_snapshot`: `formLabels` for `<select>` fields now show options inline: `"Country (select: US|UK|CA)"` (up to 5 options, with total count when more).
+
+### Loop-98
 
 New features:
 - `get_table_data`: multi-row header support with colspan/rowspan expansion — headers spanning multiple rows are merged into composite keys (e.g., "8 bit (byte) - Signed"). Returns `headerRows` count when >1. Properly separates `<thead>` from data rows.
