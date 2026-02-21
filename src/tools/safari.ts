@@ -1511,6 +1511,7 @@ end tell`;
       const jsCode = `(function(){
   var tbl=document.querySelector(${sel});
   if(!tbl)return JSON.stringify({error:"No table found for: "+${sel}+" (on "+location.href+")"});
+  var _cap=tbl.querySelector("caption");var caption=_cap?(_cap.innerText||_cap.textContent||"").replace(/\\s+/g," ").trim().slice(0,100):null;
   function cleanText(el){var ul=el.querySelector("ul,ol");if(ul){var lis=Array.from(ul.children).filter(function(c){return c.tagName==="LI"});if(lis.length>=2)return lis.map(function(li){return(li.innerText||"").replace(/\\s+/g," ").trim()}).filter(Boolean).join(", ")}return(el.innerText||"").replace(/\\s+/g," ").trim();}
   // Separate header rows from data rows (handles thead and auto-detected headers)
   var _thead=tbl.querySelector("thead");var _hdrTrs=[];
@@ -1531,6 +1532,7 @@ end tell`;
       kvRows.push({key:key,value:val});
     }
     var kvObj={type:"key-value",rowCount:kvRows.length,rows:kvRows};
+    if(caption)kvObj.caption=caption;
     if(kvDataRows.length>kvRows.length)kvObj.totalRows=kvDataRows.length;
     return JSON.stringify(kvObj);
   }
@@ -1554,6 +1556,7 @@ end tell`;
     rows.push(row);
   }
   var rObj={headers:headers,rowCount:rows.length,rows:rows};
+  if(caption)rObj.caption=caption;
   if(_hdrTrs.length>1)rObj.headerRows=_hdrTrs.length;
   if(totalDataRows>rows.length)rObj.totalRows=totalDataRows;
   return JSON.stringify(rObj);
