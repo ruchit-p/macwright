@@ -145,7 +145,7 @@ function buildElementCheckJS(findElExpr: string, visible?: boolean): string {
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
 async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true, hrefFilter?: string): Promise<
-  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string; hidden?: boolean } | { error: string }
+  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string; target?: string; hidden?: boolean } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
@@ -168,13 +168,13 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var o={vl:vl, vt:vt, cx:cx, cy:cy, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
+  var o={vl:vl, vt:vt, cx:cx, cy:cy, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
   if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
 
-  let data: { error?: string; vl?: number; vt?: number; cx?: number; cy?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; text?: string; href?: string; hidden?: boolean };
+  let data: { error?: string; vl?: number; vt?: number; cx?: number; cy?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; text?: string; href?: string; target?: string; hidden?: boolean };
   try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { error: `Failed to parse: ${jsResult.stdout}` }; }
   if (data.error) return { error: data.error };
 
@@ -185,7 +185,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   // Use hit-tested click point (cx/cy) instead of raw center — avoids inline element gap issue
   const clickX = viewportLeft + Math.round(data.cx ?? (rect.left + rect.width / 2));
   const clickY = viewportTop + Math.round(data.cy ?? (rect.top + rect.height / 2));
-  const result: { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string; hidden?: boolean } = {
+  const result: { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; href?: string; target?: string; hidden?: boolean } = {
     x: clickX,
     y: clickY,
     bounds: { left: screenLeft, top: screenTop, width: rect.width, height: rect.height },
@@ -193,6 +193,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
     text: (data as { text: string }).text,
   };
   if (data.href) result.href = data.href;
+  if (data.target) result.target = data.target;
   if (data.hidden) result.hidden = true;
   return result;
 }
@@ -939,16 +940,17 @@ end tell`;
         // DOM click: dispatch MouseEvent for SPAs (GitHub Turbo, React Router, etc.)
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
-        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}+" (on "+location.href+")"});el.scrollIntoView({block:'center',behavior:'instant'});var o={text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
+        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}+" (on "+location.href+")"});el.scrollIntoView({block:'center',behavior:'instant'});var o={text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
-        let data: { error?: string; text?: string; href?: string };
+        let data: { error?: string; text?: string; href?: string; target?: string };
         try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
         if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
         const extra = await afterAction(wait, screenshot);
         const result: Record<string, unknown> = { clicked: selector, jsClick: true, text: data.text };
         if (data.href) result.href = data.href;
+        if (data.target) result.target = data.target;
         if (waitUntil && waitInfo.includes("in ")) {
           const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
           try { const nav = JSON.parse(navCheck.stdout.trim()); result.navigatedTo = nav.u; result.pageTitle = nav.t; } catch {}
@@ -970,6 +972,7 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       const obj: Record<string, unknown> = { clicked: selector, at: { x: result.x, y: result.y }, text: result.text };
       if (result.href) obj.href = result.href;
+      if (result.target) obj.target = result.target;
       if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
       // Detect locked screen — native clicks go to lock screen, not the app
       if (await isScreenLocked()) obj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
@@ -1113,7 +1116,7 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
-          { type: "text", text: JSON.stringify({ hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text, ...(result.href ? { href: result.href } : {}) }) },
+          { type: "text", text: JSON.stringify({ hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text, ...(result.href ? { href: result.href } : {}), ...(result.target ? { target: result.target } : {}) }) },
           ...extra,
         ],
       };
@@ -1171,21 +1174,21 @@ end tell`;
   ${jsClick ? (() => {
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
-        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _href=_tag==="a"?el.href:undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, href:_href, matchCount:mc, matchTags:mt});`;
+        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _href=_tag==="a"?el.href:undefined;var _tgt=el.target||undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, href:_href, target:_tgt, matchCount:mc, matchTags:mt});`;
       })() : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
   if (hit && !el.contains(hit) && hit !== el) { cx = r.left + Math.min(r.width/4, 20); cy = r.top + Math.min(r.height/4, 10); }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var _href=el.tagName.toLowerCase()==="a"?el.href:undefined;
-  return JSON.stringify({vl:vl, vt:vt, cx:cx, cy:cy, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), href:_href, matchCount:mc, matchTags:mt});`}
+  var _href=el.tagName.toLowerCase()==="a"?el.href:undefined;var _tgt=el.target||undefined;
+  return JSON.stringify({vl:vl, vt:vt, cx:cx, cy:cy, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), href:_href, target:_tgt, matchCount:mc, matchTags:mt});`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
-      let data: { error?: string; jsClick?: boolean; matchCount?: number; matchTags?: string[]; tag?: string; href?: string; vl?: number; vt?: number; cx?: number; cy?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+      let data: { error?: string; jsClick?: boolean; matchCount?: number; matchTags?: string[]; tag?: string; href?: string; target?: string; vl?: number; vt?: number; cx?: number; cy?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
       if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
 
@@ -1194,6 +1197,7 @@ end tell`;
         const extra = await afterAction(wait, screenshot);
         const resultObj: Record<string, unknown> = { clicked_text: text, jsClick: true, tag: data.tag, element_text: data.text };
         if (data.href) resultObj.href = data.href;
+        if (data.target) resultObj.target = data.target;
         if (data.matchCount && data.matchCount > 1) { resultObj.matchCount = data.matchCount; if (data.matchTags) resultObj.matchTags = data.matchTags; }
         if (waitUntil && waitInfo.includes("in ")) {
           const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
@@ -1217,6 +1221,7 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       const resultObj: Record<string, unknown> = { clicked_text: text, at: { x, y }, tag: data.tag, element_text: (data as { text: string }).text };
       if (data.href) resultObj.href = data.href;
+      if (data.target) resultObj.target = data.target;
       if (data.matchCount && data.matchCount > 1) { resultObj.matchCount = data.matchCount; if (data.matchTags) resultObj.matchTags = data.matchTags; }
       // Detect locked screen — native clicks go to lock screen, not the app
       if (await isScreenLocked()) resultObj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
