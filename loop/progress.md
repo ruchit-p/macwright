@@ -392,6 +392,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 95 | safari.ts | **FEAT**: click_text reports `matchCount` in result when multiple elements match text — helps detect ambiguous queries | ✓ |
 | 95 | workflow | **TESTED**: the-internet (challenging_dom, dynamic_loading/1, dynamic_loading/2), Wikipedia MCP article (page_snapshot, get_table_data), HN (page_snapshot) | ✓ |
 | 95 | finding | **CONFIRMED**: native cliclick clicks fail silently on locked screen — JS-based tools (safari_js .click(), fill_form, wait_for_text) work correctly | ✓ |
+| 95 | safari.ts | **FEAT**: find_element single mode reports `total` matches when selector is ambiguous (multiple matches exist) | ✓ |
 | 95 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)

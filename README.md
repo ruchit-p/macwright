@@ -493,7 +493,19 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-90–93 (latest)
+### Loop-94–95 (latest)
+
+Improvements:
+- All navigation tools (`safari_url`, `safari_navigate_back`/`forward`) report page title alongside URL.
+- `page_snapshot` buttons return `{text, id?, type?, disabled?}` objects instead of plain text strings — directly actionable for `click_element`.
+- `get_table_data` reports `totalRows` when `maxRows` truncates results — enables pagination detection.
+- `find_element` single mode reports `total` match count when multiple elements match — helps detect ambiguous selectors.
+
+New features:
+- `click_text`: default tag list includes ARIA roles (`[role='button']`, `[role='link']`, `[role='tab']`, `[role='menuitem']`) for better SPA compatibility.
+- `click_text`: reports `matchCount` in result when multiple elements match text — helps detect ambiguous queries.
+
+### Loop-90–93
 
 Improvements:
 - `waitForPageReady` rewritten with two-phase approach: Phase 1 detects navigation start (readyState leaves 'complete'), Phase 2 waits for target state. Fixes false-positives where old page's 'complete' was returned before navigation started.
