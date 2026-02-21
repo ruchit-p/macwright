@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 114
+## Current Iteration: 115
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -498,6 +498,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 114 | safari.ts | **FIX**: get_table_data key-value detection rejects tables with >2 data columns per row (Wikipedia ranked lists fix) | ✓ |
 | 114 | workflow | **TESTED**: Wikipedia company revenue table (was key-value, now correct headers), Claude infobox (still key-value ✓), DDG search, GitHub snapshot | ✓ |
 | 114 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 115 | safari.ts | **FIX**: get_page_text skips empty elements when selector matches multiple (e.g. Wikipedia first `<p>` is whitespace-only) | ✓ |
+| 115 | safari.ts | **IMPROVEMENT**: click_text matchTags shows tag:text with innerText for better disambiguation debugging | ✓ |
+| 115 | safari.ts | **IMPROVEMENT**: screenshot_element shows total match count when >1 | ✓ |
+| 115 | workflow | **TESTED**: Wikipedia article paragraphs, DataTables pagination, GitHub text matching | ✓ |
+| 115 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

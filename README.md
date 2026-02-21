@@ -493,7 +493,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-114 (latest)
+### Loop-115 (latest)
+
+Improvements:
+- `get_page_text`: when selector matches multiple elements (e.g. `p`), skips empty ones to return the first element with actual text content.
+- `click_text`: `matchTags` now shows `tag:text` (e.g. `["a:Issues 5k+", "span:Issues"]`) using innerText for cleaner debugging of ambiguous matches.
+- `screenshot_element`: shows total match count when multiple elements match the selector.
+
+### Loop-114
 
 Improvements:
 - **`total` match count**: `click_element`, `hover_element`, `is_element_visible`, `focus_element`, and `scroll_to_element` now report `total` when multiple elements match the selector. Helps detect ambiguous selectors. Previously only `find_element` had this.
