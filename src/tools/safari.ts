@@ -1135,7 +1135,7 @@ end tell`;
     {
       title: "Click Element by Text",
       description:
-        "Click a visible element in Safari by its text content. Finds the first element containing the specified text and clicks it. Useful when you don't know the CSS selector but know the button/link text (e.g., 'Submit', 'Learn more', 'Sign in'). Supports auto-waiting with timeout. Use jsClick for SPAs where native clicks don't trigger navigation.",
+        "Click a visible element in Safari by its text content or aria-label. Finds the first element containing the specified text and clicks it. Useful when you don't know the CSS selector but know the button/link text (e.g., 'Submit', 'Learn more', 'Sign in'). Also matches aria-label for icon buttons. Supports auto-waiting with timeout. Use jsClick for SPAs where native clicks don't trigger navigation.",
       inputSchema: z.object({
         text: z.string().describe("The visible text content to find and click (case-sensitive, substring match)"),
         elementType: z.string().optional().describe("Optional element tag to search within (e.g. 'button', 'a', 'li'). Default: any visible element."),
@@ -1158,8 +1158,8 @@ end tell`;
       const tag = elementType || "a,button,input[type='submit'],input[type='button'],[role='button'],[role='link'],[role='tab'],[role='menuitem'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
       const textJson = JSON.stringify(text);
       const matchExpr = exact
-        ? `el.textContent.trim() === ${textJson}`
-        : `el.textContent.includes(${textJson})`;
+        ? `(el.textContent.trim() === ${textJson} || (el.getAttribute("aria-label")||"") === ${textJson})`
+        : `(el.textContent.includes(${textJson}) || (el.getAttribute("aria-label")||"").includes(${textJson}))`;
 
       // Auto-wait: if timeout is specified, poll for visible element with matching text
       if (timeout) {
