@@ -12,6 +12,14 @@ function isSafariNotRunning(stderr: string): boolean {
   return stderr.includes("Can't get window 1") || stderr.includes("Invalid index");
 }
 
+// Shared helper: detect locked screen (native clicks go to lock screen, not the app)
+async function isScreenLocked(): Promise<boolean> {
+  try {
+    const result = await execCommand("/usr/sbin/ioreg", ["-n", "Root", "-d1", "-a"], { timeout: 3000 });
+    return result.stdout.includes("<key>CGSSessionScreenIsLocked</key>") && result.stdout.includes("<true/>");
+  } catch { return false; }
+}
+
 // Shared helper: escape JS code and execute it in Safari's current tab via AppleScript
 async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   const escaped = code.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
@@ -954,6 +962,8 @@ end tell`;
       const obj: Record<string, unknown> = { clicked: selector, at: { x: result.x, y: result.y }, text: result.text };
       if (result.href) obj.href = result.href;
       if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
+      // Detect locked screen — native clicks go to lock screen, not the app
+      if (await isScreenLocked()) obj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       // After navigation, report the final URL and title (useful for confirming redirect/navigation)
       if (waitUntil && waitInfo.includes("in ")) {
         const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
@@ -1196,6 +1206,8 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       const resultObj: Record<string, unknown> = { clicked_text: text, at: { x, y }, element_text: (data as { text: string }).text };
       if (data.matchCount && data.matchCount > 1) resultObj.matchCount = data.matchCount;
+      // Detect locked screen — native clicks go to lock screen, not the app
+      if (await isScreenLocked()) resultObj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       if (waitUntil && waitInfo.includes("in ")) {
         const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
         try { const nav = JSON.parse(navCheck.stdout.trim()); resultObj.navigatedTo = nav.u; resultObj.pageTitle = nav.t; } catch {}
