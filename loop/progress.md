@@ -341,7 +341,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 86 | finding | **KEY INSIGHT**: `innerText` on detached (cloned) nodes does NOT respect CSS visibility — clone approach is unreliable for filtering hidden text | ✓ |
 | 86 | workflow | **TESTED**: the-internet dynamic_loading/1 — verified wait_for_text bug (textContent finds hidden text), confirmed innerText fix works correctly | ✓ |
 | 86 | workflow | **TESTED**: the-internet dynamic_loading/2 — textContent finds "Hello World!" in `<script>` tag before animation; innerText correctly excludes it | ✓ |
+| 86 | safari.ts | **FIX**: page_snapshot headings filter by visibility (offsetParent check) — consistent with h1 and buttons | ✓ |
+| 86 | skills | **UPDATED**: safari-automation skill with screen lock pitfall and wait_for_text visibility note | ✓ |
 | 86 | workflow | **TESTED**: shadow DOM page, slow resources page, JavaScript alerts page, sortable tables | ✓ |
+| 86 | workflow | **TESTED**: Wikipedia Programming Language — heading extraction, scroll_to_element, section text extraction, link filtering | ✓ |
 | 86 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
