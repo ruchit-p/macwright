@@ -444,6 +444,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 103 | safari.ts | **FIX**: fill_form uses `InputEvent` with `inputType:'insertText'` + `data` instead of plain `Event('input')` for text fields. Also adds `el.focus()` before setting value. Fixes DuckDuckGo and other modern frameworks that ignored plain Event('input'). Backward compatible with React TodoMVC | ✓ |
 | 103 | workflow | **TESTED**: DuckDuckGo search (confirmed InputEvent fix works — fill+submit triggers search), React TodoMVC (backward compatible), the-internet key_presses, dynamic_loading wait_for_text/gone, Wikipedia table extraction, HN find_element all, tab management | ✓ |
 | 103 | README | **DOCS**: added loop-103 changelog | ✓ |
+| 103 | safari.ts | **IMPROVEMENT**: fill_form `submit` dispatches full keyboard event sequence (keydown → keypress → keyup with cancelable:true) instead of just keydown. More realistic and works with frameworks that listen for keypress/keyup | ✓ |
 | 103 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 102 | workflow | **TESTED**: DuckDuckGo search (fill_form label bug), httpbin pizza form (8 fields, radio/checkbox with "true" still works), the-internet (entry ad modal dismiss, jQuery UI nested menus hover + jsClick), Wikipedia Rust infobox extraction, GitHub issues extraction | ✓ |
 | 102 | tests | **VERIFIED**: npm run build clean | ✓ |
