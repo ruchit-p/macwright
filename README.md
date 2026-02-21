@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-109 (latest)
+### Loop-110 (latest)
+
+Improvements:
+- `find_element`: now returns form-relevant attributes for input/textarea/select elements — `type`, `name`, `checked` (for checkboxes/radios), and `value` (current text/select value). Works in both single and `all:true` modes. Makes form inspection practical without separate `get_element_attr` calls.
+- `click_element`, `click_text`, `hover_element`, `find_element`: now report `target` attribute for links (e.g. `target:"_blank"`). Alerts users that clicking will open a new tab rather than navigate the current page — prevents confusion when `waitUntil` doesn't work as expected on new-tab links.
+
+### Loop-109
 
 Improvements:
 - `fill_form`: result now shows matched element for each field. Example: `Filled 2 field(s): [label: Username] → input#username, [label: Password] → input#password`. Shows tag + id or name attribute for verification.

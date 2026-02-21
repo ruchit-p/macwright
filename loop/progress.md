@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 109
+## Current Iteration: 110
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -474,6 +474,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 109 | safari.ts | **IMPROVEMENT**: get_table_data includes `caption` field when `<caption>` element exists (e.g. "Rust Foundation"). Both regular and key-value table formats | ✓ |
 | 109 | workflow | **TESTED**: httpbin pizza form (label matching verification), the-internet login (requestSubmit), Wikipedia infobox/tables (caption extraction), HN data extraction pipeline, dynamic_loading (wait_for_text gone + wait_for_element), horizontal slider fill_form range, dropdown page_snapshot | ✓ |
 | 109 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 110 | safari.ts | **IMPROVEMENT**: find_element returns form attributes (type, name, checked, value) for input/textarea/select — makes form inspection practical without get_element_attr | ✓ |
+| 110 | safari.ts | **IMPROVEMENT**: click_element, click_text, hover_element, find_element report `target` attribute for links (e.g. `target:"_blank"`) — warns user when click opens new tab instead of navigating current page | ✓ |
+| 110 | workflow | **TESTED**: httpbin pizza form (find_element shows type/name/checked), the-internet multiple windows (target="_blank" detection), dynamic_loading (wait_for_text gone), HN (page_snapshot) | ✓ |
+| 110 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
