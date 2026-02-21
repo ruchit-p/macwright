@@ -623,7 +623,7 @@ end tell`;
       const jsCode = all
         ? `(function() {
   ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
-  if (!els.length) return JSON.stringify({error: "No elements found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}${href ? ` + " with href: " + ${JSON.stringify(href)}` : ""}});
+  if (!els.length) return JSON.stringify({error: "No elements found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}${href ? ` + " with href: " + ${JSON.stringify(href)}` : ""} + " (on " + location.href + ")"});
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var total = els.length;
@@ -909,7 +909,8 @@ end tell`;
       if (timeout) {
         const checkJS = buildElementCheckJS(findElJS, visible);
         if (!await pollForElement(checkJS, timeout)) {
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms` }], isError: true };
+          let pageUrl = ""; try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
         }
       }
       if (jsClick) {
@@ -1007,7 +1008,7 @@ end tell`;
       const behavior = smooth ? "smooth" : "instant";
       const { stmt: findEl } = buildFindElJS(selector, textFilter);
       const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
-      const scrollJS = `(function(){${findEl}if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}${errSuffix}});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();return JSON.stringify({scrolled:true,viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)});})()`;
+      const scrollJS = `(function(){${findEl}if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}${errSuffix}+" (on "+location.href+")"});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();return JSON.stringify({scrolled:true,viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)});})()`;
       const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
 
@@ -1034,7 +1035,7 @@ end tell`;
       const selJson = JSON.stringify(selector || "");
       const jsCode = `(function(){
   var roots=${selector ? `Array.from(document.querySelectorAll(${JSON.stringify(selector)}))` : `[document]`};
-  if(!roots.length)return JSON.stringify({error:"Scope not found: "+${selJson}});
+  if(!roots.length)return JSON.stringify({error:"Scope not found: "+${selJson}+" (on "+location.href+")"});
   var links=[];
   roots.forEach(function(root){Array.from(root.querySelectorAll("a[href]")).forEach(function(a){links.push({text:a.textContent.trim().replace(/\\s+/g," ").slice(0,80),href:a.href,title:a.title||null});});});
   links=links.filter(function(l){return l.href&&!l.href.startsWith("javascript:");});
@@ -1073,7 +1074,8 @@ end tell`;
       // Auto-wait: if timeout is specified, poll for element to appear
       if (timeout) {
         if (!await pollForElement(buildElementCheckJS(findElJS), timeout)) {
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found after ${timeout}ms` }], isError: true };
+          let pageUrl = ""; try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
         }
       }
 
@@ -1129,7 +1131,8 @@ end tell`;
       if (timeout) {
         const checkJS = `(function(){var els=Array.from(document.querySelectorAll(${JSON.stringify(tag)}));return els.some(function(el){if(!${matchExpr})return false;var vis=el.offsetParent!==null;if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";}return vis;})?"found":"not found"})()`;
         if (!await pollForElement(checkJS, timeout)) {
-          return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms` }], isError: true };
+          let pageUrl = ""; try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
+          return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
         }
       }
 
@@ -1250,8 +1253,12 @@ end tell`;
       }
 
       const textDesc = textFilter ? ` with text "${textFilter}"` : "";
+      // Include current page URL in timeout error for debugging
+      let pageUrl = "";
+      try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
+      const onPage = pageUrl ? ` (on ${pageUrl})` : "";
       return {
-        content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms` }],
+        content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms${onPage}` }],
         isError: true,
       };
     }
@@ -1345,7 +1352,7 @@ end tell`;
       const scope = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document`;
       const jsCode = `(function() {
   var root = ${scope};
-  if (!root) return JSON.stringify({error: "Scope not found: " + ${JSON.stringify(selector || "document")}});
+  if (!root) return JSON.stringify({error: "Scope not found: " + ${JSON.stringify(selector || "document")} + " (on " + location.href + ")"});
   var fields = Array.from(root.querySelectorAll("input:not([type=hidden]),textarea,select,button")).map(function(el) {
     var tag = el.tagName.toLowerCase();
     var lbl=el.id?document.querySelector("label[for="+JSON.stringify(el.id)+"]"):null;if(!lbl)lbl=el.closest("label");
@@ -1442,7 +1449,7 @@ end tell`;
   var viewportHeight=window.innerHeight;
   var pageHeight=document.documentElement.scrollHeight;
   var headings=Array.from(document.querySelectorAll("h1,h2,h3")).filter(function(h){return h.offsetParent!==null||getComputedStyle(h).position==="fixed"}).slice(0,25).map(function(h){var o={level:h.tagName.toLowerCase(),text:h.textContent.replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;return o});
-  var btns=Array.from(document.querySelectorAll("button,input[type='submit'],input[type='button'],[role='button']")).filter(function(b){return b.offsetParent!==null||getComputedStyle(b).position==="fixed"}).slice(0,10).map(function(b){var t=b.textContent?.replace(/\\s+/g," ").trim().slice(0,40)||b.value||b.getAttribute("aria-label")||null;if(!t)return null;var o={text:t};if(b.id)o.id=b.id;if(b.type&&b.type!=="submit")o.type=b.type;if(b.disabled)o.disabled=true;return o}).filter(Boolean);
+  var btns=Array.from(document.querySelectorAll("button,input[type='submit'],input[type='button'],[role='button']")).filter(function(b){return b.offsetParent!==null||getComputedStyle(b).position==="fixed"}).slice(0,10).map(function(b){var t=b.textContent?.replace(/\\s+/g," ").trim().slice(0,40)||b.getAttribute("aria-label")||b.value||null;if(!t)return null;var o={text:t};if(b.id)o.id=b.id;if(b.type&&b.type!=="submit")o.type=b.type;if(b.disabled)o.disabled=true;return o}).filter(Boolean);
   var sel=window.getSelection();var selectedText=sel&&sel.toString()?sel.toString().slice(0,200):null;
   return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings,selectedText});
 })()`;
@@ -1474,7 +1481,7 @@ end tell`;
       const limit = maxRows || 100;
       const jsCode = `(function(){
   var tbl=document.querySelector(${sel});
-  if(!tbl)return JSON.stringify({error:"No table found for: "+${sel}});
+  if(!tbl)return JSON.stringify({error:"No table found for: "+${sel}+" (on "+location.href+")"});
   function cleanText(el){return(el.innerText||"").replace(/\\s+/g," ").trim();}
   var allTrs=tbl.querySelectorAll("tbody tr");
   if(allTrs.length===0)allTrs=tbl.querySelectorAll("tr");
@@ -1558,9 +1565,12 @@ end tell`;
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
+      let pageUrl = "";
+      try { const u = await runSafariJS("location.href", 2000); pageUrl = u.stdout.trim(); } catch {}
+      const onPage = pageUrl ? ` (on ${pageUrl})` : "";
       const timeoutMsg = gone
-        ? `Timeout: text "${text}" still present after ${timeout}ms`
-        : `Timeout: text "${text}" not found after ${timeout}ms`;
+        ? `Timeout: text "${text}" still present after ${timeout}ms${onPage}`
+        : `Timeout: text "${text}" not found after ${timeout}ms${onPage}`;
       return {
         content: [{ type: "text", text: timeoutMsg }],
         isError: true,
@@ -1594,7 +1604,7 @@ end tell`;
         // Return text from all matching elements
         const jsCode = `(function() {
   var els = document.querySelectorAll(${JSON.stringify(selector)});
-  if (!els.length) return JSON.stringify({error: "No elements found for: " + ${JSON.stringify(selector)}});
+  if (!els.length) return JSON.stringify({error: "No elements found for: " + ${JSON.stringify(selector)} + " (on " + location.href + ")"});
   var texts = Array.from(els).slice(0, 100).map(function(el) {
     return (el.innerText || "").replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
   }).filter(Boolean);
@@ -1609,7 +1619,7 @@ end tell`;
       }
 
       const target = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
-      const errMsg = selector ? `"No element found for selector: " + ${JSON.stringify(selector)}` : '"No body element"';
+      const errMsg = selector ? `"No element found for selector: " + ${JSON.stringify(selector)} + " (on " + location.href + ")"` : '"No body element"';
       const jsCode = `(function() {
   var el = ${target};
   if (!el) return JSON.stringify({error: ${errMsg}});
