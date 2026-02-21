@@ -493,7 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-101 (latest)
+### Loop-102 (latest)
+
+Bug fixes:
+- `fill_form`: label matching now deprioritizes radio/checkbox elements when value doesn't fit (not "true"/"false", not matching `el.value`). Saves as fallback and continues searching for text inputs via placeholder/name/id. Fixes: `fill_form(label:"Search", value:"query")` on DuckDuckGo matched a radio button label "Search" instead of the text input with placeholder "Search privately".
+- `fill_form`: auto-detect mode now throws error when radio/checkbox found but value doesn't match expected patterns, instead of silently setting `checked=false`.
+
+Improvements:
+- `click_text`: result now includes `href` for `<a>` elements — consistent with `click_element`. Both jsClick and native click paths.
+
+### Loop-101
 
 New features:
 - `safari_js`: `timeout` param (default 15000ms) — allows extending execution time for slow API calls or heavy computations.
