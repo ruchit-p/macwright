@@ -1192,7 +1192,7 @@ end tell`;
   var el = matches.length ? matches.reduce(function(a, b) { var al=a.textContent.length,bl=b.textContent.length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson} + " (on " + location.href + ")"});
   el.scrollIntoView({block:'center',behavior:'instant'});
-  var mc=matches.length;var mt=mc>1?matches.map(function(m){return m.tagName.toLowerCase()}):undefined;
+  var mc=matches.length;var mt=mc>1?matches.slice(0,5).map(function(m){return m.tagName.toLowerCase()+":"+(m.innerText||m.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)}):undefined;
   ${jsClick ? (() => {
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
@@ -1944,7 +1944,7 @@ end tell`;
         return {
           content: [
             { type: "image", data: base64String, mimeType },
-            { type: "text", text: `Element "${selector}" screenshot (${sizeKB}KB ${ext}) at screen (${x},${y}) ${w}x${h}` },
+            { type: "text", text: `Element "${selector}" screenshot (${sizeKB}KB ${ext}) at screen (${x},${y}) ${w}x${h}${result.total ? ` (${result.total} matches — showing first)` : ""}` },
           ],
         };
       } finally {
