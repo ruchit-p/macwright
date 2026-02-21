@@ -644,7 +644,7 @@ end tell`;
   var total = els.length;
   var results = els.slice(0, 50).map(function(el) {
     var r = el.getBoundingClientRect();
-    var o={tag:el.tagName.toLowerCase(),left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.href)o.href=el.href;if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"){if(el.type)o.type=el.type;if(el.name)o.name=el.name;if(el.type==="checkbox"||el.type==="radio")o.checked=el.checked;else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];o.value=so?so.text:""}else if(el.value)o.value=el.value}return o;
+    var o={tag:el.tagName.toLowerCase(),left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"){if(el.type)o.type=el.type;if(el.name)o.name=el.name;if(el.type==="checkbox"||el.type==="radio")o.checked=el.checked;else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];o.value=so?so.text:""}else if(el.value)o.value=el.value}return o;
   });
   return JSON.stringify({vl:vl, vt:vt, total:total, elements: results});
 })()`
@@ -666,7 +666,7 @@ end tell`;
         };
       }
 
-      let data: { error?: string; vl?: number; vt?: number; total?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ tag?: string; left: number; top: number; width: number; height: number; text: string; href?: string; type?: string; name?: string; checked?: boolean; value?: string }>; text?: string; href?: string; type?: string; name?: string; checked?: boolean; value?: string };
+      let data: { error?: string; vl?: number; vt?: number; total?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ tag?: string; left: number; top: number; width: number; height: number; text: string; href?: string; target?: string; type?: string; name?: string; checked?: boolean; value?: string }>; text?: string; href?: string; target?: string; type?: string; name?: string; checked?: boolean; value?: string };
       try {
         data = JSON.parse(jsResult.stdout.trim());
       } catch {
@@ -694,6 +694,7 @@ end tell`;
             text: e.text,
           };
           if (e.href) item.href = e.href;
+          if (e.target) item.target = e.target;
           if (e.type) item.type = e.type;
           if (e.name) item.name = e.name;
           if (e.checked !== undefined) item.checked = e.checked;
