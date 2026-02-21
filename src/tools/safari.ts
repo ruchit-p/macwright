@@ -1473,7 +1473,7 @@ end tell`;
     {
       title: "Extract Table Data",
       description:
-        "Extract data from an HTML table as JSON rows. Each row is an object keyed by header text (from <th>). If no headers, keys are 'col0', 'col1', etc. Useful for scraping data tables, comparison charts, and structured page content.",
+        "Extract data from an HTML table as JSON rows. Each row is an object keyed by header text (from <th>). Multi-row headers with colspan/rowspan are merged into composite keys (e.g. '8 bit - Signed'). If no headers, keys are 'col0', 'col1', etc. Key-value tables (each row has th+td) return {type:'key-value'}.",
       inputSchema: z.object({
         selector: z.string().optional().describe("CSS selector for the table (e.g. 'table', '#results-table'). Default: first table on page."),
         maxRows: z.number().optional().describe("Maximum rows to return. Default: 100."),
@@ -1486,11 +1486,16 @@ end tell`;
   var tbl=document.querySelector(${sel});
   if(!tbl)return JSON.stringify({error:"No table found for: "+${sel}+" (on "+location.href+")"});
   function cleanText(el){return(el.innerText||"").replace(/\\s+/g," ").trim();}
-  var allTrs=tbl.querySelectorAll("tbody tr");
-  if(allTrs.length===0)allTrs=tbl.querySelectorAll("tr");
-  // Detect key-value table: every row has exactly 1 <th> (key) + <td> (value)
+  // Separate header rows from data rows (handles thead and auto-detected headers)
+  var _thead=tbl.querySelector("thead");var _hdrTrs=[];
+  if(_thead)_hdrTrs=Array.from(_thead.querySelectorAll("tr"));
+  var allTrs=Array.from(tbl.querySelectorAll("tbody tr"));
+  if(allTrs.length===0){var _all=tbl.querySelectorAll("tr");for(var i=0;i<_all.length;i++){if(!_thead||!_thead.contains(_all[i]))allTrs.push(_all[i]);}}
+  if(!_thead){for(var i=0;i<allTrs.length;i++){var _ths=allTrs[i].querySelectorAll("th"),_tds=allTrs[i].querySelectorAll("td");if(_ths.length>0&&_tds.length===0)_hdrTrs.push(allTrs[i]);else break;}}
+  var _ds=_thead?0:_hdrTrs.length;
+  // Key-value detection on data rows
   var kvDataRows=[];var kvSkipRows=0;
-  for(var k=0;k<allTrs.length;k++){var kths=allTrs[k].querySelectorAll("th"),ktds=allTrs[k].querySelectorAll("td");if(kths.length===1&&ktds.length>=1){kvDataRows.push(allTrs[k]);}else if(kths.length===0||(kths.length===1&&ktds.length===0)){kvSkipRows++;}else{kvDataRows=[];break;}}
+  for(var k=_ds;k<allTrs.length;k++){var kths=allTrs[k].querySelectorAll("th"),ktds=allTrs[k].querySelectorAll("td");if(kths.length===1&&ktds.length>=1){kvDataRows.push(allTrs[k]);}else if(kths.length===0||(kths.length===1&&ktds.length===0)){kvSkipRows++;}else{kvDataRows=[];break;}}
   if(kvDataRows.length>=2){
     var kvRows=[];
     for(var k=0;k<kvDataRows.length&&kvRows.length<${limit};k++){
@@ -1503,13 +1508,17 @@ end tell`;
     if(kvDataRows.length>kvRows.length)kvObj.totalRows=kvDataRows.length;
     return JSON.stringify(kvObj);
   }
+  // Multi-row header: expand colspan/rowspan into 2D grid, build composite headers
   var headers=[];
-  var hrow=tbl.querySelector("thead tr")||tbl.querySelector("tr");
-  if(hrow){var ths=hrow.querySelectorAll("th");if(ths.length>0){headers=Array.from(ths).map(function(th){return cleanText(th);});}}
+  if(_hdrTrs.length>0){
+    var maxC=0;for(var r=0;r<_hdrTrs.length;r++){var _cs=_hdrTrs[r].querySelectorAll("th");var cnt=0;for(var c=0;c<_cs.length;c++)cnt+=parseInt(_cs[c].getAttribute("colspan")||"1",10);if(cnt>maxC)maxC=cnt;}
+    var grid=[];for(var r=0;r<_hdrTrs.length;r++)grid.push(new Array(maxC).fill(null));
+    for(var r=0;r<_hdrTrs.length;r++){var _cs=_hdrTrs[r].querySelectorAll("th");var col=0;for(var c=0;c<_cs.length;c++){while(col<maxC&&grid[r][col]!==null)col++;if(col>=maxC)break;var cspan=parseInt(_cs[c].getAttribute("colspan")||"1",10);var rspan=parseInt(_cs[c].getAttribute("rowspan")||"1",10);var txt=cleanText(_cs[c]);for(var dr=0;dr<rspan&&r+dr<_hdrTrs.length;dr++)for(var dc=0;dc<cspan&&col+dc<maxC;dc++)grid[r+dr][col+dc]=txt;col+=cspan;}}
+    for(var col=0;col<maxC;col++){var parts=[];var seen={};for(var r=0;r<grid.length;r++){var t=grid[r][col];if(t&&!seen[t]){parts.push(t);seen[t]=true;}}headers.push(parts.join(" - ")||("col"+col));}
+  }
   var rows=[];
-  var start=headers.length>0&&allTrs[0]&&allTrs[0].querySelectorAll("th").length>0?1:0;
-  var totalDataRows=allTrs.length-start;
-  for(var i=start;i<allTrs.length&&rows.length<${limit};i++){
+  var totalDataRows=allTrs.length-_ds;
+  for(var i=_ds;i<allTrs.length&&rows.length<${limit};i++){
     var cells=allTrs[i].querySelectorAll("td,th");
     var row={};
     for(var j=0;j<cells.length;j++){
@@ -1519,6 +1528,7 @@ end tell`;
     rows.push(row);
   }
   var rObj={headers:headers,rowCount:rows.length,rows:rows};
+  if(_hdrTrs.length>1)rObj.headerRows=_hdrTrs.length;
   if(totalDataRows>rows.length)rObj.totalRows=totalDataRows;
   return JSON.stringify(rObj);
 })()`;
