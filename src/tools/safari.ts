@@ -632,9 +632,13 @@ end tell`;
           .boolean()
           .optional()
           .describe("If true, return all matching elements instead of just the first. Default false."),
+        index: z
+          .number()
+          .optional()
+          .describe("When not using all:true, return the Nth matching element (0-based) instead of the first. Useful after find_element(all:true) to inspect a specific match."),
       }),
     },
-    async ({ selector, text, href, all }) => {
+    async ({ selector, text, href, all, index }) => {
       // JS-only viewport calculation: screenX/Y + (outerWidth/Height - innerWidth/Height)
       // Eliminates the need for AppleScript bounds call (~300ms savings)
       const selJson = JSON.stringify(selector);
@@ -659,7 +663,7 @@ end tell`;
 })()`
         : `(function() {
   ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
-  var el = els[0];
+  var el = els[${index ?? 0}];
   if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}${href ? ` + " with href: " + ${JSON.stringify(href)}` : ""} + " (on " + location.href + ")"});
   var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
@@ -741,6 +745,7 @@ end tell`;
       if (data.disabled) result.disabled = true;
       if (data.required) result.required = true;
       if (data.total) result.total = data.total;
+      if (index) result.index = index;
       if ((data as Record<string, unknown>).hidden) result.hidden = true;
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
@@ -1128,14 +1133,15 @@ end tell`;
         selector: z.string().describe("CSS selector for the element to hover over"),
         text: z.string().optional().describe("Filter elements by text content (substring match). Hovers the first element matching selector whose textContent includes this string."),
         href: z.string().optional().describe("Filter elements by href attribute (substring match). Useful for hovering specific links by URL pattern."),
+        index: z.number().optional().describe("Hover over the Nth matching element (0-based) instead of the first. Useful when multiple elements match."),
         timeout: z.number().optional().describe("Max milliseconds to wait for element to appear before hovering. Polls every 200ms. If not set, fails immediately when element not found."),
         wait: z.number().optional().describe("Milliseconds to wait after hovering. Useful for dropdown animations."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after hover."),
       }),
     },
-    async ({ selector, text: textFilter, href: hrefFilter, timeout, wait, screenshot }) => {
+    async ({ selector, text: textFilter, href: hrefFilter, index, timeout, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
-      const { expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter);
+      const { expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter, index);
 
       // Auto-wait: if timeout is specified, poll for element to appear
       if (timeout) {
@@ -1146,7 +1152,7 @@ end tell`;
       }
 
       // findElementScreenCoords scrolls into view by default (scroll=true)
-      const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter);
+      const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter, index);
       if ("error" in result) return { content: [{ type: "text", text: result.error }], isError: true };
 
       const hoverResult = await execCommand("cliclick", [`m:${result.x},${result.y}`]);
@@ -1155,7 +1161,7 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
-          { type: "text", text: JSON.stringify({ hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text, ...(result.href ? { href: result.href } : {}), ...(result.target ? { target: result.target } : {}), ...(result.ariaLabel ? { ariaLabel: result.ariaLabel } : {}), ...(result.total ? { total: result.total } : {}) }) },
+          { type: "text", text: JSON.stringify({ hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text, ...(result.href ? { href: result.href } : {}), ...(result.target ? { target: result.target } : {}), ...(result.ariaLabel ? { ariaLabel: result.ariaLabel } : {}), ...(index ? { index } : {}), ...(result.total ? { total: result.total } : {}) }) },
           ...extra,
         ],
       };
@@ -1346,7 +1352,8 @@ end tell`;
         if (result.exitCode === 0 && result.stdout.trim() === "found") {
           const elapsed = Date.now() - start;
           // Get element text for informative result
-          const textJS = `(function(){${buildFindElJS(selector, textFilter).stmt};var el=${buildFindElJS(selector, textFilter).expr};return el?(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100):""})()`;
+          const { stmt: findStmt } = buildFindElJS(selector, textFilter);
+          const textJS = `(function(){${findStmt}return el?(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100):""})()`;
           const textResult = await runSafariJS(textJS, 2000);
           const elText = textResult.exitCode === 0 ? textResult.stdout.trim() : "";
           const extra = await afterAction(undefined, screenshot);
@@ -1957,15 +1964,16 @@ end tell`;
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to screenshot"),
         text: z.string().optional().describe("Filter by text content (substring match). Disambiguate elements, e.g. selector='h2', text='Features'."),
+        index: z.number().optional().describe("Screenshot the Nth matching element (0-based) instead of the first."),
         padding: z.number().optional().describe("Extra pixels to include around the element. Default 0."),
         format: z.enum(["png", "jpg"]).optional().default("jpg").describe("Image format. Default jpg."),
         wait: z.number().optional().describe("Milliseconds to wait before taking the screenshot. Useful for letting animations settle."),
       }),
     },
-    async ({ selector, text: textFilter, padding = 0, format = "jpg", wait: waitMs }) => {
+    async ({ selector, text: textFilter, index, padding = 0, format = "jpg", wait: waitMs }) => {
       if (waitMs) await new Promise(r => setTimeout(r, waitMs));
       // findElementScreenCoords scrolls into view by default (scroll=true)
-      const result = await findElementScreenCoords(selector, textFilter);
+      const result = await findElementScreenCoords(selector, textFilter, true, undefined, index);
       if ("error" in result) {
         return { content: [{ type: "text", text: result.error }], isError: true };
       }
