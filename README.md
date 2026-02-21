@@ -493,7 +493,12 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-116 (latest)
+### Loop-117 (latest)
+
+New features:
+- `click_element`: gains `index` param — click the Nth matching element (0-based). Use with `find_element(all:true)` to identify the right index. Works with both native and jsClick paths.
+
+### Loop-116
 
 New features:
 - `wait_for_element`: gains `gone` param — wait for element to DISAPPEAR from DOM (mirrors `wait_for_text` gone:true). Useful for loading overlays and spinners.

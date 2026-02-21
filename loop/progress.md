@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 116
+## Current Iteration: 117
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -509,6 +509,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 116 | safari.ts | **FEAT**: wait_for_element gains `gone` param — wait for element to DISAPPEAR from DOM (mirrors wait_for_text gone:true) | ✓ |
 | 116 | workflow | **TESTED**: nested frames iframe detection, dynamic_controls disabled state, fill_form submit on login page (source correct, running server old), dynamic_loading/1 start+wait_for_text, 22/22 smoke tests pass | ✓ |
 | 116 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 117 | safari.ts | **FEAT**: click_element gains `index` param — click Nth matching element (0-based). Works with native and jsClick paths. Propagated through buildFindElJS and findElementScreenCoords helpers | ✓ |
+| 117 | workflow | **TESTED**: challenging_dom 3 buttons verified via find_element(all:true), index=2 correctly targets "baz". Wikipedia comparison table, httpbin form fields | ✓ |
+| 117 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
