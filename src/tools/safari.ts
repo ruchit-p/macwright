@@ -1073,7 +1073,7 @@ end tell`;
   var els = Array.from(document.querySelectorAll(${JSON.stringify(tag)}));
   // Filter matching visible elements, then pick the one with shortest text (most specific match)
   var matches = els.filter(function(el) { if(!${matchExpr}) return false; var vis=el.offsetParent!==null; if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";} return vis; });
-  var el = matches.length ? matches.reduce(function(a, b) { return a.textContent.length <= b.textContent.length ? a : b; }) : null;
+  var el = matches.length ? matches.reduce(function(a, b) { return a.textContent.length < b.textContent.length ? a : b; }) : null;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
   el.scrollIntoView({block:'center',behavior:'instant'});
   ${jsClick ? (() => {
