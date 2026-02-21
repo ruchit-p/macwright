@@ -1135,23 +1135,24 @@ end tell`;
   var el = matches.length ? matches.reduce(function(a, b) { var al=a.textContent.length,bl=b.textContent.length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null;
   if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson} + " (on " + location.href + ")"});
   el.scrollIntoView({block:'center',behavior:'instant'});
+  var mc=matches.length;
   ${jsClick ? (() => {
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
-        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t});`;
+        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, matchCount:mc});`;
       })() : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
   if (hit && !el.contains(hit) && hit !== el) { cx = r.left + Math.min(r.width/4, 20); cy = r.top + Math.min(r.height/4, 10); }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  return JSON.stringify({vl:vl, vt:vt, cx:cx, cy:cy, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50)});`}
+  return JSON.stringify({vl:vl, vt:vt, cx:cx, cy:cy, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), matchCount:mc});`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
-      let data: { error?: string; jsClick?: boolean; vl?: number; vt?: number; cx?: number; cy?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+      let data: { error?: string; jsClick?: boolean; matchCount?: number; vl?: number; vt?: number; cx?: number; cy?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
       if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
 
@@ -1159,6 +1160,7 @@ end tell`;
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
         const extra = await afterAction(wait, screenshot);
         const resultObj: Record<string, unknown> = { clicked_text: text, jsClick: true, element_text: data.text };
+        if (data.matchCount && data.matchCount > 1) resultObj.matchCount = data.matchCount;
         if (waitUntil && waitInfo.includes("in ")) {
           const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
           try { const nav = JSON.parse(navCheck.stdout.trim()); resultObj.navigatedTo = nav.u; resultObj.pageTitle = nav.t; } catch {}
@@ -1180,6 +1182,7 @@ end tell`;
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
       const resultObj: Record<string, unknown> = { clicked_text: text, at: { x, y }, element_text: (data as { text: string }).text };
+      if (data.matchCount && data.matchCount > 1) resultObj.matchCount = data.matchCount;
       if (waitUntil && waitInfo.includes("in ")) {
         const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
         try { const nav = JSON.parse(navCheck.stdout.trim()); resultObj.navigatedTo = nav.u; resultObj.pageTitle = nav.t; } catch {}
@@ -1434,7 +1437,7 @@ end tell`;
   var viewportHeight=window.innerHeight;
   var pageHeight=document.documentElement.scrollHeight;
   var headings=Array.from(document.querySelectorAll("h1,h2,h3")).filter(function(h){return h.offsetParent!==null||getComputedStyle(h).position==="fixed"}).slice(0,25).map(function(h){var o={level:h.tagName.toLowerCase(),text:h.textContent.replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;return o});
-  var btns=Array.from(document.querySelectorAll("button,input[type='submit'],input[type='button'],[role='button']")).filter(function(b){return b.offsetParent!==null||getComputedStyle(b).position==="fixed"}).slice(0,10).map(function(b){return b.textContent?.replace(/\\s+/g," ").trim().slice(0,40)||b.value||b.getAttribute("aria-label")||null}).filter(Boolean);
+  var btns=Array.from(document.querySelectorAll("button,input[type='submit'],input[type='button'],[role='button']")).filter(function(b){return b.offsetParent!==null||getComputedStyle(b).position==="fixed"}).slice(0,10).map(function(b){var t=b.textContent?.replace(/\\s+/g," ").trim().slice(0,40)||b.value||b.getAttribute("aria-label")||null;if(!t)return null;var o={text:t};if(b.id)o.id=b.id;if(b.type&&b.type!=="submit")o.type=b.type;if(b.disabled)o.disabled=true;return o}).filter(Boolean);
   var sel=window.getSelection();var selectedText=sel&&sel.toString()?sel.toString().slice(0,200):null;
   return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings,selectedText});
 })()`;
@@ -1481,13 +1484,16 @@ end tell`;
       var val=tds.length===1?cleanText(tds[0]):Array.from(tds).map(function(td){return cleanText(td);});
       kvRows.push({key:key,value:val});
     }
-    return JSON.stringify({type:"key-value",rowCount:kvRows.length,rows:kvRows});
+    var kvObj={type:"key-value",rowCount:kvRows.length,rows:kvRows};
+    if(kvDataRows.length>kvRows.length)kvObj.totalRows=kvDataRows.length;
+    return JSON.stringify(kvObj);
   }
   var headers=[];
   var hrow=tbl.querySelector("thead tr")||tbl.querySelector("tr");
   if(hrow){var ths=hrow.querySelectorAll("th");if(ths.length>0){headers=Array.from(ths).map(function(th){return cleanText(th);});}}
   var rows=[];
   var start=headers.length>0&&allTrs[0]&&allTrs[0].querySelectorAll("th").length>0?1:0;
+  var totalDataRows=allTrs.length-start;
   for(var i=start;i<allTrs.length&&rows.length<${limit};i++){
     var cells=allTrs[i].querySelectorAll("td,th");
     var row={};
@@ -1497,7 +1503,9 @@ end tell`;
     }
     rows.push(row);
   }
-  return JSON.stringify({headers:headers,rowCount:rows.length,rows:rows});
+  var rObj={headers:headers,rowCount:rows.length,rows:rows};
+  if(totalDataRows>rows.length)rObj.totalRows=totalDataRows;
+  return JSON.stringify(rObj);
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };

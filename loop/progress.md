@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 93
+## Current Iteration: 95
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -383,6 +383,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 93 | safari.ts | **FEAT**: click_element/click_text report `pageTitle` alongside `navigatedTo` after waitUntil navigation — eliminates need for separate get_page_info call | ✓ |
 | 93 | workflow | **TESTED**: books.toscrape.com full scraping pipeline — homepage, Science Fiction category (16 books), price sort via python3. Wikipedia MCP article — section extraction, heading IDs | ✓ |
 | 93 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 94 | safari.ts | **IMPROVEMENT**: all navigation tools (safari_url, safari_navigate_back/forward) report page title alongside URL | ✓ |
+| 94 | safari.ts | **FEAT**: click_text default tags include ARIA roles (`[role='button']`, `[role='link']`, `[role='tab']`, `[role='menuitem']`) for SPA compatibility | ✓ |
+| 94 | workflow | **TESTED**: the-internet (page_snapshot, get_links, get_table_data), Wikipedia (section extraction, scroll_to_element), books.toscrape.com (book extraction, python3 pipeline), HN (find_element all:true), dynamic_loading (wait_for_text, is_element_visible) | ✓ |
+| 94 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
