@@ -117,7 +117,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   const scrollCode = scroll ? `el.scrollIntoView({block:'center',behavior:'instant'});` : "";
   const jsCode = `(function() {
   ${findEl}
-  if (!el) return JSON.stringify({error: "No element found for: " + ${selectorJson}${errSuffix}});
+  if (!el) return JSON.stringify({error: "No element found for: " + ${selectorJson}${errSuffix} + " (on " + location.href + ")"});
   ${scrollCode}
   var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
@@ -128,7 +128,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var o={vl:vl, vt:vt, cx:cx, cy:cy, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;return JSON.stringify(o);
+  var o={vl:vl, vt:vt, cx:cx, cy:cy, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;return JSON.stringify(o);
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
@@ -591,11 +591,11 @@ end tell`;
         : `(function() {
   ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
   var el = els[0];
-  if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}});
+  if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""} + " (on " + location.href + ")"});
   var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var o={vl:vl, vt:vt, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;return JSON.stringify(o);
+  var o={vl:vl, vt:vt, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.href)o.href=el.href;return JSON.stringify(o);
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -1078,7 +1078,7 @@ end tell`;
   // Filter matching visible elements, then pick the one with shortest text (most specific match)
   var matches = els.filter(function(el) { if(!${matchExpr}) return false; var vis=el.offsetParent!==null; if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";} return vis; });
   var el = matches.length ? matches.reduce(function(a, b) { var al=a.textContent.length,bl=b.textContent.length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null;
-  if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson}});
+  if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson} + " (on " + location.href + ")"});
   el.scrollIntoView({block:'center',behavior:'instant'});
   ${jsClick ? (() => {
         const modStr = buildMouseEventModStr(modifiers);
