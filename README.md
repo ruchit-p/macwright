@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-103 (latest)
+### Loop-104 (latest)
+
+Improvements:
+- `get_form_fields`: now excludes buttons (submit, button, reset, image types) — only returns actual input fields. DuckDuckGo: 37 → 3 fields. Buttons are already available via `page_snapshot.buttons`.
+- `page_snapshot`: `formFields` count and `formLabels` list also exclude buttons, consistent with `get_form_fields`.
+
+### Loop-103
 
 Bug fixes:
 - `fill_form`: now dispatches `InputEvent` (with `inputType:'insertText'` and `data`) instead of plain `Event('input')` for text fields, plus calls `el.focus()` before setting values. Fixes DuckDuckGo and other modern framework inputs that ignored the old `Event('input')`. Backward compatible — React TodoMVC still works.

@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 103
+## Current Iteration: 104
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -446,6 +446,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 103 | README | **DOCS**: added loop-103 changelog | ✓ |
 | 103 | safari.ts | **IMPROVEMENT**: fill_form `submit` dispatches full keyboard event sequence (keydown → keypress → keyup with cancelable:true) instead of just keydown. More realistic and works with frameworks that listen for keypress/keyup | ✓ |
 | 103 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 104 | safari.ts | **IMPROVEMENT**: get_form_fields excludes buttons (submit/button/reset/image) — DuckDuckGo drops from 37 to 3 fields. Buttons already available via page_snapshot.buttons | ✓ |
+| 104 | safari.ts | **IMPROVEMENT**: page_snapshot formFields count and formLabels list also exclude buttons — consistent with get_form_fields. DuckDuckGo formLabels drops from 18 to 3 entries | ✓ |
+| 104 | workflow | **TESTED**: DuckDuckGo (37→3 form fields), httpbin pizza (13→12, only submit removed), the-internet hovers+dynamic_loading, HN data extraction, Wikipedia table extraction | ✓ |
+| 104 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 102 | workflow | **TESTED**: DuckDuckGo search (fill_form label bug), httpbin pizza form (8 fields, radio/checkbox with "true" still works), the-internet (entry ad modal dismiss, jQuery UI nested menus hover + jsClick), Wikipedia Rust infobox extraction, GitHub issues extraction | ✓ |
 | 102 | tests | **VERIFIED**: npm run build clean | ✓ |
 
