@@ -1397,18 +1397,32 @@ end tell`;
   var tbl=document.querySelector(${sel});
   if(!tbl)return JSON.stringify({error:"No table found for: "+${sel}});
   function cleanText(el){return(el.innerText||"").replace(/\\s+/g," ").trim();}
+  var allTrs=tbl.querySelectorAll("tbody tr");
+  if(allTrs.length===0)allTrs=tbl.querySelectorAll("tr");
+  // Detect key-value table: every row has exactly 1 <th> (key) + <td> (value)
+  var isKV=allTrs.length>0;
+  for(var k=0;k<allTrs.length;k++){var kths=allTrs[k].querySelectorAll("th"),ktds=allTrs[k].querySelectorAll("td");if(kths.length!==1||ktds.length===0){isKV=false;break;}}
+  if(isKV){
+    var kvRows=[];
+    for(var k=0;k<allTrs.length&&kvRows.length<${limit};k++){
+      var key=cleanText(allTrs[k].querySelector("th"));
+      var tds=allTrs[k].querySelectorAll("td");
+      var val=tds.length===1?cleanText(tds[0]):Array.from(tds).map(function(td){return cleanText(td);});
+      kvRows.push({key:key,value:val});
+    }
+    return JSON.stringify({type:"key-value",rowCount:kvRows.length,rows:kvRows});
+  }
   var headers=[];
   var hrow=tbl.querySelector("thead tr")||tbl.querySelector("tr");
   if(hrow){var ths=hrow.querySelectorAll("th");if(ths.length>0){headers=Array.from(ths).map(function(th){return cleanText(th);});}}
-  var rows=[];var trs=tbl.querySelectorAll("tbody tr");
-  if(trs.length===0)trs=tbl.querySelectorAll("tr");
-  var start=headers.length>0&&trs[0]&&trs[0].querySelectorAll("th").length>0?1:0;
-  for(var i=start;i<trs.length&&rows.length<${limit};i++){
-    var cells=trs[i].querySelectorAll("td,th");
+  var rows=[];
+  var start=headers.length>0&&allTrs[0]&&allTrs[0].querySelectorAll("th").length>0?1:0;
+  for(var i=start;i<allTrs.length&&rows.length<${limit};i++){
+    var cells=allTrs[i].querySelectorAll("td,th");
     var row={};
     for(var j=0;j<cells.length;j++){
-      var key=headers[j]||("col"+j);
-      row[key]=cleanText(cells[j]);
+      var hk=headers[j]||("col"+j);
+      row[hk]=cleanText(cells[j]);
     }
     rows.push(row);
   }
