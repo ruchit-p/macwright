@@ -583,7 +583,7 @@ end tell`;
     },
     async ({ selector, y = 0, x = 0, absolute, screenshot }) => {
       const fn = absolute ? "scrollTo" : "scrollBy";
-      const jsCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.${fn}({top:${y},left:${x},behavior:"instant"});return JSON.stringify({scrollTop:el.scrollTop,scrollLeft:el.scrollLeft});})()`;
+      const jsCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}+" (on "+location.href+")"});el.${fn}({top:${y},left:${x},behavior:"instant"});return JSON.stringify({scrollTop:el.scrollTop,scrollLeft:el.scrollLeft});})()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
       const extra = await afterAction(undefined, screenshot);
@@ -1429,7 +1429,7 @@ end tell`;
     {
       title: "Page Snapshot",
       description:
-        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), visible buttons, and any selected text. Use at the start of automation to understand what page is loaded, its structure, and what actions are available.",
+        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count, image count, table count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available.",
       inputSchema: z.object({
         screenshot: z.boolean().optional().describe("If true, capture a screenshot along with the snapshot data."),
       }),
@@ -1540,7 +1540,7 @@ end tell`;
     {
       title: "Wait for Text on Page",
       description:
-        "Wait until specific text appears in the page body. Unlike wait_for_element (CSS selector), this waits for visible text content — useful for checking AJAX responses, form submission results, error messages, or any dynamic text.",
+        "Wait until specific text appears (or disappears with gone=true) in the page body. Unlike wait_for_element (CSS selector), this waits for visible text content — useful for checking AJAX responses, form submission results, loading spinners, or any dynamic text.",
       inputSchema: z.object({
         text: z.string().describe("Text to wait for on the page (substring match)"),
         selector: z.string().optional().describe("CSS selector to scope the search (default: document.body)"),
