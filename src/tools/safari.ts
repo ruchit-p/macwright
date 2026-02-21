@@ -1105,7 +1105,7 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
-          { type: "text", text: JSON.stringify({ hovered: selector, at: { x: result.x, y: result.y }, text: result.text }) },
+          { type: "text", text: JSON.stringify({ hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text, ...(result.href ? { href: result.href } : {}) }) },
           ...extra,
         ],
       };
