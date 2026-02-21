@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 97
+## Current Iteration: 98
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -405,6 +405,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 97 | safari.ts | **IMPROVEMENT**: wait_for_text description mentions `gone` param, page_snapshot description mentions table count | ✓ |
 | 97 | workflow | **TESTED**: Wikipedia MCP page_snapshot (buttons now show aria-label), GitHub claude-code repo (buttons, links, table), books.toscrape.com (16 sci-fi books + python3 pipeline), the-internet (dynamic_loading wait_for_text, challenging_dom) | ✓ |
 | 97 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 98 | safari.ts | **IMPROVEMENT**: click_element jsClick error includes page URL | ✓ |
+| 98 | safari.ts | **FEAT**: get_table_data multi-row header support — colspan/rowspan in headers expanded into 2D grid, producing composite keys like "8 bit (byte) - Signed". Returns `headerRows` count when >1. Properly separates thead from data rows | ✓ |
+| 98 | safari.ts | **FEAT**: fill_form gains `label` param — find fields by label text, placeholder, name, id, or aria-label (case-insensitive substring). Eliminates common get_form_fields→fill_form 2-step pattern | ✓ |
+| 98 | safari.ts | **IMPROVEMENT**: get_table_data description updated to mention composite headers and key-value format | ✓ |
+| 98 | workflow | **TESTED**: Wikipedia comparison table (44 rows, 2-row headers with colspan) — composite headers correct. the-internet tables (single-row, key-value) — backward compatible. Login form label resolution (Username, Password, E-mail, dropdown by id) — all found correctly | ✓ |
+| 98 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-96–97 (latest)
+### Loop-98 (latest)
+
+New features:
+- `get_table_data`: multi-row header support with colspan/rowspan expansion — headers spanning multiple rows are merged into composite keys (e.g., "8 bit (byte) - Signed"). Returns `headerRows` count when >1. Properly separates `<thead>` from data rows.
+- `fill_form`: `label` param — find fields by label text, placeholder, name, id, or aria-label (case-insensitive substring match) as an alternative to CSS selectors. Eliminates the common `get_form_fields` → `fill_form` two-step pattern.
+
+### Loop-96–97
 
 Improvements:
 - `page_snapshot` buttons prefer `aria-label` over `value` for input elements — toggle buttons (e.g., Wikipedia `input[role=button]`) now show descriptive text instead of "on".

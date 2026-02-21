@@ -182,10 +182,15 @@ click(x: 500, y: 200)
 type_text(text: "query")  // works immediately
 ```
 
-**Fill forms without clicking** — use `safari_js` to set values directly (no focus required):
-```js
-document.querySelector('[name="custname"]').value = 'John';
-document.querySelector('[name="custphone"]').value = '555-1234';
+**Fill forms by label** — no CSS selector needed, finds fields by label text/placeholder/name/id:
+```
+fill_form(fields: [
+  {label: "Username", value: "alice"},
+  {label: "Password", value: "secret123"},
+  {label: "Remember me", value: "true"},   // checkbox auto-detected
+])
+// Selector still works: {selector: '[name="email"]', value: 'test@example.com'}
+// Label search: label text → placeholder → name/id → aria-label (case-insensitive)
 ```
 
 **Verify text typed** — use `safari_js` to read field value back:
