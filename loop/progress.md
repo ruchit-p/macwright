@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 100
+## Current Iteration: 101
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -429,6 +429,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 100 | safari.ts | **REFACTOR**: extracted `isScreenLocked()` shared helper | ✓ |
 | 100 | finding | **CONFIRMED**: On locked screen, native cliclick silently goes to lock screen; coordinates are correct but clicks don't reach the web page. All JS-based tools (jsClick, safari_js, fill_form, wait_for_text) work fine | ✓ |
 | 100 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 101 | safari.ts | **FIX**: get_form_fields selector generation — walks up DOM ancestors to find nearest element with ID for more specific selectors. Prevents ambiguous bare "input" selectors when field has no id/name. Verifies uniqueness on page and adds parent context when needed | ✓ |
+| 101 | safari.ts | **FEAT**: safari_js gains `timeout` param (default 15000ms) — users can extend execution time for slow API calls or heavy computations | ✓ |
+| 101 | safari.ts | **FIX**: get_table_data cleanText detects `<ul>`/`<ol>` with 2+ `<li>` children and joins with ", " — fixes Wikipedia infobox "ConcurrentfunctionalgenericXYZ" → "Concurrent, functional, generic, XYZ" | ✓ |
+| 101 | safari.ts | **IMPROVEMENT**: page_snapshot textPreview uses `<main>`, `<article>`, or `[role='main']` instead of `document.body` — shows actual content instead of header/nav cruft on content-heavy sites | ✓ |
+| 101 | workflow | **TESTED**: the-internet login form (fill_form label + click_text waitUntil), httpbin pizza form (8 fields incl. radio/checkbox/time/textarea with special chars), Wikipedia Rust infobox extraction, GitHub issues extraction, HN data pipeline | ✓ |
+| 101 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
