@@ -67,7 +67,7 @@ click_element(selector: 'a[data-hovercard-type="issue"]', jsClick: true)
 ```
 click_element(selector: 'a.next-page', waitUntil: 'load')
 // Clicks link, then waits for new page to fully load
-// More reliable than guessing a fixed 'wait' ms value
+// Result includes navigatedTo field with final URL (confirms navigation + detects redirects)
 // Also works on click_text: click_text(text: 'Next', waitUntil: 'load')
 ```
 
@@ -76,6 +76,14 @@ click_element(selector: 'a.next-page', waitUntil: 'load')
 click_element(selector: 'a', text: 'Issues')
 // Clicks first <a> whose textContent includes 'Issues'
 // Also works with timeout, visible, jsClick, waitUntil
+```
+
+**Href filter** — click links by URL pattern:
+```
+click_element(selector: 'a', href: '/issues')
+// Clicks first <a> whose href contains '/issues'
+// Useful on link-heavy pages where text is ambiguous
+// Also on find_element: find_element(selector: 'a', href: '/dashboard')
 ```
 
 ## The `find_element` Tool
