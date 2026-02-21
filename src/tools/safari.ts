@@ -1030,7 +1030,7 @@ end tell`;
     },
     async ({ selector, text: textFilter, wait, screenshot }) => {
       const { stmt: findEl } = buildFindElJS(selector, textFilter);
-      const jsCode = `(function(){${findEl}if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.focus();return JSON.stringify({focused:true,tag:el.tagName.toLowerCase(),name:el.name||el.id||null});})()`;
+      const jsCode = `(function(){${findEl}if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.focus();var o={focused:true,tag:el.tagName.toLowerCase()};if(el.name)o.name=el.name;if(el.id)o.id=el.id;if(el.placeholder)o.placeholder=el.placeholder;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       const extra = await afterAction(wait, screenshot);
@@ -1057,7 +1057,7 @@ end tell`;
       const behavior = smooth ? "smooth" : "instant";
       const { stmt: findEl } = buildFindElJS(selector, textFilter);
       const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
-      const scrollJS = `(function(){${findEl}if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}${errSuffix}+" (on "+location.href+")"});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();return JSON.stringify({scrolled:true,viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)});})()`;
+      const scrollJS = `(function(){${findEl}if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}${errSuffix}+" (on "+location.href+")"});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var o={scrolled:true,viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
       const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
 
@@ -1886,7 +1886,7 @@ end tell`;
   var visible=style.display!=="none"&&style.visibility!=="hidden"&&parseFloat(style.opacity)>0&&(el.offsetParent!==null||style.position==="fixed"||style.position==="sticky");
   var r=el.getBoundingClientRect();
   var inViewport=r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;
-  return JSON.stringify({exists:true,visible:visible,inViewport:inViewport,rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}});
+  var o={exists:true,visible:visible,inViewport:inViewport,tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}};if(_els.length>1)o.total=_els.length;return JSON.stringify(o);
 })()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
