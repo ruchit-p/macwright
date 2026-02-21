@@ -1445,7 +1445,7 @@ end tell`;
     {
       title: "Page Snapshot",
       description:
-        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count + labels (for fill_form), image count, table count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available.",
+        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count + labels (for fill_form), image count, table count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available. Buttons with identical text are merged with a count field (e.g. {text:'Add to basket', count:20}).",
       inputSchema: z.object({
         screenshot: z.boolean().optional().describe("If true, capture a screenshot along with the snapshot data."),
       }),
@@ -1732,7 +1732,7 @@ end tell`;
           const findExpr = lastTextField.selector
             ? `document.querySelector(${JSON.stringify(lastTextField.selector)})`
             : `_fbl(${JSON.stringify(lastTextField.label!)},${JSON.stringify(lastTextField.value)})`;
-          ops.push(`(function(){var el=${findExpr};if(el){var kp={key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:true,cancelable:true};el.dispatchEvent(new KeyboardEvent("keydown",kp));el.dispatchEvent(new KeyboardEvent("keypress",kp));el.dispatchEvent(new KeyboardEvent("keyup",kp))}})()`);
+          ops.push(`(function(){var el=${findExpr};if(el){var kp={key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:true,cancelable:true};el.dispatchEvent(new KeyboardEvent("keydown",kp));el.dispatchEvent(new KeyboardEvent("keypress",kp));el.dispatchEvent(new KeyboardEvent("keyup",kp));var fm=el.closest("form");if(fm&&fm.requestSubmit)fm.requestSubmit()}})()`);
         }
       }
 
