@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-102 (latest)
+### Loop-103 (latest)
+
+Bug fixes:
+- `fill_form`: now dispatches `InputEvent` (with `inputType:'insertText'` and `data`) instead of plain `Event('input')` for text fields, plus calls `el.focus()` before setting values. Fixes DuckDuckGo and other modern framework inputs that ignored the old `Event('input')`. Backward compatible — React TodoMVC still works.
+
+Improvements:
+- `hover_element`: result now includes `tag` name and `href` (for links) — consistent with `click_element` and `click_text`.
+
+### Loop-102
 
 Bug fixes:
 - `fill_form`: label matching now deprioritizes radio/checkbox elements when value doesn't fit (not "true"/"false", not matching `el.value`). Saves as fallback and continues searching for text inputs via placeholder/name/id. Fixes: `fill_form(label:"Search", value:"query")` on DuckDuckGo matched a radio button label "Search" instead of the text input with placeholder "Search privately".
