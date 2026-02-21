@@ -624,7 +624,7 @@ end tell`;
   var total = els.length;
   var results = els.slice(0, 50).map(function(el) {
     var r = el.getBoundingClientRect();
-    var o={tag:el.tagName.toLowerCase(),left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;return o;
+    var o={tag:el.tagName.toLowerCase(),left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.href)o.href=el.href;return o;
   });
   return JSON.stringify({vl:vl, vt:vt, total:total, elements: results});
 })()`
@@ -1430,9 +1430,10 @@ end tell`;
   var viewportWidth=window.innerWidth;
   var viewportHeight=window.innerHeight;
   var pageHeight=document.documentElement.scrollHeight;
-  var headings=Array.from(document.querySelectorAll("h1,h2,h3")).filter(function(h){return h.offsetParent!==null||getComputedStyle(h).position==="fixed"}).slice(0,15).map(function(h){var o={level:h.tagName.toLowerCase(),text:h.textContent.replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;return o});
+  var headings=Array.from(document.querySelectorAll("h1,h2,h3")).filter(function(h){return h.offsetParent!==null||getComputedStyle(h).position==="fixed"}).slice(0,25).map(function(h){var o={level:h.tagName.toLowerCase(),text:h.textContent.replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;return o});
   var btns=Array.from(document.querySelectorAll("button,input[type='submit'],input[type='button'],[role='button']")).filter(function(b){return b.offsetParent!==null||getComputedStyle(b).position==="fixed"}).slice(0,10).map(function(b){return b.textContent?.replace(/\\s+/g," ").trim().slice(0,40)||b.value||b.getAttribute("aria-label")||null}).filter(Boolean);
-  return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings});
+  var sel=window.getSelection();var selectedText=sel&&sel.toString()?sel.toString().slice(0,200):null;
+  return JSON.stringify({url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings,selectedText});
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) {
@@ -1596,7 +1597,7 @@ end tell`;
       const jsCode = `(function() {
   var el = ${target};
   if (!el) return JSON.stringify({error: ${errMsg}});
-  var text = (el.innerText || "").replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
+  var text = (el.innerText || "").replace(/[ \\t]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim().slice(0, ${maxLength});
   return JSON.stringify({text: text});
 })()`;
       const result = await runSafariJS(jsCode, 15000);
