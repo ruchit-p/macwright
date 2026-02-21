@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 98
+## Current Iteration: 99
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -411,6 +411,15 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 98 | safari.ts | **IMPROVEMENT**: get_table_data description updated to mention composite headers and key-value format | ✓ |
 | 98 | workflow | **TESTED**: Wikipedia comparison table (44 rows, 2-row headers with colspan) — composite headers correct. the-internet tables (single-row, key-value) — backward compatible. Login form label resolution (Username, Password, E-mail, dropdown by id) — all found correctly | ✓ |
 | 98 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 99 | safari.ts | **BUG FIX**: fill_form radio/checkbox `el.checked = (v === "true")` failed when value matched el.value (e.g. "large" for radio value="large"). Both explicit-type and auto-detect paths now use `(v==="true"\|\|v===el.value)` | ✓ |
+| 99 | safari.ts | **IMPROVEMENT**: page_snapshot formLabels cap increased from 10 to 20 — httpbin pizza form (13 fields) was truncated | ✓ |
+| 99 | workflow | **TESTED**: httpbin pizza form — 8 fields filled via label (text+radio+checkbox+time+textarea), special chars (O'Reilly), newlines preserved. the-internet login. books.toscrape.com data pipeline (16 books + python3 sort) | ✓ |
+| 99 | safari.ts | **IMPROVEMENT**: page_snapshot formLabels shows select options inline: "Country (select: US\|UK\|CA)" — eliminates get_form_fields for dropdowns | ✓ |
+| 99 | finding | **KEY INSIGHT**: jQuery delegated `.on()` handlers don't fire from native cliclick events — need `jsClick: true` for jQuery-heavy sites | ✓ |
+| 99 | finding | **KEY INSIGHT**: GitHub Turbo jsClick changes URL via pushState but content may not render — use `safari_url` for cross-page GitHub navigation | ✓ |
+| 99 | workflow | **TESTED**: GitHub claude-code repo — SPA issues nav (jsClick unreliable, safari_url works), issue extraction (8 titles). Wikipedia comparison table (multi-row headers, 42 rows). the-internet dynamic_loading/controls (jsClick required) | ✓ |
+| 99 | MEMORY | **UPDATED**: fill_form radio value match, formLabels select options, GitHub Turbo + jQuery gotchas | ✓ |
+| 99 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
