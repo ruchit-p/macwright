@@ -1271,7 +1271,7 @@ end tell`;
     {
       title: "Wait for DOM Element",
       description:
-        "Wait until a CSS selector exists in the current Safari page's DOM. Useful after navigation or AJAX calls when elements appear asynchronously. Returns when element is found or times out.",
+        "Wait until a CSS selector exists in the current Safari page's DOM, or with gone=true, wait for it to disappear. Useful after navigation or AJAX calls when elements appear/disappear asynchronously. Returns when condition is met or times out.",
       inputSchema: z.object({
         selector: z
           .string()
@@ -1284,6 +1284,10 @@ end tell`;
           .boolean()
           .optional()
           .describe("If true, also wait for the element to be visible (not display:none, not visibility:hidden, opacity > 0). Default: false (any DOM presence)."),
+        gone: z
+          .boolean()
+          .optional()
+          .describe("If true, wait for the element to DISAPPEAR instead of appear. Useful for loading overlays, spinners, or modal dialogs that should go away."),
         timeout: z
           .number()
           .optional()
@@ -1295,14 +1299,35 @@ end tell`;
         screenshot: z
           .boolean()
           .optional()
-          .describe("If true, capture a screenshot when the element is found."),
+          .describe("If true, capture a screenshot when the condition is met."),
       }),
     },
-    async ({ selector, text: textFilter, visible, timeout = 5000, pollInterval = 200, screenshot }) => {
+    async ({ selector, text: textFilter, visible, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
       const { expr: findElExpr } = buildFindElJS(selector, textFilter);
       const jsCode = buildElementCheckJS(findElExpr, visible);
 
+      if (gone) {
+        // Wait for element to DISAPPEAR
+        while (Date.now() - start < timeout) {
+          const result = await runSafariJS(jsCode, 3000);
+          if (result.exitCode !== 0 || result.stdout.trim() !== "found") {
+            const elapsed = Date.now() - start;
+            const extra = await afterAction(undefined, screenshot);
+            const textDesc = textFilter ? ` with text "${textFilter}"` : "";
+            return { content: [{ type: "text", text: `Element "${selector}"${textDesc} gone after ${elapsed}ms` }, ...extra] };
+          }
+          await new Promise(res => setTimeout(res, pollInterval));
+        }
+        const textDesc = textFilter ? ` with text "${textFilter}"` : "";
+        const pageUrl = await getCurrentPageUrl();
+        return {
+          content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} still present after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }],
+          isError: true,
+        };
+      }
+
+      // Wait for element to APPEAR
       while (Date.now() - start < timeout) {
         const result = await runSafariJS(jsCode, 3000);
         if (result.exitCode === 0 && result.stdout.trim() === "found") {
