@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-111 (latest)
+### Loop-112 (latest)
+
+Improvements:
+- **aria-label support**: `find_element`, `click_element`, `click_text`, `hover_element`, `get_links` now include `ariaLabel` in results when present. Icon buttons and links with no visible text (like GitHub's logo link) are now identifiable.
+- `click_text`: now matches elements by `aria-label` in addition to `textContent`. Example: `click_text("Homepage")` finds GitHub's logo link that has empty text but `aria-label="Homepage"`.
+- `find_element`: description updated to mention form attributes and aria-label.
+- `fill_form`: description updated to mention `<select multiple>` comma-separated values.
+
+### Loop-111
 
 Improvements:
 - `fill_form`: supports `<select multiple>` with comma-separated values. Example: `value:"Red, Blue, Purple"` selects all three options. Deselects all first, then selects each match. Single-select behavior unchanged.

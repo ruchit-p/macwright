@@ -607,7 +607,7 @@ end tell`;
     {
       title: "Find Element Screen Coordinates",
       description:
-        "Find a DOM element in Safari by CSS selector and return its screen coordinates for clicking. Automatically computes screen position from Safari window bounds + viewport offset. Returns center point (x, y) ready for use with click(), plus full bounds. Form elements (input/textarea/select) also include type, name, checked, and value. Use this instead of guessing coordinates for web automation.",
+        "Find a DOM element in Safari by CSS selector and return its screen coordinates for clicking. Automatically computes screen position from Safari window bounds + viewport offset. Returns center point (x, y) ready for use with click(), plus full bounds. Includes aria-label when present. Form elements (input/textarea/select) also include type, name, checked, and value. Use this instead of guessing coordinates for web automation.",
       inputSchema: z.object({
         selector: z
           .string()

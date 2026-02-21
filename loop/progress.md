@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 111
+## Current Iteration: 112
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -482,6 +482,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 111 | safari.ts | **FEAT**: fill_form supports `<select multiple>` with comma-separated values — `value:"Red, Blue, Purple"` selects all three. Both explicit type:"select" and auto-detect paths | ✓ |
 | 111 | workflow | **TESTED**: the-internet dynamic_controls (enable/disable/fill), shifting_content list, multiple windows (target="_blank" detection + tab management), login form fill_form(submit), multi-select test page | ✓ |
 | 111 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 112 | safari.ts | **FEAT**: all element tools (find_element, click_element, click_text, hover_element, get_links) now report `ariaLabel` when present — icon buttons and empty-text links are now identifiable | ✓ |
+| 112 | safari.ts | **FEAT**: click_text matches `aria-label` in addition to `textContent` — icon buttons like GitHub's `aria-label="Homepage"` logo are now clickable by their label | ✓ |
+| 112 | safari.ts | **IMPROVEMENT**: find_element single path now includes `target` attribute (was missing vs all:true path) | ✓ |
+| 112 | safari.ts | **DOCS**: updated descriptions for find_element (mentions ariaLabel, form attributes), fill_form (mentions multi-select), click_text (mentions aria-label matching) | ✓ |
+| 112 | workflow | **TESTED**: GitHub claude-code repo (aria-label extraction, Homepage link identification), the-internet (dynamic_loading wait_for_text/gone, tables), Wikipedia Claude article (infobox + models table), HN (find_element all:true) | ✓ |
+| 112 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
