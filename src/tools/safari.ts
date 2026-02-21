@@ -389,6 +389,7 @@ end tell`;
       inputSchema: z.object({
         code: z.string().describe("JavaScript code to execute in the page"),
         iframe: z.string().optional().describe("CSS selector of an iframe to execute code inside (e.g. '#mce_0_ifr', 'iframe[name=\"editor\"]'). Code runs in the iframe's context where document/window refer to the iframe's document/window. Only works for same-origin iframes."),
+        timeout: z.number().optional().describe("Max execution time in milliseconds. Default 15000 (15s). Increase for slow API calls or heavy computations."),
         wait: z
           .number()
           .optional()
@@ -399,7 +400,7 @@ end tell`;
           .describe("If true, capture a screenshot after executing and include it in the response."),
       }),
     },
-    async ({ code, iframe, wait, screenshot }) => {
+    async ({ code, iframe, timeout: jsTimeout, wait, screenshot }) => {
       const trimmed = code.trim();
       // Wrap in try/catch so runtime exceptions are surfaced instead of returning empty.
       // Two paths: code with explicit `return` needs inner IIFE; expressions use `return (CODE)`.
@@ -435,7 +436,7 @@ end tell`;
           ? `(function(){${ser};try{return __s((function(){${trimmed}})())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
           : `(function(){${ser};try{return __s(${trimmed})}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
       }
-      const result = await runSafariJS(processedCode, 15000);
+      const result = await runSafariJS(processedCode, jsTimeout || 15000);
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         let message = `JavaScript error: ${stderr}`;
@@ -1377,11 +1378,12 @@ end tell`;
     else if (el.name && (el.type === "radio" || el.type === "checkbox")) { obj.selector = tag + "[name=" + JSON.stringify(el.name) + "][value=" + JSON.stringify(el.value) + "]"; }
     else if (el.name) { obj.selector = tag + "[name=" + JSON.stringify(el.name) + "]"; }
     else {
-      var sameTag = Array.from(el.parentElement.children).filter(function(c){return c.tagName===el.tagName;});
-      var idx = sameTag.indexOf(el) + 1;
-      var prefix = el.parentElement.id ? "#" + el.parentElement.id + " > " : "";
-      obj.selector = prefix + tag + ":nth-of-type(" + idx + ")";
-      if (sameTag.length === 1) obj.selector = prefix + tag;
+      var anc=el.parentElement;while(anc&&!anc.id&&anc!==document.body&&anc!==document.documentElement)anc=anc.parentElement;
+      var sameTag=Array.from(el.parentElement.children).filter(function(c){return c.tagName===el.tagName;});
+      var idx=sameTag.indexOf(el)+1;var nthPart=sameTag.length>1?tag+":nth-of-type("+idx+")":tag;
+      if(anc&&anc.id&&anc!==document.body){obj.selector="#"+CSS.escape(anc.id)+" "+nthPart;}
+      else if(document.querySelectorAll(nthPart).length<=1){obj.selector=nthPart;}
+      else{obj.selector=(el.parentElement.id?"#"+CSS.escape(el.parentElement.id)+" > ":el.parentElement.tagName.toLowerCase()+" > ")+tag+":nth-of-type("+idx+")";}
     }
     if (el.tagName === "SELECT") {
       obj.options = Array.from(el.options).map(function(o){return {value:o.value,text:o.text.trim()};});
