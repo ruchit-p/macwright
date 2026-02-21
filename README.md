@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-113 (latest)
+### Loop-114 (latest)
+
+Improvements:
+- **`total` match count**: `click_element`, `hover_element`, `is_element_visible`, `focus_element`, and `scroll_to_element` now report `total` when multiple elements match the selector. Helps detect ambiguous selectors. Previously only `find_element` had this.
+- `is_element_visible`: now returns `tag`, `text`, and `total` in addition to `exists`/`visible`/`inViewport`.
+- `focus_element`: returns `name`, `id`, `placeholder`, `ariaLabel`, `total` (was just `name|id`).
+- **`get_table_data` fix**: tables with 1 `<th>` + many `<td>`s per row (like ranked lists) were incorrectly detected as key-value format. Now correctly uses column-based format for these tables.
+
+### Loop-113
 
 Improvements:
 - `fill_form`: when label matching fails, the error now lists available labels/placeholders on the page. Example: `"No field found for label: Nonexistent. Available: Username, Password"`.

@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 113
+## Current Iteration: 114
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -492,6 +492,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 113 | safari.ts | **IMPROVEMENT**: find_element returns `placeholder` for form elements (inputs/textareas) — identifies search boxes etc. | ✓ |
 | 113 | safari.ts | **IMPROVEMENT**: get_links omits null `title` field — cleaner output, consistent with conditional ariaLabel/target | ✓ |
 | 113 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 114 | safari.ts | **FEAT**: `total` match count added to click_element, hover_element via findElementScreenCoords + buildFindElJS _els array | ✓ |
+| 114 | safari.ts | **FEAT**: `total` match count added to click_element jsClick path, is_element_visible, focus_element, scroll_to_element | ✓ |
+| 114 | safari.ts | **IMPROVEMENT**: is_element_visible returns tag, text; focus_element returns name, id, placeholder, ariaLabel | ✓ |
+| 114 | safari.ts | **FIX**: get_table_data key-value detection rejects tables with >2 data columns per row (Wikipedia ranked lists fix) | ✓ |
+| 114 | workflow | **TESTED**: Wikipedia company revenue table (was key-value, now correct headers), Claude infobox (still key-value ✓), DDG search, GitHub snapshot | ✓ |
+| 114 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
