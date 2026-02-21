@@ -493,7 +493,22 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-88/89 (latest)
+### Loop-90–93 (latest)
+
+Improvements:
+- `waitForPageReady` rewritten with two-phase approach: Phase 1 detects navigation start (readyState leaves 'complete'), Phase 2 waits for target state. Fixes false-positives where old page's 'complete' was returned before navigation started.
+- `get_table_data` key-value detection skips title/image rows (0 `<th>` or 1 `<th>` + 0 `<td>`) — Wikipedia infobox tables now correctly detected.
+- `safari_navigate_back`/`safari_navigate_forward` report destination URL after navigation.
+- `page_snapshot` headings limit increased from 15 to 25 for long articles.
+- `get_page_text` single-element mode preserves line breaks between block elements.
+- `find_element(all:true)` text truncation increased from 50 to 80 chars.
+
+New features:
+- `click_element`/`click_text`: `navigatedTo` and `pageTitle` fields in result when `waitUntil` is used — confirms navigation landed on the right page.
+- `hover_element`: `href` param — filter elements by URL pattern, consistent with `click_element`/`find_element`.
+- `page_snapshot`: `selectedText` field — shows any currently selected text on the page (up to 200 chars).
+
+### Loop-88/89
 
 Improvements:
 - Error messages from `find_element`, `click_element`, `click_text` now include the current page URL — helps diagnose when navigation didn't work as expected.

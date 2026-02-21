@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 91
+## Current Iteration: 93
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -374,6 +374,15 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 91 | safari.ts | **FEAT**: click_element and click_text report `navigatedTo` URL in result when `waitUntil` is used — confirms navigation + detects redirects | ✓ |
 | 91 | skills | **UPDATED**: safari-automation skill with href filter and navigatedTo docs | ✓ |
 | 91 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 92 | safari.ts | **IMPROVEMENT**: safari_navigate_back/forward report destination URL after navigation | ✓ |
+| 92 | safari.ts | **FEAT**: hover_element gains `href` filter param — consistent with click_element and find_element | ✓ |
+| 93 | safari.ts | **IMPROVEMENT**: page_snapshot headings limit increased from 15 to 25 for long articles | ✓ |
+| 93 | safari.ts | **FEAT**: page_snapshot includes `selectedText` field (current text selection, up to 200 chars) | ✓ |
+| 93 | safari.ts | **IMPROVEMENT**: get_page_text single-element mode preserves line breaks (uses `[ \t]+` instead of `\s+` for whitespace normalization) | ✓ |
+| 93 | safari.ts | **IMPROVEMENT**: find_element(all:true) text truncation increased from 50 to 80 chars | ✓ |
+| 93 | safari.ts | **FEAT**: click_element/click_text report `pageTitle` alongside `navigatedTo` after waitUntil navigation — eliminates need for separate get_page_info call | ✓ |
+| 93 | workflow | **TESTED**: books.toscrape.com full scraping pipeline — homepage, Science Fiction category (16 books), price sort via python3. Wikipedia MCP article — section extraction, heading IDs | ✓ |
+| 93 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
