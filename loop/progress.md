@@ -394,6 +394,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 95 | finding | **CONFIRMED**: native cliclick clicks fail silently on locked screen — JS-based tools (safari_js .click(), fill_form, wait_for_text) work correctly | ✓ |
 | 95 | safari.ts | **FEAT**: find_element single mode reports `total` matches when selector is ambiguous (multiple matches exist) | ✓ |
 | 95 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 96 | safari.ts | **FEAT**: hidden element detection — `findElementScreenCoords` returns `hidden:true` for zero-size elements; `click_element` warns; `find_element` includes in result | ✓ |
+| 96 | skills | **UPDATED**: safari-automation skill with find_element total/hidden, click_text matchCount, navigatedTo+pageTitle result documentation | ✓ |
+| 96 | workflow | **TESTED**: Wikipedia Rust article — page_snapshot, scroll_to_element, safari_js section extraction, get_table_data infobox, get_links text filter, run_shell python3 pipeline | ✓ |
+| 96 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

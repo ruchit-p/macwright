@@ -67,7 +67,7 @@ click_element(selector: 'a[data-hovercard-type="issue"]', jsClick: true)
 ```
 click_element(selector: 'a.next-page', waitUntil: 'load')
 // Clicks link, then waits for new page to fully load
-// Result includes navigatedTo field with final URL (confirms navigation + detects redirects)
+// Result: {navigatedTo: "https://...", pageTitle: "Page 2"} (confirms navigation + detects redirects)
 // Also works on click_text: click_text(text: 'Next', waitUntil: 'load')
 ```
 
@@ -92,11 +92,19 @@ When you need coordinates without clicking (e.g., to verify position, or use for
 
 ```
 find_element(selector: '[name="custname"]')
-→ {x: 458, y: 168, bounds: {left: 341, top: 152, width: 148, height: 19}, text: "..."}
+→ {x: 458, y: 168, bounds: {left: 341, top: 152, width: 148, height: 19}, tag: "input", text: "..."}
 
 // Filter by text content (disambiguate multiple links)
 find_element(selector: 'a', text: 'Issues')
-→ {x: 303, y: 458, bounds: {...}, text: "Issues", href: "/org/repo/issues"}
+→ {x: 303, y: 458, bounds: {...}, tag: "a", text: "Issues", href: "/org/repo/issues"}
+
+// Ambiguity detection: `total` appears when multiple elements match
+find_element(selector: 'a')
+→ {x: 100, y: 50, ..., text: "Home", total: 45}  // 45 links matched
+
+// Hidden element warning: `hidden:true` when element has zero size
+find_element(selector: '#finish')
+→ {x: 0, y: 0, ..., text: "Hello World!", hidden: true}  // display:none
 ```
 
 Use `all: true` to find all matching elements. Returns `tag`, `text`, and `href` (for links) per element.
@@ -127,6 +135,12 @@ click_text(text: 'Link', modifiers: ['Meta'])          // Cmd+click
 ```
 click_text(text: 'Hello World!', timeout: 10000)
 // Polls until visible element with matching text appears, then clicks
+```
+
+**Ambiguity detection** — `matchCount` appears when multiple elements match:
+```
+click_text(text: 'Issues')
+→ {clicked_text: "Issues", ..., matchCount: 3}  // 3 elements matched, clicked most specific
 ```
 
 **When to use click_text vs click_element:**
