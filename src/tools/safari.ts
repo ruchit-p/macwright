@@ -920,8 +920,8 @@ end tell`;
         const result: Record<string, unknown> = { clicked: selector, jsClick: true, text: data.text };
         if (data.href) result.href = data.href;
         if (waitUntil && waitInfo.includes("in ")) {
-          const urlCheck = await runSafariJS("window.location.href", 2000);
-          if (urlCheck.exitCode === 0 && urlCheck.stdout.trim()) result.navigatedTo = urlCheck.stdout.trim();
+          const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
+          try { const nav = JSON.parse(navCheck.stdout.trim()); result.navigatedTo = nav.u; result.pageTitle = nav.t; } catch {}
         }
         return { content: [{ type: "text", text: JSON.stringify(result) + waitInfo }, ...extra] };
       }
@@ -940,10 +940,10 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       const obj: Record<string, unknown> = { clicked: selector, at: { x: result.x, y: result.y }, text: result.text };
       if (result.href) obj.href = result.href;
-      // After navigation, report the final URL (useful for confirming redirect/navigation)
+      // After navigation, report the final URL and title (useful for confirming redirect/navigation)
       if (waitUntil && waitInfo.includes("in ")) {
-        const urlCheck = await runSafariJS("window.location.href", 2000);
-        if (urlCheck.exitCode === 0 && urlCheck.stdout.trim()) obj.navigatedTo = urlCheck.stdout.trim();
+        const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
+        try { const nav = JSON.parse(navCheck.stdout.trim()); obj.navigatedTo = nav.u; obj.pageTitle = nav.t; } catch {}
       }
       return {
         content: [
@@ -1157,8 +1157,8 @@ end tell`;
         const extra = await afterAction(wait, screenshot);
         const resultObj: Record<string, unknown> = { clicked_text: text, jsClick: true, element_text: data.text };
         if (waitUntil && waitInfo.includes("in ")) {
-          const urlCheck = await runSafariJS("window.location.href", 2000);
-          if (urlCheck.exitCode === 0 && urlCheck.stdout.trim()) resultObj.navigatedTo = urlCheck.stdout.trim();
+          const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
+          try { const nav = JSON.parse(navCheck.stdout.trim()); resultObj.navigatedTo = nav.u; resultObj.pageTitle = nav.t; } catch {}
         }
         return { content: [{ type: "text", text: JSON.stringify(resultObj) + waitInfo }, ...extra] };
       }
@@ -1178,8 +1178,8 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       const resultObj: Record<string, unknown> = { clicked_text: text, at: { x, y }, element_text: (data as { text: string }).text };
       if (waitUntil && waitInfo.includes("in ")) {
-        const urlCheck = await runSafariJS("window.location.href", 2000);
-        if (urlCheck.exitCode === 0 && urlCheck.stdout.trim()) resultObj.navigatedTo = urlCheck.stdout.trim();
+        const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
+        try { const nav = JSON.parse(navCheck.stdout.trim()); resultObj.navigatedTo = nav.u; resultObj.pageTitle = nav.t; } catch {}
       }
       return {
         content: [
