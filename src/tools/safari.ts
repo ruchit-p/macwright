@@ -1714,14 +1714,14 @@ end tell`;
           : `"No field found for label: "+${JSON.stringify(f.label!)}`;
         if (f.type === "checkbox" || f.type === "radio") {
           // value "true" = check, "false" = uncheck, or match el.value (e.g. "large" for radio value="large")
-          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});_rp(el);var v=${valJson};el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
         } else if (f.type === "select") {
-          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found){var vl=v.toLowerCase();for(var i=0;i<opts.length;i++){if(opts[i].text.trim().toLowerCase()===vl||opts[i].value.toLowerCase()===vl){el.value=opts[i].value;found=true;break;}}}if(!found){var avail=Array.from(opts).filter(function(o){return o.value}).map(function(o){return o.text.trim()||o.value}).slice(0,8).join(", ");throw new Error("No option matching "+JSON.stringify(v)+". Available: "+avail+(opts.length>8?" ("+opts.length+" total)":""));}el.dispatchEvent(new Event("change",{bubbles:true}));})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});_rp(el);var v=${valJson};var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found){var vl=v.toLowerCase();for(var i=0;i<opts.length;i++){if(opts[i].text.trim().toLowerCase()===vl||opts[i].value.toLowerCase()===vl){el.value=opts[i].value;found=true;break;}}}if(!found){var avail=Array.from(opts).filter(function(o){return o.value}).map(function(o){return o.text.trim()||o.value}).slice(0,8).join(", ");throw new Error("No option matching "+JSON.stringify(v)+". Available: "+avail+(opts.length>8?" ("+opts.length+" total)":""));}el.dispatchEvent(new Event("change",{bubbles:true}));})()`;
         } else if (f.type && f.type !== "text") {
-          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};el.focus();var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:v}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});_rp(el);var v=${valJson};el.focus();var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:v}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
         } else {
           // Auto-detect type from DOM when type is omitted or "text"
-          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};var tag=el.tagName.toLowerCase();var itype=(el.type||"").toLowerCase();if(tag==="select"){var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found){var vl=v.toLowerCase();for(var i=0;i<opts.length;i++){if(opts[i].text.trim().toLowerCase()===vl||opts[i].value.toLowerCase()===vl){el.value=opts[i].value;found=true;break;}}}if(!found){var avail=Array.from(opts).filter(function(o){return o.value}).map(function(o){return o.text.trim()||o.value}).slice(0,8).join(", ");throw new Error("No option matching "+JSON.stringify(v)+". Available: "+avail+(opts.length>8?" ("+opts.length+" total)":""));}el.dispatchEvent(new Event("change",{bubbles:true}));}else if(itype==="checkbox"||itype==="radio"){if(v!=="true"&&v!=="false"&&v!==el.value){throw new Error("Found "+itype+" (value="+JSON.stringify(el.value)+") but value "+JSON.stringify(v.substring(0,30))+" does not match. Use type:\\'radio\\' or a specific selector.");}el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event("change",{bubbles:true}));}else{el.focus();var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:"insertText",data:v}));el.dispatchEvent(new Event("change",{bubbles:true}));}})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});_rp(el);var v=${valJson};var tag=el.tagName.toLowerCase();var itype=(el.type||"").toLowerCase();if(tag==="select"){var opts=el.options;var found=false;for(var i=0;i<opts.length;i++){if(opts[i].value===v||opts[i].text===v){el.value=opts[i].value;found=true;break;}}if(!found){var vl=v.toLowerCase();for(var i=0;i<opts.length;i++){if(opts[i].text.trim().toLowerCase()===vl||opts[i].value.toLowerCase()===vl){el.value=opts[i].value;found=true;break;}}}if(!found){var avail=Array.from(opts).filter(function(o){return o.value}).map(function(o){return o.text.trim()||o.value}).slice(0,8).join(", ");throw new Error("No option matching "+JSON.stringify(v)+". Available: "+avail+(opts.length>8?" ("+opts.length+" total)":""));}el.dispatchEvent(new Event("change",{bubbles:true}));}else if(itype==="checkbox"||itype==="radio"){if(v!=="true"&&v!=="false"&&v!==el.value){throw new Error("Found "+itype+" (value="+JSON.stringify(el.value)+") but value "+JSON.stringify(v.substring(0,30))+" does not match. Use type:\\'radio\\' or a specific selector.");}el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event("change",{bubbles:true}));}else{el.focus();var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:"insertText",data:v}));el.dispatchEvent(new Event("change",{bubbles:true}));}})()`;
         }
       });
 
@@ -1737,9 +1737,9 @@ end tell`;
       }
 
       // Wrap all ops in try/catch — 'do JavaScript' silently swallows JS exceptions (exit 0)
-      const prefix = needsLabel ? labelFn + ";" : "";
+      const prefix = (needsLabel ? labelFn + ";" : "") + `var _r=[];function _rp(el){_r.push(el.tagName.toLowerCase()+(el.id?"#"+el.id:el.name?"["+el.name+"]":""))};`;
       const innerCode = prefix + ops.join(";");
-      const jsCode = `(function(){try{${innerCode};return "ok"}catch(e){return "error:"+e.message}})()`;
+      const jsCode = `(function(){try{${innerCode};return JSON.stringify(_r)}catch(e){return "error:"+e.message}})()`;
       const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
         const pageUrl = await getCurrentPageUrl();
@@ -1750,11 +1750,19 @@ end tell`;
         const pageUrl = await getCurrentPageUrl();
         return { content: [{ type: "text", text: `Fill error: ${jsResult.slice(6)}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
       }
+      // Parse matched element info from JS result
+      let matched: string[] = [];
+      try { matched = JSON.parse(jsResult); } catch {}
       const extra = await afterAction(wait, screenshot);
       const submitNote = submit ? " (submitted)" : "";
+      const fieldDescs = fields.map((f, i) => {
+        const key = f.selector || `[label: ${f.label}]`;
+        const el = matched[i];
+        return el ? `${key} → ${el}` : key;
+      });
       return {
         content: [
-          { type: "text", text: `Filled ${fields.length} field(s): ${fields.map(f => f.selector || `[label: ${f.label}]`).join(", ")}${submitNote}` },
+          { type: "text", text: `Filled ${fields.length} field(s): ${fieldDescs.join(", ")}${submitNote}` },
           ...extra,
         ],
       };
