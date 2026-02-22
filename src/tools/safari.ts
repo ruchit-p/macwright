@@ -415,7 +415,7 @@ end tell`;
       // Wrap in try/catch so runtime exceptions are surfaced instead of returning empty.
       // Two paths: code with explicit `return` needs inner IIFE; expressions use `return (CODE)`.
       // Smart result serializer: JSON for objects/arrays, String for primitives, error prefix for exceptions
-      const ser = `function __s(v){if(v===undefined)return"(no return value)";if(v===null||typeof v==="boolean"||typeof v==="number")return String(v);if(typeof v==="string")return v;try{return JSON.stringify(v)}catch(e2){return String(v)}}`;
+      const ser = `function __s(v){if(v===undefined)return"(no return value)";if(v===null||typeof v==="boolean"||typeof v==="number")return String(v);if(typeof v==="string")return v||'""';try{return JSON.stringify(v)}catch(e2){return String(v)}}`;
       // Detect top-level `return` (not inside nested functions/arrow functions/brackets)
       // by tracking brace depth — `return` at depth 0 means the code needs IIFE wrapping
       // Shared scanner: iterates s, skipping strings/comments/nested braces,
