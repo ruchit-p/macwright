@@ -1893,38 +1893,47 @@ end tell`;
         attribute: z
           .string()
           .describe("Attribute or property name (e.g. 'value', 'checked', 'disabled', 'href', 'src', 'textContent', 'innerHTML', 'type', 'placeholder')"),
+        text: z.string().optional().describe("Filter elements by text content (substring match). Get attribute from element matching both selector and text."),
+        index: z.number().optional().describe("Get attribute from the Nth matching element (0-based). Default: first match."),
         all: z.boolean().optional().describe("If true, return the attribute from ALL matching elements as a JSON array. Default false (first match only)."),
       }),
     },
-    async ({ selector, attribute, all }) => {
+    async ({ selector, attribute, text: textFilter, index, all }) => {
+      const textFilterJS = textFilter ? `var _tf=${JSON.stringify(textFilter)};els=Array.from(els).filter(function(e){return(e.textContent||"").includes(_tf)});` : "";
       if (all) {
         const jsCode = `(function() {
   var els = document.querySelectorAll(${JSON.stringify(selector)});
   if (!els.length) return JSON.stringify({found: false, count: 0, selector: ${JSON.stringify(selector)}});
+  ${textFilterJS}
   var attr = ${JSON.stringify(attribute)};
-  var values = Array.from(els).slice(0, 100).map(function(el) {
+  var items = Array.from(els).slice(0, 100).map(function(el) {
     var val;
     if (attr in el) { val = el[attr]; }
     else { val = el.getAttribute(attr); }
     return val === undefined ? null : val;
   });
-  return JSON.stringify({found: true, count: values.length, total: els.length, values: values});
+  return JSON.stringify({found: true, count: items.length, total: els.length, values: items});
 })()`;
         const result = await runSafariJS(jsCode);
         if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
         return { content: [{ type: "text", text: result.stdout.trim() }] };
       }
 
-      // Use JSON.stringify for correct escaping of selectors/attributes with special chars
+      const idx = index ?? 0;
       const jsCode = `(function() {
-  var el = document.querySelector(${JSON.stringify(selector)});
-  if (!el) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}});
+  var els = document.querySelectorAll(${JSON.stringify(selector)});
+  if (!els.length) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}});
+  ${textFilterJS}
+  if (!els.length) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "no match after text filter"});
+  var el = els[${idx}];
+  if (!el) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "index ${idx} out of range ("+els.length+" matches)"});
   var attr = ${JSON.stringify(attribute)};
   var val;
-  // Check as property first (handles value, checked, disabled, etc.)
   if (attr in el) { val = el[attr]; }
   else { val = el.getAttribute(attr); }
-  return JSON.stringify({found: true, value: val === undefined ? null : val});
+  var o = {found: true, value: val === undefined ? null : val};
+  if (els.length > 1) o.total = els.length;
+  return JSON.stringify(o);
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) {
@@ -1943,10 +1952,11 @@ end tell`;
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to check"),
         text: z.string().optional().describe("Filter by text content (substring match). Check visibility of a specific element among multiple matches."),
+        index: z.number().optional().describe("Check the Nth matching element (0-based). Default: first match."),
       }),
     },
-    async ({ selector, text: textFilter }) => {
-      const { stmt: findEl } = buildFindElJS(selector, textFilter);
+    async ({ selector, text: textFilter, index }) => {
+      const { stmt: findEl } = buildFindElJS(selector, textFilter, undefined, index);
       const jsCode = `(function(){
   ${findEl}
   if(!el)return JSON.stringify({exists:false,visible:false,inViewport:false});
