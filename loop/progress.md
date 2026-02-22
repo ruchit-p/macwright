@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 188
+## Current Iteration: 189
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -781,6 +781,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 188 | safari.ts | **IMPROVEMENT**: screenshot on error paths — when `screenshot:true` and a tool fails (timeout, element not found), screenshot is included in the error response. Saves a debug round trip. Affected: click_element (timeout, jsClick, native), click_text (timeout, not found), hover_element (timeout, not found), wait_for_element (appear + gone timeouts), wait_for_text (timeout), wait_for_function (timeout), wait_for_url (timeout), scroll_to_element (not found), fill_form (timeout, runtime errors) | ✓ |
 | 188 | workflow | **TESTED**: the-internet login (fill_form + click_text waitUntil), dynamic_loading/2 (click_text Start + wait_for_text), DataTables (search filter + table extraction), Wikipedia Rust (infobox key-value, scroll_to_element headings, section extraction via safari_js), books.toscrape.com (category nav + 16 books find_element all), GitHub claude-code (page_snapshot) | ✓ |
 | 188 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 189 | safari.ts | **FEAT**: contextual text matching for empty-text elements — when `text` filter is used on elements with no textContent (checkboxes, radio buttons, inputs), falls back to closest semantic container (li, label, tr, td, fieldset) text. Enables `click_element(selector:'.toggle', text:'Walk the dog')` on TodoMVC. Applied to: buildFindElJS (click_element, hover_element, wait_for_element, focus_element, scroll_to_element, is_element_visible, screenshot_element), find_element handler, get_element_attr | ✓ |
+| 189 | workflow | **TESTED**: TodoMVC React (fill_form submit todos, click_element toggle, verified contextual text match via safari_js), the-internet (dynamic_loading click_text+wait_for_text, dropdown fill_form+get_element_attr, dynamic_controls enable+fill_form+verify, sortable tables click header+get_table_data), books.toscrape (category links, page_snapshot) | ✓ |
+| 189 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
