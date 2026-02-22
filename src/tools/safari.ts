@@ -2060,27 +2060,33 @@ end tell`;
         }
       }
 
-      // Auto-wait for all fields to exist if timeout specified
-      if (timeout) {
-        // Build check JS: verify all selector-based fields exist (label-based fields can't be easily pre-checked without the _fbl function)
-        const selectorFields = fields.filter(f => f.selector);
-        if (selectorFields.length > 0) {
-          const checks = selectorFields.map(f => `document.querySelector(${JSON.stringify(f.selector!)})`);
-          const checkCode = `(function(){${checks.map((c, i) => `if(!${c})return"not found"`).join(";")}; return"found"})()`;
-          const found = await pollForElement(checkCode, timeout);
-          if (!found) {
-            // Identify which fields are missing
-            const diagCode = `(function(){var m=[];${selectorFields.map((f, i) => `if(!document.querySelector(${JSON.stringify(f.selector!)}))m.push(${JSON.stringify(f.selector!)})`).join(";")}; return m.join(", ")})()`;
-            const diagResult = await runSafariJS(diagCode, 3000);
-            const missing = diagResult.exitCode === 0 ? diagResult.stdout.trim() : "unknown";
-            const pageUrl = await getCurrentPageUrl();
-            return { content: [{ type: "text", text: `Timeout (${timeout}ms): fields not found: ${missing}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
-          }
-        }
-      }
-      // Label finder function (only included when needed)
+      // Label finder function (shared between timeout check and fill operations)
       const needsLabel = fields.some(f => f.label && !f.selector);
       const labelFn = `function _fbl(l,v){var ll=l.toLowerCase();var fb=null;var labels=document.querySelectorAll("label");for(var i=0;i<labels.length;i++){if(labels[i].textContent.trim().toLowerCase().includes(ll)){var el=null;if(labels[i].htmlFor){el=document.getElementById(labels[i].htmlFor);}if(!el){el=labels[i].querySelector("input,select,textarea");}if(el){var t=(el.type||"").toLowerCase();if((t==="radio"||t==="checkbox")&&v!=="true"&&v!=="false"&&v!==el.value){if(!fb)fb=el;continue;}return el;}}}var phs=document.querySelectorAll("input[placeholder],textarea[placeholder]");for(var i=0;i<phs.length;i++){if(phs[i].placeholder.toLowerCase().includes(ll))return phs[i];}var all=document.querySelectorAll("input,select,textarea");for(var i=0;i<all.length;i++){if((all[i].name&&all[i].name.toLowerCase().includes(ll))||(all[i].id&&all[i].id.toLowerCase().includes(ll)))return all[i];var al=all[i].getAttribute("aria-label");if(al&&al.toLowerCase().includes(ll))return all[i];}return fb;}`;
+
+      // Auto-wait for all fields to exist if timeout specified
+      if (timeout) {
+        const checks = fields.map(f => {
+          if (f.selector) return `document.querySelector(${JSON.stringify(f.selector)})`;
+          return `_fbl(${JSON.stringify(f.label!)},${JSON.stringify(f.value)})`;
+        });
+        const labelPrefix = needsLabel ? labelFn + ";" : "";
+        const checkCode = `(function(){${labelPrefix}${checks.map(c => `if(!${c})return"not found"`).join(";")}; return"found"})()`;
+        const found = await pollForElement(checkCode, timeout);
+        if (!found) {
+          // Identify which fields are missing
+          const diagChecks = fields.map(f => {
+            const expr = f.selector ? `document.querySelector(${JSON.stringify(f.selector)})` : `_fbl(${JSON.stringify(f.label!)},${JSON.stringify(f.value)})`;
+            const label = f.selector || f.label!;
+            return `if(!${expr})m.push(${JSON.stringify(label)})`;
+          });
+          const diagCode = `(function(){${labelPrefix}var m=[];${diagChecks.join(";")}; return m.join(", ")})()`;
+          const diagResult = await runSafariJS(diagCode, 3000);
+          const missing = diagResult.exitCode === 0 ? diagResult.stdout.trim() : "unknown";
+          const pageUrl = await getCurrentPageUrl();
+          return { content: [{ type: "text", text: `Timeout (${timeout}ms): fields not found: ${missing}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+        }
+      }
 
       const ops = fields.map(f => {
         // Determine element-finding expression and error message
