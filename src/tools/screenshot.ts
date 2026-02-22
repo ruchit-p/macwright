@@ -10,6 +10,16 @@ import { isScreenLocked } from "../utils/screen-lock.js";
 // OmniParser server config
 const OMNIPARSER_URL = "http://127.0.0.1:8650";
 
+// Cache logical screen dimensions (doesn't change during session)
+let _cachedLogicalScreen: [number, number] | null = null;
+async function getLogicalScreenSize(): Promise<[number, number]> {
+  if (_cachedLogicalScreen) return _cachedLogicalScreen;
+  const info = await execCommand("system_profiler", ["SPDisplaysDataType"], { timeout: 5000 });
+  const m = info.stdout.match(/UI Looks like:\s*(\d+)\s*x\s*(\d+)/);
+  _cachedLogicalScreen = m ? [parseInt(m[1], 10), parseInt(m[2], 10)] : [1728, 952];
+  return _cachedLogicalScreen;
+}
+
 function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elements: Array<{ id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean }>; imageSize: number[]; elapsed: number }> {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify({ image: imageBase64 });
@@ -159,10 +169,13 @@ export function registerScreenshotTools(server: McpServer) {
         y: z.number().optional().describe("Region capture: Y origin (top-left) in screen pixels"),
         width: z.number().optional().describe("Region capture: width in pixels"),
         height: z.number().optional().describe("Region capture: height in pixels"),
+        filter: z.enum(["all", "text", "icon", "interactive"]).optional().default("all")
+          .describe("Filter elements: 'text' (OCR only), 'icon' (visual only), 'interactive' (clickable icons), 'all' (default)"),
+        text: z.string().optional().describe("Filter elements by label text (case-insensitive substring match)"),
         timeout: z.number().optional().default(60000).describe("Max wait time for OmniParser in ms (default 60s)"),
       }),
     },
-    async ({ x, y, width, height, timeout }) => {
+    async ({ x, y, width, height, filter, text: textFilter, timeout }) => {
       const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
       try {
         // Wake display
@@ -181,18 +194,8 @@ export function registerScreenshotTools(server: McpServer) {
           return { content: [{ type: "text" as const, text: `Screenshot failed: ${capResult.stderr}` }], isError: true };
         }
 
-        // Get screen dimensions for coordinate conversion
-        const dimInfo = await execCommand("/usr/bin/sips", ["-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 3000 });
-        const wm = dimInfo.stdout.match(/pixelWidth:\s*(\d+)/);
-        const hm = dimInfo.stdout.match(/pixelHeight:\s*(\d+)/);
-        const imgW = wm ? parseInt(wm[1], 10) : 3456;
-        const imgH = hm ? parseInt(hm[1], 10) : 1904;
-
-        // Get logical screen size for coordinate mapping (need "UI Looks like" not raw "Resolution")
-        const screenInfo = await execCommand("system_profiler", ["SPDisplaysDataType"], { timeout: 5000 });
-        const uiMatch = screenInfo.stdout.match(/UI Looks like:\s*(\d+)\s*x\s*(\d+)/);
-        const screenW = uiMatch ? parseInt(uiMatch[1], 10) : 1728;
-        const screenH = uiMatch ? parseInt(uiMatch[2], 10) : 952;
+        // Get logical screen size (cached)
+        const [screenW, screenH] = await getLogicalScreenSize();
 
         // Read and base64 encode
         const imageBuffer = await readFile(tmpFile);
@@ -207,7 +210,8 @@ export function registerScreenshotTools(server: McpServer) {
         const regionW = hasRegion ? width! : screenW;
         const regionH = hasRegion ? height! : screenH;
 
-        const elements = result.elements.map((el) => {
+        const textFilterLower = textFilter?.toLowerCase();
+        let elements = result.elements.map((el) => {
           const screenCx = Math.round(regionX + el.center[0] * regionW);
           const screenCy = Math.round(regionY + el.center[1] * regionH);
           const entry: Record<string, unknown> = {
@@ -220,6 +224,15 @@ export function registerScreenshotTools(server: McpServer) {
           if (el.interactive) entry.interactive = true;
           return entry;
         });
+
+        // Apply filters
+        const totalBefore = elements.length;
+        if (filter === "text") elements = elements.filter((e) => e.type === "text");
+        else if (filter === "icon") elements = elements.filter((e) => e.type === "icon");
+        else if (filter === "interactive") elements = elements.filter((e) => e.interactive);
+        if (textFilterLower) {
+          elements = elements.filter((e) => (e.label as string).toLowerCase().includes(textFilterLower));
+        }
 
         // Group by type for summary
         const textCount = elements.filter((e) => e.type === "text").length;
@@ -234,6 +247,7 @@ export function registerScreenshotTools(server: McpServer) {
           screenSize: [screenW, screenH],
         };
         if (hasRegion) output.region = { x, y, width, height };
+        if (filter !== "all" || textFilter) output.totalUnfiltered = totalBefore;
 
         return {
           content: [
