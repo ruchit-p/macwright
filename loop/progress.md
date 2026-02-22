@@ -976,6 +976,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 242 | workflow | **TESTED**: HN (find_element all 50 stories, page_snapshot), the-internet (horizontal slider range input fill_form, jQuery UI menus hover+submenu, redirector wait_for_url, login fill_form+submit, dynamic_loading/1 wait_for_text), Wikipedia Rust (scroll_to_element, page_snapshot), Wikipedia Comparison of programming languages (get_table_data key-value with multi-column values) | All ✓ |
 | 242 | safari.ts | **FIX**: find_element and findElementScreenCoords now surface JS errors — invalid CSS selectors caused silent "Failed to parse JS result:" with empty output. Added try/catch in all 3 IIFE paths (all:true, single, findElementScreenCoords) | Committed `97cd072` ✓ |
 | 242 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 243 | safari.ts | **IMPROVEMENT**: page_snapshot images no longer require alt text — shows `src` filename as fallback when alt is empty. Detects broken images via `complete && naturalWidth === 0` with `broken: true` flag | Committed `cafe8bb` ✓ |
+| 243 | safari.ts | **IMPROVEMENT**: page_snapshot tables detect key-value type — when table has no `<thead>` headers, checks first 5 body rows for th+td pattern and adds `type: "key-value"` indicator. Helps agents predict get_table_data format | Committed `cafe8bb` ✓ |
+| 243 | workflow | **TESTED**: HN (find_element all 30 stories, click_element waitUntil, navigate_back), the-internet (broken_images page — 4 images 2 broken detected via naturalWidth===0, login fill_form+submit+verify, dynamic_loading click_text+wait_for_text, dropdown fill_form+verify, drag_and_drop swap A↔B, challenging_dom get_table_data), Wikipedia Rust (page_snapshot, scroll_to_element), Wikipedia Comparison (get_table_data key-value 139 rows), httpbin forms (8-field fill_form via label + click_text submit + JSON verify — all correct) | All ✓ |
+| 243 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

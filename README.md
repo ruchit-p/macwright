@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-242 (latest)
+### Loop-243 (latest)
+
+Improvements:
+- **page_snapshot images**: no longer requires alt text — shows `src` filename fallback when alt is empty. Detects broken images via `complete && naturalWidth === 0` with `broken: true` flag. Useful for QA/testing workflows.
+- **page_snapshot tables**: detects key-value type upfront — when table has no `<thead>` headers, checks first 5 body rows for th+td pattern and adds `type: "key-value"`. Helps predict `get_table_data` output format.
+
+### Loop-242
 
 Improvements:
 - **page_snapshot `_vis()`**: now rejects `visibility:hidden` and `opacity:0` elements — previously only checked `offsetParent` for `display:none`. Consistent with `wait_for_element` / `is_element_visible`.
