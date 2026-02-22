@@ -599,7 +599,7 @@ end tell`;
     {
       title: "Drag DOM Element",
       description:
-        "Drag one DOM element to another in Safari — drag-and-drop automation using CSS selectors. Scrolls both elements into view, computes their screen coordinates, then performs the drag. Dispatches both native mouse drag events AND HTML5 DragEvent API events for maximum compatibility.",
+        "Drag one DOM element to another in Safari — drag-and-drop automation using CSS selectors. Scrolls both elements into view, computes their screen coordinates, then performs the drag. Dispatches both native mouse drag events AND HTML5 DragEvent API events for maximum compatibility. Auto-detects: uses DragEvent API for draggable='true' elements, native mouse drag for others (jQuery UI, Sortable.js).",
       inputSchema: z.object({
         startSelector: z.string().describe("CSS selector of the element to drag from"),
         endSelector: z.string().describe("CSS selector of the element to drag to (drop target)"),
@@ -615,10 +615,17 @@ end tell`;
       const end = await findElementScreenCoords(endSelector);
       if ("error" in end) return { content: [{ type: "text", text: `End element: ${end.error}` }], isError: true };
 
-      // Try HTML5 DragEvent API first (works for web DnD)
-      // Must run BEFORE native cliclick — native mouse drag on draggable="true" elements
-      // triggers the browser's real DnD system, causing a double-swap (no visible change).
-      const dragJS = `(function(){
+      // Check if source element has draggable="true" — only HTML5 DnD elements use DragEvent API.
+      // jQuery UI, Sortable.js etc. use mouse events and won't respond to synthetic DragEvents.
+      const checkDraggable = `document.querySelector(${JSON.stringify(startSelector)})?.draggable===true`;
+      const draggableResult = await runSafariJS(checkDraggable, 3000);
+      const isDraggable = draggableResult.exitCode === 0 && draggableResult.stdout.trim() === "true";
+
+      let webDnD = false;
+      if (isDraggable) {
+        // HTML5 DragEvent API — must run BEFORE native cliclick on draggable elements
+        // (native mouse drag triggers browser's real DnD system, causing double-swap)
+        const dragJS = `(function(){
   var src=document.querySelector(${JSON.stringify(startSelector)});
   var tgt=document.querySelector(${JSON.stringify(endSelector)});
   if(!src||!tgt)return "no-elements";
@@ -630,11 +637,11 @@ end tell`;
   src.dispatchEvent(new DragEvent("dragend",{bubbles:true,cancelable:true,dataTransfer:dt}));
   return "ok";
 })()`;
-      const jsResult = await runSafariJS(dragJS, 5000);
-      const webDnD = jsResult.exitCode === 0 && jsResult.stdout.trim() === "ok";
+        const jsResult = await runSafariJS(dragJS, 5000);
+        webDnD = jsResult.exitCode === 0 && jsResult.stdout.trim() === "ok";
+      }
 
-      // Fall back to native cliclick drag for non-web contexts (Finder, native apps)
-      // Skip if web DnD succeeded — native drag on draggable elements would undo the swap
+      // Native cliclick drag for non-draggable elements (jQuery UI, Sortable.js) or native apps
       if (!webDnD) {
         const dragResult = await execCommand("cliclick", [`dd:${start.x},${start.y}`, `dm:${end.x},${end.y}`, `du:${end.x},${end.y}`]);
         if (dragResult.exitCode !== 0) return { content: [{ type: "text", text: `Drag failed: ${dragResult.stderr}` }], isError: true };
