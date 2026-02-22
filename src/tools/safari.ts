@@ -2037,14 +2037,14 @@ end tell`;
           : `(function(){var msg="No field found for label: "+${JSON.stringify(f.label!)};var avail=[];document.querySelectorAll("label").forEach(function(l){var t=l.textContent.trim().replace(/\\s+/g," ").slice(0,30);if(t&&avail.indexOf(t)<0)avail.push(t)});document.querySelectorAll("input[placeholder],textarea[placeholder]").forEach(function(f){var t=f.placeholder.slice(0,30);if(t&&avail.indexOf(t)<0)avail.push(t)});if(avail.length)msg+=". Available: "+avail.slice(0,10).join(", ");return msg})()`;
         if (f.type === "checkbox" || f.type === "radio") {
           // value "true" = check, "false" = uncheck, or match el.value (e.g. "large" for radio value="large")
-          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});_rp(el);var v=${valJson};el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event('change',{bubbles:true}));})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event('change',{bubbles:true}));_rp(el);})()`;
         } else if (f.type === "select") {
-          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});_rp(el);_fsel(el,${valJson});})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});_fsel(el,${valJson});_rp(el);})()`;
         } else if (f.type && f.type !== "text") {
-          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});_rp(el);_ftxt(el,${valJson});})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});_ftxt(el,${valJson});_rp(el);})()`;
         } else {
           // Auto-detect type from DOM when type is omitted or "text"
-          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});_rp(el);var v=${valJson};var tag=el.tagName.toLowerCase();var itype=(el.type||"").toLowerCase();if(tag==="select"){_fsel(el,v);}else if(itype==="checkbox"||itype==="radio"){if(v!=="true"&&v!=="false"&&v!==el.value){throw new Error("Found "+itype+" (value="+JSON.stringify(el.value)+") but value "+JSON.stringify(v.substring(0,30))+" does not match. Use type:\\'radio\\' or a specific selector.");}el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event("change",{bubbles:true}));}else{_ftxt(el,v);}})()`;
+          return `(function(){var el=${findExpr};if(!el)throw new Error(${errMsg});var v=${valJson};var tag=el.tagName.toLowerCase();var itype=(el.type||"").toLowerCase();if(tag==="select"){_fsel(el,v);}else if(itype==="checkbox"||itype==="radio"){if(v!=="true"&&v!=="false"&&v!==el.value){throw new Error("Found "+itype+" (value="+JSON.stringify(el.value)+") but value "+JSON.stringify(v.substring(0,30))+" does not match. Use type:\\'radio\\' or a specific selector.");}el.checked=(v==="true"||v===el.value);el.dispatchEvent(new Event("change",{bubbles:true}));}else{_ftxt(el,v);}_rp(el);})()`;
 
         }
       });
@@ -2071,7 +2071,7 @@ end tell`;
       const needsSelect = fields.some(f => f.type === "select" || !f.type || f.type === "text");
       const selectFn = `function _fsel(el,v){var opts=el.options;function _fm(val){for(var i=0;i<opts.length;i++){if(opts[i].value===val||opts[i].text===val)return i;}var vl=val.toLowerCase();for(var i=0;i<opts.length;i++){if(opts[i].text.trim().toLowerCase()===vl||opts[i].value.toLowerCase()===vl)return i;}return -1;}if(el.multiple){var vals=v.split(",").map(function(s){return s.trim()}).filter(Boolean);for(var i=0;i<opts.length;i++)opts[i].selected=false;var nf=[];vals.forEach(function(val){var idx=_fm(val);if(idx>=0)opts[idx].selected=true;else nf.push(val)});if(nf.length){var avail=Array.from(opts).filter(function(o){return o.value}).map(function(o){return o.text.trim()||o.value}).slice(0,8).join(", ");throw new Error("No option matching "+JSON.stringify(nf.join(", "))+". Available: "+avail);}}else{var idx=_fm(v);if(idx<0){var avail=Array.from(opts).filter(function(o){return o.value}).map(function(o){return o.text.trim()||o.value}).slice(0,8).join(", ");throw new Error("No option matching "+JSON.stringify(v)+". Available: "+avail+(opts.length>8?" ("+opts.length+" total)":""));}el.value=opts[idx].value;}el.dispatchEvent(new Event("change",{bubbles:true}));}`;
       const textFn = `function _ftxt(el,v){el.focus();var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:"insertText",data:v}));el.dispatchEvent(new Event("change",{bubbles:true}));}`;
-      const prefix = (needsLabel ? labelFn + ";" : "") + (needsSelect ? selectFn + ";" : "") + textFn + `;var _r=[];function _rp(el){_r.push(el.tagName.toLowerCase()+(el.id?"#"+el.id:el.name?"["+el.name+"]":""))};`;
+      const prefix = (needsLabel ? labelFn + ";" : "") + (needsSelect ? selectFn + ";" : "") + textFn + `;var _r=[];function _rp(el){var info=el.tagName.toLowerCase()+(el.id?"#"+el.id:el.name?"["+el.name+"]":"");var t=(el.type||"").toLowerCase();if(t==="checkbox"||t==="radio")info+="="+(el.checked?"checked":"unchecked");else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];info+="="+JSON.stringify(so?so.text.trim():"")}else{var cv=el.value||"";info+="="+JSON.stringify(cv.length>30?cv.slice(0,30)+"...":cv)}_r.push(info)};`;
       const innerCode = prefix + ops.join(";");
       const jsCode = `(function(){try{${innerCode};return JSON.stringify(_r)}catch(e){return "error:"+e.message}})()`;
       const result = await runSafariJS(jsCode, 15000);
@@ -2102,8 +2102,7 @@ end tell`;
       const fieldDescs = fields.map((f, i) => {
         const key = f.selector || `[label: ${f.label}]`;
         const el = matched[i];
-        const val = f.value.length > 25 ? f.value.slice(0, 25) + "…" : f.value;
-        return el ? `${key} → ${el}=${JSON.stringify(val)}` : key;
+        return el ? `${key} → ${el}` : key;
       });
       return {
         content: [
