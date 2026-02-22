@@ -974,7 +974,7 @@ end tell`;
   var _skip=${elemOffset || 0};
   var results = els.slice(_skip, _skip+${maxResults || 50}).map(function(el) {
     var r = el.getBoundingClientRect();
-    var o={tag:el.tagName.toLowerCase(),x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);return o;
+    var o={tag:el.tagName.toLowerCase(),x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),bounds:{left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height)},text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);return o;
   });
   var r={total:total, elements: results};if(_skip>0)r.offset=_skip;return JSON.stringify(r);
 })()`
@@ -2066,7 +2066,7 @@ end tell`;
     {
       title: "Extract Table Data",
       description:
-        "Extract data from an HTML table as JSON rows. Each row is an object keyed by header text (from <th>). Multi-row headers with colspan/rowspan are merged into composite keys (e.g. '8 bit - Signed'). If no headers, keys are 'col0', 'col1', etc. Key-value tables (each row has th+td) return {type:'key-value'}. Wide tables are truncated to maxColumns (default 20) with totalColumns reported.",
+        "Extract data from an HTML table as JSON rows. Each row is an object keyed by header text (from <th>). Multi-row headers with colspan/rowspan are merged into composite keys (e.g. '8 bit - Signed'). If no headers, keys are 'col0', 'col1', etc. Key-value tables (each row has th+td) return {type:'key-value'}. Cell values truncated to 300 chars. Wide tables truncated to maxColumns (default 20) with totalColumns reported.",
       inputSchema: z.object({
         selector: z.string().optional().describe("CSS selector for the table (e.g. 'table', '#results-table'). Default: first table on page."),
         index: z.number().optional().describe("Get the Nth matching table (0-based). Default: 0 (first match). Useful when a page has multiple tables matching the selector."),
@@ -2099,7 +2099,8 @@ end tell`;
   if(!tbl&&_allTbls.length>0&&${idx}>0)return JSON.stringify({error:"Table index ${idx} out of range ("+_allTbls.length+" tables found for "+${sel}+")"});
   if(!tbl){var _at=document.querySelectorAll("table");var _info="No table found for: "+${sel};if(_at.length>0){_info+=". Page has "+_at.length+" table(s): "+Array.from(_at).slice(0,5).map(function(t,i){var s=t.id?"#"+t.id:(t.className?"."+t.className.split(" ")[0]:"table");var rows=t.querySelectorAll("tr").length;return i+":"+s+"("+rows+"r)"}).join(", ");if(_at.length>5)_info+=" ...";}return JSON.stringify({error:_info+" (on "+location.href+")"});}
   var _cap=tbl.querySelector("caption");var caption=_cap?(_cap.innerText||_cap.textContent||"").replace(/\\s+/g," ").trim().slice(0,100):null;
-  function cleanText(el){var ul=el.querySelector("ul,ol");if(ul){var lis=Array.from(ul.children).filter(function(c){return c.tagName==="LI"});if(lis.length>=2)return lis.map(function(li){return(li.innerText||"").replace(/\\s+/g," ").trim()}).filter(Boolean).join(", ")}return(el.innerText||"").replace(/\\s+/g," ").trim();}
+  var _maxCell=300;
+  function cleanText(el){var ul=el.querySelector("ul,ol");if(ul){var lis=Array.from(ul.children).filter(function(c){return c.tagName==="LI"});if(lis.length>=2){var t=lis.map(function(li){return(li.innerText||"").replace(/\\s+/g," ").trim()}).filter(Boolean).join(", ");return t.length>_maxCell?t.slice(0,_maxCell)+"...":t}}var t=(el.innerText||"").replace(/\\s+/g," ").trim();return t.length>_maxCell?t.slice(0,_maxCell)+"...":t;}
   // Separate header rows from data rows (handles thead and auto-detected headers)
   var _thead=tbl.querySelector("thead");var _hdrTrs=[];
   if(_thead)_hdrTrs=Array.from(_thead.querySelectorAll("tr"));
