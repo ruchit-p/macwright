@@ -778,13 +778,17 @@ end tell`;
           .number()
           .optional()
           .describe("Maximum elements to return in all:true mode. Default 50. Increase for large lists."),
+        offset: z
+          .number()
+          .optional()
+          .describe("Skip the first N matching elements in all:true mode. Use with maxResults to paginate (e.g. offset:50, maxResults:50 for elements 51-100). Default: 0."),
         timeout: z
           .number()
           .optional()
           .describe("Auto-wait: max milliseconds to wait for the element to appear before returning. Polls every 200ms. If omitted, fails immediately when element not found."),
       }),
     },
-    async ({ selector, text, href, all, index, maxResults, timeout }) => {
+    async ({ selector, text, href, all, index, maxResults, offset: elemOffset, timeout }) => {
       // If timeout specified, poll until element appears
       if (timeout !== undefined) {
         const findEl = buildFindElJS(selector, text, href, all ? undefined : (index ?? 0));
@@ -823,11 +827,12 @@ end tell`;
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var total = els.length;
   var _origin=location.origin;
-  var results = els.slice(0, ${maxResults || 50}).map(function(el) {
+  var _skip=${elemOffset || 0};
+  var results = els.slice(_skip, _skip+${maxResults || 50}).map(function(el) {
     var r = el.getBoundingClientRect();
     var o={tag:el.tagName.toLowerCase(),x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);return o;
   });
-  return JSON.stringify({total:total, elements: results});
+  var r={total:total, elements: results};if(_skip>0)r.offset=_skip;return JSON.stringify(r);
 })()`
         : `(function() {
   ${elPropsFn}
@@ -865,7 +870,9 @@ end tell`;
       if (all && data.elements) {
         // Elements already have screen x,y computed in JS — pass through directly
         const total = data.total ?? data.elements.length;
-        return { content: [{ type: "text", text: JSON.stringify({ count: data.elements.length, total, elements: data.elements }) }] };
+        const result: Record<string, unknown> = { count: data.elements.length, total, elements: data.elements };
+        if (data.offset) result.offset = data.offset;
+        return { content: [{ type: "text", text: JSON.stringify(result) }] };
       }
 
       // Single element: x,y are pre-computed screen coords from JS — pass through directly
