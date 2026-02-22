@@ -2026,21 +2026,25 @@ end tell`;
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
-      // On timeout, check scope element + get URL in one JS call
+      // On timeout, check scope element + get URL + text preview in one JS call
       let scopeDiag = "";
       let pageUrl = "";
-      if (selector) {
-        const diagResult = await runSafariJS(`JSON.stringify({s:document.querySelector(${JSON.stringify(selector)})?1:0,u:location.href})`, 2000);
-        if (diagResult.exitCode === 0) {
-          try { const d = JSON.parse(diagResult.stdout.trim()); if (d.s === 0) scopeDiag = `. Note: scope element "${selector}" not found on page`; pageUrl = d.u || ""; } catch {}
-        }
-      } else {
-        pageUrl = await getCurrentPageUrl();
+      let textPreview = "";
+      const diagRoot = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
+      const diagJS = `(function(){var el=${diagRoot};var o={u:location.href};if(!el){o.s=0;}else{o.s=1;var t=(el.innerText||"").replace(/\\s+/g," ").trim();o.preview=t.slice(0,200);o.len=t.length;}return JSON.stringify(o)})()`;
+      const diagResult = await runSafariJS(diagJS, 2000);
+      if (diagResult.exitCode === 0) {
+        try {
+          const d = JSON.parse(diagResult.stdout.trim());
+          pageUrl = d.u || "";
+          if (selector && d.s === 0) scopeDiag = `. Note: scope element "${selector}" not found on page`;
+          if (d.preview && !gone) textPreview = `. Visible text (${d.len} chars): "${d.preview}${d.len > 200 ? "..." : ""}"`;
+        } catch {}
       }
       const onPage = pageUrl ? ` (on ${pageUrl})` : "";
       const timeoutMsg = gone
         ? `Timeout: text "${text}" still present after ${timeout}ms${scopeDiag}${onPage}`
-        : `Timeout: text "${text}" not found after ${timeout}ms${scopeDiag}${onPage}`;
+        : `Timeout: text "${text}" not found after ${timeout}ms${scopeDiag}${textPreview}${onPage}`;
       const errShot = screenshot ? await captureScreenshot() : [];
       return {
         content: [{ type: "text", text: timeoutMsg }, ...errShot],
