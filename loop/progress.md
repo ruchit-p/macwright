@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 156
+## Current Iteration: 157
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -657,6 +657,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 155 | safari.ts | **CLEANUP**: removed dead `delete result.vl; delete result.vt;` in find_element handler — these fields were removed from JS output in loop 147 | ✓ |
 | 155 | workflow | **TESTED**: HN (find_element all, page_snapshot), Wikipedia (get_page_text section:true — confirmed working via safari_js, running server has old code) | ✓ |
 | 155 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 156 | safari.ts | **IMPROVE**: drag_element auto-detects `draggable` attribute — only uses DragEvent API for `draggable="true"` elements, falls back to native cliclick for mouse-event-based drag (jQuery UI, Sortable.js). Prevents false-positive DragEvent "ok" on non-HTML5-DnD pages | ✓ |
+| 156 | safari.ts | **REFACTOR**: extracted `_vis(el)` shared visibility helper in page_snapshot IIFE — replaces 6 inline `offsetParent/getComputedStyle` checks. Also reuses `_ffVis` filtered array for formLabels (was re-querying + re-filtering same selector) | ✓ |
+| 156 | workflow | **TESTED**: the-internet drag_and_drop (DragEvent API works — A↔B swapped via safari_js), jQuery UI Sortable demo (confirmed `draggable=false` on items — correctly routes to native drag), dynamic_loading/1 (click_text + wait_for_text) | ✓ |
+| 156 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

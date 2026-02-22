@@ -493,7 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-153–154 (latest)
+### Loop-155–156 (latest)
+
+Improvements:
+- **drag_element**: auto-detects `draggable` attribute — only uses HTML5 DragEvent API for `draggable="true"` elements, falls back to native cliclick drag for mouse-event-based implementations (jQuery UI, Sortable.js).
+
+Refactors:
+- **page_snapshot**: extracted `_vis(el)` shared visibility helper — replaces 6 inline `offsetParent`/`getComputedStyle` checks. Reuses `_ffVis` filtered array for formLabels (eliminates duplicate DOM query + filter).
+- **find_element**: removed dead `delete result.vl; delete result.vt;` (fields removed in loop 147).
+
+### Loop-153–154
 
 Refactors:
 - **safari_js**: extracted `scanTopLevel(s, callback)` shared JS scanner — replaces duplicated brace-depth + string/comment skipping loops in `hasTopLevelReturn` and `findLastTopLevelSemi`. Saves 14 lines.
