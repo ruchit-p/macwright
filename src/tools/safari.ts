@@ -762,7 +762,7 @@ end tell`;
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;
-  var o={vl:vl, vt:vt, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"){if(el.type)o.type=el.type;if(el.name)o.name=el.name;if(el.placeholder)o.placeholder=el.placeholder;if(el.type==="checkbox"||el.type==="radio"){if(el.checked)o.checked=true}else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];o.value=so?so.text:""}else if(el.value)o.value=el.value;if(el.disabled)o.disabled=true;if(el.required)o.required=true}if(els.length>1){o.total=els.length;o.matchSamples=els.slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
+  var o={x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),tag:el.tagName.toLowerCase(),text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"){if(el.type)o.type=el.type;if(el.name)o.name=el.name;if(el.placeholder)o.placeholder=el.placeholder;if(el.type==="checkbox"||el.type==="radio"){if(el.checked)o.checked=true}else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];o.value=so?so.text:""}else if(el.value)o.value=el.value;if(el.disabled)o.disabled=true;if(el.required)o.required=true}if(els.length>1){o.total=els.length;o.matchSamples=els.slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -773,7 +773,7 @@ end tell`;
         };
       }
 
-      let data: { error?: string; vl?: number; vt?: number; total?: number; matchSamples?: string[]; tag?: string; id?: string; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<Record<string, unknown>>; text?: string; href?: string; target?: string; ariaLabel?: string; type?: string; name?: string; placeholder?: string; checked?: boolean; value?: string; disabled?: boolean; required?: boolean };
+      let data: Record<string, unknown> & { error?: string; total?: number; matchSamples?: string[]; elements?: Array<Record<string, unknown>> };
       try {
         data = JSON.parse(jsResult.stdout.trim());
       } catch {
@@ -786,40 +786,19 @@ end tell`;
         return { content: [{ type: "text", text: data.error }], isError: true };
       }
 
-      const viewportLeft = data.vl as number;
-      const viewportTop = data.vt as number;
-
       if (all && data.elements) {
         // Elements already have screen x,y computed in JS — pass through directly
         const total = data.total ?? data.elements.length;
         return { content: [{ type: "text", text: JSON.stringify({ count: data.elements.length, total, elements: data.elements }) }] };
       }
 
-      const rect = (data as { rect: { left: number; top: number; width: number; height: number }; text: string }).rect;
-      const screenLeft = viewportLeft + rect.left;
-      const screenTop = viewportTop + rect.top;
-      const cx = screenLeft + Math.round(rect.width / 2);
-      const cy = screenTop + Math.round(rect.height / 2);
-      const result: Record<string, unknown> = {
-        x: cx,
-        y: cy,
-        bounds: { left: screenLeft, top: screenTop, width: rect.width, height: rect.height },
-        tag: data.tag,
-        text: (data as { text: string }).text,
-      };
-      if (data.href) result.href = data.href;
-      if (data.target) result.target = data.target;
-      if (data.ariaLabel) result.ariaLabel = data.ariaLabel;
-      if (data.type) result.type = data.type;
-      if (data.name) result.name = data.name;
-      if (data.placeholder) result.placeholder = data.placeholder;
-      if (data.checked !== undefined) result.checked = data.checked;
-      if (data.value) result.value = data.value;
-      if (data.disabled) result.disabled = true;
-      if (data.required) result.required = true;
-      if (data.total) { result.total = data.total; if (data.matchSamples) result.matches = data.matchSamples; }
+      // Single element: x,y are pre-computed screen coords from JS — pass through directly
+      // (all other fields like tag, text, href, id, etc. are already on data)
+      const result: Record<string, unknown> = { ...data };
+      // Remove internal fields not needed in output
+      delete result.vl; delete result.vt; delete result.error;
+      if (data.total) { result.total = data.total; if (data.matchSamples) { result.matches = data.matchSamples; delete result.matchSamples; } }
       if (index) result.index = index;
-      if ((data as Record<string, unknown>).hidden) result.hidden = true;
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
       };
