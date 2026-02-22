@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 233
+## Current Iteration: 234
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -926,6 +926,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 233 | workflow | **TESTED**: HN (find_element all, get_table_data layout table, get_links), Wikipedia TypeScript (page_snapshot, scroll_to_element, safari_js paragraph analysis), TodoMVC React (fill_form submit, click_element toggle, click_text filter, get_page_text verify), the-internet tables (get_table_data, click sort, verify), dynamic_controls (get_form_fields disabled, click_text Enable, wait_for_text, get_element_attr verify), login (fill_form + click_element waitUntil + get_page_text flash), safari_tabs list/select | All ✓ |
 | 233 | README | **DOCS**: changelog for loops 227-233 (9 improvements, 2 fixes) | ✓ |
 | 233 | tests | **VERIFIED**: 21/22 smoke tests pass (resize_window pre-existing), npm run build clean | ✓ |
+| 234 | safari.ts | **FIX**: fill_form(submit:true) requestSubmit() called directly instead of via setTimeout(fn,0) — Wikipedia search autocomplete intercepted deferred submit, preventing navigation | Committed `b7055e7` ✓ |
+| 234 | workflow | **TESTED**: Wikipedia search (fill_form + click_element submit), sortable table (click header to sort), link navigation (href filter), data extraction (safari_js), key-value table (infobox) | All working ✓ |
+| 234 | workflow | **TESTED**: GitHub SPA (issues page via href filter, safari_js data extraction), the-internet (login form, hover states, dynamic controls, checkboxes, add/remove elements, new window tabs) | All working ✓ |
+| 234 | workflow | **TESTED**: drag_element with HTML5 DnD (the-internet drag_and_drop) — DragEvent path works correctly in compiled code; running server needs restart | ✓ |
+| 234 | workflow | **TESTED**: quotes.toscrape multi-page scraping (safari_js extraction, click .next link with waitUntil, get_element_attr all:true for authors) | All working ✓ |
+| 234 | tests | **VERIFIED**: 21/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
@@ -1006,6 +1012,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **is_element_visible for hover state**: correctly reports visible:false for display:none content, then visible:true after hover_element reveals it
 - **React SPA (TodoMVC)**: fill_form(submit:true) works perfectly with React forms. click_element(.toggle) checks off items. click_text for filter buttons. get_page_text(.todo-count) reads dynamic state. Full CRUD workflow — no jsClick needed for React TodoMVC
 - **Finder Get Info**: Cmd+I opens info panel showing kind, size, location, dates; title bar says "filename Info"
+- **fill_form requestSubmit timing**: setTimeout(fn,0) caused requestSubmit() to fire AFTER page JS had intercepted Enter key events (Wikipedia shows autocomplete instead of navigating). Direct call works because requestSubmit() dispatches submit event synchronously, but actual navigation is asynchronous (after JS execution context completes). Fixed in loop-234.
+- **Wikipedia search form**: fill_form(submit:true) with waitUntil works after the requestSubmit fix. Without fix, use click_element('button[type="submit"]') as fallback for JS-enhanced search forms
 - **fill_form(submit:true) on jQuery sites**: KeyboardEvent Enter doesn't trigger form submit on jQuery-bound handlers. requestSubmit() works but only in compiled code (running server has old code). For jQuery sites, use click_element on the submit button instead
 - **Tool param consistency audit**: scroll_element was missing `wait` (had screenshot), drag_element was missing `timeout`. Both fixed in loop-231. All other action tools are consistent
 
