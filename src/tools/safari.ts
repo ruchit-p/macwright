@@ -1866,7 +1866,11 @@ end tell`;
         let parsed: { text?: string; heading?: string; sections?: number; error?: string };
         try { parsed = JSON.parse(result.stdout.trim()); } catch { return { content: [{ type: "text", text: result.stdout.trim() || "(no text)" }] }; }
         if (parsed.error) return { content: [{ type: "text", text: parsed.error }], isError: true };
-        return { content: [{ type: "text", text: parsed.text || "(no text)" }] };
+        const sectionMeta: Record<string, unknown> = {};
+        if (parsed.heading) sectionMeta.heading = parsed.heading;
+        if (parsed.sections) sectionMeta.parts = parsed.sections;
+        if (parsed.text) sectionMeta.length = parsed.text.length;
+        return { content: [{ type: "text", text: (Object.keys(sectionMeta).length ? JSON.stringify(sectionMeta) + "\n" : "") + (parsed.text || "(no text)") }] };
       }
 
       if (all && selector) {
