@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 145
+## Current Iteration: 146
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -616,6 +616,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 144 | finding | **CONFIRMED**: fill_form(submit:true) doesn't navigate on running server because server code predates loop-108 requestSubmit() fix. Verified via monkey-patching `fm.requestSubmit` — `window.__submitCalled` was false. Source code is correct | ✓ |
 | 144 | workflow | **TESTED**: HN (fill_form submit debug investigation, get_table_data infobox), Wikipedia Rust (page_snapshot, scroll_to_element heading IDs, get_table_data infobox key-value), the-internet (dropdown fill_form, dynamic_loading click_text+wait_for_text, hovers hover_element) | ✓ |
 | 144 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 145 | safari.ts | **FEAT**: wait_for_url gains `gone` param — wait for URL to STOP containing a pattern. Useful after form submit when you don't know the destination URL | ✓ |
+| 145 | safari.ts | **IMPROVE**: same-origin URLs shortened to paths in get_links, find_element (both modes), and findElementScreenCoords (used by click_element, hover_element, etc.). Saves tokens on pages with many internal links. Also omits target="_self" | ✓ |
+| 145 | workflow | **TESTED**: the-internet drag_and_drop (HTML5 DnD works via safari_js, running server has old code), add_remove_elements (click_element with text filter), get_links output on the-internet index page | ✓ |
+| 145 | README | **DOCS**: changelog for loops 143-145, updated wait_for_url description | ✓ |
+| 145 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
