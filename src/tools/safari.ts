@@ -738,6 +738,13 @@ end tell`;
   var tgt=document.querySelector(${JSON.stringify(endSelector)});
   if(!src||!tgt)return "no-elements";
   var dt=new DataTransfer();
+  // Intercept setData/getData: synthetic DataTransfer may not persist data across events
+  // (browser security model restricts getData on synthetic DragEvents in some engines)
+  var _store={};
+  var _origSet=dt.setData.bind(dt);
+  dt.setData=function(t,d){_store[t]=d;try{_origSet(t,d)}catch(e){}};
+  var _origGet=dt.getData.bind(dt);
+  dt.getData=function(t){return _store[t]!==undefined?_store[t]:_origGet(t)};
   src.dispatchEvent(new DragEvent("dragstart",{bubbles:true,cancelable:true,dataTransfer:dt}));
   tgt.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:dt}));
   tgt.dispatchEvent(new DragEvent("dragover",{bubbles:true,cancelable:true,dataTransfer:dt}));
