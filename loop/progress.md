@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 142
+## Current Iteration: 143
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -602,6 +602,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 141 | safari.ts | **FEAT**: page_snapshot includes primary nav links from `<nav>` element — shows text + path for up to 10 items. Only included when nav has 2+ links. Saves extra `get_links` call | ✓ |
 | 141 | workflow | **TESTED**: the-internet (Dynamic Controls: async wait_for_text, wait_for_element, fill_form enable/disable flow), HN (find_element all:true 30 stories), Wikipedia (page_snapshot headings, section extraction), Challenging DOM (get_table_data, click_element with text filter) | ✓ |
 | 141 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 142 | safari.ts | **FIX**: safari_js SyntaxErrors now return proper error messages instead of silent "(no output)". Added AppleScript-level try/on error wrapper to catch errors that bypass JS-level try/catch | ✓ |
+| 142 | README | **DOCS**: changelog for loops 141-142 | ✓ |
+| 142 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

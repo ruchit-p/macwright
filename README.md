@@ -493,7 +493,28 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-133–137 (latest)
+### Loop-141–142 (latest)
+
+Improvements:
+- `get_page_text`: `text` filter param now works in all modes — `all:true` filters results by text content, single mode finds first element matching both selector and text. Previously only worked in `section:true` mode.
+- `page_snapshot`: includes primary nav links from `<nav>` element — shows text + path for up to 10 items. Saves an extra `get_links(selector:'nav')` call.
+
+Bug fixes:
+- `safari_js`: SyntaxErrors now return proper error messages instead of silent "(no output)". Safari's `do JavaScript` returns exit 0 + empty stdout for SyntaxErrors, bypassing JS-level try/catch. Added AppleScript-level try/on error wrapper to catch these.
+
+### Loop-138–140
+
+Improvements:
+- `get_table_data`: new `maxColumns` param (default 20) — truncates wide tables and reports `totalColumns`. Prevents massive JSON responses on wide tables.
+- `page_snapshot`: detects `[role="alert"]`, `[role="status"]`, and `[aria-live]` elements with visible content. Reports role, text, and id — useful for flash messages, error banners, and toast notifications after form submissions.
+- `get_form_fields`: omits null/false fields (id, placeholder, required, disabled, checked, value) — reduces typical field from 10 properties to 4-5. Significant token savings.
+- `find_element`: omits `checked:false` for unchecked checkboxes/radios — only includes `checked:true`.
+- `run_shell`: fixed cwd description — was "home directory", actually defaults to MCP server's working directory.
+
+Bug fixes:
+- `find_element`: `all:true` now includes `id` field in results — was extracted in JS but dropped in TypeScript mapping.
+
+### Loop-133–137
 
 Bug fixes:
 - `safari_js`: multi-statement code without `return` (e.g. `var x = 5; x + 10`) now works — previously silently failed because the tool wrapped it as `return __s(var x = 5; x + 10)` causing a SyntaxError that Safari swallowed. Now detects statement-level code via top-level semicolon scanner and statement keyword detection, splits into `statements; return lastExpr`. Also handles bare statements without semicolons (`var x = {a:1}`, `if(){}`, `for(){}`) by executing and returning void 0.
