@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 128
+## Current Iteration: 129
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -553,6 +553,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 128 | finding | **CONFIRMED**: fill_form(submit:true) doesn't navigate because running MCP server has old code without requestSubmit(). Source code is correct (loop-108 fix). Server restart required | ✓ |
 | 128 | workflow | **TESTED**: httpbin pizza form (8 fields via label, all types, newlines in textarea, click_text submit + waitUntil → all fields correct), the-internet (disappearing_elements reload detection, redirect link detection, dynamic_loading wait_for_text gone, typos text extraction, challenging_dom table), MDN FormData (page_snapshot, scroll_to_element, safari_js method extraction), HN (30 titles via find_element all:true) | ✓ |
 | 128 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 129 | safari.ts | **FIX**: scroll_to_element compensates for fixed/sticky headers — after scrollIntoView, detects if element is covered by fixed/sticky ancestor via elementFromPoint, scrolls extra to clear. Reports `adjustedForHeader` in result. Tested on MDN (sticky breadcrumb header covers h2 with block:'start') | ✓ |
+| 129 | safari.ts | **FEAT**: find_element returns `id` field when element has one — both single and all:true modes. Also propagated through findElementScreenCoords to click_element, hover_element, etc. Enables chaining: find heading → use #id for scroll_to_element | ✓ |
+| 129 | safari.ts | **DOCS**: page_snapshot description updated to mention details detection, selectedText, iframes | ✓ |
+| 129 | finding | **KEY FINDING**: MDN sticky header (breadcrumb) covers elements when scrollIntoView uses block:'start'. Header bottom at ~169px, element positioned at top:0 behind it | ✓ |
+| 129 | finding | **KEY FINDING**: MDN code examples use shadow DOM inside `<mdn-code-example>` custom elements — standard querySelectorAll can't reach `<pre>/<code>` inside shadow roots | ✓ |
+| 129 | workflow | **TESTED**: MDN Array.reduce (scroll_to_element header issue), the-internet (tables, dynamic_loading wait_for_text), Wikipedia TypeScript (heading IDs confirmed), GitHub claude-cookbooks (page_snapshot), HN (page_snapshot) | ✓ |
+| 129 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
