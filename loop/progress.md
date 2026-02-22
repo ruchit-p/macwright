@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 175
+## Current Iteration: 176
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -734,6 +734,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 174 | safari.ts | **IMPROVEMENT**: get_page_info returns h1, links, formFields, scrollable — lightweight page check | ✓ |
 | 174 | workflow | **TESTED**: dropdown select via fill_form, GitHub page_snapshot buttons+table, Wikipedia get_page_text edge case | ✓ |
 | 174 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 175 | safari.ts | **IMPROVEMENT**: click_text new `selector` param — scope text search to container element (e.g. '#main', '.modal') | ✓ |
+| 175 | applescript.ts | **FIX**: run_applescript trims trailing newlines from output | ✓ |
+| 175 | workflow | **TESTED**: TodoMVC React — fill_form+submit, click_element checkbox toggle, click_text filter buttons, get_page_text verification | ✓ |
+| 175 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
