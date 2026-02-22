@@ -635,6 +635,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 148 | safari.ts | **IMPROVE**: page_snapshot textPreview truncates at word boundary instead of mid-word | ✓ |
 | 148 | workflow | **TESTED**: the-internet login (fill_form + click_text), dynamic_loading wait_for_text, dynamic_controls, Wikipedia TypeScript page (page_snapshot, get_table_data, safari_js) | ✓ |
 | 148 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 149 | safari.ts | **FIX**: click_text matchCount now excludes ancestor/descendant elements — counts only peer matches. "Add Element" button no longer shows matchCount:4 from parent divs. Both jsClick and native paths | ✓ |
+| 149 | safari.ts | **IMPROVE**: scroll_to_element removes viewportTop/viewportLeft/width/height from output (unused), adds element `id` when present for chaining | ✓ |
+| 149 | workflow | **TESTED**: the-internet add_remove_elements (click_text matchCount=4 reproduced), status_codes (click_text matchCount=5), login form (click_text matchCount=5), typos (get_page_text), MDN Array.reduce (scroll_to_element), HN (find_element all:true, page_snapshot) | ✓ |
+| 149 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

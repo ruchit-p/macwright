@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-146–148 (latest)
+### Loop-149 (latest)
+
+Improvements:
+- **click_text**: `matchCount` now excludes ancestor/descendant elements — counts only peer matches. "Add Element" button no longer inflates count from parent `<div>` containers.
+- **scroll_to_element**: leaner output — removes `viewportTop`/`viewportLeft`/`width`/`height` (unused), adds element `id` when present for chaining with other tools.
+
+### Loop-146–148
 
 Improvements:
 - **Token savings**: `page_snapshot` omits null/zero/empty fields (`h1:null`, `description:null`, `images:0`, `tables:0`, `buttons:[]`, `formFields:0`, `headings:[]`, `readyState:"complete"`). Only included when they carry meaningful data.
