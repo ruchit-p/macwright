@@ -157,6 +157,16 @@ function buildElementCheckJS(findElExpr: string, visible?: boolean): string {
   return `(function(){var el=${findElExpr};return el?"found":"not found"})()`;
 }
 
+// Shared helper: build JS diagnostic for when a text/href filter matches no elements.
+// Shows what elements the base selector matched to help debug filter issues.
+function buildErrDiagJS(selectorJson: string, textFilter?: string, hrefFilter?: string): { code: string; ref: string } {
+  if (!textFilter && !hrefFilter) return { code: "", ref: "" };
+  return {
+    code: `var _ub=document.querySelectorAll(${selectorJson});var _diag=_ub.length>0?". Found "+_ub.length+" "+${selectorJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){var t=(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40);return '"'+t+'"'}).join(", "):". No "+${selectorJson}+" elements on page";`,
+    ref: "+_diag",
+  };
+}
+
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
@@ -169,11 +179,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   // fall back to top-left quadrant (first line of text).
   const { stmt: findEl } = buildFindElJS(selector, textFilter, hrefFilter, index);
   const errSuffix = (textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "") + (hrefFilter ? ` + " with href: " + ${JSON.stringify(hrefFilter)}` : "");
-  // When text/href filter is used and no match, show available elements for the base selector to help debug
-  const errDiag = (textFilter || hrefFilter)
-    ? `var _ub=document.querySelectorAll(${selectorJson});var _diag=_ub.length>0?". Found "+_ub.length+" "+${selectorJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){var t=(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40);return '"'+t+'"'}).join(", "):". No "+${selectorJson}+" elements on page";`
-    : "";
-  const errDiagRef = (textFilter || hrefFilter) ? "+_diag" : "";
+  const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
   // Scroll into view first (if enabled), then read rect — combined in one JS call saves ~300ms
   const scrollCode = scroll ? `el.scrollIntoView({block:'center',behavior:'instant'});` : "";
   const jsCode = `(function() {
@@ -990,7 +996,7 @@ end tell`;
     },
     async ({ selector, text: textFilter, href: hrefFilter, index, timeout, visible, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
-      const { expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter, index);
+      const { stmt: findElStmt, expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter, index);
 
       // Auto-wait: if timeout is specified, poll for element to appear (and optionally be visible)
       if (timeout) {
@@ -1016,23 +1022,11 @@ end tell`;
       }
       if (jsClick) {
         // DOM click: dispatch MouseEvent for SPAs (GitHub Turbo, React Router, etc.)
+        // Uses stmt form of buildFindElJS — gives us _els (all matches) and el (target) for free
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
-        // Build count code for total matches (consistent with find_element)
-        let jsClickCountCode: string;
-        if (textFilter || hrefFilter) {
-          const cp: string[] = [];
-          if (textFilter) cp.push(`(e.textContent||"").includes(${JSON.stringify(textFilter)})`);
-          if (hrefFilter) cp.push(`e.href&&e.href.includes(${JSON.stringify(hrefFilter)})`);
-          jsClickCountCode = `var _matches=Array.from(document.querySelectorAll(${selectorJson})).filter(function(e){return ${cp.join("&&")}});var _total=_matches.length;var _ms=_total>1?_matches.slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)}):undefined;`;
-        } else {
-          jsClickCountCode = `var _allEls=document.querySelectorAll(${selectorJson});var _total=_allEls.length;var _ms=_total>1?Array.from(_allEls).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)}):undefined;`;
-        }
-        const jsClickDiag = (textFilter || hrefFilter)
-          ? `var _ub=document.querySelectorAll(${selectorJson});var _diag=_ub.length>0?". Found "+_ub.length+" "+${selectorJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){var t=(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40);return '"'+t+'"'}).join(", "):". No "+${selectorJson}+" elements on page";`
-          : "";
-        const jsClickDiagRef = (textFilter || hrefFilter) ? "+_diag" : "";
-        const clickJS = `(function(){var el=${findElJS};if(!el){${jsClickDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${jsClickDiagRef}+" (on "+location.href+")"})}${jsClickCountCode}el.scrollIntoView({block:'center',behavior:'instant'});var _origin=location.origin;var o={tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_total>1){o.total=_total;if(_ms)o.matchSamples=_ms}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
+        const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
+        const clickJS = `(function(){${findElStmt}if(!el){${errDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${errDiagRef}+" (on "+location.href+")"})}el.scrollIntoView({block:'center',behavior:'instant'});var _origin=location.origin;var o={tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matchSamples=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
         let data: { error?: string; tag?: string; text?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matchSamples?: string[] };
