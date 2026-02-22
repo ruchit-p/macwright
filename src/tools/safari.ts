@@ -83,10 +83,10 @@ async function getCurrentPageUrl(): Promise<string> {
 }
 
 // Shared helper: get current page URL and title after navigation (best-effort)
-async function getPageNav(): Promise<{ url: string; title: string } | null> {
+async function getPageNav(): Promise<{ url: string; title: string; h1?: string } | null> {
   try {
-    const r = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
-    if (r.exitCode === 0) { const d = JSON.parse(r.stdout.trim()); return { url: d.u, title: d.t }; }
+    const r = await runSafariJS("(function(){var o={u:location.href,t:document.title};var h=document.querySelector('h1');if(h){var ht=h.textContent.replace(/\\s+/g,' ').trim();if(ht&&ht!==document.title)o.h=ht.slice(0,80)}return JSON.stringify(o)})()", 2000);
+    if (r.exitCode === 0) { const d = JSON.parse(r.stdout.trim()); return { url: d.u, title: d.t, ...(d.h ? { h1: d.h } : {}) }; }
   } catch {}
   return null;
 }
@@ -974,7 +974,7 @@ end tell`;
         let navSuffix = "";
         if (waitUntil) {
           const nav = await getPageNav();
-          if (nav) navSuffix = ` → ${nav.url} "${nav.title}"`;
+          if (nav) navSuffix = ` → ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}`;
         }
         const extra = await afterAction(wait, screenshot);
         return { content: [{ type: "text", text: `${output}${waitInfo}${navSuffix}` }, ...extra] };
@@ -1089,7 +1089,7 @@ end tell`;
         if (data.total) { result.total = data.total; if (data.matches) result.matches = data.matches; }
         if (waitUntil) {
           const nav = await getPageNav();
-          if (nav) { result.navigatedTo = nav.url; result.pageTitle = nav.title; }
+          if (nav) { result.navigatedTo = nav.url; result.pageTitle = nav.title; if (nav.h1) result.pageH1 = nav.h1; }
         }
         return { content: [{ type: "text", text: JSON.stringify(result) + waitInfo }, ...extra] };
       }
@@ -1119,7 +1119,7 @@ end tell`;
       // After navigation, report the final URL and title (useful for confirming redirect/navigation)
       if (waitUntil) {
         const nav = await getPageNav();
-        if (nav) { obj.navigatedTo = nav.url; obj.pageTitle = nav.title; }
+        if (nav) { obj.navigatedTo = nav.url; obj.pageTitle = nav.title; if (nav.h1) obj.pageH1 = nav.h1; }
       }
       return {
         content: [
@@ -2182,7 +2182,7 @@ end tell`;
       if (submit && waitUntil) {
         const readyInfo = await waitForPageReady(waitUntil, 150);
         const nav = await getPageNav();
-        if (nav) navInfo = `, navigatedTo: ${nav.url}, pageTitle: ${JSON.stringify(nav.title)}`;
+        if (nav) navInfo = `, navigatedTo: ${nav.url}, pageTitle: ${JSON.stringify(nav.title)}${nav.h1 ? `, pageH1: ${JSON.stringify(nav.h1)}` : ""}`;
         if (readyInfo) navInfo += ` ${readyInfo}`;
       }
 
