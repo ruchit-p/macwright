@@ -966,7 +966,21 @@ end tell`;
         const checkJS = buildElementCheckJS(findElJS, visible);
         if (!await pollForElement(checkJS, timeout)) {
           const pageUrl = await getCurrentPageUrl();
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          // Diagnostic: check what exists to help debug selector/filter issues
+          const diagJS = `(function(){var n=document.querySelectorAll(${selectorJson}).length;var o={selectorMatches:n};if(n>0){var txts=Array.from(document.querySelectorAll(${selectorJson})).slice(0,3).map(function(e){return e.textContent.replace(/\\s+/g," ").trim().slice(0,40)});o.sampleTexts=txts}return JSON.stringify(o)})()`;
+          let diag = "";
+          if (textFilter || hrefFilter || visible) {
+            const diagResult = await runSafariJS(diagJS, 2000);
+            if (diagResult.exitCode === 0) {
+              try {
+                const d = JSON.parse(diagResult.stdout.trim());
+                if (d.selectorMatches === 0) diag = ` (selector matched 0 elements)`;
+                else if (textFilter || hrefFilter) diag = ` (selector matched ${d.selectorMatches}, none with ${textFilter ? `text "${textFilter}"` : `href "${hrefFilter}"`}. Sample: ${(d.sampleTexts || []).map((t: string) => `"${t}"`).join(", ")})`;
+                else if (visible) diag = ` (${d.selectorMatches} found but not visible)`;
+              } catch {}
+            }
+          }
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
         }
       }
       if (jsClick) {
@@ -1211,7 +1225,18 @@ end tell`;
         const checkJS = `(function(){var els=Array.from(document.querySelectorAll(${JSON.stringify(tag)}));return els.some(function(el){if(!${matchExpr})return false;var vis=el.offsetParent!==null;if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";}return vis;})?"found":"not found"})()`;
         if (!await pollForElement(checkJS, timeout)) {
           const pageUrl = await getCurrentPageUrl();
-          return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          // Diagnostic: check if text exists but is hidden
+          let diag = "";
+          const diagJS = `(function(){var els=Array.from(document.querySelectorAll(${JSON.stringify(tag)}));var matches=els.filter(function(el){return ${matchExpr}});return JSON.stringify({total:matches.length,hidden:matches.filter(function(el){return el.offsetParent===null&&getComputedStyle(el).position!=="fixed"&&getComputedStyle(el).position!=="sticky"}).length})})()`;
+          const diagResult = await runSafariJS(diagJS, 2000);
+          if (diagResult.exitCode === 0) {
+            try {
+              const d = JSON.parse(diagResult.stdout.trim());
+              if (d.total > 0 && d.hidden === d.total) diag = ` (${d.total} matching elements exist but all hidden)`;
+              else if (d.total > 0 && d.hidden > 0) diag = ` (${d.total} matching, ${d.hidden} hidden)`;
+            } catch {}
+          }
+          return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
         }
       }
 
