@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 134
+## Current Iteration: 135
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -575,6 +575,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 133 | workflow | **TESTED**: safari_js with blocking while-loop triggers timeout correctly. Google search + screenshot. screenshot_element on Wikipedia infobox. Nested frames page — window.frames[N] accessible via safari_js | ✓ |
 | 133 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 134 | workflow | **TESTED**: React TodoMVC — full CRUD workflow via fill_form(submit:true), click_element(.toggle), click_text(Completed/Clear completed), get_page_text(.todo-count). React SPA state management handled correctly. Python docs — page_snapshot heading structure, scroll_to_element | ✓ |
+| 135 | safari.ts | **BUG FIX**: safari_js multi-statement code without `return` silently failed — `var x = 5; x + 10` was wrapped as `return __s(var x = 5; x + 10)` causing SyntaxError swallowed by Safari. Now detects multi-statement code via last top-level semicolon scanner, splits into `stmts; return __s(lastExpr)`. Scanner handles strings, parens, braces correctly | ✓ |
+| 135 | tests | **VERIFIED**: 8/8 code generation tests pass (multi-statement split, string semicolons, trailing semis, chained vars). 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
