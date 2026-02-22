@@ -493,12 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-162 (latest)
+### Loop-162/163 (latest)
 
 Improvements:
 - **safari_reload**: now reports URL and page title after reload (consistent with `safari_navigate_back`/`forward`).
 - **hover_element**: timeout diagnostic shows selector match count and sample texts when text/href filter fails (consistent with `click_element`).
 - **safari_tabs**: `select` and `new` actions now include page title in result.
+- **drag_element**: warns when start/end elements are hidden (zero size).
 
 Fixes:
 - **focus_element**: JSON `{error}` response was returned as success text — now properly parsed and sets `isError:true`.

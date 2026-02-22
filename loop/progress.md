@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 163
+## Current Iteration: 164
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -690,6 +690,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 162 | safari.ts | **IMPROVE**: hover_element timeout — adds diagnostic showing selector match count and sample texts when text/href filter fails (consistent with click_element) | ✓ |
 | 162 | safari.ts | **IMPROVE**: safari_tabs select/new — now reports page title in result (consistent with navigate_back/forward) | ✓ |
 | 162 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 163 | safari.ts | **IMPROVE**: drag_element warns when start/end elements are hidden (zero size) — consistent with click_element hidden detection | ✓ |
+| 163 | workflow | **TESTED**: the-internet dynamic_controls (click_text Enable + wait_for_text + fill_form), dropdown (fill_form select + get_element_attr verify), drag_and_drop, login form | ✓ |
+| 163 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
