@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 216
+## Current Iteration: 217
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -864,6 +864,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 215 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 216 | safari.ts | **FIX**: `navigate_back` and `navigate_forward` with waitUntil now capture previousUrl — consistent with all other navigation tools | ✓ |
 | 216 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 217 | page_snapshot | **IMPROVE**: filter checkbox/radio not inside `<form>` from formLabels and buttons (Wikipedia had 18 noisy toggle checkboxes) | ✓ |
+| 217 | page_snapshot | **IMPROVE**: formLabels now detects adjacent text node labels (consistent with get_form_fields and fill_form) | ✓ |
+| 217 | diagnostics | **IMPROVE**: href filter failures show href attributes in diagnostics; dual text+href filter reports both | ✓ |
+| 217 | workflow | **TESTED**: login form (fill_form + click_element waitUntil), dropdown select, checkbox toggle, table sort, hover, navigate back/forward | All ✓ |
 
 ## Session Summary (loops 10-25)
 
