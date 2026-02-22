@@ -810,7 +810,6 @@ end tell`;
       // (all other fields like tag, text, href, id, etc. are already on data)
       const result: Record<string, unknown> = { ...data };
       delete result.error;
-      if (data.total) result.total = data.total;
       if (index) result.index = index;
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
@@ -998,7 +997,7 @@ end tell`;
         jsClick: z
           .boolean()
           .optional()
-          .describe("Use DOM element.click() instead of native mouse click. Needed for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS event handlers for navigation. Default: false (native click)."),
+          .describe("Dispatch a MouseEvent instead of native mouse click. Needed for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS navigation. Supports modifier keys. Default: false (native click)."),
         modifiers: z
           .array(z.enum(["Alt", "Control", "ControlOrMeta", "Meta", "Shift"]))
           .optional()
@@ -1273,14 +1272,14 @@ end tell`;
     {
       title: "Click Element by Text",
       description:
-        "Click a visible element in Safari by its text content or aria-label. Finds the first element containing the specified text and clicks it. Useful when you don't know the CSS selector but know the button/link text (e.g., 'Submit', 'Learn more', 'Sign in'). Also matches aria-label for icon buttons. Supports auto-waiting with timeout. Use jsClick for SPAs where native clicks don't trigger navigation.",
+        "Click a visible element in Safari by its text content or aria-label. Finds the most specific element (shortest text) containing the specified text and clicks it. On equal length, prefers interactive elements (a, button, input). Useful when you don't know the CSS selector but know the button/link text (e.g., 'Submit', 'Learn more', 'Sign in'). Also matches aria-label for icon buttons. Supports auto-waiting with timeout. Use jsClick for SPAs where native clicks don't trigger navigation.",
       inputSchema: z.object({
         text: z.string().describe("The visible text content to find and click (case-sensitive, substring match)"),
         elementType: z.string().optional().describe("Optional element tag to search within (e.g. 'button', 'a', 'li'). Default: any visible element."),
         exact: z.boolean().optional().describe("If true, match exact text instead of substring. Default: false (substring)."),
         timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for matching text to appear. Polls every 200ms. If omitted, fails immediately when not found."),
         doubleClick: z.boolean().optional().describe("Whether to perform a double click instead of a single click"),
-        jsClick: z.boolean().optional().describe("Use DOM element.click() instead of native mouse click. Needed for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS navigation. Default: false."),
+        jsClick: z.boolean().optional().describe("Dispatch a MouseEvent instead of native mouse click. Needed for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS navigation. Supports modifier keys. Default: false."),
         modifiers: z
           .array(z.enum(["Alt", "Control", "ControlOrMeta", "Meta", "Shift"]))
           .optional()
