@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-164/165/166 (latest)
+### Loop-167/168 (latest)
+
+Improvements:
+- **click_element/click_text/hover_element**: now include element `id` in results when present — consistent with `find_element`.
+- **wait_for_url**: reports page title alongside URL in both success and timeout paths — consistent with all other navigation tools.
+- **is_element_visible**: adds `reason` field when `visible:false` (display:none, visibility:hidden, opacity:0, or detached). Also reports `zeroSize:true` for zero-dimension elements.
+- **get_element_attr**: all not-found error responses now include page URL for debugging context.
+
+### Loop-164/165/166
 
 Improvements:
 - **fill_form**: now reports verified field values in output — shows actual checkbox state (checked/unchecked), selected option text, and text input value after setting. Catches React-controlled inputs that reset values.
