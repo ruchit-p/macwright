@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 223
+## Current Iteration: 224
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -893,6 +893,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 223 | keyboard.ts | **IMPROVE**: type_text warns when `slowly` param is ignored for non-ASCII text (clipboard paste used instead of char-by-char) | ✓ |
 | 223 | finding | **KEY FINDING**: Safari context menus/dialogs block AppleScript `set URL` command with empty stderr — pressing Escape dismisses and unblocks | ✓ |
 | 223 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 224 | safari.ts | **FEAT**: get_page_text gains `viewport:true` param — extracts text only from elements visible in the current viewport. Returns position indicator and element count. Scoped to content container. Great for reading content page-by-page after scroll_page | ✓ |
+| 224 | workflow | **TESTED**: the-internet dynamic_controls (click_text Enable + wait_for_text + fill_form + get_element_attr verify), dropdown (fill_form select + verify), httpbin forms/post (8-field fill_form via label + click_text submit + JSON verify), Wikipedia TypeScript (page_snapshot, scroll_to_element, get_table_data infobox), HN (safari_js data extraction, tab management) | All ✓ |
+| 224 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
