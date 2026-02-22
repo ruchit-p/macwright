@@ -773,8 +773,7 @@ end tell`;
       // Single element: x,y are pre-computed screen coords from JS — pass through directly
       // (all other fields like tag, text, href, id, etc. are already on data)
       const result: Record<string, unknown> = { ...data };
-      // Remove internal fields not needed in output
-      delete result.vl; delete result.vt; delete result.error;
+      delete result.error;
       if (data.total) { result.total = data.total; if (data.matchSamples) { result.matches = data.matchSamples; delete result.matchSamples; } }
       if (index) result.index = index;
       return {
