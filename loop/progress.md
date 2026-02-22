@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 231
+## Current Iteration: 232
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -917,6 +917,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 231 | safari.ts | **CONSISTENCY**: scroll_element gains `wait` param (had screenshot but not wait), drag_element gains `timeout` param for auto-wait | Committed `7278c63` ✓ |
 | 231 | workflow | **TESTED**: HN find_element(all:true) + safari_js structured data extraction (scores/comments), GitHub page_snapshot, click_element(href), the-internet form fill + login, dropdown select, dynamic_loading wait_for_text, scroll_to_element on GitHub | ✓ |
 | 231 | analysis | **INVESTIGATED**: fill_form(submit:true) not navigating on jQuery sites — confirmed running server has old code without requestSubmit(). Compiled code IS correct. Manual requestSubmit() test via safari_js confirms it works | ✓ |
+| 232 | safari.ts | **DIAGNOSTIC**: get_page_text now reports hidden reason when element has `visibility:hidden` or `display:none` but has textContent — "(no visible text — element has visibility:hidden, N chars hidden)" | Committed `22a8887` ✓ |
+| 232 | safari.ts | **CONSISTENCY**: get_table_data gains `timeout` param for auto-waiting (consistent with get_page_text) | Committed `121e411` ✓ |
+| 232 | workflow | **TESTED**: Wikipedia TypeScript infobox extraction (get_page_text), table key-value extraction (get_table_data), books.toscrape multi-page data pipeline, the-internet floating menu (find_element with position:fixed), dropdown select (fill_form) | ✓ |
 
 ## Session Summary (loops 10-25)
 
