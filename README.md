@@ -493,7 +493,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-193–194 (latest)
+### Loop-195–196 (latest)
+
+Improvements:
+- **find_element**: timeout now calls `runTimeoutDiag` — shows selector match count and sample texts when text/href filter fails. Was bare error message without diagnostics.
+- **click_element + click_text**: jsClick paths now detect hidden/zero-size elements via `getBoundingClientRect` — warns in result. Previously only native click paths had this detection.
+- **screenshot_element**: new `timeout` param — auto-waits for element to appear before screenshotting. Saves chaining `wait_for_element` + `screenshot_element` for AJAX-loaded content.
+
+### Loop-193–194
 
 Improvements:
 - **focus_element + scroll_to_element**: new `timeout` param — auto-waits for element to appear before acting. Consistent with `click_element`/`hover_element`/`find_element`.
