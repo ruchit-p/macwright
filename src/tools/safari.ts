@@ -253,6 +253,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   // Scroll into view first (if enabled), then read rect — combined in one JS call saves ~300ms
   const scrollCode = scroll ? `el.scrollIntoView({block:'center',behavior:'instant'});` : "";
   const jsCode = `(function() {
+  try{
   ${findEl}
   if (!el) {${errDiag}return JSON.stringify({error: "No element found for: " + ${selectorJson}${errSuffix}${errDiagRef} + " (on " + location.href + ")"});}
   ${scrollCode}
@@ -273,6 +274,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;
   var _et=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100);var o={x:Math.round(vl+cx),y:Math.round(vt+cy),left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height),tag:el.tagName.toLowerCase(),text:_et};if(r.width===0&&r.height===0)o.hidden=true;if(_obscured)o.obscuredBy=_obscured;if(el.id)o.id=el.id;var _ti=el.title;if(_ti&&_ti!==_et)o.title=_ti.slice(0,120);if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
+  }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
@@ -982,6 +984,7 @@ end tell`;
       const errSuffix = `${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}${href ? ` + " with href: " + ${JSON.stringify(href)}` : ""}`;
       const jsCode = all
         ? `(function() {
+  try{
   ${elPropsFn}
   ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
   if (!els.length) {${diagCode}return JSON.stringify({error: "No elements found for selector: " + ${selJson}${errSuffix} + _diag + " (on " + location.href + ")"});}
@@ -995,8 +998,10 @@ end tell`;
     var _t=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80);if(!_t){var _img=el.querySelector("img");if(_img&&_img.alt)_t="[img: "+_img.alt.trim().slice(0,60)+"]"}var o={tag:el.tagName.toLowerCase(),x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),bounds:{left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height)},text:_t};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);return o;
   });
   var r={total:total, elements: results};if(_skip>0)r.offset=_skip;return JSON.stringify(r);
+  }catch(e){return JSON.stringify({error:"find_element error: "+e.message+" (on "+location.href+")"});}
 })()`
         : `(function() {
+  try{
   ${elPropsFn}
   ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
   var el = els[${index ?? 0}];
@@ -1006,6 +1011,7 @@ end tell`;
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;
   var _t=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100);if(!_t){var _img=el.querySelector("img");if(_img&&_img.alt)_t="[img: "+_img.alt.trim().slice(0,80)+"]"}var o={x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),tag:el.tagName.toLowerCase(),text:_t};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);if(els.length>1){o.total=els.length;o.matches=els.slice(0,3).map(function(e){var _et=(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30);if(!_et){var _eimg=e.querySelector("img");if(_eimg&&_eimg.alt)_et="[img: "+_eimg.alt.trim().slice(0,20)+"]"}return e.tagName.toLowerCase()+":"+_et})}return JSON.stringify(o);
+  }catch(e){return JSON.stringify({error:"find_element error: "+e.message+" (on "+location.href+")"});}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
