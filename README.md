@@ -493,7 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-143–145 (latest)
+### Loop-146–147 (latest)
+
+Improvements:
+- **Token savings**: `page_snapshot` now omits null/zero/empty fields (`h1:null`, `description:null`, `images:0`, `tables:0`, `buttons:[]`, `formFields:0`, `headings:[]`, `readyState:"complete"`). Only included when they carry meaningful data.
+- **Token savings**: `find_element` (both single and `all:true` modes) now pre-computes screen `x,y` coordinates in JS. Removes `bounds` object and `vl`/`vt` overhead from output — results are directly usable for `click(x, y)`.
+- **Performance**: `wait_for_element` combines check + text extraction into single JS call, saving ~300ms per successful wait.
+- Same-origin URL shortening extended to `click_element` jsClick and `click_text` (both paths). Now consistent across all tools that report hrefs.
+- **Bug fix**: same-origin href shortening now correctly handles domain-prefix URLs (e.g. `example.computer.com` no longer matches origin `example.com`).
+
+### Loop-143–145
 
 Improvements:
 - **Token savings**: `get_links`, `find_element`, and all click/hover tools now shorten same-origin hrefs to just the path (e.g. `/page` instead of `https://example.com/page`). External links keep full URL. Also omits `target="_self"` (the default).

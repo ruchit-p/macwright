@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 147
+## Current Iteration: 148
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -625,6 +625,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 146 | safari.ts | **IMPROVE**: same-origin URL shortening extended to click_element jsClick path and click_text (both jsClick and native). Now consistent across all tools that report hrefs | ✓ |
 | 146 | workflow | **TESTED**: the-internet login flow (fill_form + click_text waitUntil), dynamic_controls (click_text Remove + wait_for_text async), HN page_snapshot, challenging_dom page_snapshot | ✓ |
 | 146 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 147 | safari.ts | **FIX**: same-origin href shortening correctly handles domain-prefix URLs (`example.computer.com` no longer matches origin `example.com`) — uses `startsWith(origin+"/")` | ✓ |
+| 147 | safari.ts | **IMPROVE**: page_snapshot omits null/zero/empty fields (h1, description, images, tables, buttons, formFields, headings, readyState when complete) — reduces token waste | ✓ |
+| 147 | safari.ts | **IMPROVE**: find_element (both modes) pre-computes screen x,y in JS. Removes bounds object and vl/vt. Simplifies TS handler to pass-through. 37 fewer lines. | ✓ |
+| 147 | README | **DOCS**: changelog for loops 146-147 | ✓ |
+| 147 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
