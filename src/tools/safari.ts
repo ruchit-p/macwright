@@ -943,10 +943,12 @@ end tell`;
     set closedName to name of tab ${index}
     close tab ${index}
     set tc to count tabs
-    set nowName to name of current tab
-    set nowURL to URL of current tab
+    if tc > 0 then
+      return "Closed tab ${index}: " & closedName & ". Now " & tc & " tab(s). Active: " & (URL of current tab) & " " & (name of current tab)
+    else
+      return "Closed tab ${index}: " & closedName & ". No tabs remaining."
+    end if
   end tell
-  return "Closed tab ${index}: " & closedName & ". Now " & tc & " tab(s). Active: " & nowURL & " " & nowName
 end tell`;
         } else {
           script = `tell application "Safari"
@@ -954,10 +956,12 @@ end tell`;
     set closedName to name of current tab
     close current tab
     set tc to count tabs
-    set nowName to name of current tab
-    set nowURL to URL of current tab
+    if tc > 0 then
+      return "Closed: " & closedName & ". Now " & tc & " tab(s). Active: " & (URL of current tab) & " " & (name of current tab)
+    else
+      return "Closed: " & closedName & ". No tabs remaining."
+    end if
   end tell
-  return "Closed: " & closedName & ". Now " & tc & " tab(s). Active: " & nowURL & " " & nowName
 end tell`;
         }
       } else if (action === "select") {
