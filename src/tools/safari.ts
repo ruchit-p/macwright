@@ -2260,7 +2260,7 @@ end tell`;
       }),
     },
     async ({ selector, attribute, text: textFilter, index, all }) => {
-      const textFilterJS = textFilter ? `var _tf=${JSON.stringify(textFilter)};els=Array.from(els).filter(function(e){return(e.textContent||"").includes(_tf)});` : "";
+      const textFilterJS = textFilter ? `var _tf=${JSON.stringify(textFilter)};function _tm(e){var s=e.innerText||e.textContent||"";if(s.includes(_tf))return true;if(s.trim())return false;var p=e.closest("li,label,tr,td,fieldset");return !!p&&(p.innerText||"").includes(_tf)}els=Array.from(els).filter(_tm);` : "";
       if (all) {
         const jsCode = `(function() {
   var els = document.querySelectorAll(${JSON.stringify(selector)});
