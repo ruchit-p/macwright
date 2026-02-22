@@ -1474,16 +1474,17 @@ end tell`;
         };
       }
 
-      // Wait for element to APPEAR
+      // Wait for element to APPEAR — combined check+text in single JS call to avoid extra round-trip
+      const { stmt: findStmt } = buildFindElJS(selector, textFilter);
+      const checkAndTextJS = visible
+        ? `(function(){${findStmt}if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`
+        : `(function(){${findStmt}if(!el)return"not found";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`;
       while (Date.now() - start < timeout) {
-        const result = await runSafariJS(jsCode, 3000);
-        if (result.exitCode === 0 && result.stdout.trim() === "found") {
+        const result = await runSafariJS(checkAndTextJS, 3000);
+        const out = result.exitCode === 0 ? result.stdout.trim() : "";
+        if (out.startsWith("found:")) {
           const elapsed = Date.now() - start;
-          // Get element text for informative result
-          const { stmt: findStmt } = buildFindElJS(selector, textFilter);
-          const textJS = `(function(){${findStmt}return el?(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100):""})()`;
-          const textResult = await runSafariJS(textJS, 2000);
-          const elText = textResult.exitCode === 0 ? textResult.stdout.trim() : "";
+          const elText = out.slice(6);
           const extra = await afterAction(undefined, screenshot);
           const textDesc = textFilter ? ` with text "${textFilter}"` : "";
           const textInfo = elText ? ` — "${elText}"` : "";
