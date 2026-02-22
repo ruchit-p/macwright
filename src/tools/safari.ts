@@ -574,7 +574,7 @@ end tell`;
       const py = y ?? 0;
       const behavior = smooth ? "smooth" : "instant";
       const fn = absolute ? "scrollTo" : "scrollBy";
-      const code = `window.${fn}({ top: ${py}, left: ${px}, behavior: '${behavior}' }); [window.scrollX, window.scrollY].join(',')`;
+      const code = `window.${fn}({ top: ${py}, left: ${px}, behavior: '${behavior}' }); JSON.stringify({x:Math.round(window.scrollX),y:Math.round(window.scrollY),ph:document.documentElement.scrollHeight,vh:window.innerHeight})`;
       const result = await runSafariJS(code, 5000);
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
@@ -586,13 +586,25 @@ end tell`;
         }
         return { content: [{ type: "text", text: message }], isError: true };
       }
-      const [scrollX, scrollY] = result.stdout.trim().split(",").map(Number);
+      let scrollX = 0, scrollY = 0, pageHeight = 0, viewportHeight = 0;
+      try {
+        const d = JSON.parse(result.stdout.trim());
+        scrollX = d.x; scrollY = d.y; pageHeight = d.ph; viewportHeight = d.vh;
+      } catch {
+        // Fallback for old format
+        [scrollX, scrollY] = result.stdout.trim().split(",").map(Number);
+      }
+      // Boundary indicators
+      const atTop = scrollY === 0;
+      const atBottom = pageHeight > 0 && scrollY + viewportHeight >= pageHeight - 1;
+      const pct = pageHeight > viewportHeight ? Math.round(scrollY / (pageHeight - viewportHeight) * 100) : 100;
+      const boundary = atTop && atBottom ? " (page fits in viewport)" : atTop ? " (at top)" : atBottom ? " (at bottom)" : ` (${pct}%)`;
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
           {
             type: "text",
-            text: `Scrolled page ${absolute ? "to" : "by"} (${px}px, ${py}px). New position: scrollX=${scrollX}, scrollY=${scrollY}`,
+            text: `Scrolled page ${absolute ? "to" : "by"} (${px}px, ${py}px). Position: scrollX=${scrollX}, scrollY=${scrollY}${boundary}`,
           },
           ...extra,
         ],
