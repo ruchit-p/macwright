@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 120
+## Current Iteration: 121
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -525,6 +525,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 120 | safari.ts | **IMPROVEMENT**: page_snapshot textPreview prefers `<article>` over `<main>` when nested — more focused content on GitHub, blog sites | ✓ |
 | 120 | workflow | **TESTED**: GitHub repo (page_snapshot, click_element href filter, find_element all:true for issues), drag_and_drop (verified), Wikipedia (main/article structure check), HN (no main/article — body fallback) | ✓ |
 | 120 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 121 | safari.ts | **IMPROVEMENT**: click_element native path now includes `tag` in result — was missing while jsClick and click_text had it | ✓ |
+| 121 | workflow | **TESTED**: GitHub search (get_form_fields), the-internet dropdown (fill_form select), dynamic_loading/1 (wait_for_text with innerText correctly excludes display:none), dynamic_loading/2 (element added dynamically) | ✓ |
+| 121 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
