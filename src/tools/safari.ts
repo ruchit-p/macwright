@@ -396,7 +396,7 @@ end tell`;
     {
       title: "Safari Execute JavaScript",
       description:
-        "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari Develop menu enabled, then Develop > Developer Settings > Allow JavaScript from Apple Events (macOS Sonoma+). If you get a permission error, use run_applescript to open Developer Settings via the Develop menu. Code can be a single expression (`document.title`) or multi-line with return statements — top-level `return` is auto-wrapped in an IIFE. For complex code, use `(function() { ... return value; })()` pattern explicitly.",
+        "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari Develop menu enabled, then Develop > Developer Settings > Allow JavaScript from Apple Events (macOS Sonoma+). If you get a permission error, use run_applescript to open Developer Settings via the Develop menu. Code can be a single expression (`document.title`), multi-statement code (`var x = 5; x + 10` — returns last expression), or multi-line with return statements — top-level `return` is auto-wrapped in an IIFE. For complex code, use `(function() { ... return value; })()` pattern explicitly.",
       inputSchema: z.object({
         code: z.string().describe("JavaScript code to execute in the page"),
         iframe: z.string().optional().describe("CSS selector of an iframe to execute code inside (e.g. '#mce_0_ifr', 'iframe[name=\"editor\"]'). Code runs in the iframe's context where document/window refer to the iframe's document/window. Only works for same-origin iframes."),
@@ -454,7 +454,11 @@ end tell`;
         return last;
       }
       const lastSemi = hasReturn ? -1 : findLastTopLevelSemi(trimmed);
-      const isMultiStatement = !hasReturn && lastSemi >= 0;
+      // Detect statement-level code that can't be wrapped as `return __s(CODE)`:
+      // 1. Has top-level semicolons (multi-statement like `var x = 5; x + 10`)
+      // 2. Starts with a statement keyword (bare `var x = {a:1}`, `if(...){}`, `for(...){}`)
+      const startsWithStmt = /^(var|let|const|if|for|while|do|switch|try|throw|class|function)\b/.test(trimmed);
+      const isStatement = !hasReturn && (lastSemi >= 0 || startsWithStmt);
       let processedCode: string;
       if (iframe) {
         // Execute code inside an iframe's contentWindow context (same-origin only)
@@ -462,14 +466,19 @@ end tell`;
         const innerCode = hasReturn ? `(function(){${trimmed}})()` : trimmed;
         const codeStr = JSON.stringify(innerCode);
         processedCode = `(function(){${ser};try{var f=document.querySelector(${iframeSel});if(!f)return"__safari_js_error__: iframe not found: "+${iframeSel};var w=f.contentWindow;if(!w)return"__safari_js_error__: cannot access iframe (cross-origin?)";var fn=new w.Function("return "+${codeStr});return __s(fn())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
-      } else if (isMultiStatement) {
-        // Multi-statement: split at last top-level semicolon.
-        // "var x = 5; x + 10" → stmts="var x = 5;", tail="x + 10" → "var x = 5; return __s(x + 10)"
-        const stmts = trimmed.slice(0, lastSemi + 1);
-        const tail = trimmed.slice(lastSemi + 1).trim();
-        const body = tail
-          ? `${stmts}return __s(${tail})`
-          : `${stmts}return __s(void 0)`;
+      } else if (isStatement) {
+        // Statement-level code: split at last top-level semicolon and return the tail expr.
+        // "var x = 5; x + 10" → "var x = 5; return __s(x + 10)"
+        // "var x = {a: 1}" (no semi) → "var x = {a: 1}; return __s(void 0)"
+        let body: string;
+        if (lastSemi >= 0) {
+          const stmts = trimmed.slice(0, lastSemi + 1);
+          const tail = trimmed.slice(lastSemi + 1).trim();
+          body = tail ? `${stmts}return __s(${tail})` : `${stmts}return __s(void 0)`;
+        } else {
+          // Bare statement without semicolons — execute and return void 0
+          body = `${trimmed};return __s(void 0)`;
+        }
         processedCode = `(function(){${ser};try{${body}}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
       } else {
         processedCode = hasReturn
