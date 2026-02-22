@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 174
+## Current Iteration: 175
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -730,6 +730,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 173 | safari.ts | **IMPROVEMENT**: waitUntil always reports navigatedTo/pageTitle (not just on successful load) — helps debug timeout/redirect cases | ✓ |
 | 173 | workflow | **TESTED**: httpbin.org/forms/post — fill_form 7 fields (text+radio+checkbox+textarea) via label, submit via click_text, verified JSON response | ✓ |
 | 173 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 174 | safari.ts | **IMPROVEMENT**: page_snapshot buttons show `type:submit` for form submit buttons (helps agents identify form submission) | ✓ |
+| 174 | safari.ts | **IMPROVEMENT**: get_page_info returns h1, links, formFields, scrollable — lightweight page check | ✓ |
+| 174 | workflow | **TESTED**: dropdown select via fill_form, GitHub page_snapshot buttons+table, Wikipedia get_page_text edge case | ✓ |
+| 174 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
