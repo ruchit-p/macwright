@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 186
+## Current Iteration: 187
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -774,6 +774,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 186 | safari.ts | **FEAT**: `wait_for_text` gains `regex` param — when true, treats text as a regular expression (e.g. `Order #\\d+`, `\\d+ results`). Returns matched text in result. Works with gone:true for disappearance detection | ✓ |
 | 186 | workflow | **TESTED**: the-internet dynamic_loading/1 (click_text Start + wait_for_text), dynamic_loading/2 (find_element timeout), tables (get_table_data + click_element sort), login form (fill_form + click_text waitUntil), Wikipedia MCP article (page_snapshot, infobox, section extraction, scroll_to_element). Regex JS pattern validated via safari_js — `Hello\\s+\\w+` correctly matches "Hello World" | ✓ |
 | 186 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 187 | safari.ts | **FEAT**: `get_element_attr` supports computed CSS properties via `style.` prefix — `style.display`, `style.color`, `style.backgroundColor` etc. Uses `getComputedStyle()`. Both single and all:true modes | ✓ |
+| 187 | workflow | **TESTED**: DataTables (search filter, sort, table extraction), books.toscrape.com (16-book extraction, Dune detail page key-value table, description, python3 sort pipeline), dynamic_controls (remove/add checkbox, enable/disable input, fill_form + get_element_attr verify), computed CSS validation via safari_js | ✓ |
+| 187 | README | **DOCS**: changelog for loops 186-187 (find_element timeout, wait_for_text regex, get_element_attr style prefix) | ✓ |
+| 187 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

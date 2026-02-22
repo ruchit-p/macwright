@@ -493,7 +493,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-183–185 (latest)
+### Loop-186–187 (latest)
+
+Improvements:
+- **find_element**: new `timeout` param — auto-waits for element to appear before returning. Polls every 200ms. Eliminates common `wait_for_element` + `find_element` two-call pattern for AJAX-loaded content.
+- **wait_for_text**: new `regex` param — when true, treats text as a regular expression pattern (e.g. `'Order #\\d+'`, `'\\d+ results'`). Returns the matched text in the result. Works with `gone:true` for disappearance detection.
+- **get_element_attr**: new `style.` prefix — use `'style.display'`, `'style.color'`, `'style.backgroundColor'` to read computed CSS properties via `getComputedStyle()`. Works in both single and `all:true` modes.
+
+### Loop-183–185
 
 Bug fixes:
 - **fill_form(submit:true)**: `requestSubmit()` was called synchronously, racing with the IIFE return statement — navigation would swallow the result or fail silently. Now deferred via `setTimeout(fn,0)`, same pattern as `jsClick` in `click_element`.
