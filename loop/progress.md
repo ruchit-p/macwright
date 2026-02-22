@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 164
+## Current Iteration: 165
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -693,6 +693,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 163 | safari.ts | **IMPROVE**: drag_element warns when start/end elements are hidden (zero size) — consistent with click_element hidden detection | ✓ |
 | 163 | workflow | **TESTED**: the-internet dynamic_controls (click_text Enable + wait_for_text + fill_form), dropdown (fill_form select + get_element_attr verify), drag_and_drop, login form | ✓ |
 | 163 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 164 | safari.ts | **IMPROVE**: fill_form reports verified field values — _rp(el) now called AFTER value set, shows checkbox checked/unchecked, select option text, text input value (truncated 30 chars) | ✓ |
+| 164 | safari.ts | **PERF**: wait_for_function, wait_for_text, wait_for_element timeout paths now combine diagnostic + URL fetch into single JS call (saves ~100-200ms) | ✓ |
+| 164 | workflow | **TESTED**: the-internet login form (fill_form + click_element waitUntil:load), checkboxes (fill_form checkbox toggle + get_element_attr verify) | ✓ |
+| 164 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

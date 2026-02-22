@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-162/163 (latest)
+### Loop-164 (latest)
+
+Improvements:
+- **fill_form**: now reports verified field values in output — shows actual checkbox state (checked/unchecked), selected option text, and text input value after setting. Catches React-controlled inputs that reset values.
+
+Performance:
+- **wait_for_function/text/element**: timeout diagnostic paths now combine value/scope check + URL fetch into a single JS call (saves ~100-200ms on timeout).
+
+### Loop-162/163
 
 Improvements:
 - **safari_reload**: now reports URL and page title after reload (consistent with `safari_navigate_back`/`forward`).
