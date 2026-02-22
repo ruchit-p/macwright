@@ -1020,7 +1020,7 @@ end tell`;
     {
       title: "Safari Tab Management",
       description:
-        "List, create, close, or select a browser tab. Use waitUntil with action='new' to wait for page load.",
+        "List, create, close, or select a browser tab. Use waitUntil with action='new' or 'select' to wait for page load after switching.",
       inputSchema: z.object({
         action: z
           .enum(["list", "new", "close", "select"])
@@ -1036,7 +1036,7 @@ end tell`;
         waitUntil: z
           .enum(["load", "domcontentloaded"])
           .optional()
-          .describe("For action=new: wait for page to reach this state. 'load' = full page load, 'domcontentloaded' = DOM ready."),
+          .describe("For action=new or select: wait for page to reach this state. 'load' = full page load, 'domcontentloaded' = DOM ready."),
         wait: z
           .number()
           .optional()
@@ -1668,6 +1668,10 @@ end tell`;
           .boolean()
           .optional()
           .describe("If true, also wait for the element to be visible (not display:none, not visibility:hidden, opacity > 0). Default: false (any DOM presence)."),
+        minCount: z
+          .number()
+          .optional()
+          .describe("Wait until at least this many matching elements exist. Useful for lazy-loaded lists (e.g. minCount:10 waits for 10 search results). Default: 1 (any match)."),
         gone: z
           .boolean()
           .optional()
@@ -1686,7 +1690,7 @@ end tell`;
           .describe("If true, capture a screenshot when the condition is met."),
       }),
     },
-    async ({ selector, text: textFilter, href: hrefFilter, visible, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
+    async ({ selector, text: textFilter, href: hrefFilter, minCount, visible, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
       const { expr: findElExpr, stmt: findElStmt } = buildFindElJS(selector, textFilter, hrefFilter);
       const jsCode = buildElementCheckJS(findElExpr, visible);
@@ -1729,7 +1733,11 @@ end tell`;
       }
 
       // Wait for element to APPEAR — combined check+text in single JS call to avoid extra round-trip
-      const checkAndTextJS = visible
+      const needCount = minCount && minCount > 1;
+      const checkAndTextJS = needCount
+        // minCount mode: count all matching elements
+        ? `(function(){${findElStmt}var _mc=_els.length;if(_mc<${minCount})return"count:"+_mc;return"found:"+_mc})()`
+        : visible
         ? `(function(){${findElStmt}if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`
         : `(function(){${findElStmt}if(!el)return"not found";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`;
       while (Date.now() - start < timeout) {
@@ -1740,6 +1748,9 @@ end tell`;
           const elText = out.slice(6);
           const extra = await afterAction(undefined, screenshot);
           const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
+          if (needCount) {
+            return { content: [{ type: "text", text: `Found ${elText} "${selector}"${filterDesc} elements after ${elapsed}ms (wanted >=${minCount})` }, ...extra] };
+          }
           const textInfo = elText ? ` — "${elText}"` : "";
           return { content: [{ type: "text", text: `Element "${selector}"${filterDesc} found${visible ? " and visible" : ""} after ${elapsed}ms${textInfo}` }, ...extra] };
         }
@@ -1779,8 +1790,9 @@ end tell`;
         }
       }
       const errShot = screenshot ? await captureScreenshot() : [];
+      const countInfo = needCount ? ` (wanted >=${minCount})` : "";
       return {
-        content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
+        content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} not found${visible ? " or not visible" : ""}${countInfo} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
         isError: true,
       };
     }
