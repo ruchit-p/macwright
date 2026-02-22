@@ -1087,7 +1087,7 @@ end tell`;
         if (data.target) result.target = data.target;
         if (data.ariaLabel) result.ariaLabel = data.ariaLabel;
         if (data.total) { result.total = data.total; if (data.matches) result.matches = data.matches; }
-        if (waitUntil && waitInfo.includes("in ")) {
+        if (waitUntil) {
           const nav = await getPageNav();
           if (nav) { result.navigatedTo = nav.url; result.pageTitle = nav.title; }
         }
@@ -1117,7 +1117,7 @@ end tell`;
       // Detect locked screen — native clicks go to lock screen, not the app
       if (await isScreenLocked()) obj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       // After navigation, report the final URL and title (useful for confirming redirect/navigation)
-      if (waitUntil && waitInfo.includes("in ")) {
+      if (waitUntil) {
         const nav = await getPageNav();
         if (nav) { obj.navigatedTo = nav.url; obj.pageTitle = nav.title; }
       }
@@ -1352,11 +1352,11 @@ end tell`;
   var el = matches.length ? matches.reduce(function(a, b) { var al=a.textContent.length,bl=b.textContent.length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null;
   if (!el) {var _allM=els.filter(function(el){return ${matchExpr}});var _hd=_allM.length;return JSON.stringify({error: "No visible element with text: " + ${textJson} + (_hd>0?" ("+_hd+" matching element"+ (_hd>1?"s":"") +" found but hidden)":"") + " (on " + location.href + ")"});}
   el.scrollIntoView({block:'center',behavior:'instant'});
-  var peers=matches.filter(function(m){return m!==el&&!el.contains(m)&&!m.contains(el)});var mc=peers.length+1;var mt=peers.length>0?peers.slice(0,5).map(function(m){return m.tagName.toLowerCase()+":"+(m.innerText||m.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)}):undefined;
+  var peers=matches.filter(function(m){return m!==el&&!el.contains(m)&&!m.contains(el)});var _total=peers.length+1;var _matches=peers.length>0?peers.slice(0,5).map(function(m){return m.tagName.toLowerCase()+":"+(m.innerText||m.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)}):undefined;
   ${jsClick ? (() => {
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
-        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _id=el.id||undefined;var _origin=location.origin;var _rawH=_tag==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, id:_id, href:_href, target:_tgt, ariaLabel:_al, matchCount:mc, matchTags:mt});`;
+        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _id=el.id||undefined;var _origin=location.origin;var _rawH=_tag==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, id:_id, href:_href, target:_tgt, ariaLabel:_al, total:_total, matches:_matches});`;
       })() : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
@@ -1364,13 +1364,13 @@ end tell`;
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;var _id=el.id||undefined;var _rawH=el.tagName.toLowerCase()==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;
-  return JSON.stringify({x:Math.round(vl+cx), y:Math.round(vt+cy), text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), id:_id, href:_href, target:_tgt, ariaLabel:_al, matchCount:mc, matchTags:mt});`}
+  return JSON.stringify({x:Math.round(vl+cx), y:Math.round(vt+cy), text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), id:_id, href:_href, target:_tgt, ariaLabel:_al, total:_total, matches:_matches});`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
-      let data: Record<string, unknown> & { error?: string; jsClick?: boolean; matchCount?: number; matchTags?: string[]; tag?: string; id?: string; href?: string; target?: string; ariaLabel?: string; x?: number; y?: number; text?: string };
+      let data: Record<string, unknown> & { error?: string; jsClick?: boolean; total?: number; matches?: string[]; tag?: string; id?: string; href?: string; target?: string; ariaLabel?: string; x?: number; y?: number; text?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
       if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
 
@@ -1382,8 +1382,8 @@ end tell`;
         if (data.href) resultObj.href = data.href;
         if (data.target) resultObj.target = data.target;
         if (data.ariaLabel) resultObj.ariaLabel = data.ariaLabel;
-        if (data.matchCount && data.matchCount > 1) { resultObj.matchCount = data.matchCount; if (data.matchTags) resultObj.matchTags = data.matchTags; }
-        if (waitUntil && waitInfo.includes("in ")) {
+        if (data.total && data.total > 1) { resultObj.total = data.total; if (data.matches) resultObj.matches = data.matches; }
+        if (waitUntil) {
           const nav = await getPageNav();
           if (nav) { resultObj.navigatedTo = nav.url; resultObj.pageTitle = nav.title; }
         }
@@ -1405,10 +1405,10 @@ end tell`;
       if (data.href) resultObj.href = data.href;
       if (data.target) resultObj.target = data.target;
       if (data.ariaLabel) resultObj.ariaLabel = data.ariaLabel;
-      if (data.matchCount && data.matchCount > 1) { resultObj.matchCount = data.matchCount; if (data.matchTags) resultObj.matchTags = data.matchTags; }
+      if (data.total && data.total > 1) { resultObj.total = data.total; if (data.matches) resultObj.matches = data.matches; }
       // Detect locked screen — native clicks go to lock screen, not the app
       if (await isScreenLocked()) resultObj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
-      if (waitUntil && waitInfo.includes("in ")) {
+      if (waitUntil) {
         const nav = await getPageNav();
         if (nav) { resultObj.navigatedTo = nav.url; resultObj.pageTitle = nav.title; }
       }
