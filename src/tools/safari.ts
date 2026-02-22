@@ -1048,15 +1048,16 @@ end tell`;
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
         const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
-        const clickJS = `(function(){${findElStmt}if(!el){${errDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${errDiagRef}+" (on "+location.href+")"})}el.scrollIntoView({block:'center',behavior:'instant'});var _origin=location.origin;var o={tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
+        const clickJS = `(function(){${findElStmt}if(!el){${errDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${errDiagRef}+" (on "+location.href+")"})}el.scrollIntoView({block:'center',behavior:'instant'});var _origin=location.origin;var o={tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
-        let data: { error?: string; tag?: string; text?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[] };
+        let data: { error?: string; tag?: string; text?: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[] };
         try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
         if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
         const extra = await afterAction(wait, screenshot);
         const result: Record<string, unknown> = { clicked: selector, jsClick: true, tag: data.tag, text: data.text };
+        if (data.id) result.id = data.id;
         if (index) result.index = index;
         if (data.href) result.href = data.href;
         if (data.target) result.target = data.target;
@@ -1082,6 +1083,7 @@ end tell`;
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
       const obj: Record<string, unknown> = { clicked: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text };
+      if (result.id) obj.id = result.id;
       if (index) obj.index = index;
       if (result.href) obj.href = result.href;
       if (result.target) obj.target = result.target;
@@ -1258,6 +1260,7 @@ end tell`;
 
       const extra = await afterAction(wait, screenshot);
       const obj: Record<string, unknown> = { hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text };
+      if (result.id) obj.id = result.id;
       if (result.href) obj.href = result.href;
       if (result.target) obj.target = result.target;
       if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
@@ -1329,21 +1332,21 @@ end tell`;
   ${jsClick ? (() => {
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
-        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _origin=location.origin;var _rawH=_tag==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, href:_href, target:_tgt, ariaLabel:_al, matchCount:mc, matchTags:mt});`;
+        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _id=el.id||undefined;var _origin=location.origin;var _rawH=_tag==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, id:_id, href:_href, target:_tgt, ariaLabel:_al, matchCount:mc, matchTags:mt});`;
       })() : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
   if (hit && !el.contains(hit) && hit !== el) { cx = r.left + Math.min(r.width/4, 20); cy = r.top + Math.min(r.height/4, 10); }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var _origin=location.origin;var _rawH=el.tagName.toLowerCase()==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;
-  return JSON.stringify({x:Math.round(vl+cx), y:Math.round(vt+cy), text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), href:_href, target:_tgt, ariaLabel:_al, matchCount:mc, matchTags:mt});`}
+  var _origin=location.origin;var _id=el.id||undefined;var _rawH=el.tagName.toLowerCase()==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;
+  return JSON.stringify({x:Math.round(vl+cx), y:Math.round(vt+cy), text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), id:_id, href:_href, target:_tgt, ariaLabel:_al, matchCount:mc, matchTags:mt});`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
-      let data: Record<string, unknown> & { error?: string; jsClick?: boolean; matchCount?: number; matchTags?: string[]; tag?: string; href?: string; target?: string; ariaLabel?: string; x?: number; y?: number; text?: string };
+      let data: Record<string, unknown> & { error?: string; jsClick?: boolean; matchCount?: number; matchTags?: string[]; tag?: string; id?: string; href?: string; target?: string; ariaLabel?: string; x?: number; y?: number; text?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
       if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
 
@@ -1351,6 +1354,7 @@ end tell`;
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
         const extra = await afterAction(wait, screenshot);
         const resultObj: Record<string, unknown> = { clicked_text: text, jsClick: true, tag: data.tag, element_text: data.text };
+        if (data.id) resultObj.id = data.id;
         if (data.href) resultObj.href = data.href;
         if (data.target) resultObj.target = data.target;
         if (data.ariaLabel) resultObj.ariaLabel = data.ariaLabel;
@@ -1373,6 +1377,7 @@ end tell`;
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
       const resultObj: Record<string, unknown> = { clicked_text: text, at: { x, y }, tag: data.tag, element_text: (data as { text: string }).text };
+      if (data.id) resultObj.id = data.id;
       if (data.href) resultObj.href = data.href;
       if (data.target) resultObj.target = data.target;
       if (data.ariaLabel) resultObj.ariaLabel = data.ariaLabel;
@@ -1574,20 +1579,27 @@ end tell`;
           const matches = currentUrl.includes(pattern);
           if (gone ? !matches : matches) {
             const elapsed = Date.now() - start;
+            const nav = await getPageNav();
+            const titleStr = nav?.title ? ` "${nav.title}"` : "";
             const extra = await afterAction(undefined, screenshot);
             const verb = gone ? "left" : "matched";
-            return { content: [{ type: "text", text: `URL ${verb} "${pattern}" after ${elapsed}ms: ${currentUrl}` }, ...extra] };
+            return { content: [{ type: "text", text: `URL ${verb} "${pattern}" after ${elapsed}ms: ${currentUrl}${titleStr}` }, ...extra] };
           }
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
-      // Get final URL for the error message
-      const finalResult = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 3000 });
-      const finalUrl = finalResult.exitCode === 0 ? finalResult.stdout.trim() : "unknown";
+      // Get final URL + title for the error message (JS first, AppleScript fallback)
+      const nav = await getPageNav();
+      let finalUrl = nav?.url || "";
+      if (!finalUrl) {
+        const fallback = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 3000 });
+        finalUrl = fallback.exitCode === 0 ? fallback.stdout.trim() : "unknown";
+      }
+      const titleStr = nav?.title ? ` "${nav.title}"` : "";
       const expected = gone ? "still contains" : "did not contain";
       return {
-        content: [{ type: "text", text: `Timeout: URL ${expected} "${pattern}" after ${timeout}ms. Current: ${finalUrl}` }],
+        content: [{ type: "text", text: `Timeout: URL ${expected} "${pattern}" after ${timeout}ms. Current: ${finalUrl}${titleStr}` }],
         isError: true,
       };
     }
