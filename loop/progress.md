@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 143
+## Current Iteration: 144
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -605,6 +605,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 142 | safari.ts | **FIX**: safari_js SyntaxErrors now return proper error messages instead of silent "(no output)". Added AppleScript-level try/on error wrapper to catch errors that bypass JS-level try/catch | ✓ |
 | 142 | README | **DOCS**: changelog for loops 141-142 | ✓ |
 | 142 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 143 | safari.ts | **IMPROVE**: findElementScreenCoords returns `matchSamples` (first 3 elements as tag:text) when total > 1 — helps debug which element was clicked/found when multiple match. Shown in click_element (native+jsClick), find_element, hover_element output | ✓ |
+| 143 | safari.ts | **IMPROVE**: fill_form result now includes the values set in each field (e.g. `→ input="Alice"` instead of just `→ input`) — confirms correct values in correct fields | ✓ |
+| 143 | safari.ts | **IMPROVE**: get_links deduplicates by href — when multiple links point to same URL (common: image+text both linking same page), keeps entry with longest text. Cuts noise on product pages (e.g. 32→16 for 16 products) | ✓ |
+| 143 | workflow | **TESTED**: the-internet login flow (fill_form label + click_text + flash message), books.toscrape (find_element all:true 16 books, get_links scoped), dynamic_loading (click_text + wait_for_text), data tables | ✓ |
+| 143 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
