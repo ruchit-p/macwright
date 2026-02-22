@@ -631,7 +631,7 @@ end tell`;
     {
       title: "Scroll Web Page",
       description:
-        "Scroll the current Safari page using JavaScript window.scrollBy() or scrollTo(). Works regardless of which app is frontmost — no focus required. Use this instead of scroll for web pages. Returns new scroll position.",
+        "Scroll the current Safari page using JavaScript window.scrollBy() or scrollTo(). Works regardless of which app is frontmost — no focus required. Use this instead of scroll for web pages. Returns new scroll position. Use `pages` param to scroll by viewport heights (e.g. pages:1 = one screenful down, pages:-1 = one screenful up).",
       inputSchema: z.object({
         x: z
           .number()
@@ -641,6 +641,10 @@ end tell`;
           .number()
           .optional()
           .describe("Vertical scroll in pixels. Positive = down, negative = up. Default 0."),
+        pages: z
+          .number()
+          .optional()
+          .describe("Scroll by viewport heights instead of pixels. pages:1 = one screenful down, pages:-1 = one screenful up. Keeps 10% overlap for reading context. Overrides y when set."),
         smooth: z
           .boolean()
           .optional()
@@ -659,12 +663,15 @@ end tell`;
           .describe("If true, capture a screenshot after scrolling."),
       }),
     },
-    async ({ x, y, smooth, absolute, wait, screenshot }) => {
+    async ({ x, y, pages, smooth, absolute, wait, screenshot }) => {
       const px = x ?? 0;
-      const py = y ?? 0;
       const behavior = smooth ? "smooth" : "instant";
       const fn = absolute ? "scrollTo" : "scrollBy";
-      const code = `window.${fn}({ top: ${py}, left: ${px}, behavior: '${behavior}' }); JSON.stringify({x:Math.round(window.scrollX),y:Math.round(window.scrollY),ph:document.documentElement.scrollHeight,vh:window.innerHeight})`;
+      // pages param: scroll by viewport heights with 10% overlap for reading context
+      const pyExpr = pages !== undefined
+        ? `Math.round(${pages} * window.innerHeight * 0.9)`
+        : String(y ?? 0);
+      const code = `(function(){var _py=${pyExpr};window.${fn}({top:_py,left:${px},behavior:'${behavior}'});return JSON.stringify({x:Math.round(window.scrollX),y:Math.round(window.scrollY),ph:document.documentElement.scrollHeight,vh:window.innerHeight,scrolledY:_py})})()`;
       const result = await runSafariJS(code, 5000);
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
@@ -676,10 +683,10 @@ end tell`;
         }
         return { content: [{ type: "text", text: message }], isError: true };
       }
-      let scrollX = 0, scrollY = 0, pageHeight = 0, viewportHeight = 0;
+      let scrollX = 0, scrollY = 0, pageHeight = 0, viewportHeight = 0, scrolledY = 0;
       try {
         const d = JSON.parse(result.stdout.trim());
-        scrollX = d.x; scrollY = d.y; pageHeight = d.ph; viewportHeight = d.vh;
+        scrollX = d.x; scrollY = d.y; pageHeight = d.ph; viewportHeight = d.vh; scrolledY = d.scrolledY ?? 0;
       } catch {
         // Fallback for old format
         [scrollX, scrollY] = result.stdout.trim().split(",").map(Number);
@@ -689,12 +696,14 @@ end tell`;
       const atBottom = pageHeight > 0 && scrollY + viewportHeight >= pageHeight - 1;
       const pct = pageHeight > viewportHeight ? Math.round(scrollY / (pageHeight - viewportHeight) * 100) : 100;
       const boundary = atTop && atBottom ? " (page fits in viewport)" : atTop ? " (at top)" : atBottom ? " (at bottom)" : ` (${pct}%)`;
+      const py = pages !== undefined ? scrolledY : (y ?? 0);
+      const pagesNote = pages !== undefined ? ` (${pages} page${Math.abs(pages) !== 1 ? "s" : ""} = ${scrolledY}px)` : "";
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
           {
             type: "text",
-            text: `Scrolled page ${absolute ? "to" : "by"} (${px}px, ${py}px). Position: scrollX=${scrollX}, scrollY=${scrollY}${boundary}`,
+            text: `Scrolled page ${absolute ? "to" : "by"} (${px}px, ${py}px)${pagesNote}. Position: scrollX=${scrollX}, scrollY=${scrollY}${boundary}`,
           },
           ...extra,
         ],
@@ -1301,7 +1310,7 @@ end tell`;
     {
       title: "Scroll to Element",
       description:
-        "Scroll the Safari page until a specific element is visible in the viewport. Uses element.scrollIntoView() with smooth or instant behavior. Returns the element's new viewport position.",
+        "Scroll the Safari page until a specific element is visible in the viewport. Uses element.scrollIntoView() with smooth or instant behavior. Returns the element's new viewport position and page scroll position (top/bottom/%).",
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to scroll into view"),
         text: z.string().optional().describe("Filter by text content (substring match). Useful for scrolling to a specific heading, e.g. selector='h2', text='Features'."),
@@ -1333,7 +1342,7 @@ end tell`;
         }
       }
 
-      const scrollJS = `(function(){${findEl}if(!el){${errDiag}return JSON.stringify({error:"Element not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})};el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var _adj=0;if(r.top<200){var _cx=r.left+r.width/2;var _hp=document.elementFromPoint(_cx,r.top+2);if(_hp&&_hp!==el&&!el.contains(_hp)){var _fa=_hp;while(_fa&&_fa!==document.documentElement){var _fs=getComputedStyle(_fa);if(_fs.position==="fixed"||_fs.position==="sticky")break;_fa=_fa.parentElement;}if(_fa&&_fa!==document.documentElement){var _fr=_fa.getBoundingClientRect();_adj=Math.round(_fr.bottom-r.top+12);if(_adj>0){window.scrollBy(0,-_adj);r=el.getBoundingClientRect();}}}}var o={scrolled:true,tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)};if(el.id)o.id=el.id;if(_adj>0)o.adjustedForHeader=_adj;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
+      const scrollJS = `(function(){${findEl}if(!el){${errDiag}return JSON.stringify({error:"Element not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})};el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var _adj=0;if(r.top<200){var _cx=r.left+r.width/2;var _hp=document.elementFromPoint(_cx,r.top+2);if(_hp&&_hp!==el&&!el.contains(_hp)){var _fa=_hp;while(_fa&&_fa!==document.documentElement){var _fs=getComputedStyle(_fa);if(_fs.position==="fixed"||_fs.position==="sticky")break;_fa=_fa.parentElement;}if(_fa&&_fa!==document.documentElement){var _fr=_fa.getBoundingClientRect();_adj=Math.round(_fr.bottom-r.top+12);if(_adj>0){window.scrollBy(0,-_adj);r=el.getBoundingClientRect();}}}}var o={scrolled:true,tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)};if(el.id)o.id=el.id;if(_adj>0)o.adjustedForHeader=_adj;if(_els.length>1)o.total=_els.length;var _sh=document.documentElement.scrollHeight;var _vh=window.innerHeight;var _sy=Math.round(window.scrollY);if(_sh>_vh+10){var _mx=_sh-_vh;o.scroll=_sy<=0?"top":(_sy+_vh>=_sh-1?"bottom":Math.round(_sy/_mx*100)+"%")}return JSON.stringify(o);})()`;
       const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
       const output = result.stdout.trim();
