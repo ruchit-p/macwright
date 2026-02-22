@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 130
+## Current Iteration: 131
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -563,6 +563,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 130 | safari.ts | **FEAT**: get_page_text gains `section:true` param — extracts all content from a heading to the next heading of same/higher level. Handles Wikipedia's div.mw-heading container pattern and standard heading structures. Returns heading level and content part count | ✓ |
 | 130 | workflow | **TESTED**: Wikipedia Rust History section (h2, 25 content parts, 7781 chars) — sub-headings, paragraphs, figures all collected. the-internet tables page h3 section (8 parts including h4 sub-sections and tables). httpbin pizza form (8 fields via label, submit, all correct) | ✓ |
 | 130 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 131 | safari.ts | **IMPROVE**: get_page_text section mode gains `text` param for heading text filter + CSS/style stripping fix (_gt helper strips script/style/noscript before innerText to avoid Safari's non-body innerText leak) | ✓ |
+| 131 | safari.ts | **IMPROVE**: page_snapshot now reports `focusedElement` when a non-body element has focus — shows tag, id, name, type, placeholder, value, and CSS selector. Useful for debugging form interactions and keyboard navigation | ✓ |
+| 131 | workflow | **TESTED**: Dynamic Controls page — wait_for_text/element for async elements, fill_form on enabled input. Hovers page — hover reveals hidden content, is_element_visible correctly reports visible:false→true. Pizza form — 7-field fill+submit+verify via httpbin/post response | ✓ |
+| 131 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
@@ -638,6 +642,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **arrow keys in Terminal**: arrow-left/right move cursor for in-place edits; arrow-up/down navigate history — all work correctly
 - **Ctrl+C in Terminal**: press_key("c", modifiers=["ctrl"]) sends interrupt signal correctly
 - **Finder file selection**: click icon at computed coords → file selects; `Finder selection` AppleScript reads name; Cmd+I opens Get Info panel
+- **Dynamic Controls async pattern**: click_text("Remove") → wait_for_text("It's gone!") — reliable for async DOM changes. wait_for_element/wait_for_text both use ~150ms poll intervals
+- **CSS :first-child gotcha**: `.figure:first-child` fails when `.figure` is NOT the actual first child of its parent (e.g., preceded by h3/p elements). This is correct CSS behavior, not a tool bug
+- **is_element_visible for hover state**: correctly reports visible:false for display:none content, then visible:true after hover_element reveals it
 - **Finder Get Info**: Cmd+I opens info panel showing kind, size, location, dates; title bar says "filename Info"
 
 ## Phase B Tasks (Real Workflows) - ALL COMPLETE ✓
