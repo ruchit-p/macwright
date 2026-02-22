@@ -996,6 +996,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 246 | screenshot.ts | **FIX**: screen_parse uses logical screen coords ("UI Looks like" 1728×952) not retina pixels (3456×1904). Coordinates now match click() expectations | Committed `030b135` ✓ |
 | 246 | OmniParser | **SETUP**: OmniParser V2 server at /Users/mini/Documents/projects/OmniParser/server.py — YOLO + Florence-2 + EasyOCR with MPS acceleration. Fixed empty OCR crash (None→[] in zip), fixed no-ocr-bbox dict vs list bug, fixed Florence-2 cache crash (use_cache=False), fixed starting_idx==0 treated as False | ✓ |
 | 246 | workflow | **TESTED**: Full pipeline — screen_parse detected 220 elements (dialog buttons, menu bar, Finder sidebar, dock apps), coordinates accurate for native clicking. Clicked "Don't Allow" dialog button via OmniParser coordinates successfully | ✓ |
+| 246 | screenshot.ts | **IMPROVEMENT**: screen_parse adds `filter` ('text'/'icon'/'interactive'/'all'), `text` (label substring search), `screenshot` (include image) params. Cached screen size avoids repeated system_profiler calls | Committed `caddb9b`, `75a89e4` ✓ |
+| 246 | workflow | **TESTED**: Region capture (580×440 area) → 31 elements in 3.3s vs 250+ in 9s full screen. Clicked "Documents" in Finder sidebar via OmniParser coords — navigated correctly | ✓ |
 | 246 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
