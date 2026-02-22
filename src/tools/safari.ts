@@ -736,9 +736,13 @@ end tell`;
           .number()
           .optional()
           .describe("When not using all:true, return the Nth matching element (0-based) instead of the first. Useful after find_element(all:true) to inspect a specific match."),
+        maxResults: z
+          .number()
+          .optional()
+          .describe("Maximum elements to return in all:true mode. Default 50. Increase for large lists."),
       }),
     },
-    async ({ selector, text, href, all, index }) => {
+    async ({ selector, text, href, all, index, maxResults }) => {
       // JS-only viewport calculation: screenX/Y + (outerWidth/Height - innerWidth/Height)
       // Eliminates the need for AppleScript bounds call (~300ms savings)
       const selJson = JSON.stringify(selector);
@@ -761,7 +765,7 @@ end tell`;
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var total = els.length;
   var _origin=location.origin;
-  var results = els.slice(0, 50).map(function(el) {
+  var results = els.slice(0, ${maxResults || 50}).map(function(el) {
     var r = el.getBoundingClientRect();
     var o={tag:el.tagName.toLowerCase(),x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);return o;
   });
