@@ -21,7 +21,7 @@ async function isScreenLocked(): Promise<boolean> {
 }
 
 // Shared helper: escape JS code and execute it in Safari's current tab via AppleScript
-async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: string; stderr: string; exitCode: number; timedOut: boolean }> {
   const escaped = code.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
   return execCommand("/usr/bin/osascript", ["-e", script], { timeout });
@@ -447,14 +447,19 @@ end tell`;
           ? `(function(){${ser};try{return __s((function(){${trimmed}})())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
           : `(function(){${ser};try{return __s(${trimmed})}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
       }
-      const result = await runSafariJS(processedCode, jsTimeout || 15000);
+      const effectiveTimeout = jsTimeout || 15000;
+      const result = await runSafariJS(processedCode, effectiveTimeout);
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
-        let message = `JavaScript error: ${stderr}`;
-        if (stderr.includes("Allow JavaScript from Apple Events")) {
+        let message: string;
+        if (result.timedOut || (stderr.trim() === "" && result.exitCode !== 0)) {
+          message = `JavaScript timed out after ${effectiveTimeout}ms. The code took too long to execute. Increase the timeout param or simplify the code.`;
+        } else if (stderr.includes("Allow JavaScript from Apple Events")) {
           message = "Safari JavaScript blocked: 'Allow JavaScript from Apple Events' is not enabled.\n\nTo enable (macOS Sonoma+): Use run_applescript to click menu item \"Developer Settings…\" of menu \"Develop\" of menu bar 1 in Safari, then check 'Allow JavaScript from Apple Events'.\n\nOriginal error: " + stderr;
         } else if (isSafariNotRunning(stderr)) {
           message = SAFARI_NOT_RUNNING_MSG;
+        } else {
+          message = `JavaScript error: ${stderr}`;
         }
         return {
           content: [{ type: "text", text: message }],

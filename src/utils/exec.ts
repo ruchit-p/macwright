@@ -14,17 +14,20 @@ export async function execCommand(
       maxBuffer: 50 * 1024 * 1024,
       ...(opts?.input !== undefined ? { input: opts.input } : {}),
     });
-    return { stdout, stderr, exitCode: 0 };
+    return { stdout, stderr, exitCode: 0, timedOut: false };
   } catch (err: unknown) {
     const e = err as {
       stdout?: string;
       stderr?: string;
       code?: number | string;
+      killed?: boolean;
+      signal?: string;
     };
     return {
       stdout: e.stdout ?? "",
       stderr: e.stderr ?? String(err),
       exitCode: typeof e.code === "number" ? e.code : 1,
+      timedOut: e.killed === true,
     };
   }
 }
