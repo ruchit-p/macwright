@@ -556,12 +556,9 @@ end tell`;
       const end = await findElementScreenCoords(endSelector);
       if ("error" in end) return { content: [{ type: "text", text: `End element: ${end.error}` }], isError: true };
 
-      // Perform native cliclick drag (works for native apps like Finder)
-      const dragResult = await execCommand("cliclick", [`dd:${start.x},${start.y}`, `dm:${end.x},${end.y}`, `du:${end.x},${end.y}`]);
-      if (dragResult.exitCode !== 0) return { content: [{ type: "text", text: `Drag failed: ${dragResult.stderr}` }], isError: true };
-
-      // Also dispatch HTML5 drag events for web page DnD
-      // (native mouse drag doesn't trigger dragstart/dragover/drop events)
+      // Try HTML5 DragEvent API first (works for web DnD)
+      // Must run BEFORE native cliclick — native mouse drag on draggable="true" elements
+      // triggers the browser's real DnD system, causing a double-swap (no visible change).
       const dragJS = `(function(){
   var src=document.querySelector(${JSON.stringify(startSelector)});
   var tgt=document.querySelector(${JSON.stringify(endSelector)});
@@ -574,12 +571,20 @@ end tell`;
   src.dispatchEvent(new DragEvent("dragend",{bubbles:true,cancelable:true,dataTransfer:dt}));
   return "ok";
 })()`;
-      await runSafariJS(dragJS, 5000);
+      const jsResult = await runSafariJS(dragJS, 5000);
+      const webDnD = jsResult.exitCode === 0 && jsResult.stdout.trim() === "ok";
+
+      // Fall back to native cliclick drag for non-web contexts (Finder, native apps)
+      // Skip if web DnD succeeded — native drag on draggable elements would undo the swap
+      if (!webDnD) {
+        const dragResult = await execCommand("cliclick", [`dd:${start.x},${start.y}`, `dm:${end.x},${end.y}`, `du:${end.x},${end.y}`]);
+        if (dragResult.exitCode !== 0) return { content: [{ type: "text", text: `Drag failed: ${dragResult.stderr}` }], isError: true };
+      }
 
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
-          { type: "text", text: JSON.stringify({ dragged: startSelector, to: endSelector, from: { x: start.x, y: start.y }, to_coords: { x: end.x, y: end.y } }) },
+          { type: "text", text: JSON.stringify({ dragged: startSelector, to: endSelector, from: { x: start.x, y: start.y }, to_coords: { x: end.x, y: end.y }, method: webDnD ? "dragEvent" : "native" }) },
           ...extra,
         ],
       };
@@ -1046,12 +1051,13 @@ end tell`;
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to focus"),
         text: z.string().optional().describe("Filter by text content (substring match). Focus a specific element among multiple matches."),
+        index: z.number().optional().describe("Focus the Nth matching element (0-based). Default: first match."),
         wait: z.number().optional().describe("Milliseconds to wait after focusing."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after focusing."),
       }),
     },
-    async ({ selector, text: textFilter, wait, screenshot }) => {
-      const { stmt: findEl } = buildFindElJS(selector, textFilter);
+    async ({ selector, text: textFilter, index, wait, screenshot }) => {
+      const { stmt: findEl } = buildFindElJS(selector, textFilter, undefined, index);
       const jsCode = `(function(){${findEl}if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.focus();var o={focused:true,tag:el.tagName.toLowerCase()};if(el.name)o.name=el.name;if(el.id)o.id=el.id;if(el.placeholder)o.placeholder=el.placeholder;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
@@ -1069,15 +1075,16 @@ end tell`;
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to scroll into view"),
         text: z.string().optional().describe("Filter by text content (substring match). Useful for scrolling to a specific heading, e.g. selector='h2', text='Features'."),
+        index: z.number().optional().describe("Scroll to the Nth matching element (0-based). Default: first match."),
         block: z.enum(["start", "center", "end", "nearest"]).optional().describe("Vertical alignment in viewport. Default: 'center'"),
         smooth: z.boolean().optional().describe("Use smooth scrolling. Default: instant."),
         wait: z.number().optional().describe("Milliseconds to wait after scrolling. Useful for letting content load or animations settle."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after scrolling."),
       }),
     },
-    async ({ selector, text: textFilter, block = "center", smooth, wait, screenshot }) => {
+    async ({ selector, text: textFilter, index, block = "center", smooth, wait, screenshot }) => {
       const behavior = smooth ? "smooth" : "instant";
-      const { stmt: findEl } = buildFindElJS(selector, textFilter);
+      const { stmt: findEl } = buildFindElJS(selector, textFilter, undefined, index);
       const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
       const scrollJS = `(function(){${findEl}if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}${errSuffix}+" (on "+location.href+")"});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var o={scrolled:true,viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
       const result = await runSafariJS(scrollJS, 5000);
@@ -1111,7 +1118,7 @@ end tell`;
   roots.forEach(function(root){Array.from(root.querySelectorAll("a[href]")).forEach(function(a){var o={text:a.textContent.trim().replace(/\\s+/g," ").slice(0,80),href:a.href};if(a.title)o.title=a.title;if(a.target)o.target=a.target;var _al=a.getAttribute("aria-label");if(_al)o.ariaLabel=_al;links.push(o);});});
   links=links.filter(function(l){return l.href&&!l.href.startsWith("javascript:");});
   ${filter ? `links=links.filter(function(l){return l.href.includes(${JSON.stringify(filter)});});` : ""}
-  ${textFilter ? `var _tf=${JSON.stringify(textFilter)}.toLowerCase();links=links.filter(function(l){return l.text.toLowerCase().includes(_tf);});` : ""}
+  ${textFilter ? `var _tf=${JSON.stringify(textFilter)}.toLowerCase();links=links.filter(function(l){return l.text.toLowerCase().includes(_tf)||(l.ariaLabel&&l.ariaLabel.toLowerCase().includes(_tf));});` : ""}
   var total=links.length;
   links=links.slice(0,${maxResults});
   var r={count:links.length,links:links};if(total>links.length)r.total=total;
