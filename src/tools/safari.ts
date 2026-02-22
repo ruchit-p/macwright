@@ -646,7 +646,10 @@ end tell`;
       }
 
       const t0 = Date.now();
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: effectiveTimeout });
+      // For async path, give execCommand extra headroom so AppleScript can return its own
+      // "async operation timed out" error message before exec kills the process.
+      const execTimeout = hasAwait ? effectiveTimeout + 3000 : effectiveTimeout;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: execTimeout });
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         let message: string;
