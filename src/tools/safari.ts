@@ -2212,7 +2212,7 @@ end tell`;
     {
       title: "Get Page Text",
       description:
-        "Extract visible text content from the current Safari page, or from a specific CSS selector. Returns clean text stripped of scripts/styles. Useful for reading article content, scraping data, or verifying page state without needing complex safari_js code. Use section:true to extract an entire section from a heading to the next heading of the same level — great for Wikipedia, MDN, and other documentation pages. Use viewport:true to get only the text visible on screen right now (great for page-by-page reading after scroll_page).",
+        "Extract visible text content from the current Safari page, or from a specific CSS selector. Returns clean text stripped of scripts/styles. Useful for reading article content, scraping data, or verifying page state without needing complex safari_js code. Use timeout param with selector to wait for dynamically-loaded content (combines wait_for_element + get_page_text in one call). Use section:true to extract an entire section from a heading to the next heading of the same level — great for Wikipedia, MDN, and other documentation pages. Use viewport:true to get only the text visible on screen right now (great for page-by-page reading after scroll_page).",
       inputSchema: z.object({
         selector: z
           .string()
@@ -2238,9 +2238,13 @@ end tell`;
           .boolean()
           .optional()
           .describe("If true, return only text visible in the current viewport (what's on screen right now). Great for reading content page-by-page after scrolling. Cannot be combined with selector."),
+        timeout: z
+          .number()
+          .optional()
+          .describe("Auto-wait: max milliseconds to wait for the selector element to appear before extracting text. Polls every 200ms. Useful for AJAX-loaded content — combines wait_for_element + get_page_text in one call."),
       }),
     },
-    async ({ selector, all, text: textFilter, section, maxLength = 5000, viewport }) => {
+    async ({ selector, all, text: textFilter, section, maxLength = 5000, viewport, timeout }) => {
       // Viewport mode: extract text from elements visible in the current viewport
       if (viewport) {
         const jsCode = `(function(){var vh=window.innerHeight;var _ct=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var _ss=[];_ct.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var _els=_ct.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,td,th,pre,blockquote,figcaption,dt,dd,span.mw-headline,div.mw-heading");var _tx=[];var _len=0;for(var i=0;i<_els.length&&_len<${maxLength};i++){var r=_els[i].getBoundingClientRect();if(r.bottom>0&&r.top<vh&&r.height>0){var t=(_els[i].innerText||"").replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim();if(t.length>5&&!_tx.includes(t)){_tx.push(t);_len+=t.length}}}_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});var o={viewport:true,scrollY:Math.round(window.scrollY),elements:_tx.length};var sh=document.documentElement.scrollHeight;var mx=sh-vh;o.position=mx<=0?"fits":window.scrollY<=0?"top":(window.scrollY+vh>=sh-1?"bottom":Math.round(window.scrollY/mx*100)+"%");var text=_tx.join("\\n").slice(0,${maxLength});return JSON.stringify({meta:o,text:text})})()`;
@@ -2251,6 +2255,15 @@ end tell`;
         const meta = parsed.meta ? JSON.stringify(parsed.meta) + "\n" : "";
         return { content: [{ type: "text", text: meta + (parsed.text || "(no text)") }] };
       }
+      // Auto-wait for selector element if timeout specified
+      if (timeout && selector) {
+        const checkCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});return el?"found":"not found"})()`;
+        if (!await pollForElement(checkCode, timeout)) {
+          const pageUrl = await getCurrentPageUrl();
+          return { content: [{ type: "text", text: `Timeout: element "${selector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+        }
+      }
+
       // Section mode: extract all content from a heading to the next heading of same/higher level
       if (section && selector) {
         const textFilterJS = textFilter
