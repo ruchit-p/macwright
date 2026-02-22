@@ -1011,7 +1011,7 @@ end tell`;
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const extra = await afterAction(wait, screenshot);
-      const obj: Record<string, unknown> = { clicked: selector, at: { x: result.x, y: result.y }, text: result.text };
+      const obj: Record<string, unknown> = { clicked: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text };
       if (index) obj.index = index;
       if (result.href) obj.href = result.href;
       if (result.target) obj.target = result.target;
