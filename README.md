@@ -238,7 +238,7 @@ Modifiers: `cmd`, `ctrl`, `alt`, `shift`
 { "text": "Error:", "selector": ".error-area", "screenshot": true }
 ```
 
-**`wait_for_url`** — Wait until the current URL contains a pattern.
+**`wait_for_url`** — Wait until the current URL contains (or stops containing with `gone:true`) a pattern.
 ```json
 { "pattern": "/dashboard", "timeout": 10000 }
 { "pattern": "success", "screenshot": true }
@@ -493,7 +493,19 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-141–142 (latest)
+### Loop-143–145 (latest)
+
+Improvements:
+- **Token savings**: `get_links`, `find_element`, and all click/hover tools now shorten same-origin hrefs to just the path (e.g. `/page` instead of `https://example.com/page`). External links keep full URL. Also omits `target="_self"` (the default).
+- `wait_for_url`: new `gone` param — waits for URL to STOP containing a pattern. Useful after form submit when you don't know the destination URL.
+- `findElementScreenCoords`: returns `matchSamples` (first 3 elements as tag:text) when total > 1 — helps debug which element was clicked when multiple match.
+- `fill_form`: result now includes values set in each field (e.g. `→ input="Alice"` instead of just `→ input`).
+- `get_links`: deduplicates by href — keeps entry with longest text when multiple links point to same URL.
+- `page_snapshot`: deduplicates formLabels (fixes duplicates from mobile+desktop versions).
+- `screenshot_element`: includes element text in output message.
+- Error diagnostics: when text/href filter fails, tools now show up to 5 available elements from the base selector. `click_text` also reports hidden match count.
+
+### Loop-141–142
 
 Improvements:
 - `get_page_text`: `text` filter param now works in all modes — `all:true` filters results by text content, single mode finds first element matching both selector and text. Previously only worked in `section:true` mode.
