@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 172
+## Current Iteration: 173
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -722,6 +722,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 171 | safari.ts | **IMPROVEMENT**: page_snapshot scroll object gains `position` field — "top", "bottom", "N%", or "fits" (when page fits in viewport). Pre-computed from scrollY/(pageHeight-viewportHeight) | ✓ |
 | 171 | workflow | **TESTED**: the-internet login (fill_form + click_text waitUntil), HN page_snapshot, Wikipedia page_snapshot | ✓ |
 | 171 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 172 | safari.ts | **IMPROVEMENT**: safari_url() without args now returns URL + title via getPageNav() (JS-first, AppleScript fallback). Previously only returned URL | ✓ |
+| 172 | safari.ts | **DOCS**: safari_url description mentions auto-opens Safari. safari_tabs description mentions waitUntil for new action | ✓ |
+| 172 | workflow | **TESTED**: the-internet challenging_dom table, dynamic_loading/1 click_text+wait_for_text, dropdown fill_form+verify, HN find_element all:true, Wikipedia infobox+scroll_to_element | ✓ |
+| 172 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
