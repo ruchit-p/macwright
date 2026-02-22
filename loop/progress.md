@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 146
+## Current Iteration: 147
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -621,6 +621,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 145 | workflow | **TESTED**: the-internet drag_and_drop (HTML5 DnD works via safari_js, running server has old code), add_remove_elements (click_element with text filter), get_links output on the-internet index page | ✓ |
 | 145 | README | **DOCS**: changelog for loops 143-145, updated wait_for_url description | ✓ |
 | 145 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 146 | safari.ts | **PERF**: wait_for_element combines check+text into single JS call — saves ~300ms per successful wait by eliminating extra round-trip | ✓ |
+| 146 | safari.ts | **IMPROVE**: same-origin URL shortening extended to click_element jsClick path and click_text (both jsClick and native). Now consistent across all tools that report hrefs | ✓ |
+| 146 | workflow | **TESTED**: the-internet login flow (fill_form + click_text waitUntil), dynamic_controls (click_text Remove + wait_for_text async), HN page_snapshot, challenging_dom page_snapshot | ✓ |
+| 146 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
