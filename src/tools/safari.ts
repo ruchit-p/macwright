@@ -73,7 +73,17 @@ async function waitForPageReady(waitUntil: "load" | "domcontentloaded", initialD
     await new Promise(r => setTimeout(r, 200));
   }
   const elapsed = Date.now() - start;
-  return ready ? ` (${waitUntil} in ${elapsed}ms)` : ` (${waitUntil} timeout after ${maxWait}ms)`;
+  if (ready) return ` (${waitUntil} in ${elapsed}ms)`;
+  // On timeout, report current readyState for diagnostics
+  let timeoutDiag = "";
+  const stateCheck = await runSafariJS(`document.readyState+"|"+location.href`, 2000);
+  if (stateCheck.exitCode === 0) {
+    const out = stateCheck.stdout.trim();
+    const [state, url] = [out.split("|")[0], out.slice(out.indexOf("|") + 1)];
+    timeoutDiag = `, readyState=${state}`;
+    if (previousUrl && url === previousUrl) timeoutDiag += ", URL unchanged — navigation may not have started";
+  }
+  return ` (${waitUntil} timeout after ${maxWait}ms${timeoutDiag})`;
 }
 
 // Shared helper: poll Safari until a JS expression returns "found", with timeout
@@ -2042,7 +2052,7 @@ end tell`;
   var viewportWidth=window.innerWidth;
   var viewportHeight=window.innerHeight;
   var pageHeight=document.documentElement.scrollHeight;
-  var headings=Array.from(document.querySelectorAll("h1,h2,h3")).filter(_vis).slice(0,25).map(function(h){var o={level:h.tagName.toLowerCase(),text:(h.innerText||h.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;return o});
+  var headings=Array.from(document.querySelectorAll("h1,h2,h3")).filter(_vis).slice(0,25).map(function(h){var o={level:h.tagName.toLowerCase(),text:(h.innerText||h.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;else if(h.parentElement&&h.parentElement.id&&h===h.parentElement.firstElementChild)o.id=h.parentElement.id;return o});
   var _btnSel="button,input[type='submit'],input[type='button'],[role='button']";var _mc=document.querySelector("main,[role='main'],article");var _mcSet=new Set(_mc?Array.from(_mc.querySelectorAll(_btnSel)):[]);var _allEls=Array.from(document.querySelectorAll(_btnSel)).filter(_vis);var _seen={};var btns=[];_allEls.forEach(function(el){if(el.type==="checkbox"||el.type==="radio")return;var t=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim()||el.getAttribute("aria-label")||el.value||null;if(!t)return;t=t.slice(0,50);if(_seen[t]){_seen[t].count=(_seen[t].count||1)+1}else{var o={text:t};if(el.id)o.id=el.id;if(el.type&&el.type!=="button")o.type=el.type;if(el.disabled)o.disabled=true;if(_mcSet.has(el))o._m=1;_seen[t]=o;btns.push(o)}});btns.sort(function(a,b){return(b._m||0)-(a._m||0)});btns.forEach(function(b){delete b._m});btns=btns.slice(0,10)
   var formLabels=[];
   var _ffForLabels=_ffVis.filter(function(f){var t=(f.type||"").toLowerCase();return(t!=="checkbox"&&t!=="radio")||!!f.closest("form")});
