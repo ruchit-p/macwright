@@ -2377,15 +2377,19 @@ end tell`;
   ${findTarget}
   if (!el) return JSON.stringify({error: ${errMsg}});
   var _ss=[];el.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var text = (el.innerText || "").replace(/[ \\t]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim().slice(0, ${maxLength});_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});
-  return JSON.stringify({text: text});
+  var o={text:text};if(!text){var tc=(el.textContent||"").trim();if(tc.length>0){var cs=getComputedStyle(el);o.hiddenReason=cs.visibility==="hidden"?"visibility:hidden":cs.display==="none"?"display:none":"CSS-hidden";o.textContentLen=tc.length;}}
+  return JSON.stringify(o);
 })()`;
       const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
         return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
       }
-      let parsed: { text?: string; error?: string };
+      let parsed: { text?: string; error?: string; hiddenReason?: string; textContentLen?: number };
       try { parsed = JSON.parse(result.stdout.trim()); } catch { return { content: [{ type: "text", text: result.stdout.trim() || "(no text)" }] }; }
       if (parsed.error) return { content: [{ type: "text", text: parsed.error }], isError: true };
+      if (!parsed.text && parsed.hiddenReason) {
+        return { content: [{ type: "text", text: `(no visible text — element has ${parsed.hiddenReason}, ${parsed.textContentLen} chars hidden)` }] };
+      }
       return { content: [{ type: "text", text: parsed.text || "(no text)" }] };
     }
   );
