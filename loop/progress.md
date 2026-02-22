@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 189
+## Current Iteration: 190
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -784,6 +784,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 189 | safari.ts | **FEAT**: contextual text matching for empty-text elements — when `text` filter is used on elements with no textContent (checkboxes, radio buttons, inputs), falls back to closest semantic container (li, label, tr, td, fieldset) text. Enables `click_element(selector:'.toggle', text:'Walk the dog')` on TodoMVC. Applied to: buildFindElJS (click_element, hover_element, wait_for_element, focus_element, scroll_to_element, is_element_visible, screenshot_element), find_element handler, get_element_attr | ✓ |
 | 189 | workflow | **TESTED**: TodoMVC React (fill_form submit todos, click_element toggle, verified contextual text match via safari_js), the-internet (dynamic_loading click_text+wait_for_text, dropdown fill_form+get_element_attr, dynamic_controls enable+fill_form+verify, sortable tables click header+get_table_data), books.toscrape (category links, page_snapshot) | ✓ |
 | 189 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 190 | safari.ts | **REFACTOR**: extracted `buildTextMatchJS()` shared helper — contextual text matching function `_tm` was defined inline in 3 places (buildFindElJS, find_element handler, get_element_attr). Now single source of truth | ✓ |
+| 190 | safari.ts | **IMPROVE**: find_element `_ep` helper includes `title` attribute when it differs from element text — useful for CSS-truncated links (e.g. books.toscrape.com). Truncated to 100 chars, skipped when redundant | ✓ |
+| 190 | workflow | **TESTED**: the-internet hovers (hover_element + screenshot), drag_and_drop (DragEvent API verified via safari_js), challenging_dom table, dynamic_loading click_text+wait_for_text. httpbin.org/forms/post (7-field fill_form via label + click_text submit + JSON verify). Wikipedia Claude article (page_snapshot, scroll_to_element, get_table_data 19 models). books.toscrape.com sci-fi (find_element all:true 16 books, title attribute verified) | ✓ |
+| 190 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
