@@ -2052,8 +2052,8 @@ end tell`;
   var viewportWidth=window.innerWidth;
   var viewportHeight=window.innerHeight;
   var pageHeight=document.documentElement.scrollHeight;
-  var headings=Array.from(document.querySelectorAll("h1,h2,h3")).filter(_vis).slice(0,25).map(function(h){var o={level:h.tagName.toLowerCase(),text:(h.innerText||h.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;else if(h.parentElement&&h.parentElement.id&&h===h.parentElement.querySelector(":scope>h1,:scope>h2,:scope>h3,:scope>h4,:scope>h5,:scope>h6"))o.id=h.parentElement.id;return o});
-  var _btnSel="button,input[type='submit'],input[type='button'],[role='button']";var _mc=document.querySelector("main,[role='main'],article");var _mcSet=new Set(_mc?Array.from(_mc.querySelectorAll(_btnSel)):[]);var _allEls=Array.from(document.querySelectorAll(_btnSel)).filter(_vis);var _seen={};var btns=[];_allEls.forEach(function(el){if(el.type==="checkbox"||el.type==="radio")return;var t=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim()||el.getAttribute("aria-label")||el.value||null;if(!t)return;t=t.slice(0,50);if(_seen[t]){_seen[t].count=(_seen[t].count||1)+1}else{var o={text:t};if(el.id)o.id=el.id;if(el.type&&el.type!=="button")o.type=el.type;if(el.disabled)o.disabled=true;if(_mcSet.has(el))o._m=1;_seen[t]=o;btns.push(o)}});btns.sort(function(a,b){return(b._m||0)-(a._m||0)});btns.forEach(function(b){delete b._m});btns=btns.slice(0,10)
+  var _hAll=Array.from(document.querySelectorAll("h1,h2,h3")).filter(_vis);var _hTotal=_hAll.length;var headings=_hAll.slice(0,25).map(function(h){var o={level:h.tagName.toLowerCase(),text:(h.innerText||h.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(h.id)o.id=h.id;else if(h.parentElement&&h.parentElement.id&&h===h.parentElement.querySelector(":scope>h1,:scope>h2,:scope>h3,:scope>h4,:scope>h5,:scope>h6"))o.id=h.parentElement.id;return o});if(_hTotal>25)headings.push({total:_hTotal});
+  var _btnSel="button,input[type='submit'],input[type='button'],[role='button']";var _mc=document.querySelector("main,[role='main'],article");var _mcSet=new Set(_mc?Array.from(_mc.querySelectorAll(_btnSel)):[]);var _allEls=Array.from(document.querySelectorAll(_btnSel)).filter(_vis);var _seen={};var btns=[];_allEls.forEach(function(el){if(el.type==="checkbox"||el.type==="radio")return;var t=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim()||el.getAttribute("aria-label")||el.value||null;if(!t)return;t=t.slice(0,50);if(_seen[t]){_seen[t].count=(_seen[t].count||1)+1}else{var o={text:t};if(el.id)o.id=el.id;if(el.type&&el.type!=="button")o.type=el.type;if(el.disabled)o.disabled=true;if(_mcSet.has(el))o._m=1;_seen[t]=o;btns.push(o)}});btns.sort(function(a,b){return(b._m||0)-(a._m||0)});btns.forEach(function(b){delete b._m});var _btnTotal=btns.length;btns=btns.slice(0,10);if(_btnTotal>10)btns.push({total:_btnTotal})
   var formLabels=[];
   var _ffForLabels=_ffVis.filter(function(f){var t=(f.type||"").toLowerCase();return(t!=="checkbox"&&t!=="radio")||!!f.closest("form")});
   if(_ffForLabels.length>0){_ffForLabels.slice(0,20).forEach(function(f){var tag=f.tagName.toLowerCase();var type=f.type||tag;var label=null;if(f.id){var lbl=document.querySelector('label[for="'+CSS.escape(f.id)+'"]');if(lbl)label=lbl.textContent.trim();}if(!label){var pl=f.closest("label");if(pl){var t="";for(var _cn=0;_cn<pl.childNodes.length;_cn++){var _nd=pl.childNodes[_cn];if(_nd.nodeType===3)t+=_nd.textContent}t=t.trim();if(!t)t=pl.textContent.trim();if(t)label=t;}}if(!label&&f.placeholder)label=f.placeholder;if(!label&&f.getAttribute("aria-label"))label=f.getAttribute("aria-label");if(!label&&f.name)label=f.name;if(!label){var _ns2=f.nextSibling;if(_ns2&&_ns2.nodeType===3){var _nt2=_ns2.textContent.trim().replace(/\\s+/g," ").slice(0,40);if(_nt2)label=_nt2}if(!label){var _ps2=f.previousSibling;if(_ps2&&_ps2.nodeType===3){var _pt2=_ps2.textContent.trim().replace(/\\s+/g," ").slice(0,40);if(_pt2)label=_pt2}}}if(label)label=label.replace(/\\s+/g," ").trim().slice(0,40);var suffix="("+type;if(tag==="select"){var opts=Array.from(f.options).filter(function(o){return o.value}).map(function(o){return o.text.trim()}).slice(0,5);if(opts.length>0){suffix="(select: "+opts.join("|")+(f.options.length>5?"| ..."+f.options.length+" total":"")+""}var sv=f.options[f.selectedIndex]?.text.trim();if(sv)suffix+=" = "+sv}else if(type==="checkbox"||type==="radio"){if(f.checked)suffix+=": checked"}else{var cv=f.value;if(cv)suffix+=": "+cv.slice(0,20)+(cv.length>20?"...":"")}suffix+=")";formLabels.push(label?(label+" "+suffix):suffix);});}
@@ -2608,12 +2608,12 @@ end tell`;
     {
       title: "Get Element Attribute",
       description:
-        "Get an attribute or property of a DOM element in Safari. Use to check form field values, checkbox state, element existence, disabled state, href, src, etc. Returns null if element or attribute not found.",
+        "Get an attribute or property of a DOM element in Safari. Use to check form field values, checkbox state, element existence, disabled state, href, src, data-* attributes, etc. Returns null if element or attribute not found.",
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element"),
         attribute: z
           .string()
-          .describe("Attribute or property name (e.g. 'value', 'checked', 'disabled', 'href', 'src', 'textContent', 'innerHTML', 'type', 'placeholder'). Prefix with 'style.' for computed CSS properties (e.g. 'style.display', 'style.color', 'style.backgroundColor')."),
+          .describe("Attribute or property name (e.g. 'value', 'checked', 'disabled', 'href', 'src', 'textContent', 'innerHTML', 'type', 'placeholder'). Prefix with 'style.' for computed CSS properties (e.g. 'style.display', 'style.color'). Prefix with 'dataset.' for data-* attributes (e.g. 'dataset.userId' reads data-user-id). Also works with raw HTML attributes like 'data-id', 'aria-expanded'."),
         text: z.string().optional().describe("Filter elements by text content (substring match). Get attribute from element matching both selector and text."),
         index: z.number().optional().describe("Get attribute from the Nth matching element (0-based). Default: first match."),
         all: z.boolean().optional().describe("If true, return the attribute from ALL matching elements as a JSON array. Default false (first match only)."),
@@ -2630,6 +2630,7 @@ end tell`;
   var items = Array.from(els).slice(0, 100).map(function(el) {
     var val;
     if (attr.startsWith("style.")) { val = getComputedStyle(el)[attr.slice(6)]; }
+    else if (attr.startsWith("dataset.")) { val = el.dataset[attr.slice(8)]; }
     else if (attr in el) { val = el[attr]; }
     else { val = el.getAttribute(attr); }
     return val === undefined ? null : val;
@@ -2652,6 +2653,7 @@ end tell`;
   var attr = ${JSON.stringify(attribute)};
   var val;
   if (attr.startsWith("style.")) { val = getComputedStyle(el)[attr.slice(6)]; }
+  else if (attr.startsWith("dataset.")) { val = el.dataset[attr.slice(8)]; }
   else if (attr in el) { val = el[attr]; }
   else { val = el.getAttribute(attr); }
   var o = {found: true, value: val === undefined ? null : val};
