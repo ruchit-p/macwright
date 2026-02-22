@@ -1711,7 +1711,25 @@ end tell`;
           try { const dd = JSON.parse(diagResult.stdout.trim()); diag = `. Found ${dd.d}`; pageUrl = dd.u || ""; } catch { diag = `. Found ${diagResult.stdout.trim()}`; }
         }
       } else {
-        pageUrl = await getCurrentPageUrl();
+        // No text/href filter: diagnose whether element exists but is hidden vs truly absent
+        const selectorJson = JSON.stringify(selector);
+        const diagJS = visible
+          ? `(function(){var el=document.querySelector(${selectorJson});var o={u:location.href};if(el){o.exists=true;var s=getComputedStyle(el);if(s.display==="none")o.reason="display:none";else if(s.visibility==="hidden")o.reason="visibility:hidden";else if(parseFloat(s.opacity)===0)o.reason="opacity:0";else if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")o.reason="detached";o.text=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,60)}else{o.exists=false}return JSON.stringify(o)})()`
+          : `(function(){return JSON.stringify({u:location.href})})()`;
+        const diagResult = await runSafariJS(diagJS, 2000);
+        if (diagResult.exitCode === 0) {
+          try {
+            const dd = JSON.parse(diagResult.stdout.trim());
+            pageUrl = dd.u || "";
+            if (dd.exists && dd.reason) {
+              diag = `. Element exists but is hidden (${dd.reason})${dd.text ? `: "${dd.text}"` : ""}`;
+            } else if (dd.exists === false) {
+              diag = `. Element not in DOM`;
+            }
+          } catch { pageUrl = await getCurrentPageUrl(); }
+        } else {
+          pageUrl = await getCurrentPageUrl();
+        }
       }
       const errShot = screenshot ? await captureScreenshot() : [];
       return {
