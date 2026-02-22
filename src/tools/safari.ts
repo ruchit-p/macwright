@@ -760,7 +760,7 @@ end tell`;
         };
       }
 
-      let data: { error?: string; vl?: number; vt?: number; total?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ tag?: string; left: number; top: number; width: number; height: number; text: string; href?: string; target?: string; ariaLabel?: string; type?: string; name?: string; placeholder?: string; checked?: boolean; value?: string; disabled?: boolean; required?: boolean }>; text?: string; href?: string; target?: string; ariaLabel?: string; type?: string; name?: string; placeholder?: string; checked?: boolean; value?: string; disabled?: boolean; required?: boolean };
+      let data: { error?: string; vl?: number; vt?: number; total?: number; tag?: string; id?: string; rect?: { left: number; top: number; width: number; height: number }; elements?: Array<{ tag?: string; id?: string; left: number; top: number; width: number; height: number; text: string; href?: string; target?: string; ariaLabel?: string; type?: string; name?: string; placeholder?: string; checked?: boolean; value?: string; disabled?: boolean; required?: boolean }>; text?: string; href?: string; target?: string; ariaLabel?: string; type?: string; name?: string; placeholder?: string; checked?: boolean; value?: string; disabled?: boolean; required?: boolean };
       try {
         data = JSON.parse(jsResult.stdout.trim());
       } catch {
@@ -787,6 +787,7 @@ end tell`;
             tag: e.tag,
             text: e.text,
           };
+          if (e.id) item.id = e.id;
           if (e.href) item.href = e.href;
           if (e.target) item.target = e.target;
           if (e.ariaLabel) item.ariaLabel = e.ariaLabel;
