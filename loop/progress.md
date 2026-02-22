@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 217
+## Current Iteration: 218
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -868,6 +868,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 217 | page_snapshot | **IMPROVE**: formLabels now detects adjacent text node labels (consistent with get_form_fields and fill_form) | ✓ |
 | 217 | diagnostics | **IMPROVE**: href filter failures show href attributes in diagnostics; dual text+href filter reports both | ✓ |
 | 217 | workflow | **TESTED**: login form (fill_form + click_element waitUntil), dropdown select, checkbox toggle, table sort, hover, navigate back/forward | All ✓ |
+| 218 | drag_element | **BUG FIX**: HTML5 DnD DataTransfer interception — synthetic events don't persist setData/getData across dispatches. Fixed with custom store shadowing native DataTransfer | Verified: the-internet.herokuapp.com columns swap correctly ✓ |
+| 218 | workflow | **TESTED**: Wikipedia data extraction (scroll_to_element, get_table_data, safari_js), HN find_element(all), screenshot_element | All ✓ |
 
 ## Session Summary (loops 10-25)
 
