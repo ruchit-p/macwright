@@ -1701,16 +1701,19 @@ end tell`;
     {
       title: "Extract Table Data",
       description:
-        "Extract data from an HTML table as JSON rows. Each row is an object keyed by header text (from <th>). Multi-row headers with colspan/rowspan are merged into composite keys (e.g. '8 bit - Signed'). If no headers, keys are 'col0', 'col1', etc. Key-value tables (each row has th+td) return {type:'key-value'}.",
+        "Extract data from an HTML table as JSON rows. Each row is an object keyed by header text (from <th>). Multi-row headers with colspan/rowspan are merged into composite keys (e.g. '8 bit - Signed'). If no headers, keys are 'col0', 'col1', etc. Key-value tables (each row has th+td) return {type:'key-value'}. Wide tables are truncated to maxColumns (default 20) with totalColumns reported.",
       inputSchema: z.object({
         selector: z.string().optional().describe("CSS selector for the table (e.g. 'table', '#results-table'). Default: first table on page."),
         maxRows: z.number().optional().describe("Maximum rows to return. Default: 100."),
+        maxColumns: z.number().optional().describe("Maximum columns to return. Default: 20. Wide tables are truncated with a totalColumns count."),
       }),
     },
-    async ({ selector, maxRows }) => {
+    async ({ selector, maxRows, maxColumns }) => {
       const sel = JSON.stringify(selector || "table");
       const limit = maxRows || 100;
+      const colLimit = maxColumns || 20;
       const jsCode = `(function(){
+  var _maxCols=${colLimit};
   var tbl=document.querySelector(${sel});
   if(!tbl)return JSON.stringify({error:"No table found for: "+${sel}+" (on "+location.href+")"});
   var _cap=tbl.querySelector("caption");var caption=_cap?(_cap.innerText||_cap.textContent||"").replace(/\\s+/g," ").trim().slice(0,100):null;
@@ -1746,12 +1749,16 @@ end tell`;
     for(var r=0;r<_hdrTrs.length;r++){var _cs=_hdrTrs[r].querySelectorAll("th");var col=0;for(var c=0;c<_cs.length;c++){while(col<maxC&&grid[r][col]!==null)col++;if(col>=maxC)break;var cspan=parseInt(_cs[c].getAttribute("colspan")||"1",10);var rspan=parseInt(_cs[c].getAttribute("rowspan")||"1",10);var txt=cleanText(_cs[c]);for(var dr=0;dr<rspan&&r+dr<_hdrTrs.length;dr++)for(var dc=0;dc<cspan&&col+dc<maxC;dc++)grid[r+dr][col+dc]=txt;col+=cspan;}}
     for(var col=0;col<maxC;col++){var parts=[];var seen={};for(var r=0;r<grid.length;r++){var t=grid[r][col];if(t&&!seen[t]){parts.push(t);seen[t]=true;}}headers.push(parts.join(" - ")||("col"+col));}
   }
+  var _totalCols=headers.length;
+  if(headers.length>_maxCols)headers=headers.slice(0,_maxCols);
   var rows=[];
   var totalDataRows=allTrs.length-_ds;
   for(var i=_ds;i<allTrs.length&&rows.length<${limit};i++){
     var cells=allTrs[i].querySelectorAll("td,th");
+    if(!_totalCols&&cells.length>0)_totalCols=cells.length;
     var row={};
-    for(var j=0;j<cells.length;j++){
+    var _colLim=Math.min(cells.length,_maxCols);
+    for(var j=0;j<_colLim;j++){
       var hk=headers[j]||("col"+j);
       row[hk]=cleanText(cells[j]);
     }
@@ -1761,6 +1768,7 @@ end tell`;
   if(caption)rObj.caption=caption;
   if(_hdrTrs.length>1)rObj.headerRows=_hdrTrs.length;
   if(totalDataRows>rows.length)rObj.totalRows=totalDataRows;
+  if(_totalCols>_maxCols)rObj.totalColumns=_totalCols;
   return JSON.stringify(rObj);
 })()`;
       const result = await runSafariJS(jsCode);
