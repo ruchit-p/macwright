@@ -493,7 +493,17 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-169/170 (latest)
+### Loop-171–174 (latest)
+
+Improvements:
+- **click_text**: match reporting renamed `matchCount`/`matchTags` → `total`/`matches` for consistency with `click_element` and `hover_element`.
+- **click_element/click_text**: `waitUntil` now always reports `navigatedTo`/`pageTitle` (previously only on successful load — now also on timeout for debugging).
+- **safari_tabs**: `close` action reports closed tab name and newly active tab URL+title. `new`/`select` with `waitUntil` report final URL+title after load.
+- **page_snapshot**: `scroll.position` field shows "fits", "top", "bottom", or "N%" for quick scroll state. Buttons show `type:"submit"` for form submit buttons.
+- **safari_url**: get-current-URL mode (no URL arg) now returns `URL "title"` format via JS-first approach.
+- **get_page_info**: now returns `h1`, `links`, `formFields`, and `scrollable` in addition to URL/title/readyState — lightweight alternative to `page_snapshot`.
+
+### Loop-169/170
 
 Improvements:
 - **fill_form**: new `timeout` param — auto-waits for all fields (selector AND label-based) to exist before filling. Polls every 200ms. Useful for SPAs where form fields appear after AJAX calls.
