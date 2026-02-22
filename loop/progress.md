@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 151
+## Current Iteration: 152
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -643,6 +643,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 150 | safari.ts | **REFACTOR**: extracted `_ftxt(el,v)` shared JS helper for text input filling in fill_form — deduplicates native setter + InputEvent logic between explicit and auto-detect paths | ✓ |
 | 150 | workflow | **TESTED**: the-internet dropdown (fill_form select via _fsel), login form (fill_form text via _ftxt, label matching), safari_js value verification | ✓ |
 | 150 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 151 | safari.ts | **REFACTOR**: hover_element result construction uses explicit if-checks instead of spread operators — consistent with click_element and click_text patterns | ✓ |
+| 151 | workflow | **TESTED**: the-internet dynamic_loading/1 (click_text + wait_for_text), checkboxes (find_element all:true) | ✓ |
+| 151 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
