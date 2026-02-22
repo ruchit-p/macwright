@@ -1644,7 +1644,7 @@ end tell`;
     {
       title: "Wait for URL Change",
       description:
-        "Wait until the current Safari page URL contains (or stops containing) a specified pattern. Useful after clicking links, submitting forms, or triggering navigation to verify the correct page loaded. Use gone:true to wait for URL to STOP matching — useful when you don't know the destination URL.",
+        "Wait until the current Safari page URL contains (or matches) a specified pattern. Useful after clicking links, submitting forms, or triggering navigation to verify the correct page loaded. Use regex:true for pattern matching (e.g. '/order/\\d+'). Use gone:true to wait for URL to STOP matching.",
       inputSchema: z.object({
         pattern: z.string().describe("String to check if current URL contains (substring match, or regex if regex:true). E.g. '/dashboard' or 'success'. With regex: '/order/\\d+' or 'item/[a-f0-9]+'."),
         regex: z.boolean().optional().describe("If true, treat 'pattern' as a regular expression instead of substring match. Returns the matched portion in the result."),

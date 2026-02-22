@@ -800,6 +800,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 192 | README | **DOCS**: changelog for loops 190-192 (innerText migration, click_text/hover_element consistency, page_snapshot content selector, refactoring) | ✓ |
 | 192 | workflow | **TESTED**: the-internet dynamic_controls (click_text Enable + wait_for_text + fill_form + verify), hovers (hover_element + screenshot), httpbin forms/post (get_form_fields), TodoMVC React (fill_form submit 3 todos, get_page_text verify), DataTables (page_snapshot content selector verified via safari_js) | ✓ |
 | 192 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 193 | safari.ts | **IMPROVE**: `focus_element` gains `timeout` param — auto-waits for element via pollForElement + buildElementCheckJS (consistent with click_element/hover_element). Useful for SPA forms | ✓ |
+| 193 | safari.ts | **IMPROVE**: `scroll_to_element` gains `timeout` param — same pattern. Saves chaining wait_for_element + scroll_to_element for AJAX-loaded content | ✓ |
+| 193 | safari.ts | **FEAT**: `get_table_data` gains `index` param (0-based) — selects among multiple matching tables. Reports tableIndex + totalTables when >1 match. Error now lists available tables on page (selector, class, row count) | ✓ |
+| 193 | safari.ts | **FEAT**: `wait_for_url` gains `regex` param — consistent with wait_for_text regex (loop 186). Returns matched portion. Useful for dynamic URLs like `/order/\d+` | ✓ |
+| 193 | workflow | **TESTED**: httpbin forms/post (fill_form 7 fields via label + click_text submit + JSON verify), TodoMVC React (fill_form submit 3 todos, safari_js toggle, click_text Active filter, get_page_text verify), Wikipedia Rust (infobox get_table_data, page_snapshot 13 tables), the-internet dynamic_loading (click_text Start + wait_for_text), tables (get_table_data 2 tables) | ✓ |
+| 193 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
