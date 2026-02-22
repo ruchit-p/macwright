@@ -493,7 +493,20 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-171–174 (latest)
+### Loop-175–179 (latest)
+
+Improvements:
+- **click_text**: new `selector` param — scope text search to a container element (e.g. `'#main'`, `'.modal'`, `'nav'`). Only elements within the container are searched.
+- **press_key**: new `count` param (1-100) — repeat a key N times in one call. Saves round-trips for arrow navigation, delete, etc.
+- **getPageNav/navigation results**: `click_element`, `click_text`, `fill_form`, and `safari_tabs` with `waitUntil` now include `pageH1` in results (when h1 differs from title). Saves a follow-up `get_page_info` call.
+- **screenshot**: output text now includes image dimensions (e.g. "1280×741") alongside file size.
+- **run_applescript**: output trailing newlines trimmed.
+
+Performance:
+- **list_windows**: rewritten from N+1 AppleScript calls to a single JXA call — gets all visible apps with window titles and bounds in one `osascript` invocation.
+- **get_frontmost_app**: consolidated from 2 AppleScript calls to single JXA call (consistent with `list_windows`). Removed dead `getAppWindowInfo` helper.
+
+### Loop-171–174
 
 Improvements:
 - **click_text**: match reporting renamed `matchCount`/`matchTags` → `total`/`matches` for consistency with `click_element` and `hover_element`.
