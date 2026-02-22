@@ -1286,9 +1286,10 @@ end tell`;
         filter: z.string().optional().describe("Only include links whose URL contains this string (e.g. '/blog', 'github.com')."),
         text: z.string().optional().describe("Only include links whose text contains this string (case-insensitive substring match)."),
         maxResults: z.number().optional().describe("Maximum number of links to return. Default: 50."),
+        offset: z.number().optional().describe("Skip the first N links. Use with maxResults to paginate (e.g. offset:50, maxResults:50 for links 51-100). Default: 0."),
       }),
     },
-    async ({ selector, filter, text: textFilter, maxResults = 50 }) => {
+    async ({ selector, filter, text: textFilter, maxResults = 50, offset: linkOffset }) => {
       const selJson = JSON.stringify(selector || "");
       const jsCode = `(function(){
   var roots=${selector ? `Array.from(document.querySelectorAll(${JSON.stringify(selector)}))` : `[document]`};
@@ -1300,9 +1301,9 @@ end tell`;
   ${filter ? `links=links.filter(function(l){return l.href.includes(${JSON.stringify(filter)});});` : ""}
   ${textFilter ? `var _tf=${JSON.stringify(textFilter)}.toLowerCase();links=links.filter(function(l){return l.text.toLowerCase().includes(_tf)||(l.ariaLabel&&l.ariaLabel.toLowerCase().includes(_tf));});` : ""}
   var _seen={};var _deduped=[];links.forEach(function(l){var k=l.href;if(_seen[k]){if(l.text.length>_seen[k].text.length){_seen[k].text=l.text;if(l.title)_seen[k].title=l.title;if(l.ariaLabel)_seen[k].ariaLabel=l.ariaLabel}}else{_seen[k]=l;_deduped.push(l)}});links=_deduped;
-  var total=links.length;
-  links=links.slice(0,${maxResults});
-  var r={count:links.length,links:links};if(total>links.length)r.total=total;
+  var total=links.length;var _skip=${linkOffset || 0};
+  links=links.slice(_skip,_skip+${maxResults});
+  var r={count:links.length,links:links};if(total>links.length+_skip)r.total=total;if(_skip>0)r.offset=_skip;
   return JSON.stringify(r);
 })()`;
       const result = await runSafariJS(jsCode);
