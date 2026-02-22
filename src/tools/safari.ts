@@ -1895,7 +1895,8 @@ end tell`;
       description:
         "Wait until specific text appears (or disappears with gone=true) in the page body. Unlike wait_for_element (CSS selector), this waits for visible text content — useful for checking AJAX responses, form submission results, loading spinners, or any dynamic text.",
       inputSchema: z.object({
-        text: z.string().describe("Text to wait for on the page (substring match)"),
+        text: z.string().describe("Text to wait for on the page (substring match, or regex if regex:true)"),
+        regex: z.boolean().optional().describe("If true, treat 'text' as a regular expression pattern (e.g. 'Order #\\d+', '\\d+ results'). Returns the matched text in the result."),
         selector: z.string().optional().describe("CSS selector to scope the search (default: document.body)"),
         gone: z.boolean().optional().describe("If true, wait for text to DISAPPEAR instead of appear. Useful for loading spinners, progress messages, or any text that should go away."),
         timeout: z.number().optional().describe("Max milliseconds to wait. Default 5000."),
@@ -1903,20 +1904,31 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture a screenshot when the condition is met."),
       }),
     },
-    async ({ text, selector, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
+    async ({ text, regex, selector, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
       const root = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
       // Always use innerText for visible-only text matching (excludes display:none, <script>, etc.)
-      const jsCode = `(function(){var el=${root};if(!el)return "not found";var t=el.innerText;return t&&t.includes(${JSON.stringify(text)})?"found":"not found"})()`;
-      const successCondition = gone ? "not found" : "found";
+      const jsCode = regex
+        ? `(function(){var el=${root};if(!el)return "not found";var t=el.innerText;var m=t&&t.match(new RegExp(${JSON.stringify(text)}));return m?"found:"+m[0]:"not found"})()`
+        : `(function(){var el=${root};if(!el)return "not found";var t=el.innerText;return t&&t.includes(${JSON.stringify(text)})?"found":"not found"})()`;
 
       while (Date.now() - start < timeout) {
         const result = await runSafariJS(jsCode, 3000);
-        if (result.exitCode === 0 && result.stdout.trim() === successCondition) {
-          const elapsed = Date.now() - start;
-          const extra = await afterAction(undefined, screenshot);
-          const msg = gone ? `Text "${text}" disappeared after ${elapsed}ms` : `Text "${text}" found after ${elapsed}ms`;
-          return { content: [{ type: "text", text: msg }, ...extra] };
+        const out = result.exitCode === 0 ? result.stdout.trim() : "";
+        if (gone) {
+          if (out === "not found") {
+            const elapsed = Date.now() - start;
+            const extra = await afterAction(undefined, screenshot);
+            return { content: [{ type: "text", text: `Text "${text}" disappeared after ${elapsed}ms` }, ...extra] };
+          }
+        } else {
+          if (regex ? out.startsWith("found:") : out === "found") {
+            const elapsed = Date.now() - start;
+            const extra = await afterAction(undefined, screenshot);
+            const matched = regex && out.startsWith("found:") ? out.slice(6) : "";
+            const matchInfo = matched ? ` — matched: "${matched}"` : "";
+            return { content: [{ type: "text", text: `Text "${text}" found after ${elapsed}ms${matchInfo}` }, ...extra] };
+          }
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
