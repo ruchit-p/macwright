@@ -493,7 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-157 (latest)
+### Loop-158 (latest)
+
+Refactors:
+- **safari.ts**: renamed `matchSamples` → `matches` across all tools (`findElementScreenCoords`, `click_element` jsClick/native, `hover_element`, `find_element`). Eliminates intermediate rename in handlers — JS output and TS types now use consistent naming.
+
+Improvements:
+- **focus_element**, **scroll_to_element**: error diagnostics now use `buildErrDiagJS` — shows available elements when text filter fails, includes page URL. Consistent with `click_element` and `hover_element`.
+- **get_page_text**: section mode (`section:true`) now prepends heading/parts/length metadata before text content. Was computing but discarding these values.
+
+### Loop-157
 
 Refactors:
 - **click_element**: jsClick path now uses `buildFindElJS` stmt form — gets `_els` array for free, eliminating 8 lines of duplicate filter/count code. Uses new `buildErrDiagJS` shared helper for error diagnostics (same pattern as `findElementScreenCoords`).
