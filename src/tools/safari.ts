@@ -1100,8 +1100,11 @@ end tell`;
       }),
     },
     async ({ selector, text: textFilter, index, wait, screenshot }) => {
+      const selectorJson = JSON.stringify(selector);
       const { stmt: findEl } = buildFindElJS(selector, textFilter, undefined, index);
-      const jsCode = `(function(){${findEl}if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}});el.focus();var o={focused:true,tag:el.tagName.toLowerCase()};if(el.name)o.name=el.name;if(el.id)o.id=el.id;if(el.placeholder)o.placeholder=el.placeholder;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
+      const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
+      const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter);
+      const jsCode = `(function(){${findEl}if(!el){${errDiag}return JSON.stringify({error:"Not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})}el.focus();var o={focused:true,tag:el.tagName.toLowerCase()};if(el.name)o.name=el.name;if(el.id)o.id=el.id;if(el.placeholder)o.placeholder=el.placeholder;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       const extra = await afterAction(wait, screenshot);
@@ -1127,9 +1130,11 @@ end tell`;
     },
     async ({ selector, text: textFilter, index, block = "center", smooth, wait, screenshot }) => {
       const behavior = smooth ? "smooth" : "instant";
+      const selectorJson = JSON.stringify(selector);
       const { stmt: findEl } = buildFindElJS(selector, textFilter, undefined, index);
       const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
-      const scrollJS = `(function(){${findEl}if(!el)return JSON.stringify({error:"Element not found: "+${JSON.stringify(selector)}${errSuffix}+" (on "+location.href+")"});el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var _adj=0;if(r.top<200){var _cx=r.left+r.width/2;var _hp=document.elementFromPoint(_cx,r.top+2);if(_hp&&_hp!==el&&!el.contains(_hp)){var _fa=_hp;while(_fa&&_fa!==document.documentElement){var _fs=getComputedStyle(_fa);if(_fs.position==="fixed"||_fs.position==="sticky")break;_fa=_fa.parentElement;}if(_fa&&_fa!==document.documentElement){var _fr=_fa.getBoundingClientRect();_adj=Math.round(_fr.bottom-r.top+12);if(_adj>0){window.scrollBy(0,-_adj);r=el.getBoundingClientRect();}}}}var o={scrolled:true,text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.id)o.id=el.id;if(_adj>0)o.adjustedForHeader=_adj;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
+      const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter);
+      const scrollJS = `(function(){${findEl}if(!el){${errDiag}return JSON.stringify({error:"Element not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})};el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var _adj=0;if(r.top<200){var _cx=r.left+r.width/2;var _hp=document.elementFromPoint(_cx,r.top+2);if(_hp&&_hp!==el&&!el.contains(_hp)){var _fa=_hp;while(_fa&&_fa!==document.documentElement){var _fs=getComputedStyle(_fa);if(_fs.position==="fixed"||_fs.position==="sticky")break;_fa=_fa.parentElement;}if(_fa&&_fa!==document.documentElement){var _fr=_fa.getBoundingClientRect();_adj=Math.round(_fr.bottom-r.top+12);if(_adj>0){window.scrollBy(0,-_adj);r=el.getBoundingClientRect();}}}}var o={scrolled:true,text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.id)o.id=el.id;if(_adj>0)o.adjustedForHeader=_adj;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
       const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
 
