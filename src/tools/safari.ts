@@ -1756,22 +1756,30 @@ end tell`;
           .boolean()
           .optional()
           .describe("If true and selector is provided, return text from ALL matching elements as a JSON array. Default false."),
+        text: z
+          .string()
+          .optional()
+          .describe("Filter elements by text content (substring match). Use with section:true to target a specific heading, e.g. selector='h2', text='History'."),
         section: z
           .boolean()
           .optional()
-          .describe("If true, extract all content from the matched heading element to the next heading of the same level. Works with h1-h6 elements. E.g. selector='#History' with section:true returns the entire History section including sub-headings and paragraphs."),
+          .describe("If true, extract all content from the matched heading element to the next heading of the same level. Works with h1-h6 elements. E.g. selector='h2', text='History', section:true returns the entire History section."),
         maxLength: z
           .number()
           .optional()
           .describe("Max characters to return. Default 5000."),
       }),
     },
-    async ({ selector, all, section, maxLength = 5000 }) => {
+    async ({ selector, all, text: textFilter, section, maxLength = 5000 }) => {
       // Section mode: extract all content from a heading to the next heading of same/higher level
       if (section && selector) {
+        const textFilterJS = textFilter
+          ? `var _els=document.querySelectorAll(${JSON.stringify(selector)});var _tf=${JSON.stringify(textFilter)};var el=null;for(var _i=0;_i<_els.length;_i++){if((_els[_i].textContent||"").includes(_tf)){el=_els[_i];break;}}
+  if(!el)return JSON.stringify({error:"No element found for: "+${JSON.stringify(selector)}+" with text: "+${JSON.stringify(textFilter)}+" (on "+location.href+")"});`
+          : `var el=document.querySelector(${JSON.stringify(selector)});
+  if(!el)return JSON.stringify({error:"No element found for: "+${JSON.stringify(selector)}+" (on "+location.href+")"});`;
         const jsCode = `(function() {
-  var el = document.querySelector(${JSON.stringify(selector)});
-  if (!el) return JSON.stringify({error: "No element found for: " + ${JSON.stringify(selector)} + " (on " + location.href + ")"});
+  ${textFilterJS}
   var tag = el.tagName;
   if (!/^H[1-6]$/.test(tag)) {
     var h = el.querySelector("h1,h2,h3,h4,h5,h6");
@@ -1780,8 +1788,9 @@ end tell`;
   }
   var level = parseInt(tag[1]);
   var container = el.closest(".mw-heading") || el;
-  var texts = [(el.textContent || "").trim()];
+  var texts = [(el.innerText || el.textContent || "").replace(/\\s+/g," ").trim()];
   var sib = container.nextElementSibling;
+  function _gt(e){var _ss=[];e.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var t=(e.innerText||"").trim();_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});return t;}
   while (sib) {
     var sh = sib.querySelector("h1,h2,h3,h4,h5,h6");
     if (!sh && /^H[1-6]$/.test(sib.tagName)) sh = sib;
@@ -1789,7 +1798,7 @@ end tell`;
       var sl = parseInt(sh.tagName[1]);
       if (sl <= level) break;
     }
-    var t = (sib.innerText || "").trim();
+    var t = _gt(sib);
     if (t) texts.push(t);
     sib = sib.nextElementSibling;
   }
