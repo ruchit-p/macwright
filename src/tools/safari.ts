@@ -2389,12 +2389,24 @@ end tell`;
         selector: z.string().describe("CSS selector for the element to screenshot"),
         text: z.string().optional().describe("Filter by text content (substring match). Disambiguate elements, e.g. selector='h2', text='Features'."),
         index: z.number().optional().describe("Screenshot the Nth matching element (0-based) instead of the first."),
+        timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for element to appear before screenshotting. Polls every 200ms. Useful for AJAX-loaded content."),
         padding: z.number().optional().describe("Extra pixels to include around the element. Default 0."),
         format: z.enum(["png", "jpg"]).optional().default("jpg").describe("Image format. Default jpg."),
         wait: z.number().optional().describe("Milliseconds to wait before taking the screenshot. Useful for letting animations settle."),
       }),
     },
-    async ({ selector, text: textFilter, index, padding = 0, format = "jpg", wait: waitMs }) => {
+    async ({ selector, text: textFilter, index, timeout, padding = 0, format = "jpg", wait: waitMs }) => {
+      // Auto-wait for element if timeout specified
+      if (timeout) {
+        const { expr: findElExpr } = buildFindElJS(selector, textFilter, undefined, index);
+        const checkCode = buildElementCheckJS(findElExpr);
+        if (!await pollForElement(checkCode, timeout)) {
+          const selectorJson = JSON.stringify(selector);
+          const diag = await runTimeoutDiag(selectorJson, textFilter);
+          const pageUrl = await getCurrentPageUrl();
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+        }
+      }
       if (waitMs) await new Promise(r => setTimeout(r, waitMs));
       // findElementScreenCoords scrolls into view by default (scroll=true)
       const result = await findElementScreenCoords(selector, textFilter, true, undefined, index);

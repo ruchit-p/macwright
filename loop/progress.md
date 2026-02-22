@@ -809,6 +809,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 194 | safari.ts | **IMPROVE**: `page_snapshot` tables field now shows array of table descriptions instead of just count — rows, selector, caption, first 5 headers per table (up to 8 tables). Helps identify which table to target with get_table_data without safari_js exploration | ✓ |
 | 194 | workflow | **TESTED**: verified table descriptions via safari_js on Wikipedia Rust (13 tables, infobox/Rust Foundation identified) and the-internet tables (2 tables, #table1/#table2 with headers). dynamic_controls fill_form+verify, httpbin forms/post full form fill+submit+JSON verify | ✓ |
 | 194 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 195 | safari.ts | **IMPROVE**: `find_element` timeout now calls `runTimeoutDiag` — shows selector match count and sample texts when text/href filter fails. Was bare error message without diagnostics (inconsistent with click_element/hover_element) | ✓ |
+| 195 | safari.ts | **FIX**: `click_element` jsClick path now detects hidden/zero-size elements via getBoundingClientRect — warns in result. Was native-path only. `click_text` jsClick path also gains hidden detection | ✓ |
+| 195 | workflow | **TESTED**: HN (page_snapshot, find_element all:true), Wikipedia Rust (page_snapshot, get_table_data), the-internet (dynamic_loading click_text+wait_for_text, tables get_table_data, login fill_form), httpbin forms/post (7-field fill_form via label + click_text submit + JSON verify) | ✓ |
+| 195 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 196 | safari.ts | **FEAT**: `screenshot_element` gains `timeout` param — auto-waits for element via pollForElement + buildElementCheckJS before screenshotting. Saves chaining wait_for_element + screenshot_element for AJAX-loaded content. Uses runTimeoutDiag for diagnostics on failure | ✓ |
+| 196 | workflow | **TESTED**: the-internet dynamic_loading/2 (click_text Start + wait_for_element + screenshot_element), httpbin forms/post (get_form_fields + 7-field fill_form via label + click_text submit + JSON verify), Wikipedia TypeScript (page_snapshot + infobox get_table_data + release history get_table_data), screenshot_element on JSON response | ✓ |
+| 196 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
