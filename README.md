@@ -493,7 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-220–221 (latest)
+### Loop-222–224 (latest)
+
+Improvements:
+- **scroll_page**: returns visible text preview after scrolling — extracts content from headings, paragraphs, list items, table cells, etc. visible in the viewport (up to 300 chars). Scoped to content container (`<main>`/`<article>`/`[role='main']`) for performance.
+- **get_page_text**: new `viewport:true` param — returns only text visible in the current viewport. Great for reading content page-by-page after `scroll_page`. Includes scroll position indicator.
+- **safari_url**: auto-retries navigation on empty error (context menu/dialog blocking Safari) — presses Escape and retries once. Provides helpful error message instead of blank "Failed to navigate:".
+- **press_key**: `count > 1` now batched into single AppleScript `repeat N times` block instead of N separate calls (~100ms saved per repetition).
+- **type_text**: warns when `slowly` param is ignored for non-ASCII text (clipboard paste used instead of char-by-char typing).
+
+### Loop-220–221
 
 Improvements:
 - **scroll_page**: new `pages` param — scroll by viewport heights (`pages:1` = one screenful down, `pages:-1` = up). Keeps 10% overlap for reading context. More intuitive than calculating pixel values.
