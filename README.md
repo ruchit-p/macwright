@@ -493,7 +493,12 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-119 (latest)
+### Loop-120 (latest)
+
+Improvements:
+- `page_snapshot`: textPreview now prefers `<article>` over `<main>` when article is nested inside main. Produces more focused content previews on GitHub and similar sites where `<main>` includes navigation.
+
+### Loop-119
 
 Improvements:
 - `click_element`: jsClick path now returns `tag` in result (consistent with native click path and click_text)
