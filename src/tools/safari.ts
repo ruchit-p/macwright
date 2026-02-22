@@ -105,6 +105,13 @@ function buildCliclickArgs(clickCmd: string, modifiers?: string[]): string[] {
   return args;
 }
 
+// Shared JS: contextual text matching function.
+// For elements with text: matches if element text includes the filter.
+// For elements WITHOUT text (checkboxes, inputs): falls back to closest semantic container (li, label, tr, td, fieldset).
+function buildTextMatchJS(textFilter: string): string {
+  return `var _tf=${JSON.stringify(textFilter)};function _tm(e){var s=e.innerText||e.textContent||"";if(s.includes(_tf))return true;if(s.trim())return false;var p=e.closest("li,label,tr,td,fieldset");return !!p&&(p.innerText||"").includes(_tf)}`;
+}
+
 // Shared helper: generate JS code to find an element by selector, optionally filtered by text content and/or href.
 // Two forms: statement (`var el=querySelector(...);`) and expression (`querySelector(...)` or IIFE).
 // Use stmt form when building standalone JS blocks; use expr form when assigning `var el=${expr}`.
@@ -115,7 +122,7 @@ function buildFindElJS(selector: string, textFilter?: string, hrefFilter?: strin
     const filters: string[] = [];
     const vars: string[] = [];
     if (textFilter) {
-      vars.push(`var _tf=${JSON.stringify(textFilter)};function _tm(e){var s=e.innerText||e.textContent||"";if(s.includes(_tf))return true;if(s.trim())return false;var p=e.closest("li,label,tr,td,fieldset");return !!p&&(p.innerText||"").includes(_tf)}`);
+      vars.push(buildTextMatchJS(textFilter));
       filters.push(`_tm(e)`);
     }
     if (hrefFilter) {
@@ -770,7 +777,7 @@ end tell`;
       const selJson = JSON.stringify(selector);
       const filterVars: string[] = [];
       const filterChecks: string[] = [];
-      if (text) { filterVars.push(`var _tf=${JSON.stringify(text)};function _tm(el){var s=el.innerText||el.textContent||"";if(s.includes(_tf))return true;if(s.trim())return false;var p=el.closest("li,label,tr,td,fieldset");return !!p&&(p.innerText||"").includes(_tf)}`); filterChecks.push(`_tm(el)`); }
+      if (text) { filterVars.push(buildTextMatchJS(text)); filterChecks.push(`_tm(el)`); }
       if (href) { filterVars.push(`var _hf=${JSON.stringify(href)};`); filterChecks.push(`el.href&&el.href.includes(_hf)`); }
       const textFilter = filterVars.join("");
       const textCheck = filterChecks.length ? `.filter(function(el){return ${filterChecks.join("&&")}})` : "";
@@ -2260,7 +2267,7 @@ end tell`;
       }),
     },
     async ({ selector, attribute, text: textFilter, index, all }) => {
-      const textFilterJS = textFilter ? `var _tf=${JSON.stringify(textFilter)};function _tm(e){var s=e.innerText||e.textContent||"";if(s.includes(_tf))return true;if(s.trim())return false;var p=e.closest("li,label,tr,td,fieldset");return !!p&&(p.innerText||"").includes(_tf)}els=Array.from(els).filter(_tm);` : "";
+      const textFilterJS = textFilter ? `${buildTextMatchJS(textFilter)}els=Array.from(els).filter(_tm);` : "";
       if (all) {
         const jsCode = `(function() {
   var els = document.querySelectorAll(${JSON.stringify(selector)});
