@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 240
+## Current Iteration: 241
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -960,6 +960,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 239 | safari.ts | **IMPROVEMENT**: `waitForPageReady` timeout diagnostics — reports readyState and detects unchanged URL ("navigation may not have started") on timeout | Committed `e4e3b79` ✓ |
 | 239 | workflow | **TESTED**: Python docs asyncio-task.html (page_snapshot headings, section structure analysis, innerText vs textContent pilcrow test), Wikipedia programming languages comparison (get_table_data, scroll_to_element, page_snapshot table info), GitHub issues (find_element all:true 25 issues), JSONPlaceholder (sync XHR via safari_js), the-internet (tables sort+verify, nested_frames exploration, challenging_dom), books.toscrape (find_element all:true 16 books) | All ✓ |
 | 239 | tests | **VERIFIED**: 21/22 smoke tests pass (resize_window pre-existing), npm run build clean | ✓ |
+| 240 | safari.ts | **IMPROVEMENT**: page_snapshot CSS class-based modal detection — `.modal`, `.dialog`, `.popup`, `.lightbox` as fallback when semantic dialog detection finds nothing. Filters by visibility + position (fixed/absolute) | Committed `6d42bad` ✓ |
+| 240 | safari.ts | **FIX**: heading ID inheritance uses first heading child of parent (`:scope>h1-h6`) instead of `firstElementChild` — Python docs sections with `<span>` anchors before headings now get IDs. All 15 sections on asyncio-task.html now have IDs | Committed `1b63b17` ✓ |
+| 240 | safari.ts | **IMPROVEMENT**: page_snapshot shows image alt text + dimensions — up to 5 content images with alt/size instead of just count. Filters >=40x40 with alt text. Wikipedia: Rust logo + Ferris mascot. books.toscrape: 5 book covers with titles | Committed `96a3350` ✓ |
+| 240 | workflow | **TESTED**: the-internet entry_ad (modal detection CSS class), Python docs (heading IDs on all 15 sections, section structure analysis), Wikipedia Rust (image alt text verification), books.toscrape (20 product images with alt text), MDN Array.reduce (scroll_to_element + sticky header), the-internet tables (get_table_data + sort), dynamic_loading (click_text + wait_for_text) | All ✓ |
+| 240 | tests | **VERIFIED**: 21/22 smoke tests pass (resize_window pre-existing), npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

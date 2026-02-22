@@ -493,7 +493,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-239 (latest)
+### Loop-240 (latest)
+
+Improvements:
+- **page_snapshot modal detection**: CSS class-based fallback (`.modal`, `.dialog`, `.popup`, `.lightbox`) when semantic `dialog[open]`/`[role="dialog"]` finds nothing. Filters by visibility + position (fixed/absolute) to avoid false positives.
+- **page_snapshot heading IDs**: uses first heading child of parent (`:scope>h1-h6`) instead of strict `firstElementChild`. Python docs with `<span>` anchors before headings now all get IDs.
+- **page_snapshot images**: shows up to 5 content images with `alt` text and `size` (e.g. `{alt:"Rust logo", size:"150x150"}`) instead of just a count. Filters images >= 40x40 with alt text.
+
+### Loop-239
 
 Improvements:
 - **scroll_page**: `[page N/M]` progress indicator — shows current page and total pages for easy scroll planning.
