@@ -2153,6 +2153,8 @@ end tell`;
     if(caption)kvObj.caption=caption;
     if(kvDataRows.length>kvRows.length+${skip})kvObj.totalRows=kvDataRows.length;
     if(${skip}>0)kvObj.offset=${skip};
+    // Include column headers for key-value tables with 2+ value columns
+    if(kvRows.length>0&&Array.isArray(kvRows[0].value)&&_hdrTrs.length>0){var _kvHdrs=[];var _lastHdr=_hdrTrs[_hdrTrs.length-1];var _hCells=_lastHdr.querySelectorAll("th,td");for(var _hi=1;_hi<_hCells.length&&_kvHdrs.length<kvRows[0].value.length;_hi++){_kvHdrs.push(cleanHeader(_hCells[_hi]).slice(0,40))}if(_kvHdrs.length>0)kvObj.valueHeaders=_kvHdrs;}
     if(_ti)Object.assign(kvObj,_ti);
     return JSON.stringify(kvObj);
   }
