@@ -82,6 +82,15 @@ async function getCurrentPageUrl(): Promise<string> {
   try { const u = await runSafariJS("location.href", 2000); return u.stdout.trim(); } catch { return ""; }
 }
 
+// Shared helper: get current page URL and title after navigation (best-effort)
+async function getPageNav(): Promise<{ url: string; title: string } | null> {
+  try {
+    const r = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
+    if (r.exitCode === 0) { const d = JSON.parse(r.stdout.trim()); return { url: d.u, title: d.t }; }
+  } catch {}
+  return null;
+}
+
 // Shared helper: build MouseEvent modifier string for jsClick (e.g. ",altKey:true,metaKey:true")
 function buildMouseEventModStr(modifiers?: string[]): string {
   if (!modifiers?.length) return "";
@@ -256,8 +265,8 @@ end tell`;
         let finalUrl = url;
         let titleStr = "";
         if (waitUntil) {
-          const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
-          try { const nav = JSON.parse(navCheck.stdout.trim()); finalUrl = nav.u; titleStr = nav.t ? ` "${nav.t}"` : ""; } catch {}
+          const nav = await getPageNav();
+          if (nav) { finalUrl = nav.url; titleStr = nav.title ? ` "${nav.title}"` : ""; }
         }
         const extra = await afterAction(wait, screenshot);
         return {
@@ -308,9 +317,8 @@ end tell`;
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       // Fetch URL + title after navigation to confirm where we landed
-      const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
-      let urlStr = "";
-      try { const nav = JSON.parse(navCheck.stdout.trim()); urlStr = ` to ${nav.u} "${nav.t}"`; } catch {}
+      const nav = await getPageNav();
+      const urlStr = nav ? ` to ${nav.url} "${nav.title}"` : "";
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: `Navigated back${urlStr}${waitInfo}` }, ...extra] };
     }
@@ -338,9 +346,8 @@ end tell`;
         return { content: [{ type: "text", text: `Navigate forward failed: ${stderr}` }], isError: true };
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
-      const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
-      let urlStr = "";
-      try { const nav = JSON.parse(navCheck.stdout.trim()); urlStr = ` to ${nav.u} "${nav.t}"`; } catch {}
+      const nav = await getPageNav();
+      const urlStr = nav ? ` to ${nav.url} "${nav.title}"` : "";
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: `Navigated forward${urlStr}${waitInfo}` }, ...extra] };
     }
@@ -1042,8 +1049,8 @@ end tell`;
         if (data.ariaLabel) result.ariaLabel = data.ariaLabel;
         if (data.total) { result.total = data.total; if (data.matchSamples) result.matches = data.matchSamples; }
         if (waitUntil && waitInfo.includes("in ")) {
-          const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
-          try { const nav = JSON.parse(navCheck.stdout.trim()); result.navigatedTo = nav.u; result.pageTitle = nav.t; } catch {}
+          const nav = await getPageNav();
+          if (nav) { result.navigatedTo = nav.url; result.pageTitle = nav.title; }
         }
         return { content: [{ type: "text", text: JSON.stringify(result) + waitInfo }, ...extra] };
       }
@@ -1071,8 +1078,8 @@ end tell`;
       if (await isScreenLocked()) obj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       // After navigation, report the final URL and title (useful for confirming redirect/navigation)
       if (waitUntil && waitInfo.includes("in ")) {
-        const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
-        try { const nav = JSON.parse(navCheck.stdout.trim()); obj.navigatedTo = nav.u; obj.pageTitle = nav.t; } catch {}
+        const nav = await getPageNav();
+        if (nav) { obj.navigatedTo = nav.url; obj.pageTitle = nav.title; }
       }
       return {
         content: [
@@ -1310,8 +1317,8 @@ end tell`;
         if (data.ariaLabel) resultObj.ariaLabel = data.ariaLabel;
         if (data.matchCount && data.matchCount > 1) { resultObj.matchCount = data.matchCount; if (data.matchTags) resultObj.matchTags = data.matchTags; }
         if (waitUntil && waitInfo.includes("in ")) {
-          const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
-          try { const nav = JSON.parse(navCheck.stdout.trim()); resultObj.navigatedTo = nav.u; resultObj.pageTitle = nav.t; } catch {}
+          const nav = await getPageNav();
+          if (nav) { resultObj.navigatedTo = nav.url; resultObj.pageTitle = nav.title; }
         }
         return { content: [{ type: "text", text: JSON.stringify(resultObj) + waitInfo }, ...extra] };
       }
@@ -1334,8 +1341,8 @@ end tell`;
       // Detect locked screen — native clicks go to lock screen, not the app
       if (await isScreenLocked()) resultObj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       if (waitUntil && waitInfo.includes("in ")) {
-        const navCheck = await runSafariJS("JSON.stringify({u:location.href,t:document.title})", 2000);
-        try { const nav = JSON.parse(navCheck.stdout.trim()); resultObj.navigatedTo = nav.u; resultObj.pageTitle = nav.t; } catch {}
+        const nav = await getPageNav();
+        if (nav) { resultObj.navigatedTo = nav.url; resultObj.pageTitle = nav.title; }
       }
       return {
         content: [
@@ -1616,7 +1623,7 @@ end tell`;
   var title=document.title;
   var h1s=Array.from(document.querySelectorAll("h1"));var h1el=h1s.find(function(e){return e.offsetParent!==null||getComputedStyle(e).position==="fixed"})||h1s[0]||null;var h1=h1el?h1el.textContent.replace(/\\s+/g," ").trim():null;
   var desc=(document.querySelector('meta[name="description"]')||document.querySelector('meta[property="og:description"]'))?.getAttribute("content")||null;
-  var _m=document.querySelector("main"),_a=document.querySelector("article"),_rm=document.querySelector("[role='main']");var _mainEl=(_m&&_a&&_m.contains(_a))?_a:(_m||_a||_rm||document.body);var _ss=[];_mainEl.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var textSample="";var _paras=_mainEl.querySelectorAll("p");for(var _pi=0;_pi<_paras.length;_pi++){var _pt=(_paras[_pi].innerText||"").trim();if(_pt.length>=80){textSample=_pt.slice(0,_tpLen);break}}if(!textSample)textSample=(_mainEl?.innerText||"").slice(0,_tpLen*4).replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim().slice(0,_tpLen);_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});
+  var _m=document.querySelector("main"),_a=document.querySelector("article"),_rm=document.querySelector("[role='main']");var _mainEl=(_m&&_a&&_m.contains(_a))?_a:(_m||_a||_rm||document.body);var _ss=[];_mainEl.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var textSample="";var _paras=_mainEl.querySelectorAll("p");for(var _pi=0;_pi<_paras.length;_pi++){var _pt=(_paras[_pi].innerText||"").trim();if(_pt.length>=80){textSample=_pt.slice(0,_tpLen);if(textSample.length>=_tpLen){var _ls2=textSample.lastIndexOf(" ");if(_ls2>_tpLen*0.8)textSample=textSample.slice(0,_ls2)}break}}if(!textSample)textSample=(_mainEl?.innerText||"").slice(0,_tpLen*4).replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim().slice(0,_tpLen);if(textSample.length>=_tpLen){var _ls=textSample.lastIndexOf(" ");if(_ls>_tpLen*0.8)textSample=textSample.slice(0,_ls)}_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});
   var linkCount=document.querySelectorAll("a[href]").length;
   var _navs=document.querySelectorAll("nav,[role='navigation']");var navLinks=null;if(_navs.length>0){var _bestNav=null,_bestC=0;_navs.forEach(function(n){if(n.offsetParent===null&&getComputedStyle(n).position!=="fixed")return;var c=n.querySelectorAll("a[href]").length;if(c>_bestC){_bestC=c;_bestNav=n}});if(_bestNav&&_bestC>=2){navLinks=Array.from(_bestNav.querySelectorAll("a[href]")).slice(0,10).map(function(a){var t=(a.textContent||"").replace(/\\s+/g," ").trim().slice(0,30);if(!t)return null;var h=a.getAttribute("href")||"";var short=h.startsWith("/")?h.split("?")[0]:"";return short?t+" ("+short+")":t}).filter(Boolean)}}
   var formFields=document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select").length;
@@ -2012,13 +2019,8 @@ end tell`;
       let navInfo = "";
       if (submit && waitUntil) {
         const readyInfo = await waitForPageReady(waitUntil, 150);
-        const pageInfo = await runSafariJS("JSON.stringify({url:location.href,title:document.title})", 3000);
-        if (pageInfo.exitCode === 0) {
-          try {
-            const info = JSON.parse(pageInfo.stdout.trim());
-            navInfo = `, navigatedTo: ${info.url}, pageTitle: ${JSON.stringify(info.title)}`;
-          } catch {}
-        }
+        const nav = await getPageNav();
+        if (nav) navInfo = `, navigatedTo: ${nav.url}, pageTitle: ${JSON.stringify(nav.title)}`;
         if (readyInfo) navInfo += ` ${readyInfo}`;
       }
 
