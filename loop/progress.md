@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 181
+## Current Iteration: 182
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -758,6 +758,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 181 | screen.ts | **IMPROVEMENT**: `get_screen_size` reports `scaleFactor` on retina displays (>1) — helps understand screenshot coordinate conversion | ✓ |
 | 181 | clipboard.ts | **FINDING**: `execCommand` (execFile) doesn't handle stdin EOF properly for `pbcopy` — `spawnWithStdin` is necessary. Attempted refactor, reverted after smoke test failure | ✓ |
 | 181 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 182 | keyboard.ts | **BUG FIX**: `type_text` Unicode path (emoji/CJK) used `execCommand("pbcopy", {input})` which hangs because `execFile` doesn't close stdin properly for pbcopy. Would have caused indefinite hang when typing non-ASCII text | ✓ |
+| 182 | utils | **REFACTOR**: extracted `pbcopyText()` shared utility (spawn-based) to `utils/pbcopy.ts` — used by both clipboard.ts and keyboard.ts. Properly handles stdin EOF for pbcopy | ✓ |
+| 182 | tests | **VERIFIED**: 22/22 smoke tests pass, pbcopyText Unicode verified (emoji+CJK preserved), npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
