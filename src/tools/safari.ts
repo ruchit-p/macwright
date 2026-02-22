@@ -1572,15 +1572,18 @@ end tell`;
         "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count + labels (for fill_form), image count, table count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available. Buttons with identical text are merged with a count field (e.g. {text:'Add to basket', count:20}). Also detects: open dialogs, <details> disclosure widgets, selected text, focused element (tag/id/value/selector for debugging form interactions), and iframes.",
       inputSchema: z.object({
         screenshot: z.boolean().optional().describe("If true, capture a screenshot along with the snapshot data."),
+        textPreviewLength: z.number().optional().describe("Max characters for the text preview. Default 500. Increase for content-heavy pages when you need more context (e.g. 2000)."),
       }),
     },
-    async ({ screenshot }) => {
+    async ({ screenshot, textPreviewLength }) => {
+      const tpLen = textPreviewLength ?? 500;
       const jsCode = `(function(){
+  var _tpLen=${tpLen};
   var url=window.location.href;
   var title=document.title;
   var h1s=Array.from(document.querySelectorAll("h1"));var h1el=h1s.find(function(e){return e.offsetParent!==null||getComputedStyle(e).position==="fixed"})||h1s[0]||null;var h1=h1el?h1el.textContent.replace(/\\s+/g," ").trim():null;
   var desc=(document.querySelector('meta[name="description"]')||document.querySelector('meta[property="og:description"]'))?.getAttribute("content")||null;
-  var _m=document.querySelector("main"),_a=document.querySelector("article"),_rm=document.querySelector("[role='main']");var _mainEl=(_m&&_a&&_m.contains(_a))?_a:(_m||_a||_rm||document.body);var _ss=[];_mainEl.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var textSample="";var _paras=_mainEl.querySelectorAll("p");for(var _pi=0;_pi<_paras.length;_pi++){var _pt=(_paras[_pi].innerText||"").trim();if(_pt.length>=80){textSample=_pt.slice(0,500);break}}if(!textSample)textSample=(_mainEl?.innerText||"").slice(0,2000).replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim().slice(0,500);_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});
+  var _m=document.querySelector("main"),_a=document.querySelector("article"),_rm=document.querySelector("[role='main']");var _mainEl=(_m&&_a&&_m.contains(_a))?_a:(_m||_a||_rm||document.body);var _ss=[];_mainEl.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var textSample="";var _paras=_mainEl.querySelectorAll("p");for(var _pi=0;_pi<_paras.length;_pi++){var _pt=(_paras[_pi].innerText||"").trim();if(_pt.length>=80){textSample=_pt.slice(0,_tpLen);break}}if(!textSample)textSample=(_mainEl?.innerText||"").slice(0,_tpLen*4).replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim().slice(0,_tpLen);_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});
   var linkCount=document.querySelectorAll("a[href]").length;
   var formFields=document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select").length;
   var imgCount=document.querySelectorAll("img").length;
