@@ -352,9 +352,9 @@ end tell`;
         return { content: [{ type: "text", text: `Navigate back failed: ${stderr}` }], isError: true };
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
-      // Fetch URL + title after navigation to confirm where we landed
+      // Fetch URL + title + h1 after navigation to confirm where we landed
       const nav = await getPageNav();
-      const urlStr = nav ? ` to ${nav.url} "${nav.title}"` : "";
+      const urlStr = nav ? ` to ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: `Navigated back${urlStr}${waitInfo}` }, ...extra] };
     }
@@ -383,7 +383,7 @@ end tell`;
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const nav = await getPageNav();
-      const urlStr = nav ? ` to ${nav.url} "${nav.title}"` : "";
+      const urlStr = nav ? ` to ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: `Navigated forward${urlStr}${waitInfo}` }, ...extra] };
     }
@@ -416,7 +416,7 @@ end tell`;
       // 100ms initial delay: after reload, readyState may briefly be 'complete' from old page
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const nav = await getPageNav();
-      const urlStr = nav ? ` ${nav.url} "${nav.title}"` : "";
+      const urlStr = nav ? ` ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: `Page reloaded${urlStr}${waitInfo}` }, ...extra] };
     }
