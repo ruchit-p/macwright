@@ -816,6 +816,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 196 | safari.ts | **FEAT**: `screenshot_element` gains `timeout` param — auto-waits for element via pollForElement + buildElementCheckJS before screenshotting. Saves chaining wait_for_element + screenshot_element for AJAX-loaded content. Uses runTimeoutDiag for diagnostics on failure | ✓ |
 | 196 | workflow | **TESTED**: the-internet dynamic_loading/2 (click_text Start + wait_for_element + screenshot_element), httpbin forms/post (get_form_fields + 7-field fill_form via label + click_text submit + JSON verify), Wikipedia TypeScript (page_snapshot + infobox get_table_data + release history get_table_data), screenshot_element on JSON response | ✓ |
 | 196 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 197 | safari.ts | **IMPROVE**: `scroll_to_element` result now includes `tag`, `viewportTop`, `viewportLeft`, `width`, `height` — confirms element tag level (h2 vs h3) and viewport position after scrolling. Useful for verifying element is visible and where it landed | ✓ |
+| 197 | workflow | **TESTED**: the-internet hovers (hover_element + screenshot), drag_and_drop (drag_element + get_page_text verify A/B→B/A), dynamic_controls (is_element_visible + click_text Remove + wait_for_text + Enable + fill_form + get_element_attr verify), Wikipedia TypeScript (page_snapshot + infobox + release history get_table_data + scroll_to_element) | ✓ |
+| 197 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
