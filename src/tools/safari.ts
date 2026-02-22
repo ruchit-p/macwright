@@ -232,7 +232,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   const jsResult = await runSafariJS(jsCode);
   if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
 
-  let data: { error?: string; x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[]; hidden?: boolean };
+  let data: { error?: string; x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[]; hidden?: boolean; obscuredBy?: string };
   try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { error: `Failed to parse: ${jsResult.stdout}` }; }
   if (data.error) return { error: data.error };
   // Screen x,y and all metadata pre-computed in JS — pass through directly
@@ -1526,6 +1526,10 @@ end tell`;
           .string()
           .optional()
           .describe("Filter by text content (substring match). Wait for specific element, e.g. selector='button', text='Submit'."),
+        href: z
+          .string()
+          .optional()
+          .describe("Filter by href attribute (substring match). Wait for a specific link, e.g. selector='a', href='/dashboard'."),
         visible: z
           .boolean()
           .optional()
@@ -1548,9 +1552,9 @@ end tell`;
           .describe("If true, capture a screenshot when the condition is met."),
       }),
     },
-    async ({ selector, text: textFilter, visible, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
+    async ({ selector, text: textFilter, href: hrefFilter, visible, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
-      const { expr: findElExpr, stmt: findElStmt } = buildFindElJS(selector, textFilter);
+      const { expr: findElExpr, stmt: findElStmt } = buildFindElJS(selector, textFilter, hrefFilter);
       const jsCode = buildElementCheckJS(findElExpr, visible);
 
       if (gone) {
@@ -1560,12 +1564,12 @@ end tell`;
           if (result.exitCode !== 0 || result.stdout.trim() !== "found") {
             const elapsed = Date.now() - start;
             const extra = await afterAction(undefined, screenshot);
-            const textDesc = textFilter ? ` with text "${textFilter}"` : "";
-            return { content: [{ type: "text", text: `Element "${selector}"${textDesc} gone after ${elapsed}ms` }, ...extra] };
+            const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
+            return { content: [{ type: "text", text: `Element "${selector}"${filterDesc} gone after ${elapsed}ms` }, ...extra] };
           }
           await new Promise(res => setTimeout(res, pollInterval));
         }
-        const textDesc = textFilter ? ` with text "${textFilter}"` : "";
+        const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
         // Diagnostic: show what element is still present + check if hidden + URL in one JS call
         let diag = "";
         let pageUrl = "";
@@ -1585,7 +1589,7 @@ end tell`;
         }
         const errShot = screenshot ? await captureScreenshot() : [];
         return {
-          content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} still present after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
+          content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} still present after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
           isError: true,
         };
       }
@@ -1601,18 +1605,18 @@ end tell`;
           const elapsed = Date.now() - start;
           const elText = out.slice(6);
           const extra = await afterAction(undefined, screenshot);
-          const textDesc = textFilter ? ` with text "${textFilter}"` : "";
+          const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
           const textInfo = elText ? ` — "${elText}"` : "";
-          return { content: [{ type: "text", text: `Element "${selector}"${textDesc} found${visible ? " and visible" : ""} after ${elapsed}ms${textInfo}` }, ...extra] };
+          return { content: [{ type: "text", text: `Element "${selector}"${filterDesc} found${visible ? " and visible" : ""} after ${elapsed}ms${textInfo}` }, ...extra] };
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
-      const textDesc = textFilter ? ` with text "${textFilter}"` : "";
-      // Diagnostic: when text filter is used, show available elements + URL in one JS call
+      const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
+      // Diagnostic: when text/href filter is used, show available elements + URL in one JS call
       let diag = "";
       let pageUrl = "";
-      if (textFilter) {
+      if (textFilter || hrefFilter) {
         const selectorJson = JSON.stringify(selector);
         const diagJS = `(function(){var _ub=document.querySelectorAll(${selectorJson});var d=_ub.length>0?_ub.length+" "+${selectorJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){return '"'+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)+'"'}).join(", "):"no "+${selectorJson}+" elements";return JSON.stringify({d:d,u:location.href})})()`;
         const diagResult = await runSafariJS(diagJS, 2000);
@@ -1624,7 +1628,7 @@ end tell`;
       }
       const errShot = screenshot ? await captureScreenshot() : [];
       return {
-        content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
+        content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
         isError: true,
       };
     }
