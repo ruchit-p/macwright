@@ -493,7 +493,23 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-227–233 (latest)
+### Loop-234–237 (latest)
+
+Improvements:
+- **find_element / click_element / click_text / hover_element**: `title` attribute included in results when different from element text — useful for truncated titles (e.g. books.toscrape "A Light in the..." → title "A Light in the Attic").
+- **find_element / click_element / click_text**: image alt text fallback for links with no text — `<a><img alt="Logo"></a>` now returns text "Logo" instead of empty.
+- **scroll_page / scroll_to_element**: `currentHeading` in results — first visible h1-h3 heading, shows as "Section: ..." for page position context.
+- **get_page_text**: `section:true` now works on GitHub repos (`.markdown-heading` wrapper) and any site using div/header wrappers around headings. Generic detection: if heading is first child of div/header whose innerText equals heading text, walks from wrapper's siblings.
+- **get_page_text**: `all:true` mode preserves newlines — code blocks in `<pre>` elements now retain line breaks instead of collapsing to single line.
+- **get_table_data**: `cleanHeader()` strips `<sup>` citation references from headers — "Status[35]" → "Status".
+- **safari_tabs**: tab separator changed from pipe to tab character — page titles containing `|` no longer break parsing.
+
+Fixes:
+- **fill_form**: `submit:true` calls `requestSubmit()` directly instead of via `setTimeout` — Wikipedia search autocomplete no longer intercepts deferred submit.
+- **get_page_info**: textPreview fallback strips script/style/noscript before reading innerText — fixes Safari quirk where display:none scripts leak into output.
+- **get_page_text**: `section:true` handles MDN-style nested `<section>` structure — collects inner siblings then walks outer section siblings.
+
+### Loop-227–233
 
 Improvements:
 - **get_table_data**: cell value truncation at 300 chars — prevents layout tables (like HN's table-based layout) from producing thousands of chars per cell.
