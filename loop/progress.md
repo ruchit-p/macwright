@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 144
+## Current Iteration: 145
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -610,6 +610,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 143 | safari.ts | **IMPROVE**: get_links deduplicates by href — when multiple links point to same URL (common: image+text both linking same page), keeps entry with longest text. Cuts noise on product pages (e.g. 32→16 for 16 products) | ✓ |
 | 143 | workflow | **TESTED**: the-internet login flow (fill_form label + click_text + flash message), books.toscrape (find_element all:true 16 books, get_links scoped), dynamic_loading (click_text + wait_for_text), data tables | ✓ |
 | 143 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 144 | safari.ts | **IMPROVE**: page_snapshot deduplicates formLabels — Wikipedia had 18 formLabels with duplicates (mobile+desktop versions), now filtered to unique | ✓ |
+| 144 | safari.ts | **IMPROVE**: screenshot_element includes element text in output message — `"Types"` alongside dimensions for quick verification | ✓ |
+| 144 | safari.ts | **IMPROVE**: error diagnostics show available elements when text/href filter fails — findElementScreenCoords, click_element jsClick, click_text, find_element (all modes). Shows up to 5 sample texts from base selector. click_text also reports hidden match count. Eliminates follow-up find_element for debugging | ✓ |
+| 144 | finding | **CONFIRMED**: fill_form(submit:true) doesn't navigate on running server because server code predates loop-108 requestSubmit() fix. Verified via monkey-patching `fm.requestSubmit` — `window.__submitCalled` was false. Source code is correct | ✓ |
+| 144 | workflow | **TESTED**: HN (fill_form submit debug investigation, get_table_data infobox), Wikipedia Rust (page_snapshot, scroll_to_element heading IDs, get_table_data infobox key-value), the-internet (dropdown fill_form, dynamic_loading click_text+wait_for_text, hovers hover_element) | ✓ |
+| 144 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
