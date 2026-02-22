@@ -493,7 +493,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-234–237 (latest)
+### Loop-238 (latest)
+
+Improvements:
+- **scroll_page / scroll_to_element / get_page_text(viewport:true)**: `currentHeading` now tracks the current section — scans h1-h3 headings and reports the last one above the viewport (or first in viewport). Previously returned null in long sections. Also skips empty-text headings (e.g. Wikipedia TOC toggle h2).
+- **find_element / click_element / hover_element**: ARIA `role` attribute now included in results — helps identify interactive elements using `div/span` with `role="button"`, `role="tab"`, etc.
+- **click_text**: removed `option` and `nav` from default selector list — `<option>` elements inside `<select>` always have zero size, `<nav>` is a container not a click target.
+
+### Loop-234–237
 
 Improvements:
 - **find_element / click_element / click_text / hover_element**: `title` attribute included in results when different from element text — useful for truncated titles (e.g. books.toscrape "A Light in the..." → title "A Light in the Attic").
