@@ -540,6 +540,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 124 | safari.ts | **IMPROVEMENT**: is_element_visible gains `index` param — consistent with all other element tools | ✓ |
 | 124 | workflow | **TESTED**: the-internet (shifting_content navigation), DataTables (search filter + sort + table extraction), httpbin pizza form (all field types + submit), dynamic_loading/2 (wait_for_text) | ✓ |
 | 124 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 125 | safari.ts | **FEAT**: page_snapshot detects open dialogs — `dialog[open]`, `[role="dialog"]`, `[role="alertdialog"]`. Reports text + id. Helps know when modal is blocking interaction | ✓ |
+| 125 | workflow | **TESTED**: floating_menu (position:fixed click_text + is_element_visible), entry_ad (modal detection), click_element Cmd+click new tab + safari_tabs management, Wikipedia programming languages (section extraction, scroll_to_element), DataTables (search + sort + table extraction) | ✓ |
+| 125 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

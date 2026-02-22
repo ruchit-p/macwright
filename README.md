@@ -493,7 +493,12 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-124 (latest)
+### Loop-125 (latest)
+
+Improvements:
+- `page_snapshot`: detects open dialogs (`<dialog open>`, `[role="dialog"]`, `[role="alertdialog"]`) and reports their text + id. Helps LLMs know when a modal is blocking page interaction.
+
+### Loop-124
 
 Improvements:
 - `get_element_attr`: add `text` filter (substring match) and `index` param for disambiguation. Single mode reports `total` when >1 match
