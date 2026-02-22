@@ -435,6 +435,26 @@ end tell`;
         return false;
       }
       const hasReturn = hasTopLevelReturn(trimmed) && !/^\s*\(function/.test(trimmed);
+      // Detect multi-statement code: has top-level semicolons (not just inside strings/braces).
+      // Single expressions like `document.title` work as `return __s(expr)`, but
+      // `var x = 5; x + 10` becomes SyntaxError when wrapped that way.
+      // For multi-statement code, split at last top-level semicolon and return the tail expr.
+      function findLastTopLevelSemi(s: string): number {
+        let last = -1;
+        let depth = 0;
+        for (let i = 0; i < s.length; i++) {
+          const ch = s[i];
+          if (ch === "{" || ch === "(" || ch === "[") { depth++; continue; }
+          if (ch === "}" || ch === ")" || ch === "]") { depth--; continue; }
+          if (depth === 0 && ch === ";") { last = i; continue; }
+          if (ch === "'") { i++; while (i < s.length && s[i] !== "'") { if (s[i] === "\\") i++; i++; } continue; }
+          if (ch === "`") { i++; while (i < s.length && s[i] !== "`") { if (s[i] === "\\") i++; i++; } continue; }
+          if (ch === '"') { i++; while (i < s.length && s[i] !== '"') { if (s[i] === "\\") i++; i++; } continue; }
+        }
+        return last;
+      }
+      const lastSemi = hasReturn ? -1 : findLastTopLevelSemi(trimmed);
+      const isMultiStatement = !hasReturn && lastSemi >= 0;
       let processedCode: string;
       if (iframe) {
         // Execute code inside an iframe's contentWindow context (same-origin only)
@@ -442,6 +462,15 @@ end tell`;
         const innerCode = hasReturn ? `(function(){${trimmed}})()` : trimmed;
         const codeStr = JSON.stringify(innerCode);
         processedCode = `(function(){${ser};try{var f=document.querySelector(${iframeSel});if(!f)return"__safari_js_error__: iframe not found: "+${iframeSel};var w=f.contentWindow;if(!w)return"__safari_js_error__: cannot access iframe (cross-origin?)";var fn=new w.Function("return "+${codeStr});return __s(fn())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
+      } else if (isMultiStatement) {
+        // Multi-statement: split at last top-level semicolon.
+        // "var x = 5; x + 10" → stmts="var x = 5;", tail="x + 10" → "var x = 5; return __s(x + 10)"
+        const stmts = trimmed.slice(0, lastSemi + 1);
+        const tail = trimmed.slice(lastSemi + 1).trim();
+        const body = tail
+          ? `${stmts}return __s(${tail})`
+          : `${stmts}return __s(void 0)`;
+        processedCode = `(function(){${ser};try{${body}}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
       } else {
         processedCode = hasReturn
           ? `(function(){${ser};try{return __s((function(){${trimmed}})())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
