@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 155
+## Current Iteration: 156
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -654,6 +654,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 153 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 154 | safari.ts | **REFACTOR**: extracted `_ep(el, o, origin)` shared JS helper in find_element — populates element properties (id, href, target, ariaLabel, form fields). Used by both all-mode and single-mode. Also extracted `diagCode`/`errSuffix` TS vars to deduplicate error handling | ✓ |
 | 154 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 155 | safari.ts | **CLEANUP**: removed dead `delete result.vl; delete result.vt;` in find_element handler — these fields were removed from JS output in loop 147 | ✓ |
+| 155 | workflow | **TESTED**: HN (find_element all, page_snapshot), Wikipedia (get_page_text section:true — confirmed working via safari_js, running server has old code) | ✓ |
+| 155 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
