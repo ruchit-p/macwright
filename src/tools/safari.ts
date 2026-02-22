@@ -1182,7 +1182,9 @@ end tell`;
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
-      return { content: [{ type: "text", text: result.stdout.trim() }] };
+      const linksOutput = result.stdout.trim();
+      try { const d = JSON.parse(linksOutput); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
+      return { content: [{ type: "text", text: linksOutput }] };
     }
   );
 
@@ -1805,11 +1807,19 @@ end tell`;
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
+      // On timeout, check if scope element exists (helps diagnose typos in selector)
+      let scopeDiag = "";
+      if (selector) {
+        const scopeCheck = await runSafariJS(`document.querySelector(${JSON.stringify(selector)})?1:0`, 2000);
+        if (scopeCheck.exitCode === 0 && scopeCheck.stdout.trim() === "0") {
+          scopeDiag = `. Note: scope element "${selector}" not found on page`;
+        }
+      }
       const pageUrl = await getCurrentPageUrl();
       const onPage = pageUrl ? ` (on ${pageUrl})` : "";
       const timeoutMsg = gone
-        ? `Timeout: text "${text}" still present after ${timeout}ms${onPage}`
-        : `Timeout: text "${text}" not found after ${timeout}ms${onPage}`;
+        ? `Timeout: text "${text}" still present after ${timeout}ms${scopeDiag}${onPage}`
+        : `Timeout: text "${text}" not found after ${timeout}ms${scopeDiag}${onPage}`;
       return {
         content: [{ type: "text", text: timeoutMsg }],
         isError: true,
