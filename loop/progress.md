@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 229
+## Current Iteration: 230
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -912,6 +912,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 229 | safari.ts | **IMPROVE**: `wait_for_element` gains `minCount` param — waits until at least N elements match (useful for lazy-loaded lists). Custom poll JS counts `_els.length` when `minCount > 1` | ✓ |
 | 229 | safari.ts | **FIX**: `safari_tabs` description + `waitUntil` param description now mentions `action='select'` in addition to `'new'` (both already supported in code) | ✓ |
 | 229 | workflow | **TESTED**: GitHub trending (page_snapshot + find_element all:true + safari_js data extraction + get_links with filter + Cmd+click new tab), httpbin forms/post (fill_form all field types: text, radio, checkbox, textarea, time, date, datetime-local, range), the-internet hovers (hover_element), drag_and_drop (drag_element — old server code uses native; compiled code uses DragEvent API correctly), GitHub claude-code issues (get_links with filter+selector for structured extraction), is_element_visible (dynamic_loading/1 visible:false→true transition) | ✓ |
+| 230 | memory | **UPDATED**: MEMORY.md with loop 228-229 features: get_page_text timeout, wait_for_element minCount, safari_js async exec headroom, safari_js iframe+async disabled | ✓ |
+| 230 | workflow | **TESTED**: HN find_element(all:true) 30 stories, books.toscrape book data extraction (title attr + price + rating via safari_js), Wikipedia GDP table (get_table_data), run_shell + python3 data visualization pipeline, comprehensive tool maturity review (keyboard.ts, screenshot.ts, shell.ts, page_snapshot, click_text matches, fill_form error diagnostics — all very mature) | ✓ |
 
 ## Session Summary (loops 10-25)
 
