@@ -493,12 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-164/165 (latest)
+### Loop-164/165/166 (latest)
 
 Improvements:
 - **fill_form**: now reports verified field values in output — shows actual checkbox state (checked/unchecked), selected option text, and text input value after setting. Catches React-controlled inputs that reset values.
 
 - **wait_for_element**: `gone:true` timeout now shows element info (tag, text, count) and detects CSS-hidden elements, suggesting `visible:true` when element is hidden via CSS rather than removed from DOM.
+
+Fixes:
+- **click_element/click_text**: `jsClick` description corrected from "DOM element.click()" to "Dispatch a MouseEvent" (matches actual implementation with modifier key support).
+- **click_text**: description corrected from "first element" to "most specific element (shortest text)" — matches actual selection logic.
 
 Performance:
 - **wait_for_function/text/element**: timeout diagnostic paths now combine value/scope check + URL fetch into a single JS call (saves ~100-200ms on timeout).
