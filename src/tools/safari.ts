@@ -1746,7 +1746,7 @@ end tell`;
     {
       title: "Get Page Text",
       description:
-        "Extract visible text content from the current Safari page, or from a specific CSS selector. Returns clean text stripped of scripts/styles. Useful for reading article content, scraping data, or verifying page state without needing complex safari_js code.",
+        "Extract visible text content from the current Safari page, or from a specific CSS selector. Returns clean text stripped of scripts/styles. Useful for reading article content, scraping data, or verifying page state without needing complex safari_js code. Use section:true to extract an entire section from a heading to the next heading of the same level — great for Wikipedia, MDN, and other documentation pages.",
       inputSchema: z.object({
         selector: z
           .string()
@@ -1756,13 +1756,54 @@ end tell`;
           .boolean()
           .optional()
           .describe("If true and selector is provided, return text from ALL matching elements as a JSON array. Default false."),
+        section: z
+          .boolean()
+          .optional()
+          .describe("If true, extract all content from the matched heading element to the next heading of the same level. Works with h1-h6 elements. E.g. selector='#History' with section:true returns the entire History section including sub-headings and paragraphs."),
         maxLength: z
           .number()
           .optional()
           .describe("Max characters to return. Default 5000."),
       }),
     },
-    async ({ selector, all, maxLength = 5000 }) => {
+    async ({ selector, all, section, maxLength = 5000 }) => {
+      // Section mode: extract all content from a heading to the next heading of same/higher level
+      if (section && selector) {
+        const jsCode = `(function() {
+  var el = document.querySelector(${JSON.stringify(selector)});
+  if (!el) return JSON.stringify({error: "No element found for: " + ${JSON.stringify(selector)} + " (on " + location.href + ")"});
+  var tag = el.tagName;
+  if (!/^H[1-6]$/.test(tag)) {
+    var h = el.querySelector("h1,h2,h3,h4,h5,h6");
+    if (h) { el = h; tag = h.tagName; }
+    else return JSON.stringify({error: "section:true requires a heading element (h1-h6). Found: " + tag.toLowerCase()});
+  }
+  var level = parseInt(tag[1]);
+  var container = el.closest(".mw-heading") || el;
+  var texts = [(el.textContent || "").trim()];
+  var sib = container.nextElementSibling;
+  while (sib) {
+    var sh = sib.querySelector("h1,h2,h3,h4,h5,h6");
+    if (!sh && /^H[1-6]$/.test(sib.tagName)) sh = sib;
+    if (sh) {
+      var sl = parseInt(sh.tagName[1]);
+      if (sl <= level) break;
+    }
+    var t = (sib.innerText || "").trim();
+    if (t) texts.push(t);
+    sib = sib.nextElementSibling;
+  }
+  var text = texts.join("\\n\\n").slice(0, ${maxLength});
+  return JSON.stringify({text: text, heading: tag.toLowerCase(), sections: texts.length - 1});
+})()`;
+        const result = await runSafariJS(jsCode, 15000);
+        if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+        let parsed: { text?: string; heading?: string; sections?: number; error?: string };
+        try { parsed = JSON.parse(result.stdout.trim()); } catch { return { content: [{ type: "text", text: result.stdout.trim() || "(no text)" }] }; }
+        if (parsed.error) return { content: [{ type: "text", text: parsed.error }], isError: true };
+        return { content: [{ type: "text", text: parsed.text || "(no text)" }] };
+      }
+
       if (all && selector) {
         // Return text from all matching elements
         const jsCode = `(function() {
