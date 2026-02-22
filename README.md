@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-155–156 (latest)
+### Loop-157 (latest)
+
+Refactors:
+- **click_element**: jsClick path now uses `buildFindElJS` stmt form — gets `_els` array for free, eliminating 8 lines of duplicate filter/count code. Uses new `buildErrDiagJS` shared helper for error diagnostics (same pattern as `findElementScreenCoords`).
+- **safari.ts**: extracted `buildErrDiagJS()` helper — deduplicates error diagnostic JS generation between `findElementScreenCoords` and `click_element` jsClick path.
+
+### Loop-155–156
 
 Improvements:
 - **drag_element**: auto-detects `draggable` attribute — only uses HTML5 DragEvent API for `draggable="true"` elements, falls back to native cliclick drag for mouse-event-based implementations (jQuery UI, Sortable.js).

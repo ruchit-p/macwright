@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 157
+## Current Iteration: 158
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -661,6 +661,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 156 | safari.ts | **REFACTOR**: extracted `_vis(el)` shared visibility helper in page_snapshot IIFE — replaces 6 inline `offsetParent/getComputedStyle` checks. Also reuses `_ffVis` filtered array for formLabels (was re-querying + re-filtering same selector) | ✓ |
 | 156 | workflow | **TESTED**: the-internet drag_and_drop (DragEvent API works — A↔B swapped via safari_js), jQuery UI Sortable demo (confirmed `draggable=false` on items — correctly routes to native drag), dynamic_loading/1 (click_text + wait_for_text) | ✓ |
 | 156 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 157 | safari.ts | **REFACTOR**: extracted `buildErrDiagJS()` shared helper — deduplicates error diagnostic JS between `findElementScreenCoords` and `click_element` jsClick path. 10th shared helper in safari.ts | ✓ |
+| 157 | safari.ts | **REFACTOR**: click_element jsClick path now uses `buildFindElJS` stmt form — gets `_els` array for free, eliminating 8 lines of duplicate filter/count code (`jsClickCountCode`). Net -6 lines | ✓ |
+| 157 | workflow | **TESTED**: HN (click_element jsClick with no filter, text filter, href filter — all working), Wikipedia Claude article (page_snapshot, get_table_data models table 19 rows), the-internet (checkboxes fill_form, dropdown fill_form) | ✓ |
+| 157 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
