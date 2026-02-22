@@ -1600,8 +1600,9 @@ end tell`;
       if (rawResult.exitCode === 0) {
         try { const d = JSON.parse(rawResult.stdout.trim()); lastVal = `. Last value: ${JSON.stringify(d.v)}`; pageUrl = d.u || ""; } catch {}
       }
+      const errShot = screenshot ? await captureScreenshot() : [];
       return {
-        content: [{ type: "text", text: `Timeout: condition not met after ${timeout}ms: ${expression}${lastVal}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
+        content: [{ type: "text", text: `Timeout: condition not met after ${timeout}ms: ${expression}${lastVal}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
         isError: true,
       };
     }
@@ -1651,8 +1652,9 @@ end tell`;
       }
       const titleStr = nav?.title ? ` "${nav.title}"` : "";
       const expected = gone ? "still contains" : "did not contain";
+      const errShot = screenshot ? await captureScreenshot() : [];
       return {
-        content: [{ type: "text", text: `Timeout: URL ${expected} "${pattern}" after ${timeout}ms. Current: ${finalUrl}${titleStr}` }],
+        content: [{ type: "text", text: `Timeout: URL ${expected} "${pattern}" after ${timeout}ms. Current: ${finalUrl}${titleStr}` }, ...errShot],
         isError: true,
       };
     }
