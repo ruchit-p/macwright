@@ -2228,7 +2228,7 @@ end tell`;
         return {
           content: [
             { type: "image", data: base64String, mimeType },
-            { type: "text", text: `Element "${selector}" screenshot (${sizeKB}KB ${ext}) at screen (${x},${y}) ${w}x${h}${result.total ? ` (${result.total} matches — showing first)` : ""}` },
+            { type: "text", text: `Element "${selector}" screenshot (${sizeKB}KB ${ext}) at screen (${x},${y}) ${w}x${h}${result.text ? ` — "${result.text.slice(0, 60)}"` : ""}${result.total ? ` (${result.total} matches — showing first)` : ""}` },
           ],
         };
       } finally {
