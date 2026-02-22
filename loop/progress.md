@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 138
+## Current Iteration: 141
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -590,6 +590,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 138 | safari.ts | **FIX**: find_element `all:true` now includes `id` field in results — was extracted in JS but dropped in TypeScript mapping. Enables scroll_to_element chaining | ✓ |
 | 138 | workflow | **TESTED**: the-internet Large DOM 50x50 table, login form (fill_form label + click_text waitUntil), Shadow DOM page (open shadow root access), infinite scroll (scroll_page triggering content load) | ✓ |
 | 138 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 139 | safari.ts | **FEAT**: page_snapshot detects `[role="alert"]`, `[role="status"]`, and `[aria-live]` elements — reports role, text (150 chars), and id. Only includes visible elements with content. Useful for seeing flash messages, error banners, and toast notifications after form submissions | ✓ |
+| 139 | shell.ts | **FIX**: run_shell cwd description corrected from "home directory" to "MCP server's working directory" | ✓ |
+| 139 | workflow | **TESTED**: Bootstrap alerts page (23 `[role="alert"]` elements detected, filtered to 5 visible), GitHub repo (3 `aria-live` regions all empty — correctly excluded), the-internet login (no ARIA roles — class-based flash only) | ✓ |
+| 139 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 140 | safari.ts | **IMPROVE**: get_form_fields omits null/false fields (id, placeholder, required, disabled, checked, value) — reduces typical field from 10 properties to 4-5. Significant token savings | ✓ |
+| 140 | safari.ts | **IMPROVE**: find_element omits `checked:false` for unchecked checkboxes/radios — only includes `checked:true`. Both single and all:true modes | ✓ |
+| 140 | workflow | **TESTED**: httpbin pizza form (get_form_fields cleaner output verified), books.toscrape (16-book extraction with prices, Foundation detail page table), the-internet checkboxes (checked:true only on checked, absent on unchecked) | ✓ |
+| 140 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
