@@ -169,13 +169,14 @@ export function registerScreenshotTools(server: McpServer) {
         y: z.number().optional().describe("Region capture: Y origin (top-left) in screen pixels"),
         width: z.number().optional().describe("Region capture: width in pixels"),
         height: z.number().optional().describe("Region capture: height in pixels"),
+        screenshot: z.boolean().optional().default(false).describe("Also return the screenshot as an image (useful for visual verification)"),
         filter: z.enum(["all", "text", "icon", "interactive"]).optional().default("all")
           .describe("Filter elements: 'text' (OCR only), 'icon' (visual only), 'interactive' (clickable icons), 'all' (default)"),
         text: z.string().optional().describe("Filter elements by label text (case-insensitive substring match)"),
         timeout: z.number().optional().default(60000).describe("Max wait time for OmniParser in ms (default 60s)"),
       }),
     },
-    async ({ x, y, width, height, filter, text: textFilter, timeout }) => {
+    async ({ x, y, width, height, screenshot: includeScreenshot, filter, text: textFilter, timeout }) => {
       const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
       try {
         // Wake display
@@ -249,11 +250,22 @@ export function registerScreenshotTools(server: McpServer) {
         if (hasRegion) output.region = { x, y, width, height };
         if (filter !== "all" || textFilter) output.totalUnfiltered = totalBefore;
 
-        return {
-          content: [
-            { type: "text" as const, text: JSON.stringify(output, null, 2) },
-          ],
-        };
+        const content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];
+        if (includeScreenshot) {
+          // Downscale for display
+          const scaled = join(tmpdir(), `macwright-omni-scaled-${Date.now()}.jpg`);
+          try {
+            await execCommand("/usr/bin/sips", ["--resampleWidth", "1280", tmpFile, "--out", scaled], { timeout: 5000 });
+            const scaledBuf = await readFile(scaled);
+            content.push({ type: "image" as const, data: scaledBuf.toString("base64"), mimeType: "image/jpeg" });
+            await unlink(scaled).catch(() => {});
+          } catch {
+            // If scaling fails, use original
+            content.push({ type: "image" as const, data: imageBase64, mimeType: "image/jpeg" });
+          }
+        }
+        content.push({ type: "text" as const, text: JSON.stringify(output, null, 2) });
+        return { content };
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         return { content: [{ type: "text" as const, text: msg }], isError: true };
