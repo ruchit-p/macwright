@@ -1576,7 +1576,7 @@ end tell`;
     var tag = el.tagName.toLowerCase();
     var lbl=el.id?document.querySelector("label[for="+JSON.stringify(el.id)+"]"):null;if(!lbl)lbl=el.closest("label");
     var lblText=null;if(lbl){var _lt="";for(var _li=0;_li<lbl.childNodes.length;_li++){if(lbl.childNodes[_li].nodeType===3)_lt+=lbl.childNodes[_li].textContent}_lt=_lt.trim();if(!_lt)_lt=lbl.textContent.trim();lblText=_lt.replace(/\\s+/g," ").slice(0,60)}
-    var obj = {tag: tag, type: el.type || null, name: el.name || null, id: el.id || null, label: lblText, placeholder: el.placeholder || null, required: el.required || false, disabled: el.disabled || false};
+    var obj = {tag: tag, type: el.type || tag, selector: null};if(el.name)obj.name=el.name;if(el.id)obj.id=el.id;if(lblText)obj.label=lblText;if(el.placeholder)obj.placeholder=el.placeholder;if(el.required)obj.required=true;if(el.disabled)obj.disabled=true;
     // Build a reliable CSS selector for this field
     if (el.id) { obj.selector = "#" + el.id; }
     else if (el.name && (el.type === "radio" || el.type === "checkbox")) { obj.selector = tag + "[name=" + JSON.stringify(el.name) + "][value=" + JSON.stringify(el.value) + "]"; }
@@ -1593,9 +1593,9 @@ end tell`;
       obj.options = Array.from(el.options).map(function(o){return {value:o.value,text:o.text.trim()};});
       obj.value = el.value;
     } else if (el.type === "checkbox" || el.type === "radio") {
-      obj.value = el.value; obj.checked = el.checked;
+      obj.value = el.value; if(el.checked)obj.checked=true;
     } else {
-      obj.value = el.value || null;
+      if(el.value)obj.value=el.value;
       if(el.min)obj.min=el.min;if(el.max)obj.max=el.max;if(el.step)obj.step=el.step;
     }
     return obj;
