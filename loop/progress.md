@@ -834,6 +834,21 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 202 | safari.ts | **FIX**: `safari_tabs` close action handles last-tab-closed gracefully — no longer crashes when trying to access current tab after closing the last one. Reports "No tabs remaining." | ✓ |
 | 202 | workflow | **TESTED**: httpbin forms/post (fill_form + click_text submit + JSON verify), the-internet login (fill_form + click_text waitUntil + get_page_text verify), DataTables (fill_form search + get_table_data), Wikipedia TypeScript (page_snapshot + get_table_data + scroll_to_element) | ✓ |
 | 202 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 203 | safari.ts | **IMPROVE**: `drag_element` surfaces `startObscuredBy` / `endObscuredBy` from findElementScreenCoords — consistent with click_element/hover_element obscuredBy (loop-198) | ✓ |
+| 203 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 204 | safari.ts | **FEAT**: `find_element(all:true)` gains `offset` param for pagination — skip first N elements, use with maxResults for paginated queries (e.g. offset:50, maxResults:50 for elements 51-100) | ✓ |
+| 204 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 205 | safari.ts | **FEAT**: `get_links` gains `offset` param for pagination — consistent with find_element and get_table_data. Skip first N links, use with maxResults | ✓ |
+| 205 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 206 | safari.ts | **IMPROVE**: `get_form_fields` shows adjacent text nodes as labels for unlabeled inputs — captures bare checkboxes like `<input type="checkbox"> checkbox 1` where no `<label>` exists | ✓ |
+| 206 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 207 | safari.ts | **IMPROVE**: `fill_form` `_fbl` label finder matches adjacent sibling text nodes — consistent with loop-206 get_form_fields change. Also excludes `type=hidden` from adjacent text matching | ✓ |
+| 207 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 208 | safari.ts | **IMPROVE**: `runSafariJS` auto-detects Safari-not-running errors and replaces cryptic AppleScript stderr with helpful message. All 20+ tools using runSafariJS automatically benefit | ✓ |
+| 208 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 209 | safari.ts | **IMPROVE**: `safari_url` includes h1 in results — both waitUntil navigation and no-arg URL-check modes. Consistent with navigate_back/forward/reload and click_element/click_text | ✓ |
+| 209 | workflow | **TESTED**: httpbin forms/post (8-field fill_form via label + click_text submit + JSON verify — all fields correct), the-internet dynamic_loading/2 (click_text Start + wait_for_text), dynamic_controls (click_text Remove + wait_for_text + Enable + fill_form + get_element_attr verify), checkboxes (get_form_fields bare labels), horizontal_slider (range input fill_form), inputs (fill_form number input + get_element_attr verify) | ✓ |
+| 209 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

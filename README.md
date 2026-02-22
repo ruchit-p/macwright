@@ -493,7 +493,18 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-197–200 (latest)
+### Loop-203–209 (latest)
+
+Improvements:
+- **drag_element**: surfaces `startObscuredBy` / `endObscuredBy` from hit-test (consistent with click_element/hover_element).
+- **find_element**: `offset` param for `all:true` mode — paginate through large element lists (e.g. `offset:50, maxResults:50`).
+- **get_links**: `offset` param for pagination (consistent with find_element and get_table_data).
+- **get_form_fields**: shows adjacent text nodes as labels for unlabeled inputs (bare checkboxes/radios).
+- **fill_form**: label finder now matches adjacent sibling text nodes — consistent with get_form_fields.
+- **runSafariJS**: auto-detects Safari-not-running errors for all 20+ tools using it (single-point fix).
+- **safari_url**: includes h1 in results (both waitUntil navigation and no-arg URL check).
+
+### Loop-197–200
 
 Improvements:
 - **scroll_to_element**: result now includes `tag`, `viewportTop`, `viewportLeft`, `width`, `height` — confirms element type and viewport position after scrolling.
