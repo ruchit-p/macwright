@@ -447,11 +447,27 @@ end tell`;
           if (ch === "{" || ch === "(" || ch === "[") { depth++; continue; }
           if (ch === "}" || ch === ")" || ch === "]") { depth--; continue; }
           if (depth === 0 && ch === ";") { last = i; continue; }
+          // Skip strings
           if (ch === "'") { i++; while (i < s.length && s[i] !== "'") { if (s[i] === "\\") i++; i++; } continue; }
           if (ch === "`") { i++; while (i < s.length && s[i] !== "`") { if (s[i] === "\\") i++; i++; } continue; }
           if (ch === '"') { i++; while (i < s.length && s[i] !== '"') { if (s[i] === "\\") i++; i++; } continue; }
+          // Skip line comments
+          if (ch === "/" && i + 1 < s.length && s[i + 1] === "/") { i += 2; while (i < s.length && s[i] !== "\n") i++; continue; }
+          // Skip block comments
+          if (ch === "/" && i + 1 < s.length && s[i + 1] === "*") { i += 2; while (i < s.length && !(s[i] === "*" && i + 1 < s.length && s[i + 1] === "/")) i++; i++; continue; }
         }
         return last;
+      }
+      // Strip leading comments from a string (line comments // and block comments /**/)
+      function stripLeadingComments(s: string): string {
+        let r = s;
+        while (true) {
+          r = r.trimStart();
+          if (r.startsWith("//")) { const nl = r.indexOf("\n"); r = nl < 0 ? "" : r.slice(nl + 1); continue; }
+          if (r.startsWith("/*")) { const end = r.indexOf("*/"); r = end < 0 ? "" : r.slice(end + 2); continue; }
+          break;
+        }
+        return r;
       }
       const lastSemi = hasReturn ? -1 : findLastTopLevelSemi(trimmed);
       // Detect statement-level code that can't be wrapped as `return __s(CODE)`:
@@ -468,8 +484,9 @@ end tell`;
           iframeBody = trimmed;
         } else if (isStatement && lastSemi >= 0) {
           const stmts = trimmed.slice(0, lastSemi + 1);
-          const tail = trimmed.slice(lastSemi + 1).trim();
-          iframeBody = tail ? `${stmts}return ${tail}` : `${stmts}`;
+          const rawTail = trimmed.slice(lastSemi + 1);
+          const tail = stripLeadingComments(rawTail);
+          iframeBody = tail ? `${stmts}${rawTail.slice(0, rawTail.length - tail.length)}return ${tail}` : `${stmts}`;
         } else if (isStatement) {
           iframeBody = trimmed;
         } else {
@@ -480,12 +497,14 @@ end tell`;
       } else if (isStatement) {
         // Statement-level code: split at last top-level semicolon and return the tail expr.
         // "var x = 5; x + 10" → "var x = 5; return __s(x + 10)"
+        // "var x = 5; // comment\nx + 10" → strip comment from tail → "var x = 5; // comment\nreturn __s(x + 10)"
         // "var x = {a: 1}" (no semi) → "var x = {a: 1}; return __s(void 0)"
         let body: string;
         if (lastSemi >= 0) {
           const stmts = trimmed.slice(0, lastSemi + 1);
-          const tail = trimmed.slice(lastSemi + 1).trim();
-          body = tail ? `${stmts}return __s(${tail})` : `${stmts}return __s(void 0)`;
+          const rawTail = trimmed.slice(lastSemi + 1);
+          const tail = stripLeadingComments(rawTail);
+          body = tail ? `${stmts}${rawTail.slice(0, rawTail.length - tail.length)}return __s(${tail})` : `${stmts}return __s(void 0)`;
         } else {
           // Bare statement without semicolons — execute and return void 0
           body = `${trimmed};return __s(void 0)`;
