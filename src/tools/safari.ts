@@ -189,7 +189,7 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;
-  var o={x:Math.round(vl+cx),y:Math.round(vt+cy),left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height),tag:el.tagName.toLowerCase(),text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
+  var o={x:Math.round(vl+cx),y:Math.round(vt+cy),left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height),tag:el.tagName.toLowerCase(),text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
@@ -507,12 +507,14 @@ end tell`;
       // Normal runSafariJS returns empty stdout + exit 0 for SyntaxErrors, producing "(no output)".
       const escaped = processedCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const script = `try\ntell application "Safari" to do JavaScript "${escaped}" in current tab of window 1\non error errMsg\nreturn "__safari_js_error__: " & errMsg\nend try`;
+      const t0 = Date.now();
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: effectiveTimeout });
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         let message: string;
         if (result.timedOut || (stderr.trim() === "" && result.exitCode !== 0)) {
-          message = `JavaScript timed out after ${effectiveTimeout}ms. The code took too long to execute. Increase the timeout param or simplify the code.`;
+          const elapsedMs = Date.now() - t0;
+          message = `JavaScript timed out after ${elapsedMs}ms. The code took too long to execute. Increase the timeout param or simplify the code.`;
         } else if (stderr.includes("Allow JavaScript from Apple Events")) {
           message = "Safari JavaScript blocked: 'Allow JavaScript from Apple Events' is not enabled.\n\nTo enable (macOS Sonoma+): Use run_applescript to click menu item \"Developer Settings…\" of menu \"Develop\" of menu bar 1 in Safari, then check 'Allow JavaScript from Apple Events'.\n\nOriginal error: " + stderr;
         } else if (isSafariNotRunning(stderr)) {
@@ -531,9 +533,11 @@ end tell`;
         const pageUrl = await getCurrentPageUrl();
         return { content: [{ type: "text", text: `JavaScript error: ${output.slice(21)}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
       }
+      const elapsed = Date.now() - t0;
       const extra = await afterAction(wait, screenshot);
+      const timingSuffix = elapsed >= 1000 ? ` (${(elapsed / 1000).toFixed(1)}s)` : "";
       return {
-        content: [{ type: "text", text: output || "(no output)" }, ...extra],
+        content: [{ type: "text", text: (output || "(no output)") + timingSuffix }, ...extra],
       };
     }
   );
@@ -767,7 +771,7 @@ end tell`;
   var _origin=location.origin;
   var results = els.slice(0, ${maxResults || 50}).map(function(el) {
     var r = el.getBoundingClientRect();
-    var o={tag:el.tagName.toLowerCase(),x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);return o;
+    var o={tag:el.tagName.toLowerCase(),x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);return o;
   });
   return JSON.stringify({total:total, elements: results});
 })()`
@@ -780,7 +784,7 @@ end tell`;
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;
-  var o={x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),tag:el.tagName.toLowerCase(),text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);if(els.length>1){o.total=els.length;o.matches=els.slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
+  var o={x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),tag:el.tagName.toLowerCase(),text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);if(els.length>1){o.total=els.length;o.matches=els.slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -1065,7 +1069,7 @@ end tell`;
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
         const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
-        const clickJS = `(function(){${findElStmt}if(!el){${errDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${errDiagRef}+" (on "+location.href+")"})}el.scrollIntoView({block:'center',behavior:'instant'});var _origin=location.origin;var o={tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
+        const clickJS = `(function(){${findElStmt}if(!el){${errDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${errDiagRef}+" (on "+location.href+")"})}el.scrollIntoView({block:'center',behavior:'instant'});var _origin=location.origin;var o={tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
         let data: { error?: string; tag?: string; text?: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[] };
@@ -1177,7 +1181,7 @@ end tell`;
       const { stmt: findEl } = buildFindElJS(selector, textFilter, undefined, index);
       const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
       const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter);
-      const scrollJS = `(function(){${findEl}if(!el){${errDiag}return JSON.stringify({error:"Element not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})};el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var _adj=0;if(r.top<200){var _cx=r.left+r.width/2;var _hp=document.elementFromPoint(_cx,r.top+2);if(_hp&&_hp!==el&&!el.contains(_hp)){var _fa=_hp;while(_fa&&_fa!==document.documentElement){var _fs=getComputedStyle(_fa);if(_fs.position==="fixed"||_fs.position==="sticky")break;_fa=_fa.parentElement;}if(_fa&&_fa!==document.documentElement){var _fr=_fa.getBoundingClientRect();_adj=Math.round(_fr.bottom-r.top+12);if(_adj>0){window.scrollBy(0,-_adj);r=el.getBoundingClientRect();}}}}var o={scrolled:true,text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.id)o.id=el.id;if(_adj>0)o.adjustedForHeader=_adj;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
+      const scrollJS = `(function(){${findEl}if(!el){${errDiag}return JSON.stringify({error:"Element not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})};el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var _adj=0;if(r.top<200){var _cx=r.left+r.width/2;var _hp=document.elementFromPoint(_cx,r.top+2);if(_hp&&_hp!==el&&!el.contains(_hp)){var _fa=_hp;while(_fa&&_fa!==document.documentElement){var _fs=getComputedStyle(_fa);if(_fs.position==="fixed"||_fs.position==="sticky")break;_fa=_fa.parentElement;}if(_fa&&_fa!==document.documentElement){var _fr=_fa.getBoundingClientRect();_adj=Math.round(_fr.bottom-r.top+12);if(_adj>0){window.scrollBy(0,-_adj);r=el.getBoundingClientRect();}}}}var o={scrolled:true,text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.id)o.id=el.id;if(_adj>0)o.adjustedForHeader=_adj;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
       const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
       const output = result.stdout.trim();
@@ -1355,7 +1359,7 @@ end tell`;
   ${jsClick ? (() => {
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
-        return `var _t=el.textContent.replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _id=el.id||undefined;var _origin=location.origin;var _rawH=_tag==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, id:_id, href:_href, target:_tgt, ariaLabel:_al, total:_total, matches:_matches});`;
+        return `var _t=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _id=el.id||undefined;var _origin=location.origin;var _rawH=_tag==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, id:_id, href:_href, target:_tgt, ariaLabel:_al, total:_total, matches:_matches});`;
       })() : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
@@ -1363,7 +1367,7 @@ end tell`;
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;var _id=el.id||undefined;var _rawH=el.tagName.toLowerCase()==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;
-  return JSON.stringify({x:Math.round(vl+cx), y:Math.round(vt+cy), text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), id:_id, href:_href, target:_tgt, ariaLabel:_al, total:_total, matches:_matches});`}
+  return JSON.stringify({x:Math.round(vl+cx), y:Math.round(vt+cy), text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), id:_id, href:_href, target:_tgt, ariaLabel:_al, total:_total, matches:_matches});`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);

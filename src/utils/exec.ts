@@ -3,16 +3,19 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFileCb);
 
+// NOTE: Do NOT add stdin `input` support here. execFile does not close stdin
+// properly for programs that read until EOF (e.g. pbcopy), causing them to hang.
+// For stdin piping, use spawn() with explicit stdin.write() + stdin.end().
+// See src/utils/pbcopy.ts and src/tools/shell.ts for correct stdin patterns.
 export async function execCommand(
   cmd: string,
   args: string[],
-  opts?: { timeout?: number; input?: string }
+  opts?: { timeout?: number }
 ) {
   try {
     const { stdout, stderr } = await execFileAsync(cmd, args, {
       timeout: opts?.timeout ?? 10000,
       maxBuffer: 50 * 1024 * 1024,
-      ...(opts?.input !== undefined ? { input: opts.input } : {}),
     });
     return { stdout, stderr, exitCode: 0, timedOut: false };
   } catch (err: unknown) {
