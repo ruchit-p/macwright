@@ -48,7 +48,7 @@ export function registerAppleScriptTools(server: McpServer) {
           }
           return {
             content: [
-              { type: "text", text: result.stdout || "(no output)" },
+              { type: "text", text: result.stdout.trimEnd() || "(no output)" },
             ],
           };
         } finally {
@@ -74,7 +74,7 @@ export function registerAppleScriptTools(server: McpServer) {
       }
       return {
         content: [
-          { type: "text", text: result.stdout || "(no output)" },
+          { type: "text", text: result.stdout.trimEnd() || "(no output)" },
         ],
       };
     }

@@ -1299,9 +1299,10 @@ end tell`;
     {
       title: "Click Element by Text",
       description:
-        "Click a visible element in Safari by its text content or aria-label. Finds the most specific element (shortest text) containing the specified text and clicks it. On equal length, prefers interactive elements (a, button, input). Useful when you don't know the CSS selector but know the button/link text (e.g., 'Submit', 'Learn more', 'Sign in'). Also matches aria-label for icon buttons. Supports auto-waiting with timeout. Use jsClick for SPAs where native clicks don't trigger navigation.",
+        "Click a visible element in Safari by its text content or aria-label. Finds the most specific element (shortest text) containing the specified text and clicks it. On equal length, prefers interactive elements (a, button, input). Useful when you don't know the CSS selector but know the button/link text (e.g., 'Submit', 'Learn more', 'Sign in'). Also matches aria-label for icon buttons. Use selector param to scope search to a container (e.g. '#main', '.modal'). Supports auto-waiting with timeout. Use jsClick for SPAs where native clicks don't trigger navigation.",
       inputSchema: z.object({
         text: z.string().describe("The visible text content to find and click (case-sensitive, substring match)"),
+        selector: z.string().optional().describe("CSS selector to scope the search (e.g. '#main', '.modal', 'nav'). Only elements within this container are searched. Default: entire page."),
         elementType: z.string().optional().describe("Optional element tag to search within (e.g. 'button', 'a', 'li'). Default: any visible element."),
         exact: z.boolean().optional().describe("If true, match exact text instead of substring. Default: false (substring)."),
         timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for matching text to appear. Polls every 200ms. If omitted, fails immediately when not found."),
@@ -1316,23 +1317,28 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ text, elementType, exact, timeout, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
+    async ({ text, selector: scopeSelector, elementType, exact, timeout, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
       // Default: search common clickable/interactive elements for more accurate text matching
       // (searching all * matches parent containers before leaf nodes)
       const tag = elementType || "a,button,input[type='submit'],input[type='button'],[role='button'],[role='link'],[role='tab'],[role='menuitem'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
       const textJson = JSON.stringify(text);
+      // Scope: search within a container element if selector provided
+      const scopeRoot = scopeSelector
+        ? `(function(){var r=document.querySelector(${JSON.stringify(scopeSelector)});return r?r:document})()`
+        : `document`;
+      const queryAllExpr = `Array.from(${scopeRoot}.querySelectorAll(${JSON.stringify(tag)}))`;
       const matchExpr = exact
         ? `(el.textContent.trim() === ${textJson} || (el.getAttribute("aria-label")||"") === ${textJson})`
         : `(el.textContent.includes(${textJson}) || (el.getAttribute("aria-label")||"").includes(${textJson}))`;
 
       // Auto-wait: if timeout is specified, poll for visible element with matching text
       if (timeout) {
-        const checkJS = `(function(){var els=Array.from(document.querySelectorAll(${JSON.stringify(tag)}));return els.some(function(el){if(!${matchExpr})return false;var vis=el.offsetParent!==null;if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";}return vis;})?"found":"not found"})()`;
+        const checkJS = `(function(){var els=${queryAllExpr};return els.some(function(el){if(!${matchExpr})return false;var vis=el.offsetParent!==null;if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";}return vis;})?"found":"not found"})()`;
         if (!await pollForElement(checkJS, timeout)) {
           const pageUrl = await getCurrentPageUrl();
           // Diagnostic: check if text exists but is hidden
           let diag = "";
-          const diagJS = `(function(){var els=Array.from(document.querySelectorAll(${JSON.stringify(tag)}));var matches=els.filter(function(el){return ${matchExpr}});return JSON.stringify({total:matches.length,hidden:matches.filter(function(el){return el.offsetParent===null&&getComputedStyle(el).position!=="fixed"&&getComputedStyle(el).position!=="sticky"}).length})})()`;
+          const diagJS = `(function(){var els=${queryAllExpr};var matches=els.filter(function(el){return ${matchExpr}});return JSON.stringify({total:matches.length,hidden:matches.filter(function(el){return el.offsetParent===null&&getComputedStyle(el).position!=="fixed"&&getComputedStyle(el).position!=="sticky"}).length})})()`;
           const diagResult = await runSafariJS(diagJS, 2000);
           if (diagResult.exitCode === 0) {
             try {
@@ -1346,7 +1352,7 @@ end tell`;
       }
 
       const jsCode = `(function() {
-  var els = Array.from(document.querySelectorAll(${JSON.stringify(tag)}));
+  var els = ${queryAllExpr};
   // Filter matching visible elements, then pick the one with shortest text (most specific match)
   var matches = els.filter(function(el) { if(!${matchExpr}) return false; var vis=el.offsetParent!==null; if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";} return vis; });
   var el = matches.length ? matches.reduce(function(a, b) { var al=a.textContent.length,bl=b.textContent.length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null;
