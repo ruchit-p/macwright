@@ -426,11 +426,13 @@ end tell`;
           if (ch === "{" || ch === "(" || ch === "[") { depth++; continue; }
           if (ch === "}" || ch === ")" || ch === "]") { depth--; continue; }
           if (depth === 0 && s.slice(i).match(/^return[\s;(]/)) return true;
-          // Skip single-quoted strings
+          // Skip strings
           if (ch === "'") { i++; while (i < s.length && s[i] !== "'") { if (s[i] === "\\") i++; i++; } continue; }
           if (ch === "`") { i++; while (i < s.length && s[i] !== "`") { if (s[i] === "\\") i++; i++; } continue; }
-          // Skip double-quoted strings (already replaced by escaping but be safe)
           if (ch === '"') { i++; while (i < s.length && s[i] !== '"') { if (s[i] === "\\") i++; i++; } continue; }
+          // Skip comments
+          if (ch === "/" && i + 1 < s.length && s[i + 1] === "/") { i += 2; while (i < s.length && s[i] !== "\n") i++; continue; }
+          if (ch === "/" && i + 1 < s.length && s[i + 1] === "*") { i += 2; while (i < s.length && !(s[i] === "*" && i + 1 < s.length && s[i + 1] === "/")) i++; i++; continue; }
         }
         return false;
       }
