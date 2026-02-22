@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-244 (latest)
+### Loop-245 (latest)
+
+Improvements:
+- **page_snapshot scroll page indicator**: `scroll.page` field shows "3/18" format for multi-page content. Replaces separate `scrollPages`/`currentPage` with compact string inside scroll object.
+- **get_page_info scroll page indicator**: shows "39% (page 3/18)" instead of just "39%" on long pages. Immediate position context.
+- **page_snapshot iframes detailed info**: shows name, id, src URL, and brief text content (same-origin) or `crossOrigin` flag per frame. Previously only showed count. Critical for frameset pages where all content is in frames.
+- **page_snapshot aria-live fix**: excludes `aria-live="off"` elements from alerts. Shows actual aria-live value ("polite"/"assertive") instead of generic "live".
+
+### Loop-244
 
 Improvements:
 - **page_snapshot formLabels**: label truncation increased from 40→60 chars — prevents useful labels from being cut off. Dedup by label+type key prevents responsive duplicate forms from cluttering output. Shows `{total:N}` when >20 fields.

@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 245
+## Current Iteration: 246
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -985,6 +985,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 244 | safari.ts | **CONSISTENCY**: `role` attribute now included in click_element, click_text, hover_element results — previously only find_element (via `_ep` helper) included it. Added to findElementScreenCoords, click_element jsClick, click_text both paths, hover_element. GitHub `[role="button"]` elements now identifiable across all interaction tools | Committed `7cc14ca` ✓ |
 | 244 | workflow | **TESTED**: HN (find_element all 30 stories, click_text "Dynamic" with matchCount), the-internet (login full workflow — fill_form+click_element waitUntil+get_page_text+logout+verify, key_presses press_key+verify, disappearing_elements find_element, notification_message get_page_text flash, dynamic_controls page_snapshot, checkboxes DOM inspection, javascript_alerts page_snapshot), Wikipedia GDP (page_snapshot+scroll_to_element+get_table_data 10 rows), httpbin forms (page_snapshot formLabels), python.org docs (page_snapshot 16 formLabels with duplicates — confirmed running server lacks _vis fix), GitHub claude-code (page_snapshot) | All ✓ |
 | 244 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 245 | safari.ts | **IMPROVEMENT**: page_snapshot scroll info includes `page` field — "3/18" format inside scroll object. Replaces separate scrollPages/currentPage with compact `scroll.page` string. Immediately shows position in long documents | Committed `2c4c2dc` ✓ |
+| 245 | safari.ts | **FIX**: page_snapshot alerts exclude `aria-live="off"` elements. Shows actual aria-live value ("polite"/"assertive") instead of generic "live" when role attribute is not set | Committed `2c4c2dc` ✓ |
+| 245 | safari.ts | **IMPROVEMENT**: get_page_info scroll shows page N/M on long pages — "39% (page 3/18)" instead of just "39%". Gives immediate position context in long documents | Committed `37e6902` ✓ |
+| 245 | safari.ts | **IMPROVEMENT**: page_snapshot iframes show detailed info — name, id, src URL, and brief text content (same-origin) or crossOrigin flag. Up to 5 frames with total count. Previously only showed count. Helps identify frame content on frameset pages | Committed `8d77dd8` ✓ |
+| 245 | workflow | **TESTED**: HN (find_element all 30 stories, page_snapshot), the-internet (login fill_form+click_element waitUntil, redirector click+wait_for_url, challenging_dom get_table_data, nested_frames safari_js frame access, dynamic_loading/1 click_text+wait_for_element gone), TodoMVC React (fill_form submit x3, click toggle, click_text Active/Completed/Clear completed, get_page_text verify), books.toscrape (find_element all 20, click_element waitUntil, get_table_data key-value, navigate_back), Wikipedia TypeScript (page_snapshot, scroll_to_element, section DOM inspection), Python docs (page_snapshot, section extraction), httpbin forms (fill_form 7 fields), Stack Overflow (page_snapshot modal detection, find_element 15 questions), GitHub claude-code (page_snapshot) | All ✓ |
+| 245 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
