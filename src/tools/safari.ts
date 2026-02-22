@@ -2326,7 +2326,14 @@ end tell`;
   var level = parseInt(tag[1]);
   var container = el.closest(".mw-heading") || el;
   var texts = [(el.innerText || el.textContent || "").replace(/\\s+/g," ").trim()];
-  var sib = container.nextElementSibling;
+  // MDN/doc sites wrap each heading+content in <section> — collect same-section siblings first, then walk parent-level siblings
+  var _secParent = null;
+  if (container === el && el.parentElement && el.parentElement.tagName === "SECTION" && el === el.parentElement.firstElementChild) {
+    _secParent = el.parentElement;
+    var _sc = el.nextElementSibling;
+    while (_sc) { var t = _gt(_sc); if (t) texts.push(t); _sc = _sc.nextElementSibling; }
+  }
+  var sib = _secParent ? _secParent.nextElementSibling : container.nextElementSibling;
   function _gt(e){var _ss=[];e.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var t=(e.innerText||"").trim();_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});return t;}
   while (sib) {
     var sh = sib.querySelector("h1,h2,h3,h4,h5,h6");
