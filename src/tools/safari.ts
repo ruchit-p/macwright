@@ -1414,7 +1414,7 @@ end tell`;
         gone: z
           .boolean()
           .optional()
-          .describe("If true, wait for the element to DISAPPEAR instead of appear. Useful for loading overlays, spinners, or modal dialogs that should go away."),
+          .describe("If true, wait for the element to DISAPPEAR instead of appear. By default checks DOM removal only — add visible:true to also treat CSS-hidden elements (display:none) as 'gone'. Useful for loading overlays, spinners, or modal dialogs."),
         timeout: z
           .number()
           .optional()
@@ -1447,13 +1447,22 @@ end tell`;
           await new Promise(res => setTimeout(res, pollInterval));
         }
         const textDesc = textFilter ? ` with text "${textFilter}"` : "";
-        // Diagnostic: show what element is still present + URL in one JS call
+        // Diagnostic: show what element is still present + check if hidden + URL in one JS call
         let diag = "";
         let pageUrl = "";
-        const diagJS = `(function(){${findElStmt}var o={u:location.href};if(el){o.text=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,60);o.tag=el.tagName.toLowerCase();if(_els.length>1)o.count=_els.length}return JSON.stringify(o)})()`;
+        const hiddenCheck = !visible ? `var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)o.hidden=true;else if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")o.hidden=true;` : "";
+        const diagJS = `(function(){${findElStmt}var o={u:location.href};if(el){o.text=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,60);o.tag=el.tagName.toLowerCase();if(_els.length>1)o.count=_els.length;${hiddenCheck}}return JSON.stringify(o)})()`;
         const diagResult = await runSafariJS(diagJS, 2000);
         if (diagResult.exitCode === 0) {
-          try { const d = JSON.parse(diagResult.stdout.trim()); pageUrl = d.u || ""; if (d.tag) diag = ` (still: <${d.tag}> "${d.text}"${d.count ? `, ${d.count} total` : ""})`; } catch {}
+          try {
+            const d = JSON.parse(diagResult.stdout.trim());
+            pageUrl = d.u || "";
+            if (d.tag) {
+              diag = ` (still: <${d.tag}> "${d.text}"${d.count ? `, ${d.count} total` : ""}`;
+              if (d.hidden) diag += ` — element is CSS-hidden, try visible:true`;
+              diag += `)`;
+            }
+          } catch {}
         }
         return {
           content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} still present after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
