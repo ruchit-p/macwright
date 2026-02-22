@@ -777,7 +777,7 @@ end tell`;
     {
       title: "Drag DOM Element",
       description:
-        "Drag one DOM element to another in Safari — drag-and-drop automation using CSS selectors. Scrolls both elements into view, computes their screen coordinates, then performs the drag. Dispatches both native mouse drag events AND HTML5 DragEvent API events for maximum compatibility. Auto-detects: uses DragEvent API for draggable='true' elements, native mouse drag for others (jQuery UI, Sortable.js).",
+        "Drag one DOM element to another in Safari — drag-and-drop automation using CSS selectors. Scrolls both elements into view, computes their screen coordinates, then performs the drag. Auto-detects drag method: HTML5 DragEvent API for draggable='true' elements, native mouse drag for others (jQuery UI, Sortable.js). Reports which method was used.",
       inputSchema: z.object({
         startSelector: z.string().describe("CSS selector of the element to drag from"),
         endSelector: z.string().describe("CSS selector of the element to drag to (drop target)"),
