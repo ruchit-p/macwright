@@ -224,7 +224,7 @@ async function runTimeoutDiag(selectorJson: string, textFilter?: string, hrefFil
 // Writes results into an `o.visibleText` field on the existing `o` output object.
 // `limitChars` controls max text length; `vhExpr` is the JS expression for viewport height.
 function buildVisibleTextJS(limitChars: number, vhExpr: string): string {
-  return `var _ct=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var _vels=_ct.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,td,th,pre,blockquote,figcaption,dt,dd");var _vtx=[];var _vlen=0;var _vseen={};for(var _vi=0;_vi<_vels.length&&_vlen<${limitChars};_vi++){var _vr=_vels[_vi].getBoundingClientRect();if(_vr.bottom>0&&_vr.top<${vhExpr}&&_vr.height>0){var _vt=(_vels[_vi].innerText||"").replace(/\\s+/g," ").trim();if(_vt.length>10&&!_vseen[_vt]){_vseen[_vt]=1;_vtx.push(_vt);_vlen+=_vt.length}}}if(_vtx.length>0)o.visibleText=_vtx.join(" \\n").slice(0,${limitChars});`;
+  return `var _ct=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var _vels=_ct.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,td,th,pre,blockquote,figcaption,dt,dd");var _vtx=[];var _vlen=0;var _vseen={};var _ch=null;for(var _vi=0;_vi<_vels.length&&_vlen<${limitChars};_vi++){var _vr=_vels[_vi].getBoundingClientRect();if(_vr.bottom>0&&_vr.top<${vhExpr}&&_vr.height>0){var _vt=(_vels[_vi].innerText||"").replace(/\\s+/g," ").trim();if(_vt.length>10&&!_vseen[_vt]){_vseen[_vt]=1;_vtx.push(_vt);_vlen+=_vt.length}if(/^H[1-3]$/.test(_vels[_vi].tagName)&&!_ch){_ch=_vt.slice(0,80)}}}if(_vtx.length>0)o.visibleText=_vtx.join(" \\n").slice(0,${limitChars});if(_ch)o.currentHeading=_ch;`;
 }
 
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
@@ -743,10 +743,12 @@ end tell`;
       }
       let scrollX = 0, scrollY = 0, pageHeight = 0, viewportHeight = 0, scrolledY = 0;
       let visibleText = "";
+      let currentHeading = "";
       try {
         const d = JSON.parse(result.stdout.trim());
         scrollX = d.x; scrollY = d.y; pageHeight = d.ph; viewportHeight = d.vh; scrolledY = d.scrolledY ?? 0;
         visibleText = d.visibleText || "";
+        currentHeading = d.currentHeading || "";
       } catch {
         // Fallback for old format
         [scrollX, scrollY] = result.stdout.trim().split(",").map(Number);
@@ -758,13 +760,14 @@ end tell`;
       const boundary = atTop && atBottom ? " (page fits in viewport)" : atTop ? " (at top)" : atBottom ? " (at bottom)" : ` (${pct}%)`;
       const py = pages !== undefined ? scrolledY : (y ?? 0);
       const pagesNote = pages !== undefined ? ` (${pages} page${Math.abs(pages) !== 1 ? "s" : ""} = ${scrolledY}px)` : "";
+      const headingNote = currentHeading ? `\nSection: ${currentHeading}` : "";
       const textNote = visibleText ? `\nVisible: ${visibleText}` : "";
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
           {
             type: "text",
-            text: `Scrolled page ${absolute ? "to" : "by"} (${px}px, ${py}px)${pagesNote}. Position: scrollX=${scrollX}, scrollY=${scrollY}${boundary}${textNote}`,
+            text: `Scrolled page ${absolute ? "to" : "by"} (${px}px, ${py}px)${pagesNote}. Position: scrollX=${scrollX}, scrollY=${scrollY}${boundary}${headingNote}${textNote}`,
           },
           ...extra,
         ],
