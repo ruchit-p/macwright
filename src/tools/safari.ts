@@ -1075,7 +1075,7 @@ tell application "Safari"
   repeat with i from 1 to tabCount
     set t to tab i of window 1
     if t is ct then set currentIdx to i
-    set tabOutput to tabOutput & (i as string) & "|" & (name of t) & "|" & (URL of t) & (ASCII character 10)
+    set tabOutput to tabOutput & (i as string) & (ASCII character 9) & (name of t) & (ASCII character 9) & (URL of t) & (ASCII character 10)
   end repeat
 end tell
 return "current:" & currentIdx & (ASCII character 10) & tabOutput`;
@@ -1163,7 +1163,7 @@ end tell`;
         const currentLine = lines[0]; // "current:N"
         const currentIdx = parseInt(currentLine.split(":")[1], 10);
         const tabs = lines.slice(1).map(line => {
-          const parts = line.split("|");
+          const parts = line.split("\t");
           const idx = parseInt(parts[0], 10);
           return { index: idx, title: parts[1] || "", url: parts[2] || "", current: idx === currentIdx };
         });
@@ -2021,7 +2021,7 @@ end tell`;
   var _navs=document.querySelectorAll("nav,[role='navigation']");var navLinks=null;if(_navs.length>0){var _bestNav=null,_bestC=0;_navs.forEach(function(n){if(!_vis(n))return;var c=n.querySelectorAll("a[href]").length;if(c>_bestC){_bestC=c;_bestNav=n}});if(_bestNav&&_bestC>=2){navLinks=Array.from(_bestNav.querySelectorAll("a[href]")).slice(0,10).map(function(a){var t=(a.innerText||a.textContent||"").replace(/\\s+/g," ").trim().slice(0,30);if(!t)return null;var h=a.getAttribute("href")||"";var short=h.startsWith("/")?h.split("?")[0]:"";return short?t+" ("+short+")":t}).filter(Boolean)}}
   var _ffAll=document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select");var _ffVis=Array.from(_ffAll).filter(_vis);var formFields=_ffVis.length;var _ffHidden=_ffAll.length-formFields;
   var imgCount=document.querySelectorAll("img").length;
-  var _tbls=document.querySelectorAll("table");var tableCount=_tbls.length;var tableInfo=null;if(tableCount>0){tableInfo=Array.from(_tbls).slice(0,8).map(function(t,i){var o={rows:t.querySelectorAll("tbody tr,tr").length};var cap=t.querySelector("caption");if(cap)o.caption=(cap.innerText||"").replace(/\\s+/g," ").trim().slice(0,60);if(t.id)o.selector="#"+t.id;else if(t.className){var cls=t.className.split(/\\s+/).filter(Boolean)[0];if(cls)o.selector="."+cls;}var ths=t.querySelectorAll("thead th,tr:first-child th");if(ths.length>0)o.headers=Array.from(ths).slice(0,5).map(function(h){return(h.innerText||"").replace(/\\s+/g," ").trim().slice(0,20)}).filter(Boolean);return o});if(tableCount>8)tableInfo.push({total:tableCount});}
+  var _tbls=document.querySelectorAll("table");var tableCount=_tbls.length;var tableInfo=null;if(tableCount>0){tableInfo=Array.from(_tbls).slice(0,8).map(function(t,i){var o={rows:t.querySelectorAll("tbody tr,tr").length};var cap=t.querySelector("caption");if(cap)o.caption=(cap.innerText||"").replace(/\\s+/g," ").trim().slice(0,60);if(t.id)o.selector="#"+t.id;else if(t.className){var cls=t.className.split(/\\s+/).filter(Boolean)[0];if(cls)o.selector="."+cls;}var ths=t.querySelectorAll("thead th,tr:first-child th");if(ths.length>0)o.headers=Array.from(ths).slice(0,5).map(function(h){var c=h.cloneNode(true);c.querySelectorAll("sup").forEach(function(s){s.remove()});return(c.innerText||c.textContent||"").replace(/\\s+/g," ").trim().slice(0,20)}).filter(Boolean);return o});if(tableCount>8)tableInfo.push({total:tableCount});}
   var iframeCount=document.querySelectorAll("iframe,frame").length;
   var readyState=document.readyState;
   var scrollX=Math.round(window.scrollX);
@@ -2101,6 +2101,7 @@ end tell`;
   var _cap=tbl.querySelector("caption");var caption=_cap?(_cap.innerText||_cap.textContent||"").replace(/\\s+/g," ").trim().slice(0,100):null;
   var _maxCell=300;
   function cleanText(el){var ul=el.querySelector("ul,ol");if(ul){var lis=Array.from(ul.children).filter(function(c){return c.tagName==="LI"});if(lis.length>=2){var t=lis.map(function(li){return(li.innerText||"").replace(/\\s+/g," ").trim()}).filter(Boolean).join(", ");return t.length>_maxCell?t.slice(0,_maxCell)+"...":t}}var t=(el.innerText||"").replace(/\\s+/g," ").trim();return t.length>_maxCell?t.slice(0,_maxCell)+"...":t;}
+  function cleanHeader(el){var c=el.cloneNode(true);c.querySelectorAll("sup").forEach(function(s){s.remove()});var t=(c.innerText||c.textContent||"").replace(/\\s+/g," ").trim();return t.length>_maxCell?t.slice(0,_maxCell)+"...":t;}
   // Separate header rows from data rows (handles thead and auto-detected headers)
   var _thead=tbl.querySelector("thead");var _hdrTrs=[];
   if(_thead)_hdrTrs=Array.from(_thead.querySelectorAll("tr"));
@@ -2115,7 +2116,7 @@ end tell`;
     var kvRows=[];var _kvSkip=${skip};
     for(var k=0;k<kvDataRows.length&&kvRows.length<${limit};k++){
       if(_kvSkip>0){_kvSkip--;continue;}
-      var key=cleanText(kvDataRows[k].querySelector("th"));
+      var key=cleanHeader(kvDataRows[k].querySelector("th"));
       var tds=kvDataRows[k].querySelectorAll("td");
       var val=tds.length===1?cleanText(tds[0]):Array.from(tds).map(function(td){return cleanText(td);});
       kvRows.push({key:key,value:val});
@@ -2132,7 +2133,7 @@ end tell`;
   if(_hdrTrs.length>0){
     var maxC=0;for(var r=0;r<_hdrTrs.length;r++){var _cs=_hdrTrs[r].querySelectorAll("th");var cnt=0;for(var c=0;c<_cs.length;c++)cnt+=parseInt(_cs[c].getAttribute("colspan")||"1",10);if(cnt>maxC)maxC=cnt;}
     var grid=[];for(var r=0;r<_hdrTrs.length;r++)grid.push(new Array(maxC).fill(null));
-    for(var r=0;r<_hdrTrs.length;r++){var _cs=_hdrTrs[r].querySelectorAll("th");var col=0;for(var c=0;c<_cs.length;c++){while(col<maxC&&grid[r][col]!==null)col++;if(col>=maxC)break;var cspan=parseInt(_cs[c].getAttribute("colspan")||"1",10);var rspan=parseInt(_cs[c].getAttribute("rowspan")||"1",10);var txt=cleanText(_cs[c]);for(var dr=0;dr<rspan&&r+dr<_hdrTrs.length;dr++)for(var dc=0;dc<cspan&&col+dc<maxC;dc++)grid[r+dr][col+dc]=txt;col+=cspan;}}
+    for(var r=0;r<_hdrTrs.length;r++){var _cs=_hdrTrs[r].querySelectorAll("th");var col=0;for(var c=0;c<_cs.length;c++){while(col<maxC&&grid[r][col]!==null)col++;if(col>=maxC)break;var cspan=parseInt(_cs[c].getAttribute("colspan")||"1",10);var rspan=parseInt(_cs[c].getAttribute("rowspan")||"1",10);var txt=cleanHeader(_cs[c]);for(var dr=0;dr<rspan&&r+dr<_hdrTrs.length;dr++)for(var dc=0;dc<cspan&&col+dc<maxC;dc++)grid[r+dr][col+dc]=txt;col+=cspan;}}
     for(var col=0;col<maxC;col++){var parts=[];var seen={};for(var r=0;r<grid.length;r++){var t=grid[r][col];if(t&&!seen[t]){parts.push(t);seen[t]=true;}}headers.push(parts.join(" - ")||("col"+col));}
   }
   var _totalCols=headers.length;
