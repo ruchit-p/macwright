@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-151–152 (latest)
+### Loop-153–154 (latest)
+
+Refactors:
+- **safari_js**: extracted `scanTopLevel(s, callback)` shared JS scanner — replaces duplicated brace-depth + string/comment skipping loops in `hasTopLevelReturn` and `findLastTopLevelSemi`. Saves 14 lines.
+- **find_element**: extracted `_ep(el, o, origin)` shared JS helper for element property extraction (id, href, target, ariaLabel, form fields). Deduplicates between all-mode and single-mode. Also extracted `diagCode`/`errSuffix` TS variables for error handling.
+
+### Loop-151–152
 
 Improvements:
 - **page_snapshot**: `formFields` count and `formLabels` list now filter by visibility — excludes fields in collapsed menus, hidden dropdowns, etc. New `hiddenFormFields` property shows count of hidden fields when >0. Wikipedia goes from 18 noisy toggle labels to 2 visible search fields.
