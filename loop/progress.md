@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 213
+## Current Iteration: 216
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -858,6 +858,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 213 | safari.ts | **FIX**: `safari_url(waitUntil)` race condition for cross-origin navigation — waitForPageReady phase 1 now checks URL change (not just readyState) to detect navigation start. Fixes false positive where cross-origin DNS+TLS delay caused readyState to stay 'complete' from old page. Phase 1 extended to 3s when previousUrl available | ✓ |
 | 213 | workflow | **TESTED**: Reproduced bug: `safari_url(url:'wikipedia.org/wiki/TypeScript', waitUntil:'load')` while on the-internet.herokuapp.com returned OLD page URL+title. Root cause: phase 1 timed out (500ms) before readyState changed for cross-origin navigation | ✓ |
 | 213 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 214 | safari.ts | **FIX**: `click_element` and `click_text` waitUntil now capture `location.href` before clicking and pass as previousUrl to `waitForPageReady` — prevents cross-origin navigation race condition. jsClick path captures URL in JS output; native click path uses separate JS call | ✓ |
+| 214 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 215 | safari.ts | **FIX**: `fill_form` submit+waitUntil captures `location.href` in same JS call as form fill (no extra round-trip) and passes as previousUrl to `waitForPageReady` | ✓ |
+| 215 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 216 | safari.ts | **FIX**: `navigate_back` and `navigate_forward` with waitUntil now capture previousUrl — consistent with all other navigation tools | ✓ |
+| 216 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
