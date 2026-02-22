@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-186–187 (latest)
+### Loop-188–189 (latest)
+
+Improvements:
+- **Screenshot on error**: tools with `screenshot:true` now include the screenshot in error responses (timeout, element not found, etc.) — saves a debug round-trip. Affected: `click_element`, `click_text`, `hover_element`, `wait_for_element`, `wait_for_text`, `wait_for_function`, `wait_for_url`, `scroll_to_element`, `fill_form`.
+- **Contextual text matching**: `text` filter on `click_element`, `find_element`, `hover_element`, `wait_for_element`, `focus_element`, `scroll_to_element`, `is_element_visible`, `screenshot_element`, `get_element_attr` — when targeting elements with no text (checkboxes, radio buttons, inputs), falls back to the closest semantic container (`li`, `label`, `tr`, `td`, `fieldset`) text. Enables `click_element(selector:'.toggle', text:'Walk the dog')` to target the checkbox in that row. Elements that have their own text are unaffected.
+
+### Loop-186–187
 
 Improvements:
 - **find_element**: new `timeout` param — auto-waits for element to appear before returning. Polls every 200ms. Eliminates common `wait_for_element` + `find_element` two-call pattern for AJAX-loaded content.
