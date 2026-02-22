@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 162
+## Current Iteration: 163
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -683,6 +683,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 161 | safari.ts | **IMPROVE**: scroll_page reports boundary indicators — shows "(at top)", "(at bottom)", "(page fits in viewport)", or "(N%)" after scrolling. Returns JSON from JS for cleaner parsing | ✓ |
 | 161 | safari.ts | **IMPROVE**: scroll_element reports position indicator — shows "top", "bottom", or "N%" for scrollable containers. Consistent with scroll_page | ✓ |
 | 161 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 162 | safari.ts | **FIX**: focus_element — JSON `{error}` was returned as success text; now parsed and sets isError:true | ✓ |
+| 162 | safari.ts | **FIX**: scroll_to_element — same fix; JSON error not parsed, returned as success text | ✓ |
+| 162 | safari.ts | **FIX**: page_snapshot fallback — embedded error in JSON without isError:true flag | ✓ |
+| 162 | safari.ts | **IMPROVE**: safari_reload — now calls getPageNav() to report URL and title after reload (consistent with navigate_back/forward) | ✓ |
+| 162 | safari.ts | **IMPROVE**: hover_element timeout — adds diagnostic showing selector match count and sample texts when text/href filter fails (consistent with click_element) | ✓ |
+| 162 | safari.ts | **IMPROVE**: safari_tabs select/new — now reports page title in result (consistent with navigate_back/forward) | ✓ |
+| 162 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

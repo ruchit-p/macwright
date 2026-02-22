@@ -493,7 +493,19 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-161 (latest)
+### Loop-162 (latest)
+
+Improvements:
+- **safari_reload**: now reports URL and page title after reload (consistent with `safari_navigate_back`/`forward`).
+- **hover_element**: timeout diagnostic shows selector match count and sample texts when text/href filter fails (consistent with `click_element`).
+- **safari_tabs**: `select` and `new` actions now include page title in result.
+
+Fixes:
+- **focus_element**: JSON `{error}` response was returned as success text — now properly parsed and sets `isError:true`.
+- **scroll_to_element**: same fix — element-not-found JSON error was returned as success text.
+- **page_snapshot**: fallback path (when JS fails) now correctly sets `isError:true`.
+
+### Loop-161
 
 Improvements:
 - **scroll_page**: reports boundary indicators — `(at top)`, `(at bottom)`, `(page fits in viewport)`, or `(N%)` after scrolling. Returns JSON from JS for cleaner parsing.
