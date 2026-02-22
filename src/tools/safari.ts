@@ -115,8 +115,8 @@ function buildFindElJS(selector: string, textFilter?: string, hrefFilter?: strin
     const filters: string[] = [];
     const vars: string[] = [];
     if (textFilter) {
-      vars.push(`var _tf=${JSON.stringify(textFilter)};`);
-      filters.push(`(e.textContent||"").includes(_tf)`);
+      vars.push(`var _tf=${JSON.stringify(textFilter)};function _tm(e){var s=e.innerText||e.textContent||"";if(s.includes(_tf))return true;if(s.trim())return false;var p=e.closest("li,label,tr,td,fieldset");return !!p&&(p.innerText||"").includes(_tf)}`);
+      filters.push(`_tm(e)`);
     }
     if (hrefFilter) {
       vars.push(`var _hf=${JSON.stringify(hrefFilter)};`);
