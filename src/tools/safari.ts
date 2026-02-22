@@ -1433,8 +1433,16 @@ end tell`;
 
       const textDesc = textFilter ? ` with text "${textFilter}"` : "";
       const pageUrl = await getCurrentPageUrl();
+      // Diagnostic: when text filter is used, show available elements for the base selector
+      let diag = "";
+      if (textFilter) {
+        const selectorJson = JSON.stringify(selector);
+        const diagJS = `(function(){var _ub=document.querySelectorAll(${selectorJson});return _ub.length>0?_ub.length+" "+${selectorJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){return '"'+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)+'"'}).join(", "):"no "+${selectorJson}+" elements"})()`;
+        const diagResult = await runSafariJS(diagJS, 2000);
+        if (diagResult.exitCode === 0) diag = `. Found ${diagResult.stdout.trim()}`;
+      }
       return {
-        content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }],
+        content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
         isError: true,
       };
     }
