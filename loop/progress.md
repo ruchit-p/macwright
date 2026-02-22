@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 221
+## Current Iteration: 223
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -884,6 +884,15 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 221 | safari.ts | **IMPROVEMENT**: page_snapshot includes `scrollPages` count (pageHeight/viewportHeight) — helps plan scrolling with scroll_page(pages:N) | ✓ |
 | 221 | workflow | **TESTED**: HN (find_element all:true, click_element text+waitUntil, navigate_back), blog article (page_snapshot, scroll_to_element, section extraction via safari_js), Wikipedia Rust (infobox table extraction, paragraph heuristic verification), the-internet (login fill_form+click_text, dynamic_loading wait_for_text, dropdown fill_form select) | All ✓ |
 | 221 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 222 | safari.ts | **FEAT**: scroll_page returns visible text preview after scrolling — extracts content from h1-h4, p, li, td, th, pre, blockquote, figcaption, dt, dd elements visible in viewport (up to 300 chars). Scoped to content container (main/article/[role='main']/body) for performance | ✓ |
+| 222 | safari.ts | **IMPROVE**: scroll_page description updated to mention "preview of visible text content" | ✓ |
+| 222 | workflow | **TESTED**: HN (page_snapshot, scroll_page), the-internet context_menu (right_click, JS alert dismiss), Wikipedia TypeScript (page_snapshot, scroll_to_element, get_table_data infobox), httpbin forms/post (8-field fill_form via label + click_text submit + JSON verify — all correct) | All ✓ |
+| 222 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 223 | safari.ts | **FIX**: safari_url auto-retries on empty stderr (context menu/dialog blocking) — presses Escape and retries once. Provides helpful error message if still failing instead of blank "Failed to navigate:" | ✓ |
+| 223 | keyboard.ts | **PERF**: press_key count>1 now batched into single AppleScript `repeat N times` block instead of N separate osascript calls (~100ms saved per repetition). Falls back to cliclick on failure | ✓ |
+| 223 | keyboard.ts | **IMPROVE**: type_text warns when `slowly` param is ignored for non-ASCII text (clipboard paste used instead of char-by-char) | ✓ |
+| 223 | finding | **KEY FINDING**: Safari context menus/dialogs block AppleScript `set URL` command with empty stderr — pressing Escape dismisses and unblocks | ✓ |
+| 223 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
