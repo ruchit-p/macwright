@@ -493,7 +493,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-167/168 (latest)
+### Loop-169/170 (latest)
+
+Improvements:
+- **fill_form**: new `timeout` param — auto-waits for all fields (selector AND label-based) to exist before filling. Polls every 200ms. Useful for SPAs where form fields appear after AJAX calls.
+- **find_element**: new `maxResults` param in `all:true` mode — overrides default 50-element limit for extracting large lists.
+- **safari_js**: error messages now include page URL for debugging context (both JS runtime errors and AppleScript-level errors).
+
+### Loop-167/168
 
 Improvements:
 - **click_element/click_text/hover_element**: now include element `id` in results when present — consistent with `find_element`.
