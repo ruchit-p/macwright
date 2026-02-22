@@ -152,7 +152,7 @@ function buildElementCheckJS(findElExpr: string, visible?: boolean): string {
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
 async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true, hrefFilter?: string, index?: number): Promise<
-  { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matchSamples?: string[]; hidden?: boolean } | { error: string }
+  { x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matchSamples?: string[]; hidden?: boolean } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
@@ -181,38 +181,17 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;
-  var o={vl:vl, vt:vt, cx:cx, cy:cy, tag:el.tagName.toLowerCase(), rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matchSamples=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}if(r.width===0&&r.height===0)o.hidden=true;return JSON.stringify(o);
+  var o={x:Math.round(vl+cx),y:Math.round(vt+cy),left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height),tag:el.tagName.toLowerCase(),text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matchSamples=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
   if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
 
-  let data: { error?: string; vl?: number; vt?: number; cx?: number; cy?: number; tag?: string; rect?: { left: number; top: number; width: number; height: number }; text?: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matchSamples?: string[]; hidden?: boolean };
+  let data: { error?: string; x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matchSamples?: string[]; hidden?: boolean };
   try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { error: `Failed to parse: ${jsResult.stdout}` }; }
   if (data.error) return { error: data.error };
-
-  const { vl: viewportLeft, vt: viewportTop } = data as { vl: number; vt: number };
-  const rect = (data as { rect: { left: number; top: number; width: number; height: number }; text: string }).rect;
-  const screenLeft = viewportLeft + rect.left;
-  const screenTop = viewportTop + rect.top;
-  // Use hit-tested click point (cx/cy) instead of raw center — avoids inline element gap issue
-  const clickX = viewportLeft + Math.round(data.cx ?? (rect.left + rect.width / 2));
-  const clickY = viewportTop + Math.round(data.cy ?? (rect.top + rect.height / 2));
-  const result: { x: number; y: number; bounds: { left: number; top: number; width: number; height: number }; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matchSamples?: string[]; hidden?: boolean } = {
-    x: clickX,
-    y: clickY,
-    bounds: { left: screenLeft, top: screenTop, width: rect.width, height: rect.height },
-    tag: data.tag || "unknown",
-    text: (data as { text: string }).text,
-  };
-  if (data.id) result.id = data.id;
-  if (data.href) result.href = data.href;
-  if (data.target) result.target = data.target;
-  if (data.ariaLabel) result.ariaLabel = data.ariaLabel;
-  if (data.total) result.total = data.total;
-  if (data.matchSamples) result.matchSamples = data.matchSamples;
-  if (data.hidden) result.hidden = true;
-  return result;
+  // Screen x,y and all metadata pre-computed in JS — pass through directly
+  return data as Exclude<typeof data, { error: string }>;
 }
 
 export function registerSafariTools(server: McpServer) {
@@ -707,7 +686,7 @@ end tell`;
     {
       title: "Find Element Screen Coordinates",
       description:
-        "Find a DOM element in Safari by CSS selector and return its screen coordinates for clicking. Automatically computes screen position from Safari window bounds + viewport offset. Returns center point (x, y) ready for use with click(), plus full bounds. Includes aria-label when present. Form elements (input/textarea/select) also include type, name, checked, value, disabled, and required. Use this instead of guessing coordinates for web automation.",
+        "Find a DOM element in Safari by CSS selector and return its screen coordinates for clicking. Automatically computes screen position from Safari window bounds + viewport offset. Returns center point (x, y) ready for use with click(). Includes aria-label when present. Form elements (input/textarea/select) also include type, name, checked, value, disabled, and required. Use this instead of guessing coordinates for web automation.",
       inputSchema: z.object({
         selector: z
           .string()
@@ -1312,13 +1291,13 @@ end tell`;
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;var _rawH=el.tagName.toLowerCase()==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;
-  return JSON.stringify({vl:vl, vt:vt, cx:cx, cy:cy, rect: {left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}, text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), href:_href, target:_tgt, ariaLabel:_al, matchCount:mc, matchTags:mt});`}
+  return JSON.stringify({x:Math.round(vl+cx), y:Math.round(vt+cy), text: el.textContent.replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), href:_href, target:_tgt, ariaLabel:_al, matchCount:mc, matchTags:mt});`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
-      let data: { error?: string; jsClick?: boolean; matchCount?: number; matchTags?: string[]; tag?: string; href?: string; target?: string; ariaLabel?: string; vl?: number; vt?: number; cx?: number; cy?: number; rect?: { left: number; top: number; width: number; height: number }; text?: string };
+      let data: Record<string, unknown> & { error?: string; jsClick?: boolean; matchCount?: number; matchTags?: string[]; tag?: string; href?: string; target?: string; ariaLabel?: string; x?: number; y?: number; text?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
       if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
 
@@ -1337,12 +1316,9 @@ end tell`;
         return { content: [{ type: "text", text: JSON.stringify(resultObj) + waitInfo }, ...extra] };
       }
 
-      const viewportLeft = data.vl!;
-      const viewportTop = data.vt!;
-      const rect = (data as { rect: { left: number; top: number; width: number; height: number }; text: string }).rect;
-      // Use hit-tested click point (cx/cy) instead of raw center — avoids inline element gap issue
-      const x = viewportLeft + Math.round(data.cx ?? (rect.left + rect.width / 2));
-      const y = viewportTop + Math.round(data.cy ?? (rect.top + rect.height / 2));
+      // Screen x,y pre-computed in JS (includes hit-test adjustment for inline elements)
+      const x = data.x!;
+      const y = data.y!;
 
       const clickCmd = doubleClick ? `dc:${x},${y}` : `c:${x},${y}`;
       const clickResult = await execCommand("cliclick", buildCliclickArgs(clickCmd, modifiers));
@@ -2178,11 +2154,10 @@ end tell`;
       if (result.hidden) {
         return { content: [{ type: "text", text: `Element "${selector}" is hidden (zero size) — cannot screenshot` }], isError: true };
       }
-      const { bounds } = result;
-      const x = bounds.left - padding;
-      const y = bounds.top - padding;
-      const w = bounds.width + padding * 2;
-      const h = bounds.height + padding * 2;
+      const x = result.left - padding;
+      const y = result.top - padding;
+      const w = result.width + padding * 2;
+      const h = result.height + padding * 2;
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-elem-${Date.now()}.${ext}`);
       try {
