@@ -1849,7 +1849,7 @@ end tell`;
         text: z
           .string()
           .optional()
-          .describe("Filter elements by text content (substring match). Use with section:true to target a specific heading, e.g. selector='h2', text='History'."),
+          .describe("Filter elements by text content (substring match). Works in all modes: section:true targets a specific heading, all:true filters results, single mode finds first matching element."),
         section: z
           .boolean()
           .optional()
@@ -1905,13 +1905,18 @@ end tell`;
 
       if (all && selector) {
         // Return text from all matching elements
+        const textFilterAllJS = textFilter ? `var _tf=${JSON.stringify(textFilter)};arr=arr.filter(function(el){return(el.textContent||"").includes(_tf)});` : "";
         const jsCode = `(function() {
-  var els = document.querySelectorAll(${JSON.stringify(selector)});
-  if (!els.length) return JSON.stringify({error: "No elements found for: " + ${JSON.stringify(selector)} + " (on " + location.href + ")"});
-  var texts = Array.from(els).slice(0, 100).map(function(el) {
+  var arr = Array.from(document.querySelectorAll(${JSON.stringify(selector)}));
+  if (!arr.length) return JSON.stringify({error: "No elements found for: " + ${JSON.stringify(selector)} + " (on " + location.href + ")"});
+  var total = arr.length;
+  ${textFilterAllJS}
+  var texts = arr.slice(0, 100).map(function(el) {
     return (el.innerText || "").replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
   }).filter(Boolean);
-  return JSON.stringify({count: texts.length, total: els.length, texts: texts});
+  var r = {count: texts.length, total: total, texts: texts};
+  ${textFilter ? `r.filter = ${JSON.stringify(textFilter)};r.matched = arr.length;` : ""}
+  return JSON.stringify(r);
 })()`;
         const result = await runSafariJS(jsCode, 15000);
         if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
@@ -1922,10 +1927,17 @@ end tell`;
       }
 
       const target = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
-      const errMsg = selector ? `"No element found for selector: " + ${JSON.stringify(selector)} + " (on " + location.href + ")"` : '"No body element"';
+      const errMsg = selector
+        ? textFilter
+          ? `"No element found for selector: " + ${JSON.stringify(selector)} + " with text: " + ${JSON.stringify(textFilter)} + " (on " + location.href + ")"`
+          : `"No element found for selector: " + ${JSON.stringify(selector)} + " (on " + location.href + ")"`
+        : '"No body element"';
       // When selector targets multiple elements (e.g. 'p'), skip empty ones to find first with content
+      // If textFilter is provided, also filter by text content
       const findTarget = selector
-        ? `var _candidates=document.querySelectorAll(${JSON.stringify(selector)});var el=null;for(var _i=0;_i<_candidates.length;_i++){if((_candidates[_i].innerText||"").trim()){el=_candidates[_i];break;}}if(!el)el=_candidates[0]||null;`
+        ? textFilter
+          ? `var _candidates=document.querySelectorAll(${JSON.stringify(selector)});var _tf=${JSON.stringify(textFilter)};var el=null;for(var _i=0;_i<_candidates.length;_i++){if((_candidates[_i].textContent||"").includes(_tf)){el=_candidates[_i];break;}}if(!el)el=null;`
+          : `var _candidates=document.querySelectorAll(${JSON.stringify(selector)});var el=null;for(var _i=0;_i<_candidates.length;_i++){if((_candidates[_i].innerText||"").trim()){el=_candidates[_i];break;}}if(!el)el=_candidates[0]||null;`
         : `var el=document.body;`;
       const jsCode = `(function() {
   ${findTarget}
