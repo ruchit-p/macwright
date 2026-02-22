@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 237
+## Current Iteration: 238
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -947,6 +947,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 237 | safari.ts | **IMPROVE**: scroll_page/scroll_to_element report `currentHeading` — first visible h1-h3 in viewport. "Section: ..." in scroll_page result gives context for page position | Committed `38aeca3` ✓ |
 | 237 | workflow | **TESTED**: GitHub claude-code (section extraction on README), MDN Array (details elements, script leak), Wikipedia (heading outline), Python docs (section extraction flat structure), macwright.com (blog navigation), the-internet (login, challenging DOM, notifications, typos, shadow DOM, status codes) | All ✓ |
 | 237 | finding | **DISCOVERED**: Safari innerText includes `<script>` content despite display:none — quirk confirmed by DOM removal test. page_snapshot and get_page_text main paths already strip scripts; only get_page_info fallback was affected | Documented |
+| 238 | safari.ts | **FIX**: `currentHeading` now tracks section above viewport — scans h1-h3 in DOM order, keeps last heading above viewport OR first in viewport. Previously returned null in long sections with no visible heading. Skips empty-text headings (Wikipedia empty TOC h2). Applied to `buildVisibleTextJS` (scroll_page, scroll_to_element) and `get_page_text(viewport:true)` | Committed `a034fae` ✓ |
+| 238 | safari.ts | **IMPROVEMENT**: `get_page_text(viewport:true)` gains `currentHeading` field in meta output — reports which section you're reading, consistent with scroll_page | Committed `a034fae` ✓ |
+| 238 | safari.ts | **CLEANUP**: `click_text` removes `option` and `nav` from default selector — `<option>` elements always have zero size (102 on Python docs, all filtered out). `<nav>` is a container, not a click target | Committed `a034fae` ✓ |
+| 238 | safari.ts | **IMPROVEMENT**: `_ep` helper includes ARIA `role` attribute — surfaces in find_element, click_element, hover_element, and all tools using shared helper. GitHub has 6 `role="button"` elements now identifiable | Committed `8ad9d14` ✓ |
+| 238 | workflow | **TESTED**: Python docs (currentHeading at scrollY=0/3000/5000/8000 — correctly shows "json...", "Basic Usage", "Encoders/Decoders", "Character Encodings"), Wikipedia Rust (fixed empty h2 skip — shows "Variables", "Ownership and references"), HN (no headings → none, correct), the-internet (login form fill_form+click_text, dynamic_loading wait_for_text, dynamic_controls enable+fill+verify, dropdown select, inputs number), httpbin pizza form (7 fields via label + submit + JSON verify — all correct) | All ✓ |
+| 238 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
