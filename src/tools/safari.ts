@@ -1712,7 +1712,7 @@ end tell`;
         // Fallback to AppleScript for basic info
         const urlScript = `tell application "Safari" to get URL of current tab of window 1`;
         const urlResult = await execCommand("/usr/bin/osascript", ["-e", urlScript], { timeout: 3000 });
-        return { content: [{ type: "text", text: JSON.stringify({ url: urlResult.stdout.trim(), title: null, error: result.stderr }) }] };
+        return { content: [{ type: "text", text: JSON.stringify({ url: urlResult.stdout.trim(), title: null, error: result.stderr }) }], isError: true };
       }
       const extra = await afterAction(undefined, screenshot);
       return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
