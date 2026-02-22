@@ -1215,6 +1215,7 @@ end tell`;
   links=links.filter(function(l){return l.href&&!l.href.startsWith("javascript:");});
   ${filter ? `links=links.filter(function(l){return l.href.includes(${JSON.stringify(filter)});});` : ""}
   ${textFilter ? `var _tf=${JSON.stringify(textFilter)}.toLowerCase();links=links.filter(function(l){return l.text.toLowerCase().includes(_tf)||(l.ariaLabel&&l.ariaLabel.toLowerCase().includes(_tf));});` : ""}
+  var _seen={};var _deduped=[];links.forEach(function(l){var k=l.href;if(_seen[k]){if(l.text.length>_seen[k].text.length){_seen[k].text=l.text;if(l.title)_seen[k].title=l.title;if(l.ariaLabel)_seen[k].ariaLabel=l.ariaLabel}}else{_seen[k]=l;_deduped.push(l)}});links=_deduped;
   var total=links.length;
   links=links.slice(0,${maxResults});
   var r={count:links.length,links:links};if(total>links.length)r.total=total;
