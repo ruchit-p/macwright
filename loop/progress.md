@@ -953,6 +953,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 238 | safari.ts | **IMPROVEMENT**: `_ep` helper includes ARIA `role` attribute — surfaces in find_element, click_element, hover_element, and all tools using shared helper. GitHub has 6 `role="button"` elements now identifiable | Committed `8ad9d14` ✓ |
 | 238 | workflow | **TESTED**: Python docs (currentHeading at scrollY=0/3000/5000/8000 — correctly shows "json...", "Basic Usage", "Encoders/Decoders", "Character Encodings"), Wikipedia Rust (fixed empty h2 skip — shows "Variables", "Ownership and references"), HN (no headings → none, correct), the-internet (login form fill_form+click_text, dynamic_loading wait_for_text, dynamic_controls enable+fill+verify, dropdown select, inputs number), httpbin pizza form (7 fields via label + submit + JSON verify — all correct) | All ✓ |
 | 238 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 239 | safari.ts | **IMPROVEMENT**: `scroll_page` shows `[page N/M]` progress indicator — `currentPage` and `totalPages` computed from scrollY/pageHeight/viewportHeight. Makes scroll planning trivial | Committed `bbbaa03` ✓ |
+| 239 | safari.ts | **IMPROVEMENT**: `nextHeading` field in `buildVisibleTextJS` — reports first h1-h3 heading below viewport. Helps AI decide whether to keep scrolling. Applied to scroll_page, scroll_to_element, get_page_text(viewport:true) | Committed `bbbaa03` ✓ |
+| 239 | safari.ts | **IMPROVEMENT**: page_snapshot table info shows up to 8 headers (was 5) with 30 char limit (was 20); reports `columns` count when truncated beyond 8 | Committed `bbbaa03` ✓ |
+| 239 | safari.ts | **IMPROVEMENT**: page_snapshot heading IDs inherit from parent element — `<section id="creating-tasks"><h2>` now shows `id:"creating-tasks"`. Enables `scroll_to_element(selector:'#creating-tasks')` on Python docs | Committed `e4e3b79` ✓ |
+| 239 | safari.ts | **IMPROVEMENT**: `waitForPageReady` timeout diagnostics — reports readyState and detects unchanged URL ("navigation may not have started") on timeout | Committed `e4e3b79` ✓ |
+| 239 | workflow | **TESTED**: Python docs asyncio-task.html (page_snapshot headings, section structure analysis, innerText vs textContent pilcrow test), Wikipedia programming languages comparison (get_table_data, scroll_to_element, page_snapshot table info), GitHub issues (find_element all:true 25 issues), JSONPlaceholder (sync XHR via safari_js), the-internet (tables sort+verify, nested_frames exploration, challenging_dom), books.toscrape (find_element all:true 16 books) | All ✓ |
+| 239 | tests | **VERIFIED**: 21/22 smoke tests pass (resize_window pre-existing), npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

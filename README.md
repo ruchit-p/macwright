@@ -493,7 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-238 (latest)
+### Loop-239 (latest)
+
+Improvements:
+- **scroll_page**: `[page N/M]` progress indicator — shows current page and total pages for easy scroll planning.
+- **scroll_page / scroll_to_element / get_page_text(viewport:true)**: `nextHeading` field — reports the first h1-h3 heading below the viewport, helping AI decide whether to keep scrolling.
+- **page_snapshot headings**: inherit ID from parent element when heading has no ID — Python docs `<section id="creating-tasks"><h2>Creating Tasks</h2>` now shows `id:"creating-tasks"` in heading outline.
+- **page_snapshot table info**: show up to 8 headers (was 5) with 30 char limit (was 20); report `columns` count when truncated.
+- **waitForPageReady**: timeout message includes current readyState and detects unchanged URL (navigation may not have started).
+
+### Loop-238
 
 Improvements:
 - **scroll_page / scroll_to_element / get_page_text(viewport:true)**: `currentHeading` now tracks the current section — scans h1-h3 headings and reports the last one above the viewport (or first in viewport). Previously returned null in long sections. Also skips empty-text headings (e.g. Wikipedia TOC toggle h2).
