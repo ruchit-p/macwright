@@ -872,7 +872,7 @@ return "current:" & currentIdx & (ASCII character 10) & tabOutput`;
     set current tab to newTab
   end tell
   set newIdx to count tabs of window 1
-  return "Opened new tab " & newIdx & " with URL: ${targetURL}"
+  return "Opened new tab " & newIdx & ": ${targetURL}"
 end tell`;
       } else if (action === "close") {
         if (index !== undefined) {
@@ -896,7 +896,7 @@ end tell`;
   tell window 1
     set current tab to tab ${index}
   end tell
-  return "Switched to tab ${index}: " & (URL of current tab of window 1)
+  return "Switched to tab ${index}: " & (URL of current tab of window 1) & " " & (name of current tab of window 1)
 end tell`;
         } else if (url) {
           // Select tab by URL substring match
@@ -908,7 +908,7 @@ end tell`;
       set t to tab i
       if (URL of t) contains "${urlPattern}" then
         set current tab to t
-        return "Switched to tab " & (i as string) & ": " & (URL of t)
+        return "Switched to tab " & (i as string) & ": " & (URL of t) & " " & (name of t)
       end if
     end repeat
   end tell
