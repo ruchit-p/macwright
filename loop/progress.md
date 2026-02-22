@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 230
+## Current Iteration: 231
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -914,6 +914,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 229 | workflow | **TESTED**: GitHub trending (page_snapshot + find_element all:true + safari_js data extraction + get_links with filter + Cmd+click new tab), httpbin forms/post (fill_form all field types: text, radio, checkbox, textarea, time, date, datetime-local, range), the-internet hovers (hover_element), drag_and_drop (drag_element — old server code uses native; compiled code uses DragEvent API correctly), GitHub claude-code issues (get_links with filter+selector for structured extraction), is_element_visible (dynamic_loading/1 visible:false→true transition) | ✓ |
 | 230 | memory | **UPDATED**: MEMORY.md with loop 228-229 features: get_page_text timeout, wait_for_element minCount, safari_js async exec headroom, safari_js iframe+async disabled | ✓ |
 | 230 | workflow | **TESTED**: HN find_element(all:true) 30 stories, books.toscrape book data extraction (title attr + price + rating via safari_js), Wikipedia GDP table (get_table_data), run_shell + python3 data visualization pipeline, comprehensive tool maturity review (keyboard.ts, screenshot.ts, shell.ts, page_snapshot, click_text matches, fill_form error diagnostics — all very mature) | ✓ |
+| 231 | safari.ts | **CONSISTENCY**: scroll_element gains `wait` param (had screenshot but not wait), drag_element gains `timeout` param for auto-wait | Committed `7278c63` ✓ |
+| 231 | workflow | **TESTED**: HN find_element(all:true) + safari_js structured data extraction (scores/comments), GitHub page_snapshot, click_element(href), the-internet form fill + login, dropdown select, dynamic_loading wait_for_text, scroll_to_element on GitHub | ✓ |
+| 231 | analysis | **INVESTIGATED**: fill_form(submit:true) not navigating on jQuery sites — confirmed running server has old code without requestSubmit(). Compiled code IS correct. Manual requestSubmit() test via safari_js confirms it works | ✓ |
 
 ## Session Summary (loops 10-25)
 
@@ -994,6 +997,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **is_element_visible for hover state**: correctly reports visible:false for display:none content, then visible:true after hover_element reveals it
 - **React SPA (TodoMVC)**: fill_form(submit:true) works perfectly with React forms. click_element(.toggle) checks off items. click_text for filter buttons. get_page_text(.todo-count) reads dynamic state. Full CRUD workflow — no jsClick needed for React TodoMVC
 - **Finder Get Info**: Cmd+I opens info panel showing kind, size, location, dates; title bar says "filename Info"
+- **fill_form(submit:true) on jQuery sites**: KeyboardEvent Enter doesn't trigger form submit on jQuery-bound handlers. requestSubmit() works but only in compiled code (running server has old code). For jQuery sites, use click_element on the submit button instead
+- **Tool param consistency audit**: scroll_element was missing `wait` (had screenshot), drag_element was missing `timeout`. Both fixed in loop-231. All other action tools are consistent
 
 ## Phase B Tasks (Real Workflows) - ALL COMPLETE ✓
 
