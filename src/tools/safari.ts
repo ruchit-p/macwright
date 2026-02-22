@@ -1569,7 +1569,7 @@ end tell`;
     {
       title: "Page Snapshot",
       description:
-        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count + labels (for fill_form), image count, table count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available. Buttons with identical text are merged with a count field (e.g. {text:'Add to basket', count:20}). Also detects: open dialogs (dialog[open] or role='dialog'), <details> disclosure widgets (summary text, open state, ID), selected text, and iframes.",
+        "Get a comprehensive snapshot of the current Safari page in one call: URL, title, h1, meta description, visible text preview, link count, form field count + labels (for fill_form), image count, table count, scroll position, viewport size, page heading outline (h1-h3 with IDs for scroll_to_element), and visible buttons. Use at the start of automation to understand what page is loaded, its structure, and what actions are available. Buttons with identical text are merged with a count field (e.g. {text:'Add to basket', count:20}). Also detects: open dialogs, <details> disclosure widgets, selected text, focused element (tag/id/value/selector for debugging form interactions), and iframes.",
       inputSchema: z.object({
         screenshot: z.boolean().optional().describe("If true, capture a screenshot along with the snapshot data."),
       }),
@@ -1599,9 +1599,11 @@ end tell`;
   var sel=window.getSelection();var selectedText=sel&&sel.toString()?sel.toString().slice(0,200):null;
   var _dlgs=Array.from(document.querySelectorAll('dialog[open],[role="dialog"],[role="alertdialog"]')).filter(function(d){return d.offsetParent!==null||getComputedStyle(d).position==="fixed"||d.hasAttribute("open")}).slice(0,3).map(function(d){var o={};var t=(d.innerText||"").replace(/\\s+/g," ").trim().slice(0,100);if(t)o.text=t;if(d.id)o.id=d.id;return o});
   var _details=document.querySelectorAll("details");var detailsCount=_details.length;var detailsInfo=null;if(detailsCount>0){detailsInfo=Array.from(_details).slice(0,10).map(function(d){var s=d.querySelector("summary");var o={summary:s?(s.innerText||"").replace(/\\s+/g," ").trim().slice(0,60):"(no summary)",open:d.open};if(d.id)o.id=d.id;return o});if(detailsCount>10)detailsInfo.push({total:detailsCount});}
+  var _ae=document.activeElement;var focusedElement=null;if(_ae&&_ae!==document.body&&_ae!==document.documentElement){var _fo={tag:_ae.tagName.toLowerCase()};if(_ae.id)_fo.id=_ae.id;if(_ae.name)_fo.name=_ae.name;var _ft=(_ae.type||"").toLowerCase();if(_ft)_fo.type=_ft;if(_ae.placeholder)_fo.placeholder=_ae.placeholder.slice(0,30);var _fv=_ae.value;if(_fv!==undefined&&_fv!=="")_fo.value=_fv.slice(0,50);var _sel=_ae.id?"#"+CSS.escape(_ae.id):(_ae.name?_ae.tagName.toLowerCase()+"[name="+JSON.stringify(_ae.name)+"]":null);if(_sel)_fo.selector=_sel;focusedElement=_fo;}
   var snap={url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings};if(iframeCount>0)snap.iframes=iframeCount;if(_dlgs.length>0)snap.dialogs=_dlgs;if(detailsInfo)snap.details=detailsInfo;
   if(formLabels.length>0)snap.formLabels=formLabels;
   if(selectedText)snap.selectedText=selectedText;
+  if(focusedElement)snap.focusedElement=focusedElement;
   return JSON.stringify(snap);
 })()`;
       const result = await runSafariJS(jsCode);
