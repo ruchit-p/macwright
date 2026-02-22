@@ -385,8 +385,10 @@ end tell`;
       }
       // 100ms initial delay: after reload, readyState may briefly be 'complete' from old page
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
+      const nav = await getPageNav();
+      const urlStr = nav ? ` ${nav.url} "${nav.title}"` : "";
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: `Page reloaded${waitInfo}` }, ...extra] };
+      return { content: [{ type: "text", text: `Page reloaded${urlStr}${waitInfo}` }, ...extra] };
     }
   );
 
@@ -1125,8 +1127,10 @@ end tell`;
       const jsCode = `(function(){${findEl}if(!el){${errDiag}return JSON.stringify({error:"Not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})}el.focus();var o={focused:true,tag:el.tagName.toLowerCase()};if(el.name)o.name=el.name;if(el.id)o.id=el.id;if(el.placeholder)o.placeholder=el.placeholder;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      const output = result.stdout.trim();
+      try { const d = JSON.parse(output); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
+      return { content: [{ type: "text", text: output }, ...extra] };
     }
   );
 
@@ -1155,10 +1159,12 @@ end tell`;
       const scrollJS = `(function(){${findEl}if(!el){${errDiag}return JSON.stringify({error:"Element not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})};el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var _adj=0;if(r.top<200){var _cx=r.left+r.width/2;var _hp=document.elementFromPoint(_cx,r.top+2);if(_hp&&_hp!==el&&!el.contains(_hp)){var _fa=_hp;while(_fa&&_fa!==document.documentElement){var _fs=getComputedStyle(_fa);if(_fs.position==="fixed"||_fs.position==="sticky")break;_fa=_fa.parentElement;}if(_fa&&_fa!==document.documentElement){var _fr=_fa.getBoundingClientRect();_adj=Math.round(_fr.bottom-r.top+12);if(_adj>0){window.scrollBy(0,-_adj);r=el.getBoundingClientRect();}}}}var o={scrolled:true,text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.id)o.id=el.id;if(_adj>0)o.adjustedForHeader=_adj;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
       const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+      const output = result.stdout.trim();
+      try { const d = JSON.parse(output); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
 
       const defaultWait = smooth ? 500 : undefined;
       const extra = await afterAction(wait ?? defaultWait, screenshot);
-      return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
+      return { content: [{ type: "text", text: output }, ...extra] };
     }
   );
 
@@ -1224,7 +1230,20 @@ end tell`;
       if (timeout) {
         if (!await pollForElement(buildElementCheckJS(findElJS), timeout)) {
           const pageUrl = await getCurrentPageUrl();
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          // Diagnostic: check what exists to help debug selector/filter issues
+          let diag = "";
+          if (textFilter || hrefFilter) {
+            const diagJS = `(function(){var n=document.querySelectorAll(${selectorJson}).length;var o={selectorMatches:n};if(n>0){var txts=Array.from(document.querySelectorAll(${selectorJson})).slice(0,3).map(function(e){return e.textContent.replace(/\\s+/g," ").trim().slice(0,40)});o.sampleTexts=txts}return JSON.stringify(o)})()`;
+            const diagResult = await runSafariJS(diagJS, 2000);
+            if (diagResult.exitCode === 0) {
+              try {
+                const d = JSON.parse(diagResult.stdout.trim());
+                if (d.selectorMatches === 0) diag = ` (selector matched 0 elements)`;
+                else diag = ` (selector matched ${d.selectorMatches}, none with ${textFilter ? `text "${textFilter}"` : `href "${hrefFilter}"`}. Sample: ${(d.sampleTexts || []).map((t: string) => `"${t}"`).join(", ")})`;
+              } catch {}
+            }
+          }
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
         }
       }
 
