@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 220
+## Current Iteration: 221
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -878,6 +878,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 220 | get_page_info | **IMPROVE**: includes brief text preview (200 chars, paragraph-first heuristic) — one-call page identification | ✓ |
 | 220 | workflow | **TESTED**: nested frames (safari_js iframe param), JS alerts/confirms (AppleScript dismiss), sortable table extraction (click header + verify sort), books.toscrape multi-page browsing (find_element all + click_element text filter + navigate_back) | All ✓ |
 | 220 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 221 | safari.ts | **FEAT**: scroll_page gains `pages` param — scroll by viewport heights (pages:1 = one screenful down, pages:-1 up). Keeps 10% overlap for reading context. Result shows actual pixel amount | ✓ |
+| 221 | safari.ts | **IMPROVEMENT**: scroll_to_element reports page scroll position (top/bottom/%) — consistent with scroll_page and page_snapshot | ✓ |
+| 221 | safari.ts | **FIX**: safari_js timeout error now includes page URL — was the only error path missing it | ✓ |
+| 221 | safari.ts | **IMPROVEMENT**: page_snapshot includes `scrollPages` count (pageHeight/viewportHeight) — helps plan scrolling with scroll_page(pages:N) | ✓ |
+| 221 | workflow | **TESTED**: HN (find_element all:true, click_element text+waitUntil, navigate_back), blog article (page_snapshot, scroll_to_element, section extraction via safari_js), Wikipedia Rust (infobox table extraction, paragraph heuristic verification), the-internet (login fill_form+click_text, dynamic_loading wait_for_text, dropdown fill_form select) | All ✓ |
+| 221 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

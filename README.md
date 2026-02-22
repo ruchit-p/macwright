@@ -493,7 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-218–219 (latest)
+### Loop-220–221 (latest)
+
+Improvements:
+- **scroll_page**: new `pages` param — scroll by viewport heights (`pages:1` = one screenful down, `pages:-1` = up). Keeps 10% overlap for reading context. More intuitive than calculating pixel values.
+- **scroll_to_element**: now reports page scroll position (`"top"` / `"bottom"` / `"42%"`) in result — consistent with `scroll_page` and `page_snapshot`.
+- **page_snapshot**: includes `scrollPages` count (total screenfuls, e.g. 60 for a long Wikipedia article). Helps plan scrolling strategy.
+- **get_page_info**: includes brief text preview (200 chars, paragraph-first heuristic).
+- **safari_js**: timeout error now includes page URL — was the only error path missing it.
+
+### Loop-218–219
 
 Improvements:
 - **drag_element**: **BUG FIX** — HTML5 DnD DataTransfer interception. Synthetic DragEvent objects don't persist `setData`/`getData` across dispatches due to browser security model. Fixed with custom `_store` object that shadows the native DataTransfer, ensuring drag-and-drop data survives across `dragstart` → `drop` event chain.
