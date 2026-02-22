@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-243 (latest)
+### Loop-244 (latest)
+
+Improvements:
+- **page_snapshot formLabels**: label truncation increased from 40→60 chars — prevents useful labels from being cut off. Dedup by label+type key prevents responsive duplicate forms from cluttering output. Shows `{total:N}` when >20 fields.
+- **role attribute consistency**: `click_element`, `click_text`, `hover_element` now include ARIA `role` in results — previously only `find_element` reported it. Makes ARIA buttons/tabs/links identifiable across all interaction tools.
+
+### Loop-243
 
 Improvements:
 - **page_snapshot images**: no longer requires alt text — shows `src` filename fallback when alt is empty. Detects broken images via `complete && naturalWidth === 0` with `broken: true` flag. Useful for QA/testing workflows.

@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 244
+## Current Iteration: 245
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -980,6 +980,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 243 | safari.ts | **IMPROVEMENT**: page_snapshot tables detect key-value type — when table has no `<thead>` headers, checks first 5 body rows for th+td pattern and adds `type: "key-value"` indicator. Helps agents predict get_table_data format | Committed `cafe8bb` ✓ |
 | 243 | workflow | **TESTED**: HN (find_element all 30 stories, click_element waitUntil, navigate_back), the-internet (broken_images page — 4 images 2 broken detected via naturalWidth===0, login fill_form+submit+verify, dynamic_loading click_text+wait_for_text, dropdown fill_form+verify, drag_and_drop swap A↔B, challenging_dom get_table_data), Wikipedia Rust (page_snapshot, scroll_to_element), Wikipedia Comparison (get_table_data key-value 139 rows), httpbin forms (8-field fill_form via label + click_text submit + JSON verify — all correct) | All ✓ |
 | 243 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 244 | safari.ts | **IMPROVEMENT**: page_snapshot formLabels label truncation increased from 40→60 chars — prevents useful labels from being cut off on sites like GitHub ("Include my email address so I can be con" → now shows full label) | Committed `cb83eb1` ✓ |
+| 244 | safari.ts | **IMPROVEMENT**: page_snapshot formLabels dedup by label+type key — prevents responsive duplicate forms from cluttering output. Python docs had 3x copies of each field; now deduped to unique labels. Also shows `{total:N}` when >20 form fields | Committed `cb83eb1` ✓ |
+| 244 | safari.ts | **CONSISTENCY**: `role` attribute now included in click_element, click_text, hover_element results — previously only find_element (via `_ep` helper) included it. Added to findElementScreenCoords, click_element jsClick, click_text both paths, hover_element. GitHub `[role="button"]` elements now identifiable across all interaction tools | Committed `7cc14ca` ✓ |
+| 244 | workflow | **TESTED**: HN (find_element all 30 stories, click_text "Dynamic" with matchCount), the-internet (login full workflow — fill_form+click_element waitUntil+get_page_text+logout+verify, key_presses press_key+verify, disappearing_elements find_element, notification_message get_page_text flash, dynamic_controls page_snapshot, checkboxes DOM inspection, javascript_alerts page_snapshot), Wikipedia GDP (page_snapshot+scroll_to_element+get_table_data 10 rows), httpbin forms (page_snapshot formLabels), python.org docs (page_snapshot 16 formLabels with duplicates — confirmed running server lacks _vis fix), GitHub claude-code (page_snapshot) | All ✓ |
+| 244 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
