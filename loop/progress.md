@@ -788,6 +788,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 190 | safari.ts | **IMPROVE**: find_element `_ep` helper includes `title` attribute when it differs from element text — useful for CSS-truncated links (e.g. books.toscrape.com). Truncated to 100 chars, skipped when redundant | ✓ |
 | 190 | workflow | **TESTED**: the-internet hovers (hover_element + screenshot), drag_and_drop (DragEvent API verified via safari_js), challenging_dom table, dynamic_loading click_text+wait_for_text. httpbin.org/forms/post (7-field fill_form via label + click_text submit + JSON verify). Wikipedia Claude article (page_snapshot, scroll_to_element, get_table_data 19 models). books.toscrape.com sci-fi (find_element all:true 16 books, title attribute verified) | ✓ |
 | 190 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 191 | safari.ts | **IMPROVE**: complete innerText migration for text matching — click_text matchExpr+reduce, get_page_text text filters (section/all/single modes), is_element_visible text display. All now use `(el.innerText\|\|el.textContent\|\|"")` fallback chain | ✓ |
+| 191 | safari.ts | **IMPROVE**: screenshot-on-error added to focus_element and drag_element (both start+end paths) — consistent with loop-188 pattern | ✓ |
+| 191 | safari.ts | **DOCS**: schema descriptions updated — find_element/click_element/hover_element text param changed from "textContent" to "visible text content" | ✓ |
+| 191 | workflow | **TESTED**: DataTables (filter+sort), the-internet login (fill_form+click_text waitUntil), HN (find_element all:true 30 items, click_element waitUntil cross-domain), dynamic_loading innerText behavior (parent.innerText excludes display:none children) | ✓ |
+| 191 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
