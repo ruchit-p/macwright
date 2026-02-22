@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 132
+## Current Iteration: 133
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -571,6 +571,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 132 | README | **DOCS**: Updated changelog for loops 129–132 (header compensation, find_element id, section mode, focusedElement, textPreviewLength) | ✓ |
 | 132 | workflow | **TESTED**: Challenging DOM — get_table_data, find_element(all:true) for 10 identical edit links. Python docs — page_snapshot heading structure, scroll_to_element. Nested frames — safari_js window.frames[N] access | ✓ |
 | 132 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 133 | exec.ts | **IMPROVE**: execCommand returns `timedOut` flag (detects killed child process). safari_js now shows "JavaScript timed out after Nms" instead of empty "JavaScript error:" when code exceeds timeout | ✓ |
+| 133 | workflow | **TESTED**: safari_js with blocking while-loop triggers timeout correctly. Google search + screenshot. screenshot_element on Wikipedia infobox. Nested frames page — window.frames[N] accessible via safari_js | ✓ |
+| 133 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
