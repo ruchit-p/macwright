@@ -53,7 +53,7 @@ export function registerShellTools(server: McpServer) {
           .string()
           .optional()
           .describe(
-            "Working directory for the command. Defaults to home directory (~)."
+            "Working directory for the command. Defaults to the MCP server's working directory."
           ),
         timeout: z
           .number()
