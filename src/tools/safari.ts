@@ -167,6 +167,25 @@ function buildErrDiagJS(selectorJson: string, textFilter?: string, hrefFilter?: 
   };
 }
 
+// Shared helper: build timeout diagnostic JS for element-not-found scenarios.
+// Returns the diagnostic string to append to error messages.
+function buildTimeoutDiagJS(selectorJson: string): string {
+  return `(function(){var n=document.querySelectorAll(${selectorJson}).length;var o={selectorMatches:n};if(n>0){var txts=Array.from(document.querySelectorAll(${selectorJson})).slice(0,3).map(function(e){return(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)});o.sampleTexts=txts}return JSON.stringify(o)})()`;
+}
+
+async function runTimeoutDiag(selectorJson: string, textFilter?: string, hrefFilter?: string, visible?: boolean): Promise<string> {
+  if (!textFilter && !hrefFilter && !visible) return "";
+  const diagResult = await runSafariJS(buildTimeoutDiagJS(selectorJson), 2000);
+  if (diagResult.exitCode !== 0) return "";
+  try {
+    const d = JSON.parse(diagResult.stdout.trim());
+    if (d.selectorMatches === 0) return ` (selector matched 0 elements)`;
+    if (textFilter || hrefFilter) return ` (selector matched ${d.selectorMatches}, none with ${textFilter ? `text "${textFilter}"` : `href "${hrefFilter}"`}. Sample: ${(d.sampleTexts || []).map((t: string) => `"${t}"`).join(", ")})`;
+    if (visible) return ` (${d.selectorMatches} found but not visible)`;
+  } catch {}
+  return "";
+}
+
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
@@ -1071,20 +1090,7 @@ end tell`;
         const checkJS = buildElementCheckJS(findElJS, visible);
         if (!await pollForElement(checkJS, timeout)) {
           const pageUrl = await getCurrentPageUrl();
-          // Diagnostic: check what exists to help debug selector/filter issues
-          const diagJS = `(function(){var n=document.querySelectorAll(${selectorJson}).length;var o={selectorMatches:n};if(n>0){var txts=Array.from(document.querySelectorAll(${selectorJson})).slice(0,3).map(function(e){return(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)});o.sampleTexts=txts}return JSON.stringify(o)})()`;
-          let diag = "";
-          if (textFilter || hrefFilter || visible) {
-            const diagResult = await runSafariJS(diagJS, 2000);
-            if (diagResult.exitCode === 0) {
-              try {
-                const d = JSON.parse(diagResult.stdout.trim());
-                if (d.selectorMatches === 0) diag = ` (selector matched 0 elements)`;
-                else if (textFilter || hrefFilter) diag = ` (selector matched ${d.selectorMatches}, none with ${textFilter ? `text "${textFilter}"` : `href "${hrefFilter}"`}. Sample: ${(d.sampleTexts || []).map((t: string) => `"${t}"`).join(", ")})`;
-                else if (visible) diag = ` (${d.selectorMatches} found but not visible)`;
-              } catch {}
-            }
-          }
+          const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter, visible);
           const errShot = screenshot ? await captureScreenshot() : [];
           return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
         }
@@ -1283,19 +1289,7 @@ end tell`;
       if (timeout) {
         if (!await pollForElement(buildElementCheckJS(findElJS, visible), timeout)) {
           const pageUrl = await getCurrentPageUrl();
-          // Diagnostic: check what exists to help debug selector/filter issues
-          let diag = "";
-          if (textFilter || hrefFilter) {
-            const diagJS = `(function(){var n=document.querySelectorAll(${selectorJson}).length;var o={selectorMatches:n};if(n>0){var txts=Array.from(document.querySelectorAll(${selectorJson})).slice(0,3).map(function(e){return(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)});o.sampleTexts=txts}return JSON.stringify(o)})()`;
-            const diagResult = await runSafariJS(diagJS, 2000);
-            if (diagResult.exitCode === 0) {
-              try {
-                const d = JSON.parse(diagResult.stdout.trim());
-                if (d.selectorMatches === 0) diag = ` (selector matched 0 elements)`;
-                else diag = ` (selector matched ${d.selectorMatches}, none with ${textFilter ? `text "${textFilter}"` : `href "${hrefFilter}"`}. Sample: ${(d.sampleTexts || []).map((t: string) => `"${t}"`).join(", ")})`;
-              } catch {}
-            }
-          }
+          const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter, visible);
           const errShot = screenshot ? await captureScreenshot() : [];
           return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
         }
