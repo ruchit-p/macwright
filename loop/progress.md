@@ -829,6 +829,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 200 | safari.ts | **FEAT**: `get_table_data` gains `offset` param for pagination — skip first N data rows. Use with maxRows to paginate large tables (e.g. offset:10, maxRows:10 for rows 11-20). Works for both regular and key-value tables. Reports offset in result | ✓ |
 | 200 | workflow | **TESTED**: DataTables (search filter + table extraction), Wikipedia TypeScript (page_snapshot + table data + scroll_to_element), the-internet login (fill_form + click_text waitUntil + get_page_text verify), safari_tabs new/close | ✓ |
 | 200 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 201 | safari.ts | **IMPROVE**: `safari_navigate_back`, `safari_navigate_forward`, `safari_reload` now include h1 in results via getPageNav() — consistent with click_element/click_text waitUntil navigation | ✓ |
+| 201 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 202 | safari.ts | **FIX**: `safari_tabs` close action handles last-tab-closed gracefully — no longer crashes when trying to access current tab after closing the last one. Reports "No tabs remaining." | ✓ |
+| 202 | workflow | **TESTED**: httpbin forms/post (fill_form + click_text submit + JSON verify), the-internet login (fill_form + click_text waitUntil + get_page_text verify), DataTables (fill_form search + get_table_data), Wikipedia TypeScript (page_snapshot + get_table_data + scroll_to_element) | ✓ |
+| 202 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
