@@ -171,7 +171,7 @@ function buildErrDiagJS(selectorJson: string, textFilter?: string, hrefFilter?: 
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
 async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true, hrefFilter?: string, index?: number): Promise<
-  { x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matchSamples?: string[]; hidden?: boolean } | { error: string }
+  { x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[]; hidden?: boolean } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
@@ -196,13 +196,13 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;
-  var o={x:Math.round(vl+cx),y:Math.round(vt+cy),left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height),tag:el.tagName.toLowerCase(),text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matchSamples=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
+  var o={x:Math.round(vl+cx),y:Math.round(vt+cy),left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height),tag:el.tagName.toLowerCase(),text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
   if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
 
-  let data: { error?: string; x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matchSamples?: string[]; hidden?: boolean };
+  let data: { error?: string; x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[]; hidden?: boolean };
   try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { error: `Failed to parse: ${jsResult.stdout}` }; }
   if (data.error) return { error: data.error };
   // Screen x,y and all metadata pre-computed in JS — pass through directly
@@ -753,7 +753,7 @@ end tell`;
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;
-  var o={x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),tag:el.tagName.toLowerCase(),text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);if(els.length>1){o.total=els.length;o.matchSamples=els.slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
+  var o={x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),tag:el.tagName.toLowerCase(),text: (el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);if(els.length>1){o.total=els.length;o.matches=els.slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -764,7 +764,7 @@ end tell`;
         };
       }
 
-      let data: Record<string, unknown> & { error?: string; total?: number; matchSamples?: string[]; elements?: Array<Record<string, unknown>> };
+      let data: Record<string, unknown> & { error?: string; total?: number; matches?: string[]; elements?: Array<Record<string, unknown>> };
       try {
         data = JSON.parse(jsResult.stdout.trim());
       } catch {
@@ -787,7 +787,7 @@ end tell`;
       // (all other fields like tag, text, href, id, etc. are already on data)
       const result: Record<string, unknown> = { ...data };
       delete result.error;
-      if (data.total) { result.total = data.total; if (data.matchSamples) { result.matches = data.matchSamples; delete result.matchSamples; } }
+      if (data.total) result.total = data.total;
       if (index) result.index = index;
       return {
         content: [{ type: "text", text: JSON.stringify(result) }],
@@ -1026,10 +1026,10 @@ end tell`;
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
         const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
-        const clickJS = `(function(){${findElStmt}if(!el){${errDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${errDiagRef}+" (on "+location.href+")"})}el.scrollIntoView({block:'center',behavior:'instant'});var _origin=location.origin;var o={tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matchSamples=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
+        const clickJS = `(function(){${findElStmt}if(!el){${errDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${errDiagRef}+" (on "+location.href+")"})}el.scrollIntoView({block:'center',behavior:'instant'});var _origin=location.origin;var o={tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
-        let data: { error?: string; tag?: string; text?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matchSamples?: string[] };
+        let data: { error?: string; tag?: string; text?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[] };
         try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
         if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
@@ -1039,7 +1039,7 @@ end tell`;
         if (data.href) result.href = data.href;
         if (data.target) result.target = data.target;
         if (data.ariaLabel) result.ariaLabel = data.ariaLabel;
-        if (data.total) { result.total = data.total; if (data.matchSamples) result.matches = data.matchSamples; }
+        if (data.total) { result.total = data.total; if (data.matches) result.matches = data.matches; }
         if (waitUntil && waitInfo.includes("in ")) {
           const nav = await getPageNav();
           if (nav) { result.navigatedTo = nav.url; result.pageTitle = nav.title; }
@@ -1064,7 +1064,7 @@ end tell`;
       if (result.href) obj.href = result.href;
       if (result.target) obj.target = result.target;
       if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
-      if (result.total) { obj.total = result.total; if (result.matchSamples) obj.matches = result.matchSamples; }
+      if (result.total) { obj.total = result.total; if (result.matches) obj.matches = result.matches; }
       if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
       // Detect locked screen — native clicks go to lock screen, not the app
       if (await isScreenLocked()) obj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
@@ -1216,7 +1216,7 @@ end tell`;
       if (result.target) obj.target = result.target;
       if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
       if (index) obj.index = index;
-      if (result.total) { obj.total = result.total; if (result.matchSamples) obj.matches = result.matchSamples; }
+      if (result.total) { obj.total = result.total; if (result.matches) obj.matches = result.matches; }
       return { content: [{ type: "text", text: JSON.stringify(obj) }, ...extra] };
     }
   );
