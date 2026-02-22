@@ -181,26 +181,39 @@ function buildElementCheckJS(findElExpr: string, visible?: boolean): string {
 // Shows what elements the base selector matched to help debug filter issues.
 function buildErrDiagJS(selectorJson: string, textFilter?: string, hrefFilter?: string): { code: string; ref: string } {
   if (!textFilter && !hrefFilter) return { code: "", ref: "" };
+  // When href filter is active, show href attributes; otherwise show text content
+  const sampleExpr = hrefFilter
+    ? `Array.from(_ub).slice(0,5).map(function(e){var h=e.getAttribute("href")||"";var t=(e.innerText||"").replace(/\\s+/g," ").trim().slice(0,30);return '"'+t+'" ('+h.slice(0,60)+')'}).join(", ")`
+    : `Array.from(_ub).slice(0,5).map(function(e){var t=(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40);return '"'+t+'"'}).join(", ")`;
   return {
-    code: `var _ub=document.querySelectorAll(${selectorJson});var _diag=_ub.length>0?". Found "+_ub.length+" "+${selectorJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){var t=(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40);return '"'+t+'"'}).join(", "):". No "+${selectorJson}+" elements on page";`,
+    code: `var _ub=document.querySelectorAll(${selectorJson});var _diag=_ub.length>0?". Found "+_ub.length+" "+${selectorJson}+" elements: "+${sampleExpr}:". No "+${selectorJson}+" elements on page";`,
     ref: "+_diag",
   };
 }
 
 // Shared helper: build timeout diagnostic JS for element-not-found scenarios.
 // Returns the diagnostic string to append to error messages.
-function buildTimeoutDiagJS(selectorJson: string): string {
-  return `(function(){var n=document.querySelectorAll(${selectorJson}).length;var o={selectorMatches:n};if(n>0){var txts=Array.from(document.querySelectorAll(${selectorJson})).slice(0,3).map(function(e){return(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)});o.sampleTexts=txts}return JSON.stringify(o)})()`;
+function buildTimeoutDiagJS(selectorJson: string, hrefFilter?: string): string {
+  // When href filter active, include href in sample for better diagnostics
+  const sampleFn = hrefFilter
+    ? `Array.from(document.querySelectorAll(${selectorJson})).slice(0,3).map(function(e){var t=(e.innerText||"").replace(/\\s+/g," ").trim().slice(0,30);var h=e.getAttribute("href")||"";return t+(h?" ("+h.slice(0,50)+")":"")})`
+    : `Array.from(document.querySelectorAll(${selectorJson})).slice(0,3).map(function(e){return(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)})`;
+  return `(function(){var n=document.querySelectorAll(${selectorJson}).length;var o={selectorMatches:n};if(n>0){o.sampleTexts=${sampleFn}}return JSON.stringify(o)})()`;
 }
 
 async function runTimeoutDiag(selectorJson: string, textFilter?: string, hrefFilter?: string, visible?: boolean): Promise<string> {
   if (!textFilter && !hrefFilter && !visible) return "";
-  const diagResult = await runSafariJS(buildTimeoutDiagJS(selectorJson), 2000);
+  const diagResult = await runSafariJS(buildTimeoutDiagJS(selectorJson, hrefFilter), 2000);
   if (diagResult.exitCode !== 0) return "";
   try {
     const d = JSON.parse(diagResult.stdout.trim());
     if (d.selectorMatches === 0) return ` (selector matched 0 elements)`;
-    if (textFilter || hrefFilter) return ` (selector matched ${d.selectorMatches}, none with ${textFilter ? `text "${textFilter}"` : `href "${hrefFilter}"`}. Sample: ${(d.sampleTexts || []).map((t: string) => `"${t}"`).join(", ")})`;
+    if (textFilter || hrefFilter) {
+      const filterParts: string[] = [];
+      if (textFilter) filterParts.push(`text "${textFilter}"`);
+      if (hrefFilter) filterParts.push(`href "${hrefFilter}"`);
+      return ` (selector matched ${d.selectorMatches}, none with ${filterParts.join(" and ")}. Sample: ${(d.sampleTexts || []).map((t: string) => `"${t}"`).join(", ")})`;
+    }
     if (visible) return ` (${d.selectorMatches} found but not visible)`;
   } catch {}
   return "";
