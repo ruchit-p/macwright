@@ -1219,12 +1219,13 @@ end tell`;
       if (hoverResult.exitCode !== 0) return { content: [{ type: "text", text: `Hover failed: ${hoverResult.stderr}` }], isError: true };
 
       const extra = await afterAction(wait, screenshot);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify({ hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text, ...(result.href ? { href: result.href } : {}), ...(result.target ? { target: result.target } : {}), ...(result.ariaLabel ? { ariaLabel: result.ariaLabel } : {}), ...(index ? { index } : {}), ...(result.total ? { total: result.total, matches: result.matchSamples } : {}) }) },
-          ...extra,
-        ],
-      };
+      const obj: Record<string, unknown> = { hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text };
+      if (result.href) obj.href = result.href;
+      if (result.target) obj.target = result.target;
+      if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
+      if (index) obj.index = index;
+      if (result.total) { obj.total = result.total; if (result.matchSamples) obj.matches = result.matchSamples; }
+      return { content: [{ type: "text", text: JSON.stringify(obj) }, ...extra] };
     }
   );
 
