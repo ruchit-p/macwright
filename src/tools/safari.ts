@@ -160,11 +160,16 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   // fall back to top-left quadrant (first line of text).
   const { stmt: findEl } = buildFindElJS(selector, textFilter, hrefFilter, index);
   const errSuffix = (textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "") + (hrefFilter ? ` + " with href: " + ${JSON.stringify(hrefFilter)}` : "");
+  // When text/href filter is used and no match, show available elements for the base selector to help debug
+  const errDiag = (textFilter || hrefFilter)
+    ? `var _ub=document.querySelectorAll(${selectorJson});var _diag=_ub.length>0?". Found "+_ub.length+" "+${selectorJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){var t=(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40);return '"'+t+'"'}).join(", "):". No "+${selectorJson}+" elements on page";`
+    : "";
+  const errDiagRef = (textFilter || hrefFilter) ? "+_diag" : "";
   // Scroll into view first (if enabled), then read rect — combined in one JS call saves ~300ms
   const scrollCode = scroll ? `el.scrollIntoView({block:'center',behavior:'instant'});` : "";
   const jsCode = `(function() {
   ${findEl}
-  if (!el) return JSON.stringify({error: "No element found for: " + ${selectorJson}${errSuffix} + " (on " + location.href + ")"});
+  if (!el) {${errDiag}return JSON.stringify({error: "No element found for: " + ${selectorJson}${errSuffix}${errDiagRef} + " (on " + location.href + ")"});}
   ${scrollCode}
   var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
@@ -737,7 +742,7 @@ end tell`;
       const jsCode = all
         ? `(function() {
   ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
-  if (!els.length) return JSON.stringify({error: "No elements found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}${href ? ` + " with href: " + ${JSON.stringify(href)}` : ""} + " (on " + location.href + ")"});
+  if (!els.length) {${(text || href) ? `var _ub=document.querySelectorAll(${selJson});var _diag=_ub.length>0?". Found "+_ub.length+" "+${selJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){var t=(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40);return '"'+t+'"'}).join(", "):"";` : `var _diag="";`}return JSON.stringify({error: "No elements found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}${href ? ` + " with href: " + ${JSON.stringify(href)}` : ""} + _diag + " (on " + location.href + ")"});}
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var total = els.length;
@@ -750,7 +755,7 @@ end tell`;
         : `(function() {
   ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
   var el = els[${index ?? 0}];
-  if (!el) return JSON.stringify({error: "No element found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}${href ? ` + " with href: " + ${JSON.stringify(href)}` : ""} + " (on " + location.href + ")"});
+  if (!el) {${(text || href) ? `var _ub=document.querySelectorAll(${selJson});var _diag=_ub.length>0?". Found "+_ub.length+" "+${selJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){var t=(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40);return '"'+t+'"'}).join(", "):"";` : `var _diag="";`}return JSON.stringify({error: "No element found for selector: " + ${selJson}${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}${href ? ` + " with href: " + ${JSON.stringify(href)}` : ""} + _diag + " (on " + location.href + ")"});}
   var r = el.getBoundingClientRect();
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
@@ -1079,7 +1084,11 @@ end tell`;
         } else {
           jsClickCountCode = `var _allEls=document.querySelectorAll(${selectorJson});var _total=_allEls.length;var _ms=_total>1?Array.from(_allEls).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)}):undefined;`;
         }
-        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}+" (on "+location.href+")"});${jsClickCountCode}el.scrollIntoView({block:'center',behavior:'instant'});var o={tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_total>1){o.total=_total;if(_ms)o.matchSamples=_ms}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
+        const jsClickDiag = (textFilter || hrefFilter)
+          ? `var _ub=document.querySelectorAll(${selectorJson});var _diag=_ub.length>0?". Found "+_ub.length+" "+${selectorJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){var t=(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40);return '"'+t+'"'}).join(", "):". No "+${selectorJson}+" elements on page";`
+          : "";
+        const jsClickDiagRef = (textFilter || hrefFilter) ? "+_diag" : "";
+        const clickJS = `(function(){var el=${findElJS};if(!el){${jsClickDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${jsClickDiagRef}+" (on "+location.href+")"})}${jsClickCountCode}el.scrollIntoView({block:'center',behavior:'instant'});var o={tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_total>1){o.total=_total;if(_ms)o.matchSamples=_ms}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
         let data: { error?: string; tag?: string; text?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matchSamples?: string[] };
@@ -1328,7 +1337,7 @@ end tell`;
   // Filter matching visible elements, then pick the one with shortest text (most specific match)
   var matches = els.filter(function(el) { if(!${matchExpr}) return false; var vis=el.offsetParent!==null; if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";} return vis; });
   var el = matches.length ? matches.reduce(function(a, b) { var al=a.textContent.length,bl=b.textContent.length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null;
-  if (!el) return JSON.stringify({error: "No visible element with text: " + ${textJson} + " (on " + location.href + ")"});
+  if (!el) {var _allM=els.filter(function(el){return ${matchExpr}});var _hd=_allM.length;return JSON.stringify({error: "No visible element with text: " + ${textJson} + (_hd>0?" ("+_hd+" matching element"+ (_hd>1?"s":"") +" found but hidden)":"") + " (on " + location.href + ")"});}
   el.scrollIntoView({block:'center',behavior:'instant'});
   var mc=matches.length;var mt=mc>1?matches.slice(0,5).map(function(m){return m.tagName.toLowerCase()+":"+(m.innerText||m.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)}):undefined;
   ${jsClick ? (() => {
