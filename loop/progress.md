@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 137
+## Current Iteration: 138
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -586,6 +586,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 137 | safari.ts | **FIX**: `hasTopLevelReturn` now skips comments — `// return x\nvar x = 5` incorrectly detected return inside comment, triggering wrong code path. Added comment-skipping logic consistent with `findLastTopLevelSemi` | ✓ |
 | 137 | README | **DOCS**: updated changelog to cover loops 133-137 | ✓ |
 | 137 | tests | **VERIFIED**: 8/8 hasTopLevelReturn comment tests pass, npm run build clean | ✓ |
+| 138 | safari.ts | **FEAT**: get_table_data gains `maxColumns` param (default 20) — wide tables truncated with `totalColumns` reported. Prevents massive JSON responses on 50x50 tables | ✓ |
+| 138 | safari.ts | **FIX**: find_element `all:true` now includes `id` field in results — was extracted in JS but dropped in TypeScript mapping. Enables scroll_to_element chaining | ✓ |
+| 138 | workflow | **TESTED**: the-internet Large DOM 50x50 table, login form (fill_form label + click_text waitUntil), Shadow DOM page (open shadow root access), infinite scroll (scroll_page triggering content load) | ✓ |
+| 138 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
