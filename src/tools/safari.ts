@@ -1427,17 +1427,18 @@ end tell`;
       })() : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
-  if (hit && !el.contains(hit) && hit !== el) { cx = r.left + Math.min(r.width/4, 20); cy = r.top + Math.min(r.height/4, 10); }
+  var _obscured=null;
+  if (hit && !el.contains(hit) && hit !== el) { cx = r.left + Math.min(r.width/4, 20); cy = r.top + Math.min(r.height/4, 10); var hit2=document.elementFromPoint(cx,cy); if(hit2&&!el.contains(hit2)&&hit2!==el){var _ot=hit.tagName.toLowerCase()+(hit.id?"#"+hit.id:hit.className?"."+hit.className.split(" ")[0]:"");_obscured=_ot;} }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;var _id=el.id||undefined;var _rawH=el.tagName.toLowerCase()==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;
-  var _o={x:Math.round(vl+cx), y:Math.round(vt+cy), text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), id:_id, href:_href, target:_tgt, ariaLabel:_al, total:_total, matches:_matches};if(r.width===0&&r.height===0)_o.hidden=true;return JSON.stringify(_o);`}
+  var _o={x:Math.round(vl+cx), y:Math.round(vt+cy), text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), id:_id, href:_href, target:_tgt, ariaLabel:_al, total:_total, matches:_matches};if(r.width===0&&r.height===0)_o.hidden=true;if(_obscured)_o.obscuredBy=_obscured;return JSON.stringify(_o);`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
-      let data: Record<string, unknown> & { error?: string; jsClick?: boolean; total?: number; matches?: string[]; tag?: string; id?: string; href?: string; target?: string; ariaLabel?: string; x?: number; y?: number; text?: string; hidden?: boolean };
+      let data: Record<string, unknown> & { error?: string; jsClick?: boolean; total?: number; matches?: string[]; tag?: string; id?: string; href?: string; target?: string; ariaLabel?: string; x?: number; y?: number; text?: string; hidden?: boolean; obscuredBy?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
       if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: data.error }, ...errShot], isError: true }; }
 
@@ -1475,6 +1476,7 @@ end tell`;
       if (data.ariaLabel) resultObj.ariaLabel = data.ariaLabel;
       if (data.total && data.total > 1) { resultObj.total = data.total; if (data.matches) resultObj.matches = data.matches; }
       if (data.hidden) resultObj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
+      if (data.obscuredBy) resultObj.obscuredBy = data.obscuredBy;
       // Detect locked screen — native clicks go to lock screen, not the app
       if (await isScreenLocked()) resultObj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       if (waitUntil) {
