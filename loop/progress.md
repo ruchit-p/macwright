@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 133
+## Current Iteration: 134
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -574,6 +574,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 133 | exec.ts | **IMPROVE**: execCommand returns `timedOut` flag (detects killed child process). safari_js now shows "JavaScript timed out after Nms" instead of empty "JavaScript error:" when code exceeds timeout | ✓ |
 | 133 | workflow | **TESTED**: safari_js with blocking while-loop triggers timeout correctly. Google search + screenshot. screenshot_element on Wikipedia infobox. Nested frames page — window.frames[N] accessible via safari_js | ✓ |
 | 133 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 134 | workflow | **TESTED**: React TodoMVC — full CRUD workflow via fill_form(submit:true), click_element(.toggle), click_text(Completed/Clear completed), get_page_text(.todo-count). React SPA state management handled correctly. Python docs — page_snapshot heading structure, scroll_to_element | ✓ |
 
 ## Session Summary (loops 10-25)
 
@@ -652,6 +653,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Dynamic Controls async pattern**: click_text("Remove") → wait_for_text("It's gone!") — reliable for async DOM changes. wait_for_element/wait_for_text both use ~150ms poll intervals
 - **CSS :first-child gotcha**: `.figure:first-child` fails when `.figure` is NOT the actual first child of its parent (e.g., preceded by h3/p elements). This is correct CSS behavior, not a tool bug
 - **is_element_visible for hover state**: correctly reports visible:false for display:none content, then visible:true after hover_element reveals it
+- **React SPA (TodoMVC)**: fill_form(submit:true) works perfectly with React forms. click_element(.toggle) checks off items. click_text for filter buttons. get_page_text(.todo-count) reads dynamic state. Full CRUD workflow — no jsClick needed for React TodoMVC
 - **Finder Get Info**: Cmd+I opens info panel showing kind, size, location, dates; title bar says "filename Info"
 
 ## Phase B Tasks (Real Workflows) - ALL COMPLETE ✓
