@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 246
+## Current Iteration: 247
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -991,6 +991,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 245 | safari.ts | **IMPROVEMENT**: page_snapshot iframes show detailed info — name, id, src URL, and brief text content (same-origin) or crossOrigin flag. Up to 5 frames with total count. Previously only showed count. Helps identify frame content on frameset pages | Committed `8d77dd8` ✓ |
 | 245 | workflow | **TESTED**: HN (find_element all 30 stories, page_snapshot), the-internet (login fill_form+click_element waitUntil, redirector click+wait_for_url, challenging_dom get_table_data, nested_frames safari_js frame access, dynamic_loading/1 click_text+wait_for_element gone), TodoMVC React (fill_form submit x3, click toggle, click_text Active/Completed/Clear completed, get_page_text verify), books.toscrape (find_element all 20, click_element waitUntil, get_table_data key-value, navigate_back), Wikipedia TypeScript (page_snapshot, scroll_to_element, section DOM inspection), Python docs (page_snapshot, section extraction), httpbin forms (fill_form 7 fields), Stack Overflow (page_snapshot modal detection, find_element 15 questions), GitHub claude-code (page_snapshot) | All ✓ |
 | 245 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 246 | safari.ts | **FIX**: page_snapshot nav detection picks header nav (2-30 links) over footer navboxes. Sorts by vertical position, prefers reasonable-size navs. Wikipedia: 12-link menu vs 160-link navbox | Committed `4cbcec7` ✓ |
+| 246 | screenshot.ts | **NEW TOOL**: `screen_parse` — OmniParser V2 integration. Takes screenshot → sends to local YOLO+OCR+Florence-2 server → returns structured UI elements with screen-pixel coordinates. For native app automation and anti-bot websites | Committed `83a3395` ✓ |
+| 246 | screenshot.ts | **FIX**: screen_parse uses logical screen coords ("UI Looks like" 1728×952) not retina pixels (3456×1904). Coordinates now match click() expectations | Committed `030b135` ✓ |
+| 246 | OmniParser | **SETUP**: OmniParser V2 server at /Users/mini/Documents/projects/OmniParser/server.py — YOLO + Florence-2 + EasyOCR with MPS acceleration. Fixed empty OCR crash (None→[] in zip), fixed no-ocr-bbox dict vs list bug, fixed Florence-2 cache crash (use_cache=False), fixed starting_idx==0 treated as False | ✓ |
+| 246 | workflow | **TESTED**: Full pipeline — screen_parse detected 220 elements (dialog buttons, menu bar, Finder sidebar, dock apps), coordinates accurate for native clicking. Clicked "Don't Allow" dialog button via OmniParser coordinates successfully | ✓ |
+| 246 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

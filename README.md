@@ -1,6 +1,6 @@
 # MacWright
 
-MCP server for macOS desktop control. 51 tools for screenshots, mouse, keyboard, scroll, clipboard, windows, Safari automation, shell commands, and more — all tested on real hardware with measured timing.
+MCP server for macOS desktop control. 52 tools for screenshots, mouse, keyboard, scroll, clipboard, windows, Safari automation, shell commands, and more — all tested on real hardware with measured timing.
 
 ## Installation
 
@@ -48,6 +48,23 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 ```
 
 Avg: 431ms (JPEG 1280px) | 4110ms (PNG full)
+
+**`screen_parse`** — Use OmniParser V2 to detect all UI elements on screen via YOLO + OCR + Florence-2. Returns structured elements with labels, types, and screen coordinates ready for clicking. Use for native app automation or anti-bot websites where DOM tools can't work. Requires OmniParser server on port 8650.
+
+```json
+{}
+{ "x": 100, "y": 100, "width": 800, "height": 600 }
+{ "timeout": 90000 }
+```
+
+Returns elements with screen-pixel coordinates:
+```json
+{ "elements": [{ "id": 0, "type": "text", "label": "File", "x": 126, "y": 13 },
+               { "id": 34, "type": "icon", "label": "Allow", "x": 924, "y": 375, "interactive": true }],
+  "total": 220, "textElements": 89, "iconElements": 131, "elapsed": 8.09 }
+```
+
+Avg: 8-20s depending on screen complexity
 
 ---
 
@@ -493,7 +510,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-245 (latest)
+### Loop-246 (latest)
+
+New tools:
+- **screen_parse**: OmniParser V2 integration — takes screenshot, sends to local YOLO+OCR+Florence-2 server, returns structured UI elements with screen-pixel coordinates. Use for native app automation or anti-bot websites where DOM injection is detected. Requires OmniParser server on port 8650.
+
+Improvements:
+- **page_snapshot nav detection**: picks header navigation (2-30 links) over footer navboxes (100+ links). Sorts candidates by vertical position, prefers reasonable-size navs. Fixes Wikipedia showing 160-link footer navbox instead of 12-link main menu.
+
+### Loop-245
 
 Improvements:
 - **page_snapshot scroll page indicator**: `scroll.page` field shows "3/18" format for multi-page content. Replaces separate `scrollPages`/`currentPage` with compact string inside scroll object.
@@ -1342,7 +1367,7 @@ Improvements:
 - `click_text`: expanded default tag list — now matches `<p>`, `<h5>`, `<h6>`, `<summary>`, `<dt>`, `<dd>`, `<figcaption>`, `<option>`, `<nav>`
 - `window.ts`: escape app names in AppleScript strings (prevents injection from special characters)
 - Code: extracted `getSafariWindowBounds()` shared helper (DRY, removes ~30 lines of duplicated bounds-fetching)
-- Docs: all 51 tools now documented in README with examples
+- Docs: all 52 tools now documented in README with examples
 
 ### Loop-35 through Loop-38
 
