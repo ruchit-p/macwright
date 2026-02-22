@@ -2241,7 +2241,7 @@ end tell`;
         selector: z.string().describe("CSS selector for the element"),
         attribute: z
           .string()
-          .describe("Attribute or property name (e.g. 'value', 'checked', 'disabled', 'href', 'src', 'textContent', 'innerHTML', 'type', 'placeholder')"),
+          .describe("Attribute or property name (e.g. 'value', 'checked', 'disabled', 'href', 'src', 'textContent', 'innerHTML', 'type', 'placeholder'). Prefix with 'style.' for computed CSS properties (e.g. 'style.display', 'style.color', 'style.backgroundColor')."),
         text: z.string().optional().describe("Filter elements by text content (substring match). Get attribute from element matching both selector and text."),
         index: z.number().optional().describe("Get attribute from the Nth matching element (0-based). Default: first match."),
         all: z.boolean().optional().describe("If true, return the attribute from ALL matching elements as a JSON array. Default false (first match only)."),
@@ -2257,7 +2257,8 @@ end tell`;
   var attr = ${JSON.stringify(attribute)};
   var items = Array.from(els).slice(0, 100).map(function(el) {
     var val;
-    if (attr in el) { val = el[attr]; }
+    if (attr.startsWith("style.")) { val = getComputedStyle(el)[attr.slice(6)]; }
+    else if (attr in el) { val = el[attr]; }
     else { val = el.getAttribute(attr); }
     return val === undefined ? null : val;
   });
@@ -2278,7 +2279,8 @@ end tell`;
   if (!el) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "index ${idx} out of range ("+els.length+" matches)", url: location.href});
   var attr = ${JSON.stringify(attribute)};
   var val;
-  if (attr in el) { val = el[attr]; }
+  if (attr.startsWith("style.")) { val = getComputedStyle(el)[attr.slice(6)]; }
+  else if (attr in el) { val = el[attr]; }
   else { val = el.getAttribute(attr); }
   var o = {found: true, value: val === undefined ? null : val};
   if (els.length > 1) o.total = els.length;
