@@ -412,13 +412,16 @@ end tell`;
       const ser = `function __s(v){if(v===undefined)return"(no return value)";if(v===null||typeof v==="boolean"||typeof v==="number")return String(v);if(typeof v==="string")return v;try{return JSON.stringify(v)}catch(e2){return String(v)}}`;
       // Detect top-level `return` (not inside nested functions/arrow functions/brackets)
       // by tracking brace depth — `return` at depth 0 means the code needs IIFE wrapping
-      function hasTopLevelReturn(s: string): boolean {
+      // Shared scanner: iterates s, skipping strings/comments/nested braces,
+      // and calls cb(char, index, s) at each top-level (depth 0) position.
+      // cb can return true to short-circuit (scanTopLevel returns true).
+      function scanTopLevel(s: string, cb: (ch: string, i: number, s: string) => boolean | void): boolean {
         let depth = 0;
         for (let i = 0; i < s.length; i++) {
           const ch = s[i];
           if (ch === "{" || ch === "(" || ch === "[") { depth++; continue; }
           if (ch === "}" || ch === ")" || ch === "]") { depth--; continue; }
-          if (depth === 0 && s.slice(i).match(/^return[\s;(]/)) return true;
+          if (depth === 0 && cb(ch, i, s)) return true;
           // Skip strings
           if (ch === "'") { i++; while (i < s.length && s[i] !== "'") { if (s[i] === "\\") i++; i++; } continue; }
           if (ch === "`") { i++; while (i < s.length && s[i] !== "`") { if (s[i] === "\\") i++; i++; } continue; }
@@ -429,30 +432,13 @@ end tell`;
         }
         return false;
       }
-      const hasReturn = hasTopLevelReturn(trimmed) && !/^\s*\(function/.test(trimmed);
+      const hasReturn = scanTopLevel(trimmed, (_ch, i, s) => !!s.slice(i).match(/^return[\s;(]/)) && !/^\s*\(function/.test(trimmed);
       // Detect multi-statement code: has top-level semicolons (not just inside strings/braces).
       // Single expressions like `document.title` work as `return __s(expr)`, but
       // `var x = 5; x + 10` becomes SyntaxError when wrapped that way.
       // For multi-statement code, split at last top-level semicolon and return the tail expr.
-      function findLastTopLevelSemi(s: string): number {
-        let last = -1;
-        let depth = 0;
-        for (let i = 0; i < s.length; i++) {
-          const ch = s[i];
-          if (ch === "{" || ch === "(" || ch === "[") { depth++; continue; }
-          if (ch === "}" || ch === ")" || ch === "]") { depth--; continue; }
-          if (depth === 0 && ch === ";") { last = i; continue; }
-          // Skip strings
-          if (ch === "'") { i++; while (i < s.length && s[i] !== "'") { if (s[i] === "\\") i++; i++; } continue; }
-          if (ch === "`") { i++; while (i < s.length && s[i] !== "`") { if (s[i] === "\\") i++; i++; } continue; }
-          if (ch === '"') { i++; while (i < s.length && s[i] !== '"') { if (s[i] === "\\") i++; i++; } continue; }
-          // Skip line comments
-          if (ch === "/" && i + 1 < s.length && s[i + 1] === "/") { i += 2; while (i < s.length && s[i] !== "\n") i++; continue; }
-          // Skip block comments
-          if (ch === "/" && i + 1 < s.length && s[i + 1] === "*") { i += 2; while (i < s.length && !(s[i] === "*" && i + 1 < s.length && s[i + 1] === "/")) i++; i++; continue; }
-        }
-        return last;
-      }
+      let _lastSemiPos = -1;
+      scanTopLevel(trimmed, (ch, i) => { if (ch === ";") _lastSemiPos = i; });
       // Strip leading comments from a string (line comments // and block comments /**/)
       function stripLeadingComments(s: string): string {
         let r = s;
@@ -464,7 +450,7 @@ end tell`;
         }
         return r;
       }
-      const lastSemi = hasReturn ? -1 : findLastTopLevelSemi(trimmed);
+      const lastSemi = hasReturn ? -1 : _lastSemiPos;
       // Detect statement-level code that can't be wrapped as `return __s(CODE)`:
       // 1. Has top-level semicolons (multi-statement like `var x = 5; x + 10`)
       // 2. Starts with a statement keyword (bare `var x = {a:1}`, `if(...){}`, `for(...){}`)
