@@ -974,7 +974,7 @@ end tell`;
   var _skip=${elemOffset || 0};
   var results = els.slice(_skip, _skip+${maxResults || 50}).map(function(el) {
     var r = el.getBoundingClientRect();
-    var o={tag:el.tagName.toLowerCase(),x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),bounds:{left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height)},text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);return o;
+    var _t=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80);if(!_t){var _img=el.querySelector("img");if(_img&&_img.alt)_t="[img: "+_img.alt.trim().slice(0,60)+"]"}var o={tag:el.tagName.toLowerCase(),x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),bounds:{left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height)},text:_t};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);return o;
   });
   var r={total:total, elements: results};if(_skip>0)r.offset=_skip;return JSON.stringify(r);
 })()`
@@ -987,7 +987,7 @@ end tell`;
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;
-  var o={x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),tag:el.tagName.toLowerCase(),text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);if(els.length>1){o.total=els.length;o.matches=els.slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
+  var _t=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100);if(!_t){var _img=el.querySelector("img");if(_img&&_img.alt)_t="[img: "+_img.alt.trim().slice(0,80)+"]"}var o={x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),tag:el.tagName.toLowerCase(),text:_t};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);if(els.length>1){o.total=els.length;o.matches=els.slice(0,3).map(function(e){var _et=(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30);if(!_et){var _eimg=e.querySelector("img");if(_eimg&&_eimg.alt)_et="[img: "+_eimg.alt.trim().slice(0,20)+"]"}return e.tagName.toLowerCase()+":"+_et})}return JSON.stringify(o);
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
@@ -1451,7 +1451,7 @@ end tell`;
   if(!roots.length)return JSON.stringify({error:"Scope not found: "+${selJson}+" (on "+location.href+")"});
   var links=[];
   var _origin=location.origin;
-  roots.forEach(function(root){Array.from(root.querySelectorAll("a[href]")).forEach(function(a){var h=a.href;var o={text:(a.innerText||a.textContent||"").trim().replace(/\\s+/g," ").slice(0,120),href:h.startsWith(_origin+"/")?h.slice(_origin.length):h===_origin?"/":h};if(a.title)o.title=a.title;if(a.target&&a.target!=="_self")o.target=a.target;var _al=a.getAttribute("aria-label");if(_al)o.ariaLabel=_al;links.push(o);});});
+  roots.forEach(function(root){Array.from(root.querySelectorAll("a[href]")).forEach(function(a){var h=a.href;var t=(a.innerText||a.textContent||"").trim().replace(/\\s+/g," ").slice(0,120);if(!t){var _img=a.querySelector("img");if(_img&&_img.alt)t="[img: "+_img.alt.trim().slice(0,80)+"]"}var o={text:t,href:h.startsWith(_origin+"/")?h.slice(_origin.length):h===_origin?"/":h};if(a.title)o.title=a.title;if(a.target&&a.target!=="_self")o.target=a.target;var _al=a.getAttribute("aria-label");if(_al)o.ariaLabel=_al;links.push(o);});});
   links=links.filter(function(l){return l.href&&!l.href.startsWith("javascript:");});
   ${filter ? `links=links.filter(function(l){return l.href.includes(${JSON.stringify(filter)});});` : ""}
   ${textFilter ? `var _tf=${JSON.stringify(textFilter)}.toLowerCase();links=links.filter(function(l){return l.text.toLowerCase().includes(_tf)||(l.ariaLabel&&l.ariaLabel.toLowerCase().includes(_tf));});` : ""}
