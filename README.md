@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-118 (latest)
+### Loop-119 (latest)
+
+Improvements:
+- `click_element`: jsClick path now returns `tag` in result (consistent with native click path and click_text)
+- `screenshot_element`: returns clear error for hidden/zero-size elements instead of attempting 0x0 capture
+
+### Loop-118
 
 Improvements:
 - `find_element`: gains `index` param — inspect the Nth matching element (0-based) instead of the first. Useful after `find_element(all:true)` to get full details on a specific match.

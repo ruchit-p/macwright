@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 118
+## Current Iteration: 119
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -518,6 +518,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 118 | safari.ts | **FIX**: wait_for_element text extraction called buildFindElJS twice redundantly — now uses stmt form properly | ✓ |
 | 118 | workflow | **TESTED**: React TodoMVC (fill_form submit:true, toggle, filter Active/All), Wikipedia Claude article (infobox, models table, page_snapshot), books.toscrape.com (find_element all:true), the-internet (challenging_dom table, dynamic_loading/2 wait_for_text, dropdown fill_form, login form) | ✓ |
 | 118 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 119 | safari.ts | **IMPROVEMENT**: click_element jsClick path now returns `tag` in result — consistent with native path and click_text | ✓ |
+| 119 | safari.ts | **IMPROVEMENT**: screenshot_element checks for hidden/zero-size elements before attempting capture | ✓ |
+| 119 | workflow | **TESTED**: HN (page_snapshot, click_text with waitUntil), Wikipedia (scroll_to_element, get_table_data key-value detection), httpbin form (fill_form with labels, radio, checkbox, click_text submit) | ✓ |
+| 119 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
