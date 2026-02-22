@@ -1588,7 +1588,9 @@ end tell`;
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
-      return { content: [{ type: "text", text: result.stdout.trim() }] };
+      const fieldsOutput = result.stdout.trim();
+      try { const d = JSON.parse(fieldsOutput); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
+      return { content: [{ type: "text", text: fieldsOutput }] };
     }
   );
 
