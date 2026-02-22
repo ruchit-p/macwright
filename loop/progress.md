@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 228
+## Current Iteration: 229
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -909,6 +909,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 228 | safari.ts | **FIX**: safari_js async exec timeout headroom — `execCommand` timeout now adds 3s for async path so AppleScript poll loop can return its own "async operation timed out" error before exec kills the process | ✓ |
 | 228 | safari.ts | **IMPROVE**: get_page_text gains `timeout` param — auto-waits for selector element to appear before extracting text. Uses `pollForElement` internally. Combines `wait_for_element + get_page_text` into single call | ✓ |
 | 228 | workflow | **TESTED**: HN page_snapshot + safari_js data extraction, async safari_js (same-origin fetch, cross-origin CORS, Promise+setTimeout, for-await, multi-statement), the-internet dynamic_loading/2 (wait_for_element confirms polling works), Wikipedia TypeScript + Rust (page_snapshot + get_table_data + scroll_to_element), the-internet login (fill_form by label), tables (get_table_data + sort), books.toscrape | ✓ |
+| 229 | safari.ts | **IMPROVE**: `wait_for_element` gains `minCount` param — waits until at least N elements match (useful for lazy-loaded lists). Custom poll JS counts `_els.length` when `minCount > 1` | ✓ |
+| 229 | safari.ts | **FIX**: `safari_tabs` description + `waitUntil` param description now mentions `action='select'` in addition to `'new'` (both already supported in code) | ✓ |
+| 229 | workflow | **TESTED**: GitHub trending (page_snapshot + find_element all:true + safari_js data extraction + get_links with filter + Cmd+click new tab), httpbin forms/post (fill_form all field types: text, radio, checkbox, textarea, time, date, datetime-local, range), the-internet hovers (hover_element), drag_and_drop (drag_element — old server code uses native; compiled code uses DragEvent API correctly), GitHub claude-code issues (get_links with filter+selector for structured extraction), is_element_visible (dynamic_loading/1 visible:false→true transition) | ✓ |
 
 ## Session Summary (loops 10-25)
 
