@@ -17,7 +17,12 @@ function isSafariNotRunning(stderr: string): boolean {
 async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: string; stderr: string; exitCode: number; timedOut: boolean }> {
   const escaped = code.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
-  return execCommand("/usr/bin/osascript", ["-e", script], { timeout });
+  const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout });
+  // Replace cryptic AppleScript error with helpful message when Safari is not running
+  if (result.exitCode !== 0 && isSafariNotRunning(result.stderr)) {
+    return { ...result, stderr: SAFARI_NOT_RUNNING_MSG };
+  }
+  return result;
 }
 
 // Shared helper: wait for page readyState after navigation
