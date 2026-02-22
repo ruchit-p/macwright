@@ -2166,7 +2166,7 @@ end tell`;
       if (all) {
         const jsCode = `(function() {
   var els = document.querySelectorAll(${JSON.stringify(selector)});
-  if (!els.length) return JSON.stringify({found: false, count: 0, selector: ${JSON.stringify(selector)}});
+  if (!els.length) return JSON.stringify({found: false, count: 0, selector: ${JSON.stringify(selector)}, url: location.href});
   ${textFilterJS}
   var attr = ${JSON.stringify(attribute)};
   var items = Array.from(els).slice(0, 100).map(function(el) {
@@ -2185,11 +2185,11 @@ end tell`;
       const idx = index ?? 0;
       const jsCode = `(function() {
   var els = document.querySelectorAll(${JSON.stringify(selector)});
-  if (!els.length) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}});
+  if (!els.length) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, url: location.href});
   ${textFilterJS}
-  if (!els.length) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "no match after text filter"});
+  if (!els.length) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "no match after text filter", url: location.href});
   var el = els[${idx}];
-  if (!el) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "index ${idx} out of range ("+els.length+" matches)"});
+  if (!el) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "index ${idx} out of range ("+els.length+" matches)", url: location.href});
   var attr = ${JSON.stringify(attribute)};
   var val;
   if (attr in el) { val = el[attr]; }
@@ -2227,7 +2227,7 @@ end tell`;
   var visible=style.display!=="none"&&style.visibility!=="hidden"&&parseFloat(style.opacity)>0&&(el.offsetParent!==null||style.position==="fixed"||style.position==="sticky");
   var r=el.getBoundingClientRect();
   var inViewport=r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;
-  var o={exists:true,visible:visible,inViewport:inViewport,tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}};if(_els.length>1)o.total=_els.length;return JSON.stringify(o);
+  var o={exists:true,visible:visible,inViewport:inViewport,tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}};if(!visible){if(style.display==="none")o.reason="display:none";else if(style.visibility==="hidden")o.reason="visibility:hidden";else if(parseFloat(style.opacity)===0)o.reason="opacity:0";else o.reason="detached (no offsetParent)";}if(r.width===0&&r.height===0)o.zeroSize=true;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);
 })()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
