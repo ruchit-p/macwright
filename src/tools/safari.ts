@@ -302,7 +302,7 @@ end tell`;
         let titleStr = "";
         if (waitUntil) {
           const nav = await getPageNav();
-          if (nav) { finalUrl = nav.url; titleStr = nav.title ? ` "${nav.title}"` : ""; }
+          if (nav) { finalUrl = nav.url; titleStr = nav.title ? ` "${nav.title}"` : ""; if (nav.h1) titleStr += ` (h1: ${nav.h1})`; }
         }
         const extra = await afterAction(wait, screenshot);
         return {
@@ -310,10 +310,11 @@ end tell`;
         };
       }
 
-      // Get current URL + title
+      // Get current URL + title + h1
       const nav = await getPageNav();
       if (nav) {
-        return { content: [{ type: "text", text: `${nav.url} "${nav.title}"` }] };
+        const h1Str = nav.h1 ? ` (h1: ${nav.h1})` : "";
+        return { content: [{ type: "text", text: `${nav.url} "${nav.title}"${h1Str}` }] };
       }
       // Fallback to AppleScript if JS fails
       const script =
