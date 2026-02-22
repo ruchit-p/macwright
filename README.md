@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-210–213 (latest)
+### Loop-214–217 (latest)
+
+Improvements:
+- **waitForPageReady**: all navigation tools (`click_element`, `click_text`, `fill_form` submit, `navigate_back`, `navigate_forward`) now capture `previousUrl` before navigation, fixing cross-origin `waitUntil` race conditions (consistent with `safari_url` fix from loop-213).
+- **page_snapshot**: `formLabels` filters out checkbox/radio inputs not inside `<form>` (removes Wikipedia-style CSS toggle hacks). Also detects adjacent text node labels (consistent with `get_form_fields` and `fill_form`).
+- **page_snapshot**: `buttons` list filters out checkbox/radio inputs (form controls, not actionable buttons).
+- **diagnostics**: `href` filter failures now show href attributes in error messages. Combined text+href filter reports both in timeout diagnostics.
+
+### Loop-210–213
 
 Improvements:
 - **wait_for_element**: `href` filter param for link disambiguation (consistent with click_element/hover_element/find_element).
