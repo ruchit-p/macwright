@@ -1302,6 +1302,7 @@ end tell`;
         selector: z.string().optional().describe("CSS selector to scope the search (e.g. '#main', '.modal', 'nav'). Only elements within this container are searched. Default: entire page."),
         elementType: z.string().optional().describe("Optional element tag to search within (e.g. 'button', 'a', 'li'). Default: any visible element."),
         exact: z.boolean().optional().describe("If true, match exact text instead of substring. Default: false (substring)."),
+        index: z.number().optional().describe("Click the Nth matching element (0-based, in document order). Default: picks the most specific match (shortest text). Use when multiple elements have the same text (e.g. multiple 'Delete' buttons)."),
         timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for matching text to appear. Polls every 200ms. If omitted, fails immediately when not found."),
         doubleClick: z.boolean().optional().describe("Whether to perform a double click instead of a single click"),
         jsClick: z.boolean().optional().describe("Dispatch a MouseEvent instead of native mouse click. Needed for SPAs (GitHub Turbo, React Router) where native clicks don't trigger JS navigation. Supports modifier keys. Default: false."),
@@ -1314,7 +1315,7 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture screenshot after click."),
       }),
     },
-    async ({ text, selector: scopeSelector, elementType, exact, timeout, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
+    async ({ text, selector: scopeSelector, elementType, exact, index, timeout, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
       // Default: search common clickable/interactive elements for more accurate text matching
       // (searching all * matches parent containers before leaf nodes)
       const tag = elementType || "a,button,input[type='submit'],input[type='button'],[role='button'],[role='link'],[role='tab'],[role='menuitem'],label,li,td,th,h1,h2,h3,h4,h5,h6,p,span,div,summary,dt,dd,figcaption,option,nav";
@@ -1352,8 +1353,9 @@ end tell`;
   var els = ${queryAllExpr};
   // Filter matching visible elements, then pick the one with shortest text (most specific match)
   var matches = els.filter(function(el) { if(!${matchExpr}) return false; var vis=el.offsetParent!==null; if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";} return vis; });
-  var el = matches.length ? matches.reduce(function(a, b) { var al=a.textContent.length,bl=b.textContent.length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null;
-  if (!el) {var _allM=els.filter(function(el){return ${matchExpr}});var _hd=_allM.length;return JSON.stringify({error: "No visible element with text: " + ${textJson} + (_hd>0?" ("+_hd+" matching element"+ (_hd>1?"s":"") +" found but hidden)":"") + " (on " + location.href + ")"});}
+  var _idx = ${index !== undefined ? index : -1};
+  var el = _idx >= 0 ? (matches[_idx] || null) : (matches.length ? matches.reduce(function(a, b) { var al=a.textContent.length,bl=b.textContent.length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null);
+  if (!el) {if(_idx>=0&&matches.length>0)return JSON.stringify({error:"Index "+_idx+" out of range: only "+matches.length+" visible element"+(matches.length>1?"s":"")+" with text: "+${textJson}+" (on "+location.href+")"});var _allM=els.filter(function(el){return ${matchExpr}});var _hd=_allM.length;var _sug="";if(!_hd){var _btns=Array.from(document.querySelectorAll("a,button,[role='button'],[role='link'],[role='tab']"));var _vis=_btns.filter(function(e){return e.offsetParent!==null||getComputedStyle(e).position==="fixed"||getComputedStyle(e).position==="sticky"});var _txts=_vis.map(function(e){return(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim()}).filter(function(t){return t.length>0&&t.length<60});var _uniq=_txts.filter(function(t,i){return _txts.indexOf(t)===i}).slice(0,8);if(_uniq.length)_sug=". Visible buttons/links: "+_uniq.map(function(t){return JSON.stringify(t)}).join(", ")}return JSON.stringify({error: "No visible element with text: " + ${textJson} + (_hd>0?" ("+_hd+" matching element"+ (_hd>1?"s":"") +" found but hidden)":"") + _sug + " (on " + location.href + ")"});}
   el.scrollIntoView({block:'center',behavior:'instant'});
   var peers=matches.filter(function(m){return m!==el&&!el.contains(m)&&!m.contains(el)});var _total=peers.length+1;var _matches=peers.length>0?peers.slice(0,5).map(function(m){return m.tagName.toLowerCase()+":"+(m.innerText||m.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)}):undefined;
   ${jsClick ? (() => {
