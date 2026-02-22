@@ -241,7 +241,7 @@ function buildVisibleTextJS(limitChars: number, vhExpr: string): string {
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
 async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true, hrefFilter?: string, index?: number): Promise<
-  { x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[]; hidden?: boolean; obscuredBy?: string } | { error: string }
+  { x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; role?: string; total?: number; matches?: string[]; hidden?: boolean; obscuredBy?: string } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
@@ -273,14 +273,14 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;
-  var _et=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100);var o={x:Math.round(vl+cx),y:Math.round(vt+cy),left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height),tag:el.tagName.toLowerCase(),text:_et};if(r.width===0&&r.height===0)o.hidden=true;if(_obscured)o.obscuredBy=_obscured;if(el.id)o.id=el.id;var _ti=el.title;if(_ti&&_ti!==_et)o.title=_ti.slice(0,120);if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
+  var _et=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100);var o={x:Math.round(vl+cx),y:Math.round(vt+cy),left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height),tag:el.tagName.toLowerCase(),text:_et};if(r.width===0&&r.height===0)o.hidden=true;if(_obscured)o.obscuredBy=_obscured;if(el.id)o.id=el.id;var _ti=el.title;if(_ti&&_ti!==_et)o.title=_ti.slice(0,120);if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;var _rl=el.getAttribute("role");if(_rl)o.role=_rl;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
   }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
   if (jsResult.exitCode !== 0) return { error: `JS error: ${jsResult.stderr}` };
 
-  let data: { error?: string; x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[]; hidden?: boolean; obscuredBy?: string };
+  let data: { error?: string; x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; role?: string; total?: number; matches?: string[]; hidden?: boolean; obscuredBy?: string };
   try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { error: `Failed to parse: ${jsResult.stdout}` }; }
   if (data.error) return { error: data.error };
   // Screen x,y and all metadata pre-computed in JS — pass through directly
@@ -1291,10 +1291,10 @@ end tell`;
         const eventType = doubleClick ? "dblclick" : "click";
         const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
         // Include location.href in result for waitUntil previousUrl detection
-        const clickJS = `(function(){${findElStmt}if(!el){${errDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${errDiagRef}+" (on "+location.href+")"})}el.scrollIntoView({block:'center',behavior:'instant'});var _origin=location.origin;var o={tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50),_u:location.href};if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;var _ti=el.title;if(_ti&&_ti!==o.text)o.title=_ti.slice(0,120);var _r=el.getBoundingClientRect();if(!_r.width&&!_r.height)o.hidden=true;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
+        const clickJS = `(function(){${findElStmt}if(!el){${errDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${errDiagRef}+" (on "+location.href+")"})}el.scrollIntoView({block:'center',behavior:'instant'});var _origin=location.origin;var o={tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50),_u:location.href};if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;var _rl=el.getAttribute("role");if(_rl)o.role=_rl;var _ti=el.title;if(_ti&&_ti!==o.text)o.title=_ti.slice(0,120);var _r=el.getBoundingClientRect();if(!_r.width&&!_r.height)o.hidden=true;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
-        let data: { error?: string; tag?: string; text?: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; hidden?: boolean; total?: number; matches?: string[]; _u?: string };
+        let data: { error?: string; tag?: string; text?: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; role?: string; hidden?: boolean; total?: number; matches?: string[]; _u?: string };
         try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
         if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: data.error }, ...errShot], isError: true }; }
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, data._u) : "";
@@ -1306,6 +1306,7 @@ end tell`;
         if (data.href) result.href = data.href;
         if (data.target) result.target = data.target;
         if (data.ariaLabel) result.ariaLabel = data.ariaLabel;
+        if (data.role) result.role = data.role;
         if (data.total) { result.total = data.total; if (data.matches) result.matches = data.matches; }
         if (data.hidden) result.warning = "Element has zero size (likely hidden/display:none) — jsClick dispatched but may not have effect";
         if (waitUntil) {
@@ -1341,6 +1342,7 @@ end tell`;
       if (result.href) obj.href = result.href;
       if (result.target) obj.target = result.target;
       if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
+      if (result.role) obj.role = result.role;
       if (result.total) { obj.total = result.total; if (result.matches) obj.matches = result.matches; }
       if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
       if (result.obscuredBy) obj.obscuredBy = result.obscuredBy;
@@ -1540,6 +1542,7 @@ end tell`;
       if (result.href) obj.href = result.href;
       if (result.target) obj.target = result.target;
       if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
+      if (result.role) obj.role = result.role;
       if (index) obj.index = index;
       if (result.total) { obj.total = result.total; if (result.matches) obj.matches = result.matches; }
       if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — hover may not trigger CSS :hover";
@@ -1619,7 +1622,7 @@ end tell`;
   ${jsClick ? (() => {
         const modStr = buildMouseEventModStr(modifiers);
         const eventType = doubleClick ? "dblclick" : "click";
-        return `var _t=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _id=el.id||undefined;var _origin=location.origin;var _rawH=_tag==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;var _ti2=el.title;var _title=(_ti2&&_ti2!==_t)?_ti2.slice(0,120):undefined;var _r=el.getBoundingClientRect();var _hid=(!_r.width&&!_r.height)||undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, id:_id, title:_title, href:_href, target:_tgt, ariaLabel:_al, hidden:_hid, total:_total, matches:_matches, _u:location.href});`;
+        return `var _t=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50);var _tag=el.tagName.toLowerCase();var _id=el.id||undefined;var _origin=location.origin;var _rawH=_tag==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;var _rl=el.getAttribute("role")||undefined;var _ti2=el.title;var _title=(_ti2&&_ti2!==_t)?_ti2.slice(0,120):undefined;var _r=el.getBoundingClientRect();var _hid=(!_r.width&&!_r.height)||undefined;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify({jsClick:true, text:_t, tag:_tag, id:_id, title:_title, href:_href, target:_tgt, ariaLabel:_al, role:_rl, hidden:_hid, total:_total, matches:_matches, _u:location.href});`;
       })() : `var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
@@ -1627,14 +1630,14 @@ end tell`;
   if (hit && !el.contains(hit) && hit !== el) { cx = r.left + Math.min(r.width/4, 20); cy = r.top + Math.min(r.height/4, 10); var hit2=document.elementFromPoint(cx,cy); if(hit2&&!el.contains(hit2)&&hit2!==el){var _ot=hit.tagName.toLowerCase()+(hit.id?"#"+hit.id:hit.className?"."+hit.className.split(" ")[0]:"");_obscured=_ot;} }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
-  var _origin=location.origin;var _id=el.id||undefined;var _rawH=el.tagName.toLowerCase()==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;var _ti2=el.title;var _title=(_ti2&&_ti2!==(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50))?_ti2.slice(0,120):undefined;
-  var _o={x:Math.round(vl+cx), y:Math.round(vt+cy), text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), id:_id, title:_title, href:_href, target:_tgt, ariaLabel:_al, total:_total, matches:_matches, _u:location.href};if(r.width===0&&r.height===0)_o.hidden=true;if(_obscured)_o.obscuredBy=_obscured;return JSON.stringify(_o);`}
+  var _origin=location.origin;var _id=el.id||undefined;var _rawH=el.tagName.toLowerCase()==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;var _rl=el.getAttribute("role")||undefined;var _ti2=el.title;var _title=(_ti2&&_ti2!==(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50))?_ti2.slice(0,120):undefined;
+  var _o={x:Math.round(vl+cx), y:Math.round(vt+cy), text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), id:_id, title:_title, href:_href, target:_tgt, ariaLabel:_al, role:_rl, total:_total, matches:_matches, _u:location.href};if(r.width===0&&r.height===0)_o.hidden=true;if(_obscured)_o.obscuredBy=_obscured;return JSON.stringify(_o);`}
 })()`;
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
 
-      let data: Record<string, unknown> & { error?: string; jsClick?: boolean; total?: number; matches?: string[]; tag?: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; x?: number; y?: number; text?: string; hidden?: boolean; obscuredBy?: string; _u?: string };
+      let data: Record<string, unknown> & { error?: string; jsClick?: boolean; total?: number; matches?: string[]; tag?: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; role?: string; x?: number; y?: number; text?: string; hidden?: boolean; obscuredBy?: string; _u?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
       if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: data.error }, ...errShot], isError: true }; }
 
@@ -1647,6 +1650,7 @@ end tell`;
         if (data.href) resultObj.href = data.href;
         if (data.target) resultObj.target = data.target;
         if (data.ariaLabel) resultObj.ariaLabel = data.ariaLabel;
+        if (data.role) resultObj.role = data.role;
         if (data.total && data.total > 1) { resultObj.total = data.total; if (data.matches) resultObj.matches = data.matches; }
         if (data.hidden) resultObj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
         if (waitUntil) {
@@ -1672,6 +1676,7 @@ end tell`;
       if (data.href) resultObj.href = data.href;
       if (data.target) resultObj.target = data.target;
       if (data.ariaLabel) resultObj.ariaLabel = data.ariaLabel;
+      if (data.role) resultObj.role = data.role;
       if (data.total && data.total > 1) { resultObj.total = data.total; if (data.matches) resultObj.matches = data.matches; }
       if (data.hidden) resultObj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
       if (data.obscuredBy) resultObj.obscuredBy = data.obscuredBy;
