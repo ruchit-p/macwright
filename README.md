@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-222–224 (latest)
+### Loop-225–226 (latest)
+
+Improvements:
+- **safari_js**: **async/await support** — code containing top-level `await` is automatically detected and executed via async IIFE with AppleScript polling. Works for expressions (`await fetch(url).then(r => r.json())`), multi-statement code, and explicit `return`. Previously, async code returned `{}` (a Promise object).
+- **scroll_to_element**: returns visible text preview (up to 400 chars) after scrolling — consistent with `scroll_page`.
+- **wait_for_element**: timeout diagnostics — when `visible:true` times out, now diagnoses whether element exists in DOM but is hidden (`display:none`/`visibility:hidden`/`opacity:0`) vs truly absent.
+- **Refactor**: extracted `buildVisibleTextJS` shared helper — deduplicates visible text extraction between `scroll_page` and `scroll_to_element`, adds text deduplication and h5/h6 support.
+
+### Loop-222–224
 
 Improvements:
 - **scroll_page**: returns visible text preview after scrolling — extracts content from headings, paragraphs, list items, table cells, etc. visible in the viewport (up to 300 chars). Scoped to content container (`<main>`/`<article>`/`[role='main']`) for performance.

@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 225
+## Current Iteration: 226
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -900,6 +900,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 225 | safari.ts | **IMPROVE**: `wait_for_element` timeout diagnostics — when visible:true times out, now diagnoses whether element exists in DOM but is hidden (display:none/visibility:hidden/opacity:0/detached) vs truly absent. Shows reason and element text for debugging | ✓ |
 | 225 | workflow | **TESTED**: books.toscrape (find_element all, safari_js structured data extraction, pagination click_element waitUntil), TodoMVC React (fill_form submit, click_text Active/Completed/All/Clear completed, get_page_text verify), the-internet dynamic_loading (click_text Start + wait_for_text), drag_and_drop (drag_element swap A↔B + get_page_text verify), iframe (safari_js iframe param), tables (get_table_data + click sort + get_element_attr verify), Wikipedia Rust (scroll_page, get_page_text all headings, scroll_to_element) | All ✓ |
 | 225 | tests | **VERIFIED**: 21/22 smoke tests pass (resize_window pre-existing failure), npm run build clean | ✓ |
+| 226 | safari.ts | **REFACTOR**: extracted `buildVisibleTextJS` shared helper — deduplicates visible text extraction between scroll_page and scroll_to_element. Adds text deduplication (`_vseen` object) and h5/h6 to element list. 19th shared helper in safari.ts | ✓ |
+| 226 | safari.ts | **FEAT**: `safari_js` async/await support — detects top-level `await` keyword, wraps in async IIFE, stores result in `window.__sjsR`, polls from AppleScript every 100ms until result or timeout. Previously async code returned `{}` (Promise object). Supports all code patterns: expressions, multi-statement, explicit return | ✓ |
+| 226 | workflow | **TESTED**: JSONPlaceholder (page_snapshot, get_table_data x2, click_text "Run script", safari_js async fetch — validated via AppleScript polling pattern), verified async error handling (bad URL returns caught error) | ✓ |
+| 226 | tests | **VERIFIED**: 21/22 smoke tests pass (resize_window pre-existing failure), npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
