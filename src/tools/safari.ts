@@ -978,15 +978,15 @@ end tell`;
         } else {
           jsClickCountCode = `var _total=document.querySelectorAll(${selectorJson}).length;`;
         }
-        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}+" (on "+location.href+")"});${jsClickCountCode}el.scrollIntoView({block:'center',behavior:'instant'});var o={text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_total>1)o.total=_total;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
+        const clickJS = `(function(){var el=${findElJS};if(!el)return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}+" (on "+location.href+")"});${jsClickCountCode}el.scrollIntoView({block:'center',behavior:'instant'});var o={tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50)};if(el.href)o.href=el.href;if(el.target)o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_total>1)o.total=_total;setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
-        let data: { error?: string; text?: string; href?: string; target?: string; ariaLabel?: string; total?: number };
+        let data: { error?: string; tag?: string; text?: string; href?: string; target?: string; ariaLabel?: string; total?: number };
         try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
         if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
         const extra = await afterAction(wait, screenshot);
-        const result: Record<string, unknown> = { clicked: selector, jsClick: true, text: data.text };
+        const result: Record<string, unknown> = { clicked: selector, jsClick: true, tag: data.tag, text: data.text };
         if (index) result.index = index;
         if (data.href) result.href = data.href;
         if (data.target) result.target = data.target;
@@ -1976,6 +1976,9 @@ end tell`;
       const result = await findElementScreenCoords(selector, textFilter, true, undefined, index);
       if ("error" in result) {
         return { content: [{ type: "text", text: result.error }], isError: true };
+      }
+      if (result.hidden) {
+        return { content: [{ type: "text", text: `Element "${selector}" is hidden (zero size) — cannot screenshot` }], isError: true };
       }
       const { bounds } = result;
       const x = bounds.left - padding;
