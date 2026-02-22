@@ -77,6 +77,19 @@ export function registerScreenshotTools(server: McpServer) {
           }
         }
 
+        // Get final dimensions for reporting
+        let dimStr = "";
+        try {
+          const dimInfo = await execCommand(
+            "/usr/bin/sips",
+            ["-g", "pixelWidth", "-g", "pixelHeight", tmpFile],
+            { timeout: 3000 }
+          );
+          const wm = dimInfo.stdout.match(/pixelWidth:\s*(\d+)/);
+          const hm = dimInfo.stdout.match(/pixelHeight:\s*(\d+)/);
+          if (wm && hm) dimStr = ` ${wm[1]}×${hm[1]}`;
+        } catch { /* ignore */ }
+
         const imageBuffer = await readFile(tmpFile);
         const base64String = imageBuffer.toString("base64");
         const mimeType = format === "png" ? "image/png" : "image/jpeg";
@@ -92,7 +105,7 @@ export function registerScreenshotTools(server: McpServer) {
         return {
           content: [
             { type: "image", data: base64String, mimeType },
-            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext})${lockWarning}` },
+            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext}${dimStr})${lockWarning}` },
           ],
         };
       } finally {
