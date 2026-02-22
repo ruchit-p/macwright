@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 167
+## Current Iteration: 168
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -706,6 +706,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 166 | safari.ts | **FIX**: click_text description changed from "first element" to "most specific element (shortest text)" — matches actual reduce() selection logic | ✓ |
 | 166 | safari.ts | **CLEANUP**: removed dead code in find_element — redundant result.total re-assignment already handled by spread | ✓ |
 | 166 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 167 | safari.ts | **IMPROVEMENT**: wait_for_url reports page title alongside URL in both success and timeout paths. Uses getPageNav() with AppleScript fallback for timeout reliability | ✓ |
+| 167 | safari.ts | **IMPROVEMENT**: click_element (native+jsClick), click_text (native+jsClick), hover_element now include element `id` in results — consistent with find_element | ✓ |
+| 167 | tests | **VERIFIED**: npm run build clean, code review verified all 5 paths covered | ✓ |
 
 ## Session Summary (loops 10-25)
 
