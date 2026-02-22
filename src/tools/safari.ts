@@ -1201,26 +1201,28 @@ end tell`;
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to focus"),
         text: z.string().optional().describe("Filter by text content (substring match). Focus a specific element among multiple matches."),
+        href: z.string().optional().describe("Filter by href attribute (substring match). Focus a specific link, e.g. selector='a', href='/edit'."),
         index: z.number().optional().describe("Focus the Nth matching element (0-based). Default: first match."),
         timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for element to appear before focusing. Polls every 200ms. Useful for SPA forms where fields appear after AJAX calls."),
         wait: z.number().optional().describe("Milliseconds to wait after focusing."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after focusing."),
       }),
     },
-    async ({ selector, text: textFilter, index, timeout, wait, screenshot }) => {
+    async ({ selector, text: textFilter, href: hrefFilter, index, timeout, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
-      const { stmt: findEl, expr: findElExpr } = buildFindElJS(selector, textFilter, undefined, index);
-      const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
-      const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter);
+      const { stmt: findEl, expr: findElExpr } = buildFindElJS(selector, textFilter, hrefFilter, index);
+      const errSuffix = (textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "") + (hrefFilter ? ` + " with href: " + ${JSON.stringify(hrefFilter)}` : "");
+      const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
 
       // Auto-wait for element if timeout specified
       if (timeout) {
         const checkCode = buildElementCheckJS(findElExpr);
         if (!await pollForElement(checkCode, timeout)) {
-          const diag = await runTimeoutDiag(selectorJson, textFilter);
+          const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter);
           const pageUrl = await getCurrentPageUrl();
+          const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
           const errShot = screenshot ? await captureScreenshot() : [];
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
         }
       }
 
@@ -1243,6 +1245,7 @@ end tell`;
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to scroll into view"),
         text: z.string().optional().describe("Filter by text content (substring match). Useful for scrolling to a specific heading, e.g. selector='h2', text='Features'."),
+        href: z.string().optional().describe("Filter by href attribute (substring match). Scroll to a specific link, e.g. selector='a', href='/section'."),
         index: z.number().optional().describe("Scroll to the Nth matching element (0-based). Default: first match."),
         timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for element to appear before scrolling. Polls every 200ms. Useful for AJAX-loaded content."),
         block: z.enum(["start", "center", "end", "nearest"]).optional().describe("Vertical alignment in viewport. Default: 'center'"),
@@ -1251,21 +1254,22 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture screenshot after scrolling."),
       }),
     },
-    async ({ selector, text: textFilter, index, timeout, block = "center", smooth, wait, screenshot }) => {
+    async ({ selector, text: textFilter, href: hrefFilter, index, timeout, block = "center", smooth, wait, screenshot }) => {
       const behavior = smooth ? "smooth" : "instant";
       const selectorJson = JSON.stringify(selector);
-      const { stmt: findEl, expr: findElExpr } = buildFindElJS(selector, textFilter, undefined, index);
-      const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
-      const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter);
+      const { stmt: findEl, expr: findElExpr } = buildFindElJS(selector, textFilter, hrefFilter, index);
+      const errSuffix = (textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "") + (hrefFilter ? ` + " with href: " + ${JSON.stringify(hrefFilter)}` : "");
+      const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
 
       // Auto-wait for element if timeout specified
       if (timeout) {
         const checkCode = buildElementCheckJS(findElExpr);
         if (!await pollForElement(checkCode, timeout)) {
-          const diag = await runTimeoutDiag(selectorJson, textFilter);
+          const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter);
           const pageUrl = await getCurrentPageUrl();
+          const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
           const errShot = screenshot ? await captureScreenshot() : [];
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
         }
       }
 
@@ -2404,11 +2408,12 @@ end tell`;
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to check"),
         text: z.string().optional().describe("Filter by text content (substring match). Check visibility of a specific element among multiple matches."),
+        href: z.string().optional().describe("Filter by href attribute (substring match). Check visibility of a specific link, e.g. selector='a', href='/dashboard'."),
         index: z.number().optional().describe("Check the Nth matching element (0-based). Default: first match."),
       }),
     },
-    async ({ selector, text: textFilter, index }) => {
-      const { stmt: findEl } = buildFindElJS(selector, textFilter, undefined, index);
+    async ({ selector, text: textFilter, href: hrefFilter, index }) => {
+      const { stmt: findEl } = buildFindElJS(selector, textFilter, hrefFilter, index);
       const jsCode = `(function(){
   ${findEl}
   if(!el)return JSON.stringify({exists:false,visible:false,inViewport:false});
@@ -2433,6 +2438,7 @@ end tell`;
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to screenshot"),
         text: z.string().optional().describe("Filter by text content (substring match). Disambiguate elements, e.g. selector='h2', text='Features'."),
+        href: z.string().optional().describe("Filter by href attribute (substring match). Screenshot a specific link, e.g. selector='a', href='/logo'."),
         index: z.number().optional().describe("Screenshot the Nth matching element (0-based) instead of the first."),
         timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for element to appear before screenshotting. Polls every 200ms. Useful for AJAX-loaded content."),
         padding: z.number().optional().describe("Extra pixels to include around the element. Default 0."),
@@ -2440,21 +2446,22 @@ end tell`;
         wait: z.number().optional().describe("Milliseconds to wait before taking the screenshot. Useful for letting animations settle."),
       }),
     },
-    async ({ selector, text: textFilter, index, timeout, padding = 0, format = "jpg", wait: waitMs }) => {
+    async ({ selector, text: textFilter, href: hrefFilter, index, timeout, padding = 0, format = "jpg", wait: waitMs }) => {
       // Auto-wait for element if timeout specified
       if (timeout) {
-        const { expr: findElExpr } = buildFindElJS(selector, textFilter, undefined, index);
+        const { expr: findElExpr } = buildFindElJS(selector, textFilter, hrefFilter, index);
         const checkCode = buildElementCheckJS(findElExpr);
         if (!await pollForElement(checkCode, timeout)) {
           const selectorJson = JSON.stringify(selector);
-          const diag = await runTimeoutDiag(selectorJson, textFilter);
+          const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
+          const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter);
           const pageUrl = await getCurrentPageUrl();
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
         }
       }
       if (waitMs) await new Promise(r => setTimeout(r, waitMs));
       // findElementScreenCoords scrolls into view by default (scroll=true)
-      const result = await findElementScreenCoords(selector, textFilter, true, undefined, index);
+      const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter, index);
       if ("error" in result) {
         return { content: [{ type: "text", text: result.error }], isError: true };
       }
