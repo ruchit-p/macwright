@@ -27,7 +27,7 @@ async function runSafariJS(code: string, timeout = 10000): Promise<{ stdout: str
 
 // Shared helper: wait for page readyState after navigation
 // Returns a string to append to the response text (timing info or timeout warning)
-async function waitForPageReady(waitUntil: "load" | "domcontentloaded", initialDelay = 0): Promise<string> {
+async function waitForPageReady(waitUntil: "load" | "domcontentloaded", initialDelay = 0, previousUrl?: string): Promise<string> {
   const target = waitUntil === "load" ? "complete" : "interactive";
   const checkExpr = target === "complete"
     ? `document.readyState === 'complete'`
@@ -36,16 +36,31 @@ async function waitForPageReady(waitUntil: "load" | "domcontentloaded", initialD
   const start = Date.now();
 
   // Phase 1: If initialDelay > 0, wait for navigation to actually start.
-  // Poll readyState until it's NOT 'complete' (navigation in progress) or JS errors out
-  // (page unloading). This prevents the false-positive where readyState is still 'complete'
+  // Poll readyState + URL until readyState is NOT 'complete' (navigation in progress),
+  // JS errors out (page unloading), or URL changes from previousUrl.
+  // This prevents the false-positive where readyState is still 'complete'
   // from the old page because navigation hasn't started yet.
+  // Cross-origin navigations (DNS+TLS) can take >500ms before readyState changes,
+  // so also check URL change as a reliable signal.
   if (initialDelay > 0) {
-    const phase1Max = Math.max(initialDelay, 500);
+    const phase1Max = previousUrl ? 3000 : Math.max(initialDelay, 500);
     const phase1Deadline = start + phase1Max;
+    const prevUrlJson = previousUrl ? JSON.stringify(previousUrl) : null;
     while (Date.now() < phase1Deadline) {
-      const check = await runSafariJS(`document.readyState`, 2000);
-      // Navigation started if: readyState is no longer 'complete', OR the JS call errored (page unloading)
-      if (check.exitCode !== 0 || check.stdout.trim() !== "complete") break;
+      const checkCode = prevUrlJson
+        ? `document.readyState+"|"+location.href`
+        : `document.readyState`;
+      const check = await runSafariJS(checkCode, 2000);
+      // Navigation started if: JS call errored (page unloading)
+      if (check.exitCode !== 0) break;
+      const out = check.stdout.trim();
+      if (prevUrlJson) {
+        const [state, url] = [out.split("|")[0], out.slice(out.indexOf("|") + 1)];
+        // Navigation started if readyState changed OR URL changed
+        if (state !== "complete" || url !== previousUrl) break;
+      } else {
+        if (out !== "complete") break;
+      }
       await new Promise(r => setTimeout(r, 50));
     }
   }
@@ -269,6 +284,12 @@ export function registerSafariTools(server: McpServer) {
     },
     async ({ url, waitUntil, wait, screenshot }) => {
       if (url) {
+        // Capture current URL before navigating (for reliable navigation-start detection)
+        let prevUrl: string | undefined;
+        if (waitUntil) {
+          const prevCheck = await runSafariJS("location.href", 1000);
+          if (prevCheck.exitCode === 0) prevUrl = prevCheck.stdout.trim();
+        }
         const escapedUrl = url.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
         // Navigate and bring Safari to front (so screenshots show Safari, not the calling app)
         const script = `tell application "Safari"
@@ -295,8 +316,9 @@ end tell`;
           }
         }
         // Wait for navigation to start (AppleScript set URL is async — readyState may still be
-        // "complete" from old page). Then wait for new page to reach desired state.
-        const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 150) : "";
+        // "complete" from old page). Pass previousUrl so phase 1 also checks URL change,
+        // which reliably detects cross-origin navigation start (DNS+TLS can delay readyState change).
+        const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 150, prevUrl) : "";
         // Check final URL + title (URL may differ from requested after redirects)
         let finalUrl = url;
         let titleStr = "";
