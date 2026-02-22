@@ -67,11 +67,13 @@ export function registerShellTools(server: McpServer) {
       }),
     },
     async ({ command, cwd, timeout, input }) => {
+      const t0 = Date.now();
       const result = await runCommand(command, {
         cwd,
         timeout: timeout ?? 30000,
         input,
       });
+      const elapsed = Date.now() - t0;
 
       const MAX_OUTPUT = 50 * 1024; // 50KB per stream
       const truncate = (s: string, label: string) => {
@@ -80,11 +82,13 @@ export function registerShellTools(server: McpServer) {
       };
 
       const parts: string[] = [];
-      if (result.timedOut) parts.push("Command timed out.");
+      if (result.timedOut) parts.push(`Command timed out after ${elapsed}ms.`);
       if (result.stdout.trim()) parts.push(`stdout:\n${truncate(result.stdout, "stdout")}`);
       if (result.stderr.trim()) parts.push(`stderr:\n${truncate(result.stderr, "stderr")}`);
       // Always show exit code when non-zero so caller can interpret (e.g. grep exit 1 = no matches)
       if (result.exitCode !== 0) parts.push(`exit code: ${result.exitCode}`);
+      // Show timing for slow commands (>1s) to help diagnose performance
+      if (elapsed >= 1000) parts.push(`(${(elapsed / 1000).toFixed(1)}s)`);
 
       const text = parts.join("\n\n") || "(no output)";
       // Only mark as error for timeouts — non-zero exit codes like grep(1)/diff(1)/test(1) are

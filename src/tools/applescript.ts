@@ -22,60 +22,37 @@ export function registerAppleScriptTools(server: McpServer) {
       }),
     },
     async ({ script, language }) => {
-      // For multi-line scripts, write to temp file to avoid shell escaping issues
-      const isMultiLine = script.includes("\n");
       const langFlag = language === "JavaScript" ? "JavaScript" : "AppleScript";
+      let result: { stdout: string; stderr: string; exitCode: number };
 
-      if (isMultiLine) {
+      if (script.includes("\n")) {
+        // Multi-line: write to temp file to avoid shell escaping issues
         const tmpFile = join(
           tmpdir(),
           `macwright-script-${Date.now()}.${langFlag === "JavaScript" ? "js" : "scpt"}`
         );
         try {
           await writeFile(tmpFile, script);
-          const result = await execCommand(
-            "/usr/bin/osascript",
-            ["-l", langFlag, tmpFile],
-            { timeout: 30000 }
-          );
-          if (result.exitCode !== 0) {
-            return {
-              content: [
-                { type: "text", text: `AppleScript error: ${result.stderr}` },
-              ],
-              isError: true,
-            };
-          }
-          return {
-            content: [
-              { type: "text", text: result.stdout.trimEnd() || "(no output)" },
-            ],
-          };
+          result = await execCommand("/usr/bin/osascript", ["-l", langFlag, tmpFile], { timeout: 30000 });
         } finally {
           await unlink(tmpFile).catch(() => {});
         }
-      }
-
-      // Single-line: use -e for simplicity
-      const args =
-        langFlag === "JavaScript"
+      } else {
+        // Single-line: use -e for simplicity
+        const args = langFlag === "JavaScript"
           ? ["-l", "JavaScript", "-e", script]
           : ["-e", script];
-      const result = await execCommand("/usr/bin/osascript", args, {
-        timeout: 30000,
-      });
+        result = await execCommand("/usr/bin/osascript", args, { timeout: 30000 });
+      }
+
       if (result.exitCode !== 0) {
         return {
-          content: [
-            { type: "text", text: `AppleScript error: ${result.stderr}` },
-          ],
+          content: [{ type: "text", text: `AppleScript error: ${result.stderr}` }],
           isError: true,
         };
       }
       return {
-        content: [
-          { type: "text", text: result.stdout.trimEnd() || "(no output)" },
-        ],
+        content: [{ type: "text", text: result.stdout.trimEnd() || "(no output)" }],
       };
     }
   );
