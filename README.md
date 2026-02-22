@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-149–150 (latest)
+### Loop-151–152 (latest)
+
+Improvements:
+- **page_snapshot**: `formFields` count and `formLabels` list now filter by visibility — excludes fields in collapsed menus, hidden dropdowns, etc. New `hiddenFormFields` property shows count of hidden fields when >0. Wikipedia goes from 18 noisy toggle labels to 2 visible search fields.
+- **hover_element**: result construction uses explicit if-checks instead of spread operators — consistent with click_element and click_text patterns.
+
+### Loop-149–150
 
 Improvements:
 - **click_text**: `matchCount` now excludes ancestor/descendant elements — counts only peer matches. "Add Element" button no longer inflates count from parent `<div>` containers.
