@@ -3,49 +3,6 @@ import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
-async function getAppWindowInfo(appName: string): Promise<{
-  title?: string;
-  bounds?: { x: number; y: number; width: number; height: number };
-}> {
-  const info: {
-    title?: string;
-    bounds?: { x: number; y: number; width: number; height: number };
-  } = {};
-
-  // Try to get window title and bounds in one call
-  const escapedApp = appName.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-  const script = `tell application "${escapedApp}"
-try
-set w to window 1
-set t to name of w
-set b to bounds of w
-return t & "|" & (item 1 of b) & "," & (item 2 of b) & "," & (item 3 of b) & "," & (item 4 of b)
-end try
-end tell`;
-  const result = await execCommand("/usr/bin/osascript", ["-e", script], {
-    timeout: 1000,
-  });
-
-  if (result.exitCode === 0 && result.stdout.trim()) {
-    const output = result.stdout.trim();
-    const pipeIdx = output.lastIndexOf("|");
-    if (pipeIdx !== -1) {
-      info.title = output.substring(0, pipeIdx);
-      const parts = output.substring(pipeIdx + 1).split(",").map(Number);
-      if (parts.length === 4 && parts.every((n) => !isNaN(n))) {
-        info.bounds = {
-          x: parts[0],
-          y: parts[1],
-          width: parts[2] - parts[0],
-          height: parts[3] - parts[1],
-        };
-      }
-    }
-  }
-
-  return info;
-}
-
 export function registerWindowTools(server: McpServer) {
   server.registerTool(
     "open_app",
@@ -238,9 +195,30 @@ JSON.stringify(result);
       inputSchema: z.object({}),
     },
     async () => {
-      const script =
-        'tell application "System Events" to get name of first application process whose frontmost is true';
-      const result = await execCommand("/usr/bin/osascript", ["-e", script]);
+      // Single JXA call to get frontmost app name + window info (saves one round trip)
+      const script = `
+var se = Application('System Events');
+var p = se.applicationProcesses.whose({frontmost: true})[0];
+var o = {app: p.name()};
+try {
+  var wins = p.windows();
+  if (wins.length > 0) {
+    var w = wins[0];
+    try { o.title = w.name(); } catch(e) {}
+    try {
+      var pos = w.position();
+      var sz = w.size();
+      o.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
+    } catch(e) {}
+  }
+} catch(e) {}
+JSON.stringify(o);
+`;
+      const result = await execCommand(
+        "/usr/bin/osascript",
+        ["-l", "JavaScript", "-e", script],
+        { timeout: 5000 }
+      );
       if (result.exitCode !== 0) {
         return {
           content: [
@@ -252,12 +230,8 @@ JSON.stringify(result);
           isError: true,
         };
       }
-      const appName = result.stdout.trim();
-      const win = await getAppWindowInfo(appName);
-
-      const info = { app: appName, ...win };
       return {
-        content: [{ type: "text", text: JSON.stringify(info) }],
+        content: [{ type: "text", text: result.stdout.trim() }],
       };
     }
   );
