@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-128 (latest)
+### Loop-129–132 (latest)
+
+Improvements:
+- `scroll_to_element`: auto-detects fixed/sticky headers covering the target element and scrolls extra to clear them. Reports `adjustedForHeader` offset when compensation applied.
+- `find_element`: returns `id` field for elements with HTML IDs — enables direct scroll_to_element/CSS targeting.
+- `get_page_text`: new `section:true` mode extracts content from a heading to the next heading of same/higher level. Handles Wikipedia's `div.mw-heading` container pattern. `text` param filters headings by content. Script/style elements stripped from section output.
+- `page_snapshot`: reports `focusedElement` (tag/id/name/type/value/selector) when a non-body element has focus. New `textPreviewLength` param (default 500) controls text preview size.
+
+### Loop-128
 
 Improvements:
 - `page_snapshot`: detects `<details>` disclosure elements — reports summary text, open/closed state, and ID. Shows up to 10 with total count. Helps identify collapsible FAQ sections and documentation content.

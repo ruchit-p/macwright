@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 131
+## Current Iteration: 132
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -567,6 +567,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 131 | safari.ts | **IMPROVE**: page_snapshot now reports `focusedElement` when a non-body element has focus — shows tag, id, name, type, placeholder, value, and CSS selector. Useful for debugging form interactions and keyboard navigation | ✓ |
 | 131 | workflow | **TESTED**: Dynamic Controls page — wait_for_text/element for async elements, fill_form on enabled input. Hovers page — hover reveals hidden content, is_element_visible correctly reports visible:false→true. Pizza form — 7-field fill+submit+verify via httpbin/post response | ✓ |
 | 131 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 132 | safari.ts | **IMPROVE**: page_snapshot gains `textPreviewLength` param (default 500, adjustable). InnerText buffer scales 4x for better text quality at larger sizes | ✓ |
+| 132 | README | **DOCS**: Updated changelog for loops 129–132 (header compensation, find_element id, section mode, focusedElement, textPreviewLength) | ✓ |
+| 132 | workflow | **TESTED**: Challenging DOM — get_table_data, find_element(all:true) for 10 identical edit links. Python docs — page_snapshot heading structure, scroll_to_element. Nested frames — safari_js window.frames[N] access | ✓ |
+| 132 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
