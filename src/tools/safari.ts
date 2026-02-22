@@ -781,11 +781,25 @@ end tell`;
       inputSchema: z.object({
         startSelector: z.string().describe("CSS selector of the element to drag from"),
         endSelector: z.string().describe("CSS selector of the element to drag to (drop target)"),
+        timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for both start and end elements to appear. Polls every 200ms. Useful for AJAX-loaded content."),
         wait: z.number().optional().describe("Milliseconds to wait after drag. Useful for animations."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after drag."),
       }),
     },
-    async ({ startSelector, endSelector, wait, screenshot }) => {
+    async ({ startSelector, endSelector, timeout, wait, screenshot }) => {
+      // Auto-wait for both elements if timeout specified
+      if (timeout) {
+        const startCheck = buildElementCheckJS(`document.querySelector(${JSON.stringify(startSelector)})`);
+        if (!await pollForElement(startCheck, timeout)) {
+          const pageUrl = await getCurrentPageUrl();
+          return { content: [{ type: "text", text: `Timeout: start element "${startSelector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+        }
+        const endCheck = buildElementCheckJS(`document.querySelector(${JSON.stringify(endSelector)})`);
+        if (!await pollForElement(endCheck, timeout)) {
+          const pageUrl = await getCurrentPageUrl();
+          return { content: [{ type: "text", text: `Timeout: end element "${endSelector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+        }
+      }
       // findElementScreenCoords scrolls into view by default
       const start = await findElementScreenCoords(startSelector);
       if ("error" in start) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: `Start element: ${start.error}` }, ...errShot], isError: true }; }
@@ -858,10 +872,11 @@ end tell`;
         y: z.number().optional().describe("Vertical scroll amount in pixels (positive=down, negative=up). Default 0."),
         x: z.number().optional().describe("Horizontal scroll amount in pixels. Default 0."),
         absolute: z.boolean().optional().describe("If true, scroll to absolute position instead of relative. Default false."),
+        wait: z.number().optional().describe("Milliseconds to wait after scrolling. Useful for letting content load or animations settle."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after scrolling."),
       }),
     },
-    async ({ selector, y = 0, x = 0, absolute, screenshot }) => {
+    async ({ selector, y = 0, x = 0, absolute, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
       const fn = absolute ? "scrollTo" : "scrollBy";
       const jsCode = `(function(){var el=document.querySelector(${selectorJson});if(!el){var _sc=[];document.querySelectorAll("*").forEach(function(e){var s=getComputedStyle(e);if((s.overflow==="auto"||s.overflow==="scroll"||s.overflowY==="auto"||s.overflowY==="scroll")&&e.scrollHeight>e.clientHeight+10){var id=e.id?"#"+e.id:e.className?"."+e.className.split(" ")[0]:e.tagName.toLowerCase();_sc.push(id)}});var diag=_sc.length>0?". Scrollable containers: "+_sc.slice(0,5).join(", "):"";return JSON.stringify({error:"Not found: "+${selectorJson}+diag+" (on "+location.href+")"})}el.${fn}({top:${y},left:${x},behavior:"instant"});var st=Math.round(el.scrollTop),sl=Math.round(el.scrollLeft),sh=el.scrollHeight,ch=el.clientHeight;var o={scrollTop:st,scrollLeft:sl};if(sh>ch){var atB=st+ch>=sh-1;if(st===0)o.position="top";else if(atB)o.position="bottom";else o.position=Math.round(st/(sh-ch)*100)+"%";}return JSON.stringify(o);})()`;
@@ -872,7 +887,7 @@ end tell`;
         const data = JSON.parse(output);
         if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
       } catch {}
-      const extra = await afterAction(undefined, screenshot);
+      const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: output }, ...extra] };
     }
   );
