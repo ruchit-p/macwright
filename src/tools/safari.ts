@@ -1537,15 +1537,16 @@ end tell`;
     {
       title: "Wait for URL Change",
       description:
-        "Wait until the current Safari page URL contains (or matches) a specified pattern. Useful after clicking links, submitting forms, or triggering navigation to verify the correct page loaded.",
+        "Wait until the current Safari page URL contains (or stops containing) a specified pattern. Useful after clicking links, submitting forms, or triggering navigation to verify the correct page loaded. Use gone:true to wait for URL to STOP matching — useful when you don't know the destination URL.",
       inputSchema: z.object({
         pattern: z.string().describe("String to check if current URL contains (substring match). E.g. '/dashboard' or 'success'"),
+        gone: z.boolean().optional().describe("If true, wait for URL to STOP containing the pattern. Useful after form submit to wait until you leave the current page."),
         timeout: z.number().optional().describe("Max milliseconds to wait. Default 5000."),
         pollInterval: z.number().optional().describe("How often to check in ms. Default 200."),
-        screenshot: z.boolean().optional().describe("If true, capture screenshot when URL matches."),
+        screenshot: z.boolean().optional().describe("If true, capture screenshot when condition is met."),
       }),
     },
-    async ({ pattern, timeout = 5000, pollInterval = 200, screenshot }) => {
+    async ({ pattern, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
       const script = `tell application "Safari" to get URL of current tab of window 1`;
 
@@ -1553,10 +1554,12 @@ end tell`;
         const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 3000 });
         if (result.exitCode === 0) {
           const currentUrl = result.stdout.trim();
-          if (currentUrl.includes(pattern)) {
+          const matches = currentUrl.includes(pattern);
+          if (gone ? !matches : matches) {
             const elapsed = Date.now() - start;
             const extra = await afterAction(undefined, screenshot);
-            return { content: [{ type: "text", text: `URL matched "${pattern}" after ${elapsed}ms: ${currentUrl}` }, ...extra] };
+            const verb = gone ? "left" : "matched";
+            return { content: [{ type: "text", text: `URL ${verb} "${pattern}" after ${elapsed}ms: ${currentUrl}` }, ...extra] };
           }
         }
         await new Promise(res => setTimeout(res, pollInterval));
@@ -1565,8 +1568,9 @@ end tell`;
       // Get final URL for the error message
       const finalResult = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 3000 });
       const finalUrl = finalResult.exitCode === 0 ? finalResult.stdout.trim() : "unknown";
+      const expected = gone ? "still contains" : "did not contain";
       return {
-        content: [{ type: "text", text: `Timeout: URL did not contain "${pattern}" after ${timeout}ms. Current: ${finalUrl}` }],
+        content: [{ type: "text", text: `Timeout: URL ${expected} "${pattern}" after ${timeout}ms. Current: ${finalUrl}` }],
         isError: true,
       };
     }
