@@ -463,9 +463,20 @@ end tell`;
       if (iframe) {
         // Execute code inside an iframe's contentWindow context (same-origin only)
         const iframeSel = JSON.stringify(iframe);
-        const innerCode = hasReturn ? `(function(){${trimmed}})()` : trimmed;
-        const codeStr = JSON.stringify(innerCode);
-        processedCode = `(function(){${ser};try{var f=document.querySelector(${iframeSel});if(!f)return"__safari_js_error__: iframe not found: "+${iframeSel};var w=f.contentWindow;if(!w)return"__safari_js_error__: cannot access iframe (cross-origin?)";var fn=new w.Function("return "+${codeStr});return __s(fn())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
+        let iframeBody: string;
+        if (hasReturn) {
+          iframeBody = trimmed;
+        } else if (isStatement && lastSemi >= 0) {
+          const stmts = trimmed.slice(0, lastSemi + 1);
+          const tail = trimmed.slice(lastSemi + 1).trim();
+          iframeBody = tail ? `${stmts}return ${tail}` : `${stmts}`;
+        } else if (isStatement) {
+          iframeBody = trimmed;
+        } else {
+          iframeBody = `return ${trimmed}`;
+        }
+        const codeStr = JSON.stringify(iframeBody);
+        processedCode = `(function(){${ser};try{var f=document.querySelector(${iframeSel});if(!f)return"__safari_js_error__: iframe not found: "+${iframeSel};var w=f.contentWindow;if(!w)return"__safari_js_error__: cannot access iframe (cross-origin?)";var fn=new w.Function(${codeStr});return __s(fn())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
       } else if (isStatement) {
         // Statement-level code: split at last top-level semicolon and return the tail expr.
         // "var x = 5; x + 10" → "var x = 5; return __s(x + 10)"
