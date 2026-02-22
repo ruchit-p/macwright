@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 219
+## Current Iteration: 220
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -875,6 +875,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 219 | workflow | **TESTED**: disabled field fill, range input, number input, checkboxes, shadow DOM, key presses, tab management (list/select by URL/close), dynamic loading (wait_for_text gone:true), modal dismiss (is_element_visible), textarea multiline + special chars, screenshot_element, DuckDuckGo search | All ✓ |
 | 219 | finding | **FINDING**: DuckDuckGo fill_form(submit:true) doesn't navigate — DDG intercepts form submission in their React SPA. Use safari_url with query params instead | Documented |
 | 219 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 220 | get_page_info | **IMPROVE**: includes brief text preview (200 chars, paragraph-first heuristic) — one-call page identification | ✓ |
+| 220 | workflow | **TESTED**: nested frames (safari_js iframe param), JS alerts/confirms (AppleScript dismiss), sortable table extraction (click header + verify sort), books.toscrape multi-page browsing (find_element all + click_element text filter + navigate_back) | All ✓ |
+| 220 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
