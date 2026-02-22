@@ -543,6 +543,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 125 | safari.ts | **FEAT**: page_snapshot detects open dialogs — `dialog[open]`, `[role="dialog"]`, `[role="alertdialog"]`. Reports text + id. Helps know when modal is blocking interaction | ✓ |
 | 125 | workflow | **TESTED**: floating_menu (position:fixed click_text + is_element_visible), entry_ad (modal detection), click_element Cmd+click new tab + safari_tabs management, Wikipedia programming languages (section extraction, scroll_to_element), DataTables (search + sort + table extraction) | ✓ |
 | 125 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 126 | memory | **UPDATED**: MEMORY.md with loops 122-125 changes — index param consistency note, dialog detection, drag_element DnD-first, get_element_attr text+index, get_links ariaLabel filter | ✓ |
+| 126 | workflow | **TESTED**: GitHub claude-code repo (page_snapshot article-over-main, href filter click_element navigation to Issues, get_links ariaLabel filter via safari_js — finds aria-label="Homepage" icon links), floating_menu fixed positioning | ✓ |
 
 ## Session Summary (loops 10-25)
 
