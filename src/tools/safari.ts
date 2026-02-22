@@ -370,6 +370,12 @@ end tell`;
       }),
     },
     async ({ waitUntil, wait, screenshot }) => {
+      // Capture URL before navigation for reliable navigation-start detection
+      let prevUrl: string | undefined;
+      if (waitUntil) {
+        const pu = await runSafariJS("location.href", 1000);
+        if (pu.exitCode === 0) prevUrl = pu.stdout.trim();
+      }
       const script = `tell application "Safari"\ndo JavaScript "history.back()" in current tab of window 1\nactivate\nend tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
@@ -379,7 +385,7 @@ end tell`;
         }
         return { content: [{ type: "text", text: `Navigate back failed: ${stderr}` }], isError: true };
       }
-      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
+      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
       // Fetch URL + title + h1 after navigation to confirm where we landed
       const nav = await getPageNav();
       const urlStr = nav ? ` to ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
@@ -400,6 +406,11 @@ end tell`;
       }),
     },
     async ({ waitUntil, wait, screenshot }) => {
+      let prevUrl: string | undefined;
+      if (waitUntil) {
+        const pu = await runSafariJS("location.href", 1000);
+        if (pu.exitCode === 0) prevUrl = pu.stdout.trim();
+      }
       const script = `tell application "Safari"\ndo JavaScript "history.forward()" in current tab of window 1\nactivate\nend tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
@@ -409,7 +420,7 @@ end tell`;
         }
         return { content: [{ type: "text", text: `Navigate forward failed: ${stderr}` }], isError: true };
       }
-      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
+      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
       const nav = await getPageNav();
       const urlStr = nav ? ` to ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
       const extra = await afterAction(wait, screenshot);
