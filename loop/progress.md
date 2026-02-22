@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 153
+## Current Iteration: 154
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -649,6 +649,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 152 | safari.ts | **IMPROVE**: page_snapshot formFields count and formLabels list now filter by visibility — excludes fields in collapsed menus/dropdowns. New `hiddenFormFields` shows count of hidden fields when >0. Wikipedia: 18 noisy labels → 2 visible search fields + hiddenFormFields:16 | ✓ |
 | 152 | workflow | **TESTED**: Wikipedia page_snapshot (formLabels noise diagnosed), the-internet login (fill_form + click_text), challenging_dom (get_table_data) | ✓ |
 | 152 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 153 | safari.ts | **REFACTOR**: extracted `scanTopLevel(s, callback)` shared JS scanner — replaces duplicated brace-depth + string/comment skipping loops in `hasTopLevelReturn` and `findLastTopLevelSemi`. Saves 14 lines | ✓ |
+| 153 | workflow | **TESTED**: the-internet dropdown (fill_form select), tables (get_table_data + click_element to sort), Wikipedia (safari_js meta tag verification) | ✓ |
+| 153 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
