@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-123 (latest)
+### Loop-124 (latest)
+
+Improvements:
+- `get_element_attr`: add `text` filter (substring match) and `index` param for disambiguation. Single mode reports `total` when >1 match
+- `is_element_visible`: add `index` param for Nth match (all element tools now have `index`)
+
+### Loop-123
 
 Improvements:
 - `focus_element`: add `index` param for Nth match (consistent with click/find/hover/screenshot)
