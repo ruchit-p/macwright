@@ -190,7 +190,7 @@ async function runTimeoutDiag(selectorJson: string, textFilter?: string, hrefFil
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
 async function findElementScreenCoords(selector: string, textFilter?: string, scroll = true, hrefFilter?: string, index?: number): Promise<
-  { x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[]; hidden?: boolean } | { error: string }
+  { x: number; y: number; left: number; top: number; width: number; height: number; tag: string; text: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[]; hidden?: boolean; obscuredBy?: string } | { error: string }
 > {
   const selectorJson = JSON.stringify(selector);
   // Compute click point with hit-test: for inline elements that wrap to multiple lines,
@@ -208,14 +208,20 @@ async function findElementScreenCoords(selector: string, textFilter?: string, sc
   var r = el.getBoundingClientRect();
   var cx = r.left + r.width/2, cy = r.top + r.height/2;
   var hit = document.elementFromPoint(cx, cy);
+  var _obscured=null;
   if (hit && !el.contains(hit) && hit !== el) {
     cx = r.left + Math.min(r.width/4, 20);
     cy = r.top + Math.min(r.height/4, 10);
+    var hit2 = document.elementFromPoint(cx, cy);
+    if (hit2 && !el.contains(hit2) && hit2 !== el) {
+      var _ot=hit.tagName.toLowerCase()+(hit.id?"#"+hit.id:hit.className?"."+hit.className.split(" ")[0]:"");
+      _obscured=_ot;
+    }
   }
   var vl = window.screenX + (window.outerWidth - window.innerWidth);
   var vt = window.screenY + (window.outerHeight - window.innerHeight);
   var _origin=location.origin;
-  var o={x:Math.round(vl+cx),y:Math.round(vt+cy),left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height),tag:el.tagName.toLowerCase(),text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
+  var o={x:Math.round(vl+cx),y:Math.round(vt+cy),left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height),tag:el.tagName.toLowerCase(),text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)};if(r.width===0&&r.height===0)o.hidden=true;if(_obscured)o.obscuredBy=_obscured;if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}return JSON.stringify(o);
 })()`;
 
   const jsResult = await runSafariJS(jsCode);
@@ -1147,6 +1153,7 @@ end tell`;
       if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
       if (result.total) { obj.total = result.total; if (result.matches) obj.matches = result.matches; }
       if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
+      if (result.obscuredBy) obj.obscuredBy = result.obscuredBy;
       // Detect locked screen — native clicks go to lock screen, not the app
       if (await isScreenLocked()) obj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       // After navigation, report the final URL and title (useful for confirming redirect/navigation)
@@ -1340,6 +1347,7 @@ end tell`;
       if (index) obj.index = index;
       if (result.total) { obj.total = result.total; if (result.matches) obj.matches = result.matches; }
       if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — hover may not trigger CSS :hover";
+      if (result.obscuredBy) obj.obscuredBy = result.obscuredBy;
       return { content: [{ type: "text", text: JSON.stringify(obj) }, ...extra] };
     }
   );

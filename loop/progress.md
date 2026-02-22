@@ -819,6 +819,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 197 | safari.ts | **IMPROVE**: `scroll_to_element` result now includes `tag`, `viewportTop`, `viewportLeft`, `width`, `height` — confirms element tag level (h2 vs h3) and viewport position after scrolling. Useful for verifying element is visible and where it landed | ✓ |
 | 197 | workflow | **TESTED**: the-internet hovers (hover_element + screenshot), drag_and_drop (drag_element + get_page_text verify A/B→B/A), dynamic_controls (is_element_visible + click_text Remove + wait_for_text + Enable + fill_form + get_element_attr verify), Wikipedia TypeScript (page_snapshot + infobox + release history get_table_data + scroll_to_element) | ✓ |
 | 197 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 198 | safari.ts | **FEAT**: `findElementScreenCoords` now detects when target element is obscured by another element (e.g. cookie banner, overlay). Returns `obscuredBy` field with obscuring element's tag+selector. Surfaced in `click_element` and `hover_element` results. Hit-test checks both center and top-left — only warns when both miss | ✓ |
+| 198 | safari.ts | **IMPROVE**: `scroll_to_element` result type and `findElementScreenCoords` return type updated to include new fields | ✓ |
+| 198 | workflow | **TESTED**: the-internet inputs (click_element + type_text + arrow-up), challenging_dom (find_element all:true + get_table_data), dynamic_controls, Wikipedia TypeScript | ✓ |
+| 198 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
