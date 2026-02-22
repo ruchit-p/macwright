@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 190
+## Current Iteration: 213
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -849,6 +849,15 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 209 | safari.ts | **IMPROVE**: `safari_url` includes h1 in results — both waitUntil navigation and no-arg URL-check modes. Consistent with navigate_back/forward/reload and click_element/click_text | ✓ |
 | 209 | workflow | **TESTED**: httpbin forms/post (8-field fill_form via label + click_text submit + JSON verify — all fields correct), the-internet dynamic_loading/2 (click_text Start + wait_for_text), dynamic_controls (click_text Remove + wait_for_text + Enable + fill_form + get_element_attr verify), checkboxes (get_form_fields bare labels), horizontal_slider (range input fill_form), inputs (fill_form number input + get_element_attr verify) | ✓ |
 | 209 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 210 | safari.ts | **IMPROVE**: `wait_for_element` gains `href` filter param — consistent with click_element/hover_element/find_element. Also fixed `findElementScreenCoords` type annotation (added missing `obscuredBy?: string`) | ✓ |
+| 210 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 211 | safari.ts | **IMPROVE**: `wait_for_text` timeout now shows text preview — on timeout, shows up to 200 chars of actual visible text on the page for debugging (why wasn't the text found?) | ✓ |
+| 211 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 212 | safari.ts | **IMPROVE**: `href` filter param added to `focus_element`, `scroll_to_element`, `is_element_visible`, `screenshot_element` — all element-targeting tools now consistently support href filter | ✓ |
+| 212 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 213 | safari.ts | **FIX**: `safari_url(waitUntil)` race condition for cross-origin navigation — waitForPageReady phase 1 now checks URL change (not just readyState) to detect navigation start. Fixes false positive where cross-origin DNS+TLS delay caused readyState to stay 'complete' from old page. Phase 1 extended to 3s when previousUrl available | ✓ |
+| 213 | workflow | **TESTED**: Reproduced bug: `safari_url(url:'wikipedia.org/wiki/TypeScript', waitUntil:'load')` while on the-internet.herokuapp.com returned OLD page URL+title. Root cause: phase 1 timed out (500ms) before readyState changed for cross-origin navigation | ✓ |
+| 213 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

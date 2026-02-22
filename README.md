@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-203–209 (latest)
+### Loop-210–213 (latest)
+
+Improvements:
+- **wait_for_element**: `href` filter param for link disambiguation (consistent with click_element/hover_element/find_element).
+- **wait_for_text**: timeout diagnostic now shows text preview (up to 200 chars of visible text on the page).
+- **focus_element, scroll_to_element, is_element_visible, screenshot_element**: all now support `href` filter param for consistent element targeting.
+- **safari_url**: **BUG FIX** — `waitUntil` race condition for cross-origin navigation. Phase 1 now checks URL change (not just readyState) to reliably detect navigation start. Fixes false-positive where DNS+TLS delay caused the old page's readyState to appear "complete".
+
+### Loop-203–209
 
 Improvements:
 - **drag_element**: surfaces `startObscuredBy` / `endObscuredBy` from hit-test (consistent with click_element/hover_element).
