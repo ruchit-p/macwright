@@ -886,16 +886,24 @@ end tell`;
         if (index !== undefined) {
           script = `tell application "Safari"
   tell window 1
+    set closedName to name of tab ${index}
     close tab ${index}
+    set tc to count tabs
+    set nowName to name of current tab
+    set nowURL to URL of current tab
   end tell
-  return "Closed tab ${index}. Now " & (count tabs of window 1) & " tabs."
+  return "Closed tab ${index}: " & closedName & ". Now " & tc & " tab(s). Active: " & nowURL & " " & nowName
 end tell`;
         } else {
           script = `tell application "Safari"
   tell window 1
+    set closedName to name of current tab
     close current tab
+    set tc to count tabs
+    set nowName to name of current tab
+    set nowURL to URL of current tab
   end tell
-  return "Closed current tab. Now " & (count tabs of window 1) & " tabs."
+  return "Closed: " & closedName & ". Now " & tc & " tab(s). Active: " & nowURL & " " & nowName
 end tell`;
         }
       } else if (action === "select") {
@@ -958,8 +966,13 @@ end tell`;
       // For "new"/"select" action, support waitUntil + wait + screenshot (consistent with safari_url)
       if (action === "new" || action === "select") {
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 150) : "";
+        let navSuffix = "";
+        if (waitUntil) {
+          const nav = await getPageNav();
+          if (nav) navSuffix = ` → ${nav.url} "${nav.title}"`;
+        }
         const extra = await afterAction(wait, screenshot);
-        return { content: [{ type: "text", text: `${output}${waitInfo}` }, ...extra] };
+        return { content: [{ type: "text", text: `${output}${waitInfo}${navSuffix}` }, ...extra] };
       }
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: output }, ...extra] };
