@@ -322,10 +322,20 @@ end tell`;
             result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
           }
           if (result.exitCode !== 0) {
-            return {
-              content: [{ type: "text", text: `Failed to navigate: ${result.stderr}` }],
-              isError: true,
-            };
+            // Empty stderr often means a context menu, dialog, or sheet is blocking Safari.
+            // Try pressing Escape to dismiss and retry once.
+            if (!result.stderr.trim()) {
+              await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 53`], { timeout: 2000 });
+              await new Promise((r) => setTimeout(r, 300));
+              result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+            }
+            if (result.exitCode !== 0) {
+              const errDetail = result.stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try pressing Escape to dismiss it.";
+              return {
+                content: [{ type: "text", text: `Failed to navigate: ${errDetail}` }],
+                isError: true,
+              };
+            }
           }
         }
         // Wait for navigation to start (AppleScript set URL is async — readyState may still be

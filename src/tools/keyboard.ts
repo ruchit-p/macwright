@@ -215,8 +215,9 @@ export function registerKeyboardTools(server: McpServer) {
       }
 
       const extra = await afterAction(wait, screenshot);
+      const slowlyNote = (slowly && hasNonAscii) ? " (Note: slowly ignored for non-ASCII text — used clipboard paste)" : "";
       return {
-        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}` }, ...extra],
+        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${slowlyNote}` }, ...extra],
       };
     }
   );
@@ -261,19 +262,43 @@ export function registerKeyboardTools(server: McpServer) {
       const repeat = count ?? 1;
       const desc = modifiers?.length ? `${modifiers.join("+")}+${key}` : key;
 
-      for (let i = 0; i < repeat; i++) {
-        // Try AppleScript first (handles modifiers + chars correctly), fall back to cliclick
+      if (repeat > 1) {
+        // Batch multiple presses into a single AppleScript call for performance
+        const modStr =
+          modifiers && modifiers.length > 0
+            ? " using {" + modifiers.map((m) => MODIFIER_MAP[m]).join(", ") + "}"
+            : "";
+        const keyCode = KEY_CODE_MAP[key];
+        const keyAction = keyCode !== undefined
+          ? `key code ${keyCode}${modStr}`
+          : `keystroke "${key.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"${modStr}`;
+        const batchScript = `tell application "System Events"\nrepeat ${repeat} times\n${keyAction}\ndelay 0.03\nend repeat\nend tell`;
+        const batchResult = await execCommand("/usr/bin/osascript", ["-e", batchScript], {
+          timeout: Math.max(5000, repeat * 100),
+        });
+        if (batchResult.exitCode !== 0) {
+          // Fallback to cliclick one-by-one
+          for (let i = 0; i < repeat; i++) {
+            const cli = await pressKeyCliclick(key, modifiers);
+            if (!cli.success) {
+              return {
+                content: [{ type: "text", text: `Press key failed on repeat ${i + 1}/${repeat}. Grant Accessibility access. Error: ${cli.error}` }],
+                isError: true,
+              };
+            }
+          }
+        }
+      } else {
+        // Single press: try AppleScript, fall back to cliclick
         const as = await pressKeyAppleScript(key, modifiers);
-
         if (!as.success) {
-          // Fallback to cliclick
           const cli = await pressKeyCliclick(key, modifiers);
           if (!cli.success) {
             return {
               content: [
                 {
                   type: "text",
-                  text: `Press key failed${repeat > 1 ? ` on repeat ${i + 1}/${repeat}` : ""}. Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${cli.error}`,
+                  text: `Press key failed. Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${cli.error}`,
                 },
               ],
               isError: true,
