@@ -493,7 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-159 (latest)
+### Loop-160 (latest)
+
+Improvements:
+- **wait_for_text**: timeout with scope selector now checks if scope element exists on page — adds "Note: scope element not found" to help diagnose selector typos.
+
+Fixes:
+- **get_links**: scope-not-found error now properly sets `isError:true` instead of returning error JSON as plain text.
+- **get_form_fields**: scope-not-found error now properly sets `isError:true` (same pattern).
+
+### Loop-159
 
 Improvements:
 - **wait_for_element**: timeout now shows available elements when text filter fails — runs diagnostic JS to list matching base-selector elements with their text content.

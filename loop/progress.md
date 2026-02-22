@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 160
+## Current Iteration: 161
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -675,6 +675,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 159 | safari.ts | **IMPROVE**: scroll_element error shows scrollable containers — scans page for overflow:auto/scroll elements when selector not found, lists up to 5 | ✓ |
 | 159 | safari.ts | **IMPROVE**: safari_js shows `""` for empty strings instead of `(no output)` — makes empty string results distinguishable from expressions with no output | ✓ |
 | 159 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 160 | safari.ts | **IMPROVE**: wait_for_text timeout with scope selector checks if scope element exists — adds "Note: scope element not found" to help diagnose selector typos | ✓ |
+| 160 | safari.ts | **FIX**: get_links scope-not-found error now sets isError:true — was returning error JSON as plain text | ✓ |
+| 160 | safari.ts | **FIX**: get_form_fields scope-not-found error now sets isError:true — same pattern as get_links fix | ✓ |
+| 160 | workflow | **TESTED**: the-internet dropdown (fill_form select + get_element_attr verify), dynamic_controls (Enable button + wait_for_text + fill_form + verify), hovers (hover_element reveals hidden text), inputs (fill_form number type) | ✓ |
+| 160 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
