@@ -518,7 +518,11 @@ end tell`;
           : `(function(){${ser};try{return __s(${trimmed})}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
       }
       const effectiveTimeout = jsTimeout || 15000;
-      const result = await runSafariJS(processedCode, effectiveTimeout);
+      // Use AppleScript try/on error to catch SyntaxErrors that bypass JS-level try/catch.
+      // Normal runSafariJS returns empty stdout + exit 0 for SyntaxErrors, producing "(no output)".
+      const escaped = processedCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const script = `try\ntell application "Safari" to do JavaScript "${escaped}" in current tab of window 1\non error errMsg\nreturn "__safari_js_error__: " & errMsg\nend try`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: effectiveTimeout });
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         let message: string;
