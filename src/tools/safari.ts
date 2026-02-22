@@ -1431,7 +1431,7 @@ end tell`;
     },
     async ({ selector, text: textFilter, visible, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
-      const { expr: findElExpr } = buildFindElJS(selector, textFilter);
+      const { expr: findElExpr, stmt: findElStmt } = buildFindElJS(selector, textFilter);
       const jsCode = buildElementCheckJS(findElExpr, visible);
 
       if (gone) {
@@ -1447,18 +1447,24 @@ end tell`;
           await new Promise(res => setTimeout(res, pollInterval));
         }
         const textDesc = textFilter ? ` with text "${textFilter}"` : "";
-        const pageUrl = await getCurrentPageUrl();
+        // Diagnostic: show what element is still present + URL in one JS call
+        let diag = "";
+        let pageUrl = "";
+        const diagJS = `(function(){${findElStmt}var o={u:location.href};if(el){o.text=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,60);o.tag=el.tagName.toLowerCase();if(_els.length>1)o.count=_els.length}return JSON.stringify(o)})()`;
+        const diagResult = await runSafariJS(diagJS, 2000);
+        if (diagResult.exitCode === 0) {
+          try { const d = JSON.parse(diagResult.stdout.trim()); pageUrl = d.u || ""; if (d.tag) diag = ` (still: <${d.tag}> "${d.text}"${d.count ? `, ${d.count} total` : ""})`; } catch {}
+        }
         return {
-          content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} still present after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }],
+          content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} still present after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
           isError: true,
         };
       }
 
       // Wait for element to APPEAR — combined check+text in single JS call to avoid extra round-trip
-      const { stmt: findStmt } = buildFindElJS(selector, textFilter);
       const checkAndTextJS = visible
-        ? `(function(){${findStmt}if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`
-        : `(function(){${findStmt}if(!el)return"not found";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`;
+        ? `(function(){${findElStmt}if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`
+        : `(function(){${findElStmt}if(!el)return"not found";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`;
       while (Date.now() - start < timeout) {
         const result = await runSafariJS(checkAndTextJS, 3000);
         const out = result.exitCode === 0 ? result.stdout.trim() : "";
