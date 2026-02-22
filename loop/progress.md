@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 241
+## Current Iteration: 242
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -965,6 +965,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 240 | safari.ts | **IMPROVEMENT**: page_snapshot shows image alt text + dimensions — up to 5 content images with alt/size instead of just count. Filters >=40x40 with alt text. Wikipedia: Rust logo + Ferris mascot. books.toscrape: 5 book covers with titles | Committed `96a3350` ✓ |
 | 240 | workflow | **TESTED**: the-internet entry_ad (modal detection CSS class), Python docs (heading IDs on all 15 sections, section structure analysis), Wikipedia Rust (image alt text verification), books.toscrape (20 product images with alt text), MDN Array.reduce (scroll_to_element + sticky header), the-internet tables (get_table_data + sort), dynamic_loading (click_text + wait_for_text) | All ✓ |
 | 240 | tests | **VERIFIED**: 21/22 smoke tests pass (resize_window pre-existing), npm run build clean | ✓ |
+| 241 | safari.ts | **IMPROVEMENT**: page_snapshot headings show `{total:N}` when >25 headings truncated — consistent with tables/details/images truncation pattern | Committed `9867996` ✓ |
+| 241 | safari.ts | **IMPROVEMENT**: page_snapshot buttons show `{total:N}` when >10 unique buttons truncated — same consistency fix | Committed `9867996` ✓ |
+| 241 | safari.ts | **FEAT**: get_element_attr supports `dataset.*` prefix for data-* attributes — `dataset.userId` reads `data-user-id`. Works in both single and all:true modes | Committed `9867996` ✓ |
+| 241 | workflow | **TESTED**: python.org (search pipeline), HN (find_element all 30 stories, scroll_page), Wikipedia Rust (page_snapshot 43 headings — truncation verified, get_table_data infobox, dataset attr verification), MDN Array.reduce (scroll_to_element header compensation), httpbin forms/post (8-field fill_form + submit + JSON verify), the-internet (tables sort, login form, dynamic_controls, dropdown, shadow DOM, optgroup select), books.toscrape (find_element all + safari_js extraction), GitHub claude-code (page_snapshot) | All ✓ |
+| 241 | tests | **VERIFIED**: 21/22 smoke tests pass (resize_window pre-existing), npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

@@ -493,7 +493,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-240 (latest)
+### Loop-241 (latest)
+
+Improvements:
+- **page_snapshot headings**: `{total:N}` appended when >25 headings truncated — consistent with tables, details, images truncation reporting.
+- **page_snapshot buttons**: `{total:N}` appended when >10 unique buttons truncated — same consistency pattern.
+- **get_element_attr**: `dataset.*` prefix support — `dataset.userId` reads `data-user-id` attribute. Works in both single and `all:true` modes.
+
+### Loop-240
 
 Improvements:
 - **page_snapshot modal detection**: CSS class-based fallback (`.modal`, `.dialog`, `.popup`, `.lightbox`) when semantic `dialog[open]`/`[role="dialog"]` finds nothing. Filters by visibility + position (fixed/absolute) to avoid false positives.
