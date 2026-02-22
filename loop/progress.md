@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 148
+## Current Iteration: 149
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -630,6 +630,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 147 | safari.ts | **IMPROVE**: find_element (both modes) pre-computes screen x,y in JS. Removes bounds object and vl/vt. Simplifies TS handler to pass-through. 37 fewer lines. | ✓ |
 | 147 | README | **DOCS**: changelog for loops 146-147 | ✓ |
 | 147 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 148 | safari.ts | **IMPROVE**: findElementScreenCoords and click_text native path pre-compute screen x,y in JS. Removes vl/vt/cx/cy/rect overhead. Handler reduced from 20 lines to 4. | ✓ |
+| 148 | safari.ts | **REFACTOR**: extracted `getPageNav()` helper — replaces 8 inline occurrences of URL+title fetch boilerplate | ✓ |
+| 148 | safari.ts | **IMPROVE**: page_snapshot textPreview truncates at word boundary instead of mid-word | ✓ |
+| 148 | workflow | **TESTED**: the-internet login (fill_form + click_text), dynamic_loading wait_for_text, dynamic_controls, Wikipedia TypeScript page (page_snapshot, get_table_data, safari_js) | ✓ |
+| 148 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

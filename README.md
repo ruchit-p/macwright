@@ -493,14 +493,16 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-146–147 (latest)
+### Loop-146–148 (latest)
 
 Improvements:
-- **Token savings**: `page_snapshot` now omits null/zero/empty fields (`h1:null`, `description:null`, `images:0`, `tables:0`, `buttons:[]`, `formFields:0`, `headings:[]`, `readyState:"complete"`). Only included when they carry meaningful data.
-- **Token savings**: `find_element` (both single and `all:true` modes) now pre-computes screen `x,y` coordinates in JS. Removes `bounds` object and `vl`/`vt` overhead from output — results are directly usable for `click(x, y)`.
+- **Token savings**: `page_snapshot` omits null/zero/empty fields (`h1:null`, `description:null`, `images:0`, `tables:0`, `buttons:[]`, `formFields:0`, `headings:[]`, `readyState:"complete"`). Only included when they carry meaningful data.
+- **Token savings**: `find_element`, `findElementScreenCoords`, `click_text` now pre-compute screen `x,y` coordinates in JS. Removes `bounds`, `vl`/`vt`, `rect` overhead — results are directly usable for `click(x, y)`.
 - **Performance**: `wait_for_element` combines check + text extraction into single JS call, saving ~300ms per successful wait.
 - Same-origin URL shortening extended to `click_element` jsClick and `click_text` (both paths). Now consistent across all tools that report hrefs.
 - **Bug fix**: same-origin href shortening now correctly handles domain-prefix URLs (e.g. `example.computer.com` no longer matches origin `example.com`).
+- **Refactor**: extracted `getPageNav()` helper — replaces 8 inline occurrences of URL+title fetch boilerplate.
+- `page_snapshot` textPreview truncates at word boundary instead of mid-word.
 
 ### Loop-143–145
 
