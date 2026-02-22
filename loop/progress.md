@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 129
+## Current Iteration: 130
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -560,6 +560,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 129 | finding | **KEY FINDING**: MDN code examples use shadow DOM inside `<mdn-code-example>` custom elements — standard querySelectorAll can't reach `<pre>/<code>` inside shadow roots | ✓ |
 | 129 | workflow | **TESTED**: MDN Array.reduce (scroll_to_element header issue), the-internet (tables, dynamic_loading wait_for_text), Wikipedia TypeScript (heading IDs confirmed), GitHub claude-cookbooks (page_snapshot), HN (page_snapshot) | ✓ |
 | 129 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 130 | safari.ts | **FEAT**: get_page_text gains `section:true` param — extracts all content from a heading to the next heading of same/higher level. Handles Wikipedia's div.mw-heading container pattern and standard heading structures. Returns heading level and content part count | ✓ |
+| 130 | workflow | **TESTED**: Wikipedia Rust History section (h2, 25 content parts, 7781 chars) — sub-headings, paragraphs, figures all collected. the-internet tables page h3 section (8 parts including h4 sub-sections and tables). httpbin pizza form (8 fields via label, submit, all correct) | ✓ |
+| 130 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
