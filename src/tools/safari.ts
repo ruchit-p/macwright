@@ -1854,11 +1854,11 @@ end tell`;
     {
       title: "Get Page Info",
       description:
-        "Get the current Safari page's title, URL, ready state, h1, link count, form field count, and scroll position in one call. Lighter than page_snapshot — useful for quick page identification after navigation.",
+        "Get the current Safari page's title, URL, ready state, h1, brief text preview, link count, form field count, and scroll position in one call. Lighter than page_snapshot — useful for quick page identification after navigation.",
       inputSchema: z.object({}),
     },
     async () => {
-      const jsCode = `(function(){var o={title:document.title,url:location.href,readyState:document.readyState};var h1=document.querySelector("h1");if(h1)o.h1=(h1.innerText||h1.textContent||"").replace(/\\s+/g," ").trim().slice(0,80);o.links=document.querySelectorAll("a[href]").length;var ff=document.querySelectorAll("input:not([type=hidden]),textarea,select").length;if(ff)o.formFields=ff;var sh=document.documentElement.scrollHeight,vh=window.innerHeight;if(sh>vh+10){var sy=Math.round(window.scrollY);var mx=sh-vh;o.scroll=mx<=0?"fits":sy<=0?"top":(sy+vh>=sh-1?"bottom":Math.round(sy/mx*100)+"%")}return JSON.stringify(o)})()`;
+      const jsCode = `(function(){var o={title:document.title,url:location.href,readyState:document.readyState};var h1=document.querySelector("h1");if(h1)o.h1=(h1.innerText||h1.textContent||"").replace(/\\s+/g," ").trim().slice(0,80);o.links=document.querySelectorAll("a[href]").length;var ff=document.querySelectorAll("input:not([type=hidden]),textarea,select").length;if(ff)o.formFields=ff;var sh=document.documentElement.scrollHeight,vh=window.innerHeight;if(sh>vh+10){var sy=Math.round(window.scrollY);var mx=sh-vh;o.scroll=mx<=0?"fits":sy<=0?"top":(sy+vh>=sh-1?"bottom":Math.round(sy/mx*100)+"%")}var _me=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var _tp="";var _pp=_me.querySelectorAll("p");for(var _i=0;_i<_pp.length;_i++){var _t=(_pp[_i].innerText||"").trim();if(_t.length>=60){_tp=_t.slice(0,200);break}}if(!_tp)_tp=(_me.innerText||"").replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim().slice(0,200);if(_tp){var _ls=_tp.lastIndexOf(" ");if(_ls>160)_tp=_tp.slice(0,_ls);o.textPreview=_tp}return JSON.stringify(o)})()`;
       const jsResult = await runSafariJS(jsCode, 5000);
 
       if (jsResult.exitCode === 0) {
