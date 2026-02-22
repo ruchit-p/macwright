@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-160 (latest)
+### Loop-161 (latest)
+
+Improvements:
+- **scroll_page**: reports boundary indicators — `(at top)`, `(at bottom)`, `(page fits in viewport)`, or `(N%)` after scrolling. Returns JSON from JS for cleaner parsing.
+- **scroll_element**: reports position indicator — `"top"`, `"bottom"`, or `"N%"` for scrollable containers. Consistent with `scroll_page`.
+
+### Loop-160
 
 Improvements:
 - **wait_for_text**: timeout with scope selector now checks if scope element exists on page — adds "Note: scope element not found" to help diagnose selector typos.
