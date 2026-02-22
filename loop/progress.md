@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 218
+## Current Iteration: 219
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -870,6 +870,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 217 | workflow | **TESTED**: login form (fill_form + click_element waitUntil), dropdown select, checkbox toggle, table sort, hover, navigate back/forward | All ✓ |
 | 218 | drag_element | **BUG FIX**: HTML5 DnD DataTransfer interception — synthetic events don't persist setData/getData across dispatches. Fixed with custom store shadowing native DataTransfer | Verified: the-internet.herokuapp.com columns swap correctly ✓ |
 | 218 | workflow | **TESTED**: Wikipedia data extraction (scroll_to_element, get_table_data, safari_js), HN find_element(all), screenshot_element | All ✓ |
+| 219 | fill_form | **IMPROVE**: reports "(DISABLED)" warning in result for disabled fields that were filled | ✓ |
+| 219 | get_page_info | **IMPROVE**: includes scroll position (top/bottom/%) — lightweight alternative to page_snapshot for scroll state | ✓ |
+| 219 | workflow | **TESTED**: disabled field fill, range input, number input, checkboxes, shadow DOM, key presses, tab management (list/select by URL/close), dynamic loading (wait_for_text gone:true), modal dismiss (is_element_visible), textarea multiline + special chars, screenshot_element, DuckDuckGo search | All ✓ |
+| 219 | finding | **FINDING**: DuckDuckGo fill_form(submit:true) doesn't navigate — DDG intercepts form submission in their React SPA. Use safari_url with query params instead | Documented |
+| 219 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
