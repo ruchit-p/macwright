@@ -770,7 +770,7 @@ end tell`;
       const selJson = JSON.stringify(selector);
       const filterVars: string[] = [];
       const filterChecks: string[] = [];
-      if (text) { filterVars.push(`var _tf=${JSON.stringify(text)};`); filterChecks.push(`(el.textContent||"").includes(_tf)`); }
+      if (text) { filterVars.push(`var _tf=${JSON.stringify(text)};function _tm(el){var s=el.innerText||el.textContent||"";if(s.includes(_tf))return true;if(s.trim())return false;var p=el.closest("li,label,tr,td,fieldset");return !!p&&(p.innerText||"").includes(_tf)}`); filterChecks.push(`_tm(el)`); }
       if (href) { filterVars.push(`var _hf=${JSON.stringify(href)};`); filterChecks.push(`el.href&&el.href.includes(_hf)`); }
       const textFilter = filterVars.join("");
       const textCheck = filterChecks.length ? `.filter(function(el){return ${filterChecks.join("&&")}})` : "";
