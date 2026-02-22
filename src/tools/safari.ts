@@ -215,7 +215,7 @@ export function registerSafariTools(server: McpServer) {
     {
       title: "Safari Navigate",
       description:
-        "Navigate Safari to a URL or get the current URL. Much more reliable than clicking the address bar. Works without Accessibility permissions.",
+        "Navigate Safari to a URL or get the current URL. Much more reliable than clicking the address bar. Works without Accessibility permissions. Auto-opens Safari if not running.",
       inputSchema: z.object({
         url: z
           .string()
@@ -280,7 +280,12 @@ end tell`;
         };
       }
 
-      // Get current URL
+      // Get current URL + title
+      const nav = await getPageNav();
+      if (nav) {
+        return { content: [{ type: "text", text: `${nav.url} "${nav.title}"` }] };
+      }
+      // Fallback to AppleScript if JS fails
       const script =
         'tell application "Safari" to get URL of current tab of window 1';
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
@@ -828,7 +833,7 @@ end tell`;
     {
       title: "Safari Tab Management",
       description:
-        "List, create, close, or select a browser tab.",
+        "List, create, close, or select a browser tab. Use waitUntil with action='new' to wait for page load.",
       inputSchema: z.object({
         action: z
           .enum(["list", "new", "close", "select"])
