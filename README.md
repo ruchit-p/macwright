@@ -493,10 +493,12 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-133–135 (latest)
+### Loop-133–137 (latest)
 
 Bug fixes:
 - `safari_js`: multi-statement code without `return` (e.g. `var x = 5; x + 10`) now works — previously silently failed because the tool wrapped it as `return __s(var x = 5; x + 10)` causing a SyntaxError that Safari swallowed. Now detects statement-level code via top-level semicolon scanner and statement keyword detection, splits into `statements; return lastExpr`. Also handles bare statements without semicolons (`var x = {a:1}`, `if(){}`, `for(){}`) by executing and returning void 0.
+- `safari_js`: iframe code path had the same multi-statement bug — fixed to construct proper function body with embedded return.
+- `safari_js`: semicolon scanner and return-detection scanner now skip line comments (`//`) and block comments (`/* */`). Previously a `return` or `;` inside a comment could cause incorrect code wrapping.
 - `safari_js`: timeout detection improved — now shows "JavaScript timed out after Nms" with clear guidance instead of empty "JavaScript error:" message.
 
 Improvements:

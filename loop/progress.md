@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 136
+## Current Iteration: 137
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -583,6 +583,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 136 | workflow | **TESTED**: the-internet login (fill_form + click_text), dynamic_loading/1 (wait_for_text), DataTables (get_table_data + fill_form search filter), forgot_password page | ✓ |
 | 136 | README | **DOCS**: added loop-133–135 changelog | ✓ |
 | 136 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean. Generated code verified functional via Node.js execution | ✓ |
+| 137 | safari.ts | **FIX**: `hasTopLevelReturn` now skips comments — `// return x\nvar x = 5` incorrectly detected return inside comment, triggering wrong code path. Added comment-skipping logic consistent with `findLastTopLevelSemi` | ✓ |
+| 137 | README | **DOCS**: updated changelog to cover loops 133-137 | ✓ |
+| 137 | tests | **VERIFIED**: 8/8 hasTopLevelReturn comment tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
