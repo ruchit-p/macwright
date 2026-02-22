@@ -744,9 +744,27 @@ end tell`;
           .number()
           .optional()
           .describe("Maximum elements to return in all:true mode. Default 50. Increase for large lists."),
+        timeout: z
+          .number()
+          .optional()
+          .describe("Auto-wait: max milliseconds to wait for the element to appear before returning. Polls every 200ms. If omitted, fails immediately when element not found."),
       }),
     },
-    async ({ selector, text, href, all, index, maxResults }) => {
+    async ({ selector, text, href, all, index, maxResults, timeout }) => {
+      // If timeout specified, poll until element appears
+      if (timeout !== undefined) {
+        const findEl = buildFindElJS(selector, text, href, all ? undefined : (index ?? 0));
+        const checkJS = buildElementCheckJS(findEl.expr);
+        const found = await pollForElement(checkJS, timeout);
+        if (!found) {
+          const url = await getCurrentPageUrl();
+          const filterDesc = `${text ? ` with text "${text}"` : ""}${href ? ` with href "${href}"` : ""}`;
+          return {
+            content: [{ type: "text", text: `Timed out after ${timeout}ms waiting for element: ${selector}${filterDesc} (on ${url})` }],
+            isError: true,
+          };
+        }
+      }
       // JS-only viewport calculation: screenX/Y + (outerWidth/Height - innerWidth/Height)
       // Eliminates the need for AppleScript bounds call (~300ms savings)
       const selJson = JSON.stringify(selector);
