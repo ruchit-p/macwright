@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
-import { afterAction } from "../utils/capture.js";
+import { afterAction, captureScreenshot } from "../utils/capture.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
 
 // Shared helper: detect "Safari not running" errors from AppleScript stderr
@@ -1078,7 +1078,8 @@ end tell`;
               } catch {}
             }
           }
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          const errShot = screenshot ? await captureScreenshot() : [];
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
         }
       }
       if (jsClick) {
@@ -1092,7 +1093,7 @@ end tell`;
         if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
         let data: { error?: string; tag?: string; text?: string; id?: string; href?: string; target?: string; ariaLabel?: string; total?: number; matches?: string[] };
         try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
-        if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
+        if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: data.error }, ...errShot], isError: true }; }
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
         const extra = await afterAction(wait, screenshot);
         const result: Record<string, unknown> = { clicked: selector, jsClick: true, tag: data.tag, text: data.text };
@@ -1111,7 +1112,8 @@ end tell`;
 
       const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter, index);
       if ("error" in result) {
-        return { content: [{ type: "text", text: result.error }], isError: true };
+        const errShot = screenshot ? await captureScreenshot() : [];
+        return { content: [{ type: "text", text: result.error }, ...errShot], isError: true };
       }
 
       const clickCmd = doubleClick ? `dc:${result.x},${result.y}` : `c:${result.x},${result.y}`;
@@ -1203,7 +1205,7 @@ end tell`;
       const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
       const output = result.stdout.trim();
-      try { const d = JSON.parse(output); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
+      try { const d = JSON.parse(output); if (d.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: d.error }, ...errShot], isError: true }; } } catch {}
 
       const defaultWait = smooth ? 500 : undefined;
       const extra = await afterAction(wait ?? defaultWait, screenshot);
@@ -1286,13 +1288,14 @@ end tell`;
               } catch {}
             }
           }
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          const errShot = screenshot ? await captureScreenshot() : [];
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
         }
       }
 
       // findElementScreenCoords scrolls into view by default (scroll=true)
       const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter, index);
-      if ("error" in result) return { content: [{ type: "text", text: result.error }], isError: true };
+      if ("error" in result) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: result.error }, ...errShot], isError: true }; }
 
       const hoverResult = await execCommand("cliclick", [`m:${result.x},${result.y}`]);
       if (hoverResult.exitCode !== 0) return { content: [{ type: "text", text: `Hover failed: ${hoverResult.stderr}` }], isError: true };
@@ -1363,7 +1366,8 @@ end tell`;
               else if (d.total > 0 && d.hidden > 0) diag = ` (${d.total} matching, ${d.hidden} hidden)`;
             } catch {}
           }
-          return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          const errShot = screenshot ? await captureScreenshot() : [];
+          return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
         }
       }
 
@@ -1395,7 +1399,7 @@ end tell`;
 
       let data: Record<string, unknown> & { error?: string; jsClick?: boolean; total?: number; matches?: string[]; tag?: string; id?: string; href?: string; target?: string; ariaLabel?: string; x?: number; y?: number; text?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
-      if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
+      if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: data.error }, ...errShot], isError: true }; }
 
       if (data.jsClick) {
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
@@ -1515,8 +1519,9 @@ end tell`;
             }
           } catch {}
         }
+        const errShot = screenshot ? await captureScreenshot() : [];
         return {
-          content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} still present after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
+          content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} still present after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
           isError: true,
         };
       }
@@ -1553,8 +1558,9 @@ end tell`;
       } else {
         pageUrl = await getCurrentPageUrl();
       }
+      const errShot = screenshot ? await captureScreenshot() : [];
       return {
-        content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
+        content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
         isError: true,
       };
     }
@@ -1948,8 +1954,9 @@ end tell`;
       const timeoutMsg = gone
         ? `Timeout: text "${text}" still present after ${timeout}ms${scopeDiag}${onPage}`
         : `Timeout: text "${text}" not found after ${timeout}ms${scopeDiag}${onPage}`;
+      const errShot = screenshot ? await captureScreenshot() : [];
       return {
-        content: [{ type: "text", text: timeoutMsg }],
+        content: [{ type: "text", text: timeoutMsg }, ...errShot],
         isError: true,
       };
     }
@@ -2140,7 +2147,8 @@ end tell`;
           const diagResult = await runSafariJS(diagCode, 3000);
           const missing = diagResult.exitCode === 0 ? diagResult.stdout.trim() : "unknown";
           const pageUrl = await getCurrentPageUrl();
-          return { content: [{ type: "text", text: `Timeout (${timeout}ms): fields not found: ${missing}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          const errShot = screenshot ? await captureScreenshot() : [];
+          return { content: [{ type: "text", text: `Timeout (${timeout}ms): fields not found: ${missing}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
         }
       }
 
@@ -2195,12 +2203,14 @@ end tell`;
       const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
         const pageUrl = await getCurrentPageUrl();
-        return { content: [{ type: "text", text: `Fill failed: ${result.stderr}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+        const errShot = screenshot ? await captureScreenshot() : [];
+        return { content: [{ type: "text", text: `Fill failed: ${result.stderr}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
       }
       const jsResult = result.stdout.trim();
       if (jsResult.startsWith("error:")) {
         const pageUrl = await getCurrentPageUrl();
-        return { content: [{ type: "text", text: `Fill error: ${jsResult.slice(6)}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+        const errShot = screenshot ? await captureScreenshot() : [];
+        return { content: [{ type: "text", text: `Fill error: ${jsResult.slice(6)}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
       }
       // Parse matched element info from JS result
       let matched: string[] = [];
