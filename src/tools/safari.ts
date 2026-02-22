@@ -5,19 +5,12 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
+import { isScreenLocked } from "../utils/screen-lock.js";
 
 // Shared helper: detect "Safari not running" errors from AppleScript stderr
 const SAFARI_NOT_RUNNING_MSG = "Safari is not running or has no open windows. Use safari_url(url: '...') to open Safari and navigate.";
 function isSafariNotRunning(stderr: string): boolean {
   return stderr.includes("Can't get window 1") || stderr.includes("Invalid index");
-}
-
-// Shared helper: detect locked screen (native clicks go to lock screen, not the app)
-async function isScreenLocked(): Promise<boolean> {
-  try {
-    const result = await execCommand("/usr/sbin/ioreg", ["-n", "Root", "-d1", "-a"], { timeout: 3000 });
-    return result.stdout.includes("<key>CGSSessionScreenIsLocked</key>") && result.stdout.includes("<true/>");
-  } catch { return false; }
 }
 
 // Shared helper: escape JS code and execute it in Safari's current tab via AppleScript

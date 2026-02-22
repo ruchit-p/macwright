@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
+import { isScreenLocked } from "../utils/screen-lock.js";
 
 export function registerScreenshotTools(server: McpServer) {
   server.registerTool(
@@ -95,13 +96,9 @@ export function registerScreenshotTools(server: McpServer) {
         const mimeType = format === "png" ? "image/png" : "image/jpeg";
         const sizeKB = Math.round(imageBuffer.length / 1024);
         // Check if screen is locked (screenshot will show lock screen, not app)
-        let lockWarning = "";
-        try {
-          const ioreg = await execCommand("/usr/sbin/ioreg", ["-n", "Root", "-d1", "-c", "IORegistryEntry", "-a"], { timeout: 2000 });
-          if (ioreg.stdout.includes("<key>CGSSessionScreenIsLocked</key>") && ioreg.stdout.includes("<true/>")) {
-            lockWarning = "\n⚠️ Screen is LOCKED — this shows the lock screen, not the active app. Native clicks/keystrokes will go to the lock screen. JS-based Safari tools still work.";
-          }
-        } catch { /* ignore */ }
+        const lockWarning = await isScreenLocked()
+          ? "\n⚠️ Screen is LOCKED — this shows the lock screen, not the active app. Native clicks/keystrokes will go to the lock screen. JS-based Safari tools still work."
+          : "";
         return {
           content: [
             { type: "image", data: base64String, mimeType },

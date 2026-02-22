@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import { execCommand } from "./exec.js";
+import { isScreenLocked } from "./screen-lock.js";
 
 /** Zod schema fields for wait and screenshot params. Spread into tool inputSchema objects. */
 export const afterActionSchema = {
@@ -45,11 +46,22 @@ export async function captureScreenshot(): Promise<
     if (currentWidth > 1280) {
       await execCommand("/usr/bin/sips", ["--resampleWidth", "1280", tmpFile], { timeout: 10000 });
     }
+    // Get final dimensions
+    let dimStr = "";
+    try {
+      const dimInfo = await execCommand("/usr/bin/sips", ["-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 3000 });
+      const wm = dimInfo.stdout.match(/pixelWidth:\s*(\d+)/);
+      const hm = dimInfo.stdout.match(/pixelHeight:\s*(\d+)/);
+      if (wm && hm) dimStr = ` ${wm[1]}×${hm[1]}`;
+    } catch { /* ignore */ }
     const imageBuffer = await readFile(tmpFile);
     const sizeKB = Math.round(imageBuffer.length / 1024);
+    const lockWarning = await isScreenLocked()
+      ? "\n⚠️ Screen is LOCKED — this shows the lock screen, not the active app."
+      : "";
     return [
       { type: "image", data: imageBuffer.toString("base64"), mimeType: "image/jpeg" },
-      { type: "text", text: `Screenshot captured (${sizeKB}KB jpg)` },
+      { type: "text", text: `Screenshot captured (${sizeKB}KB jpg${dimStr})${lockWarning}` },
     ];
   } finally {
     await unlink(tmpFile).catch(() => {});
