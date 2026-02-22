@@ -493,11 +493,12 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-149 (latest)
+### Loop-149–150 (latest)
 
 Improvements:
 - **click_text**: `matchCount` now excludes ancestor/descendant elements — counts only peer matches. "Add Element" button no longer inflates count from parent `<div>` containers.
 - **scroll_to_element**: leaner output — removes `viewportTop`/`viewportLeft`/`width`/`height` (unused), adds element `id` when present for chaining with other tools.
+- **fill_form refactor**: extracted `_fsel` (select matching) and `_ftxt` (text input filling) shared JS helpers. Deduplicates ~40 lines of inline JS between explicit-type and auto-detect paths.
 
 ### Loop-146–148
 

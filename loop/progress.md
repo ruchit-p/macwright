@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 149
+## Current Iteration: 151
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -639,6 +639,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 149 | safari.ts | **IMPROVE**: scroll_to_element removes viewportTop/viewportLeft/width/height from output (unused), adds element `id` when present for chaining | ✓ |
 | 149 | workflow | **TESTED**: the-internet add_remove_elements (click_text matchCount=4 reproduced), status_codes (click_text matchCount=5), login form (click_text matchCount=5), typos (get_page_text), MDN Array.reduce (scroll_to_element), HN (find_element all:true, page_snapshot) | ✓ |
 | 149 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 150 | safari.ts | **REFACTOR**: extracted `_fsel(el,v)` shared JS helper for select option matching in fill_form — deduplicates ~30 lines of inline JS between explicit type:"select" and auto-detect paths | ✓ |
+| 150 | safari.ts | **REFACTOR**: extracted `_ftxt(el,v)` shared JS helper for text input filling in fill_form — deduplicates native setter + InputEvent logic between explicit and auto-detect paths | ✓ |
+| 150 | workflow | **TESTED**: the-internet dropdown (fill_form select via _fsel), login form (fill_form text via _ftxt, label matching), safari_js value verification | ✓ |
+| 150 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
