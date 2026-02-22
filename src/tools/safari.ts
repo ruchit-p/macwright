@@ -1270,17 +1270,18 @@ end tell`;
         href: z.string().optional().describe("Filter elements by href attribute (substring match). Useful for hovering specific links by URL pattern."),
         index: z.number().optional().describe("Hover over the Nth matching element (0-based) instead of the first. Useful when multiple elements match."),
         timeout: z.number().optional().describe("Max milliseconds to wait for element to appear before hovering. Polls every 200ms. If not set, fails immediately when element not found."),
+        visible: z.boolean().optional().describe("When used with timeout, also waits for the element to be visible (not display:none, not hidden). Default: false."),
         wait: z.number().optional().describe("Milliseconds to wait after hovering. Useful for dropdown animations."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after hover."),
       }),
     },
-    async ({ selector, text: textFilter, href: hrefFilter, index, timeout, wait, screenshot }) => {
+    async ({ selector, text: textFilter, href: hrefFilter, index, timeout, visible, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
       const { expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter, index);
 
       // Auto-wait: if timeout is specified, poll for element to appear
       if (timeout) {
-        if (!await pollForElement(buildElementCheckJS(findElJS), timeout)) {
+        if (!await pollForElement(buildElementCheckJS(findElJS, visible), timeout)) {
           const pageUrl = await getCurrentPageUrl();
           // Diagnostic: check what exists to help debug selector/filter issues
           let diag = "";
@@ -1296,7 +1297,7 @@ end tell`;
             }
           }
           const errShot = screenshot ? await captureScreenshot() : [];
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
         }
       }
 
@@ -1315,6 +1316,7 @@ end tell`;
       if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
       if (index) obj.index = index;
       if (result.total) { obj.total = result.total; if (result.matches) obj.matches = result.matches; }
+      if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — hover may not trigger CSS :hover";
       return { content: [{ type: "text", text: JSON.stringify(obj) }, ...extra] };
     }
   );
