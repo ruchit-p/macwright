@@ -237,6 +237,14 @@ export function registerKeyboardTools(server: McpServer) {
           .describe(
             "Modifier keys to hold while pressing the key (e.g. ['cmd', 'shift'])"
           ),
+        count: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .optional()
+          .default(1)
+          .describe("Number of times to press the key (1-100). Default 1. Useful for repeating arrow keys, delete, etc."),
         wait: z
           .number()
           .optional()
@@ -247,30 +255,35 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after the keypress and include it in the response."),
       }),
     },
-    async ({ key, modifiers, wait, screenshot }) => {
-      // Try AppleScript first (handles modifiers + chars correctly), fall back to cliclick
-      const as = await pressKeyAppleScript(key, modifiers);
+    async ({ key, modifiers, count, wait, screenshot }) => {
+      const repeat = count ?? 1;
       const desc = modifiers?.length ? `${modifiers.join("+")}+${key}` : key;
 
-      if (!as.success) {
-        // Fallback to cliclick
-        const cli = await pressKeyCliclick(key, modifiers);
-        if (!cli.success) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: `Press key failed. Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${cli.error}`,
-              },
-            ],
-            isError: true,
-          };
+      for (let i = 0; i < repeat; i++) {
+        // Try AppleScript first (handles modifiers + chars correctly), fall back to cliclick
+        const as = await pressKeyAppleScript(key, modifiers);
+
+        if (!as.success) {
+          // Fallback to cliclick
+          const cli = await pressKeyCliclick(key, modifiers);
+          if (!cli.success) {
+            return {
+              content: [
+                {
+                  type: "text",
+                  text: `Press key failed${repeat > 1 ? ` on repeat ${i + 1}/${repeat}` : ""}. Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${cli.error}`,
+                },
+              ],
+              isError: true,
+            };
+          }
         }
       }
 
       const extra = await afterAction(wait, screenshot);
+      const countStr = repeat > 1 ? ` (×${repeat})` : "";
       return {
-        content: [{ type: "text", text: `Pressed: ${desc}` }, ...extra],
+        content: [{ type: "text", text: `Pressed: ${desc}${countStr}` }, ...extra],
       };
     }
   );

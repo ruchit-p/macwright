@@ -134,11 +134,36 @@ export function registerWindowTools(server: McpServer) {
       inputSchema: z.object({}),
     },
     async () => {
-      const script =
-        'tell application "System Events" to get name of every application process whose visible is true';
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
-        timeout: 5000,
-      });
+      // Single JXA call to get all visible apps with window info (much faster than N+1 AppleScript calls)
+      const script = `
+ObjC.import('CoreGraphics');
+var se = Application('System Events');
+var procs = se.applicationProcesses.whose({visible: true});
+var result = [];
+for (var i = 0; i < procs.length; i++) {
+  var p = procs[i];
+  var o = {app: p.name()};
+  try {
+    var wins = p.windows();
+    if (wins.length > 0) {
+      var w = wins[0];
+      try { o.title = w.name(); } catch(e) {}
+      try {
+        var pos = w.position();
+        var sz = w.size();
+        o.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
+      } catch(e) {}
+    }
+  } catch(e) {}
+  result.push(o);
+}
+JSON.stringify(result);
+`;
+      const result = await execCommand(
+        "/usr/bin/osascript",
+        ["-l", "JavaScript", "-e", script],
+        { timeout: 10000 }
+      );
       if (result.exitCode !== 0) {
         return {
           content: [
@@ -148,21 +173,8 @@ export function registerWindowTools(server: McpServer) {
         };
       }
 
-      const appNames = result.stdout
-        .trim()
-        .split(", ")
-        .filter((n) => n.length > 0);
-
-      // Try to get window info for each app (with tight timeout per app)
-      const apps = await Promise.all(
-        appNames.map(async (app) => {
-          const win = await getAppWindowInfo(app);
-          return { app, ...win };
-        })
-      );
-
       return {
-        content: [{ type: "text", text: JSON.stringify(apps) }],
+        content: [{ type: "text", text: result.stdout.trim() }],
       };
     }
   );
