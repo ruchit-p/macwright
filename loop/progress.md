@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 170
+## Current Iteration: 171
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -715,6 +715,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 169 | safari.ts | **FEAT**: fill_form gains `timeout` param — auto-waits for all selector-based fields to exist before filling. Polls every 200ms. Useful for SPAs where form fields appear after AJAX calls | ✓ |
 | 169 | safari.ts | **FEAT**: find_element gains `maxResults` param (all:true mode) — overrides default 50-element limit for extracting large lists | ✓ |
 | 169 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 170 | safari.ts | **IMPROVEMENT**: fill_form timeout now supports label-based fields (not just selector-based). Refactored to share `_fbl` function definition between timeout check and fill operation | ✓ |
+| 170 | safari.ts | **IMPROVEMENT**: safari_js errors include page URL — both JS runtime errors (caught by try/catch wrapper) and AppleScript-level errors now show URL for debugging context | ✓ |
+| 170 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
