@@ -493,7 +493,22 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-175–179 (latest)
+### Loop-180–182 (latest)
+
+Bug fixes:
+- **type_text**: Unicode path (emoji, CJK, accents) used `execFile` for pbcopy which hangs indefinitely because `execFile` doesn't close stdin properly. Now uses spawn-based `pbcopyText` utility.
+
+Improvements:
+- **afterAction screenshots**: now report image dimensions and locked screen warning (consistent with main `screenshot` tool).
+- **run_shell**: reports execution time for slow commands (≥1s) — shows `(N.Ns)` suffix.
+- **get_screen_size**: reports `scaleFactor` on retina displays (>1) — helps understand coordinate conversion.
+
+Refactoring:
+- Extracted `isScreenLocked()` to shared `utils/screen-lock.ts` — was duplicated between `safari.ts` and `screenshot.ts`.
+- Extracted `pbcopyText()` to shared `utils/pbcopy.ts` — used by `clipboard.ts` and `keyboard.ts`.
+- DRY `run_applescript` — eliminated duplicate error/result handling (net -19 lines).
+
+### Loop-175–179
 
 Improvements:
 - **click_text**: new `selector` param — scope text search to a container element (e.g. `'#main'`, `'.modal'`, `'nav'`). Only elements within the container are searched.
