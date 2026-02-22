@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 141
+## Current Iteration: 142
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -598,6 +598,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 140 | safari.ts | **IMPROVE**: find_element omits `checked:false` for unchecked checkboxes/radios — only includes `checked:true`. Both single and all:true modes | ✓ |
 | 140 | workflow | **TESTED**: httpbin pizza form (get_form_fields cleaner output verified), books.toscrape (16-book extraction with prices, Foundation detail page table), the-internet checkboxes (checked:true only on checked, absent on unchecked) | ✓ |
 | 140 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 141 | safari.ts | **IMPROVE**: get_page_text `text` filter now works in all modes — `all:true` filters results by text content, single mode finds first element matching both selector and text. Previously only worked in section mode | ✓ |
+| 141 | safari.ts | **FEAT**: page_snapshot includes primary nav links from `<nav>` element — shows text + path for up to 10 items. Only included when nav has 2+ links. Saves extra `get_links` call | ✓ |
+| 141 | workflow | **TESTED**: the-internet (Dynamic Controls: async wait_for_text, wait_for_element, fill_form enable/disable flow), HN (find_element all:true 30 stories), Wikipedia (page_snapshot headings, section extraction), Challenging DOM (get_table_data, click_element with text filter) | ✓ |
+| 141 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
