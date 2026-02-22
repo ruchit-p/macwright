@@ -1173,15 +1173,28 @@ end tell`;
         selector: z.string().describe("CSS selector for the element to focus"),
         text: z.string().optional().describe("Filter by text content (substring match). Focus a specific element among multiple matches."),
         index: z.number().optional().describe("Focus the Nth matching element (0-based). Default: first match."),
+        timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for element to appear before focusing. Polls every 200ms. Useful for SPA forms where fields appear after AJAX calls."),
         wait: z.number().optional().describe("Milliseconds to wait after focusing."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after focusing."),
       }),
     },
-    async ({ selector, text: textFilter, index, wait, screenshot }) => {
+    async ({ selector, text: textFilter, index, timeout, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
-      const { stmt: findEl } = buildFindElJS(selector, textFilter, undefined, index);
+      const { stmt: findEl, expr: findElExpr } = buildFindElJS(selector, textFilter, undefined, index);
       const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
       const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter);
+
+      // Auto-wait for element if timeout specified
+      if (timeout) {
+        const checkCode = buildElementCheckJS(findElExpr);
+        if (!await pollForElement(checkCode, timeout)) {
+          const diag = await runTimeoutDiag(selectorJson, textFilter);
+          const pageUrl = await getCurrentPageUrl();
+          const errShot = screenshot ? await captureScreenshot() : [];
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+        }
+      }
+
       const jsCode = `(function(){${findEl}if(!el){${errDiag}return JSON.stringify({error:"Not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})}el.focus();var o={focused:true,tag:el.tagName.toLowerCase()};if(el.name)o.name=el.name;if(el.id)o.id=el.id;if(el.placeholder)o.placeholder=el.placeholder;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
@@ -1202,18 +1215,31 @@ end tell`;
         selector: z.string().describe("CSS selector for the element to scroll into view"),
         text: z.string().optional().describe("Filter by text content (substring match). Useful for scrolling to a specific heading, e.g. selector='h2', text='Features'."),
         index: z.number().optional().describe("Scroll to the Nth matching element (0-based). Default: first match."),
+        timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for element to appear before scrolling. Polls every 200ms. Useful for AJAX-loaded content."),
         block: z.enum(["start", "center", "end", "nearest"]).optional().describe("Vertical alignment in viewport. Default: 'center'"),
         smooth: z.boolean().optional().describe("Use smooth scrolling. Default: instant."),
         wait: z.number().optional().describe("Milliseconds to wait after scrolling. Useful for letting content load or animations settle."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after scrolling."),
       }),
     },
-    async ({ selector, text: textFilter, index, block = "center", smooth, wait, screenshot }) => {
+    async ({ selector, text: textFilter, index, timeout, block = "center", smooth, wait, screenshot }) => {
       const behavior = smooth ? "smooth" : "instant";
       const selectorJson = JSON.stringify(selector);
-      const { stmt: findEl } = buildFindElJS(selector, textFilter, undefined, index);
+      const { stmt: findEl, expr: findElExpr } = buildFindElJS(selector, textFilter, undefined, index);
       const errSuffix = textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "";
       const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter);
+
+      // Auto-wait for element if timeout specified
+      if (timeout) {
+        const checkCode = buildElementCheckJS(findElExpr);
+        if (!await pollForElement(checkCode, timeout)) {
+          const diag = await runTimeoutDiag(selectorJson, textFilter);
+          const pageUrl = await getCurrentPageUrl();
+          const errShot = screenshot ? await captureScreenshot() : [];
+          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+        }
+      }
+
       const scrollJS = `(function(){${findEl}if(!el){${errDiag}return JSON.stringify({error:"Element not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})};el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var _adj=0;if(r.top<200){var _cx=r.left+r.width/2;var _hp=document.elementFromPoint(_cx,r.top+2);if(_hp&&_hp!==el&&!el.contains(_hp)){var _fa=_hp;while(_fa&&_fa!==document.documentElement){var _fs=getComputedStyle(_fa);if(_fs.position==="fixed"||_fs.position==="sticky")break;_fa=_fa.parentElement;}if(_fa&&_fa!==document.documentElement){var _fr=_fa.getBoundingClientRect();_adj=Math.round(_fr.bottom-r.top+12);if(_adj>0){window.scrollBy(0,-_adj);r=el.getBoundingClientRect();}}}}var o={scrolled:true,text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80)};if(el.id)o.id=el.id;if(_adj>0)o.adjustedForHeader=_adj;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);})()`;
       const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
@@ -1821,17 +1847,22 @@ end tell`;
         "Extract data from an HTML table as JSON rows. Each row is an object keyed by header text (from <th>). Multi-row headers with colspan/rowspan are merged into composite keys (e.g. '8 bit - Signed'). If no headers, keys are 'col0', 'col1', etc. Key-value tables (each row has th+td) return {type:'key-value'}. Wide tables are truncated to maxColumns (default 20) with totalColumns reported.",
       inputSchema: z.object({
         selector: z.string().optional().describe("CSS selector for the table (e.g. 'table', '#results-table'). Default: first table on page."),
+        index: z.number().optional().describe("Get the Nth matching table (0-based). Default: 0 (first match). Useful when a page has multiple tables matching the selector."),
         maxRows: z.number().optional().describe("Maximum rows to return. Default: 100."),
         maxColumns: z.number().optional().describe("Maximum columns to return. Default: 20. Wide tables are truncated with a totalColumns count."),
       }),
     },
-    async ({ selector, maxRows, maxColumns }) => {
+    async ({ selector, index: tableIndex, maxRows, maxColumns }) => {
       const sel = JSON.stringify(selector || "table");
       const limit = maxRows || 100;
       const colLimit = maxColumns || 20;
+      const idx = tableIndex ?? 0;
       const jsCode = `(function(){
   var _maxCols=${colLimit};
-  var tbl=document.querySelector(${sel});
+  var _allTbls=document.querySelectorAll(${sel});
+  var tbl=_allTbls[${idx}]||null;
+  if(_allTbls.length>1&&tbl){var _ti={tableIndex:${idx},totalTables:_allTbls.length};}
+  if(!tbl&&_allTbls.length>0&&${idx}>0)return JSON.stringify({error:"Table index ${idx} out of range ("+_allTbls.length+" tables found for "+${sel}+")"});
   if(!tbl)return JSON.stringify({error:"No table found for: "+${sel}+" (on "+location.href+")"});
   var _cap=tbl.querySelector("caption");var caption=_cap?(_cap.innerText||_cap.textContent||"").replace(/\\s+/g," ").trim().slice(0,100):null;
   function cleanText(el){var ul=el.querySelector("ul,ol");if(ul){var lis=Array.from(ul.children).filter(function(c){return c.tagName==="LI"});if(lis.length>=2)return lis.map(function(li){return(li.innerText||"").replace(/\\s+/g," ").trim()}).filter(Boolean).join(", ")}return(el.innerText||"").replace(/\\s+/g," ").trim();}
@@ -1856,6 +1887,7 @@ end tell`;
     var kvObj={type:"key-value",rowCount:kvRows.length,rows:kvRows};
     if(caption)kvObj.caption=caption;
     if(kvDataRows.length>kvRows.length)kvObj.totalRows=kvDataRows.length;
+    if(_ti)Object.assign(kvObj,_ti);
     return JSON.stringify(kvObj);
   }
   // Multi-row header: expand colspan/rowspan into 2D grid, build composite headers
@@ -1886,6 +1918,7 @@ end tell`;
   if(_hdrTrs.length>1)rObj.headerRows=_hdrTrs.length;
   if(totalDataRows>rows.length)rObj.totalRows=totalDataRows;
   if(_totalCols>_maxCols)rObj.totalColumns=_totalCols;
+  if(_ti)Object.assign(rObj,_ti);
   return JSON.stringify(rObj);
 })()`;
       const result = await runSafariJS(jsCode);
