@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 183
+## Current Iteration: 184
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -765,6 +765,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 183 | safari.ts | **IMPROVEMENT**: `safari_js` reports timing for slow executions (≥1s) — shows `(N.Ns)` suffix, consistent with run_shell. Timeout errors show actual elapsed time | ✓ |
 | 183 | safari.ts | **IMPROVEMENT**: switched from `textContent` to `innerText` for display text in tool results (findElementScreenCoords, find_element, click_element jsClick, click_text, scroll_to_element). `innerText` excludes display:none/script text, showing only visible content | ✓ |
 | 183 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 184 | safari.ts | **BUG FIX**: `fill_form(submit:true)` defers `requestSubmit()` via `setTimeout(fn,0)` — same pattern as jsClick. Previously, synchronous requestSubmit raced with the IIFE return, causing navigation to swallow the result or fail silently | ✓ |
+| 184 | safari.ts | **IMPROVEMENT**: completed innerText migration for all remaining display-text locations: getPageNav, buildErrDiagJS, find_element/click_element/hover_element/wait_for_element diagnostics, get_links, get_page_info, page_snapshot (h1, headings, navLinks, buttons) | ✓ |
+| 184 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean. Tested fill_form submit, checkboxes, dropdowns, dynamic loading, hovers, key presses, scroll_to_element, screenshot_element on live sites | ✓ |
 
 ## Session Summary (loops 10-25)
 
