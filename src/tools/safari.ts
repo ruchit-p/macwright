@@ -1646,29 +1646,32 @@ end tell`;
       description:
         "Wait until the current Safari page URL contains (or stops containing) a specified pattern. Useful after clicking links, submitting forms, or triggering navigation to verify the correct page loaded. Use gone:true to wait for URL to STOP matching — useful when you don't know the destination URL.",
       inputSchema: z.object({
-        pattern: z.string().describe("String to check if current URL contains (substring match). E.g. '/dashboard' or 'success'"),
-        gone: z.boolean().optional().describe("If true, wait for URL to STOP containing the pattern. Useful after form submit to wait until you leave the current page."),
+        pattern: z.string().describe("String to check if current URL contains (substring match, or regex if regex:true). E.g. '/dashboard' or 'success'. With regex: '/order/\\d+' or 'item/[a-f0-9]+'."),
+        regex: z.boolean().optional().describe("If true, treat 'pattern' as a regular expression instead of substring match. Returns the matched portion in the result."),
+        gone: z.boolean().optional().describe("If true, wait for URL to STOP matching the pattern. Useful after form submit to wait until you leave the current page."),
         timeout: z.number().optional().describe("Max milliseconds to wait. Default 5000."),
         pollInterval: z.number().optional().describe("How often to check in ms. Default 200."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot when condition is met."),
       }),
     },
-    async ({ pattern, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
+    async ({ pattern, regex: useRegex, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
       const script = `tell application "Safari" to get URL of current tab of window 1`;
+      const re = useRegex ? new RegExp(pattern) : null;
 
       while (Date.now() - start < timeout) {
         const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 3000 });
         if (result.exitCode === 0) {
           const currentUrl = result.stdout.trim();
-          const matches = currentUrl.includes(pattern);
+          const matches = re ? re.test(currentUrl) : currentUrl.includes(pattern);
           if (gone ? !matches : matches) {
             const elapsed = Date.now() - start;
             const nav = await getPageNav();
             const titleStr = nav?.title ? ` "${nav.title}"` : "";
             const extra = await afterAction(undefined, screenshot);
             const verb = gone ? "left" : "matched";
-            return { content: [{ type: "text", text: `URL ${verb} "${pattern}" after ${elapsed}ms: ${currentUrl}${titleStr}` }, ...extra] };
+            const matchInfo = re && !gone ? ` (matched: ${currentUrl.match(re)?.[0] || ""})` : "";
+            return { content: [{ type: "text", text: `URL ${verb} "${pattern}" after ${elapsed}ms: ${currentUrl}${titleStr}${matchInfo}` }, ...extra] };
           }
         }
         await new Promise(res => setTimeout(res, pollInterval));
@@ -1682,7 +1685,7 @@ end tell`;
         finalUrl = fallback.exitCode === 0 ? fallback.stdout.trim() : "unknown";
       }
       const titleStr = nav?.title ? ` "${nav.title}"` : "";
-      const expected = gone ? "still contains" : "did not contain";
+      const expected = gone ? (useRegex ? "still matches" : "still contains") : (useRegex ? "did not match" : "did not contain");
       const errShot = screenshot ? await captureScreenshot() : [];
       return {
         content: [{ type: "text", text: `Timeout: URL ${expected} "${pattern}" after ${timeout}ms. Current: ${finalUrl}${titleStr}` }, ...errShot],
@@ -1863,7 +1866,7 @@ end tell`;
   var tbl=_allTbls[${idx}]||null;
   if(_allTbls.length>1&&tbl){var _ti={tableIndex:${idx},totalTables:_allTbls.length};}
   if(!tbl&&_allTbls.length>0&&${idx}>0)return JSON.stringify({error:"Table index ${idx} out of range ("+_allTbls.length+" tables found for "+${sel}+")"});
-  if(!tbl)return JSON.stringify({error:"No table found for: "+${sel}+" (on "+location.href+")"});
+  if(!tbl){var _at=document.querySelectorAll("table");var _info="No table found for: "+${sel};if(_at.length>0){_info+=". Page has "+_at.length+" table(s): "+Array.from(_at).slice(0,5).map(function(t,i){var s=t.id?"#"+t.id:(t.className?"."+t.className.split(" ")[0]:"table");var rows=t.querySelectorAll("tr").length;return i+":"+s+"("+rows+"r)"}).join(", ");if(_at.length>5)_info+=" ...";}return JSON.stringify({error:_info+" (on "+location.href+")"});}
   var _cap=tbl.querySelector("caption");var caption=_cap?(_cap.innerText||_cap.textContent||"").replace(/\\s+/g," ").trim().slice(0,100):null;
   function cleanText(el){var ul=el.querySelector("ul,ol");if(ul){var lis=Array.from(ul.children).filter(function(c){return c.tagName==="LI"});if(lis.length>=2)return lis.map(function(li){return(li.innerText||"").replace(/\\s+/g," ").trim()}).filter(Boolean).join(", ")}return(el.innerText||"").replace(/\\s+/g," ").trim();}
   // Separate header rows from data rows (handles thead and auto-detected headers)
