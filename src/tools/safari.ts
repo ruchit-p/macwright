@@ -1474,14 +1474,18 @@ end tell`;
       }
 
       const textDesc = textFilter ? ` with text "${textFilter}"` : "";
-      const pageUrl = await getCurrentPageUrl();
-      // Diagnostic: when text filter is used, show available elements for the base selector
+      // Diagnostic: when text filter is used, show available elements + URL in one JS call
       let diag = "";
+      let pageUrl = "";
       if (textFilter) {
         const selectorJson = JSON.stringify(selector);
-        const diagJS = `(function(){var _ub=document.querySelectorAll(${selectorJson});return _ub.length>0?_ub.length+" "+${selectorJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){return '"'+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)+'"'}).join(", "):"no "+${selectorJson}+" elements"})()`;
+        const diagJS = `(function(){var _ub=document.querySelectorAll(${selectorJson});var d=_ub.length>0?_ub.length+" "+${selectorJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){return '"'+(e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)+'"'}).join(", "):"no "+${selectorJson}+" elements";return JSON.stringify({d:d,u:location.href})})()`;
         const diagResult = await runSafariJS(diagJS, 2000);
-        if (diagResult.exitCode === 0) diag = `. Found ${diagResult.stdout.trim()}`;
+        if (diagResult.exitCode === 0) {
+          try { const dd = JSON.parse(diagResult.stdout.trim()); diag = `. Found ${dd.d}`; pageUrl = dd.u || ""; } catch { diag = `. Found ${diagResult.stdout.trim()}`; }
+        }
+      } else {
+        pageUrl = await getCurrentPageUrl();
       }
       return {
         content: [{ type: "text", text: `Timeout: element "${selector}"${textDesc} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
@@ -1517,13 +1521,13 @@ end tell`;
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
-      // Evaluate raw expression one more time to show the last value (helps debug)
+      // Evaluate raw expression one more time to show the last value + URL (combined in one JS call)
       let lastVal = "";
-      const rawResult = await runSafariJS(`JSON.stringify({v:(${expression})})`, 2000);
+      let pageUrl = "";
+      const rawResult = await runSafariJS(`JSON.stringify({v:(${expression}),u:location.href})`, 2000);
       if (rawResult.exitCode === 0) {
-        try { const d = JSON.parse(rawResult.stdout.trim()); lastVal = `. Last value: ${JSON.stringify(d.v)}`; } catch {}
+        try { const d = JSON.parse(rawResult.stdout.trim()); lastVal = `. Last value: ${JSON.stringify(d.v)}`; pageUrl = d.u || ""; } catch {}
       }
-      const pageUrl = await getCurrentPageUrl();
       return {
         content: [{ type: "text", text: `Timeout: condition not met after ${timeout}ms: ${expression}${lastVal}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
         isError: true,
@@ -1843,15 +1847,17 @@ end tell`;
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
-      // On timeout, check if scope element exists (helps diagnose typos in selector)
+      // On timeout, check scope element + get URL in one JS call
       let scopeDiag = "";
+      let pageUrl = "";
       if (selector) {
-        const scopeCheck = await runSafariJS(`document.querySelector(${JSON.stringify(selector)})?1:0`, 2000);
-        if (scopeCheck.exitCode === 0 && scopeCheck.stdout.trim() === "0") {
-          scopeDiag = `. Note: scope element "${selector}" not found on page`;
+        const diagResult = await runSafariJS(`JSON.stringify({s:document.querySelector(${JSON.stringify(selector)})?1:0,u:location.href})`, 2000);
+        if (diagResult.exitCode === 0) {
+          try { const d = JSON.parse(diagResult.stdout.trim()); if (d.s === 0) scopeDiag = `. Note: scope element "${selector}" not found on page`; pageUrl = d.u || ""; } catch {}
         }
+      } else {
+        pageUrl = await getCurrentPageUrl();
       }
-      const pageUrl = await getCurrentPageUrl();
       const onPage = pageUrl ? ` (on ${pageUrl})` : "";
       const timeoutMsg = gone
         ? `Timeout: text "${text}" still present after ${timeout}ms${scopeDiag}${onPage}`
