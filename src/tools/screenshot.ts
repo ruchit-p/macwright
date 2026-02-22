@@ -1,10 +1,43 @@
 import { readFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
+
+// OmniParser server config
+const OMNIPARSER_URL = "http://127.0.0.1:8650";
+
+function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elements: Array<{ id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean }>; imageSize: number[]; elapsed: number }> {
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify({ image: imageBase64 });
+    const url = new URL(OMNIPARSER_URL + "/parse");
+    const req = http.request({
+      hostname: url.hostname,
+      port: url.port,
+      path: url.pathname,
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) },
+      timeout,
+    }, (res) => {
+      let body = "";
+      res.on("data", (chunk: Buffer) => { body += chunk.toString(); });
+      res.on("end", () => {
+        if (res.statusCode !== 200) {
+          reject(new Error(`OmniParser returned ${res.statusCode}: ${body}`));
+        } else {
+          try { resolve(JSON.parse(body)); } catch (e) { reject(new Error(`Invalid JSON: ${body.slice(0, 200)}`)); }
+        }
+      });
+    });
+    req.on("error", (e) => reject(new Error(`OmniParser not reachable: ${e.message}. Start it with: cd ~/Documents/projects/OmniParser && .venv/bin/python3 server.py`)));
+    req.on("timeout", () => { req.destroy(); reject(new Error(`OmniParser timed out after ${timeout}ms`)); });
+    req.write(data);
+    req.end();
+  });
+}
 
 export function registerScreenshotTools(server: McpServer) {
   server.registerTool(
@@ -105,6 +138,111 @@ export function registerScreenshotTools(server: McpServer) {
             { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext}${dimStr})${lockWarning}` },
           ],
         };
+      } finally {
+        await unlink(tmpFile).catch(() => {});
+      }
+    }
+  );
+
+  // screen_parse: use OmniParser to detect UI elements on screen
+  server.registerTool(
+    "screen_parse",
+    {
+      title: "Screen Parse (OmniParser)",
+      description:
+        "Use OmniParser V2 to detect all UI elements on screen via YOLO + OCR + Florence-2. " +
+        "Takes a screenshot, sends it to the local OmniParser server, returns structured elements with labels, types, and screen coordinates ready for clicking. " +
+        "Use this for native app automation or anti-bot websites where DOM-based tools can't work. " +
+        "Requires OmniParser server running on port 8650. Elements include text (OCR) and icon (visual) types with center coordinates in screen pixels.",
+      inputSchema: z.object({
+        x: z.number().optional().describe("Region capture: X origin (top-left) in screen pixels"),
+        y: z.number().optional().describe("Region capture: Y origin (top-left) in screen pixels"),
+        width: z.number().optional().describe("Region capture: width in pixels"),
+        height: z.number().optional().describe("Region capture: height in pixels"),
+        timeout: z.number().optional().default(60000).describe("Max wait time for OmniParser in ms (default 60s)"),
+      }),
+    },
+    async ({ x, y, width, height, timeout }) => {
+      const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
+      try {
+        // Wake display
+        await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
+
+        // Capture screenshot (full resolution for best OCR)
+        const args = ["-x", "-t", "jpg"];
+        const hasRegion = x !== undefined && y !== undefined && width !== undefined && height !== undefined;
+        if (hasRegion) {
+          args.push("-R", `${x},${y},${width},${height}`);
+        }
+        args.push(tmpFile);
+
+        const capResult = await execCommand("/usr/sbin/screencapture", args, { timeout: 15000 });
+        if (capResult.exitCode !== 0) {
+          return { content: [{ type: "text" as const, text: `Screenshot failed: ${capResult.stderr}` }], isError: true };
+        }
+
+        // Get screen dimensions for coordinate conversion
+        const dimInfo = await execCommand("/usr/bin/sips", ["-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 3000 });
+        const wm = dimInfo.stdout.match(/pixelWidth:\s*(\d+)/);
+        const hm = dimInfo.stdout.match(/pixelHeight:\s*(\d+)/);
+        const imgW = wm ? parseInt(wm[1], 10) : 3456;
+        const imgH = hm ? parseInt(hm[1], 10) : 1904;
+
+        // Get logical screen size for coordinate mapping
+        const screenInfo = await execCommand("system_profiler", ["SPDisplaysDataType"], { timeout: 5000 });
+        const resMatch = screenInfo.stdout.match(/Resolution:\s*(\d+)\s*x\s*(\d+)/);
+        const screenW = resMatch ? parseInt(resMatch[1], 10) : 1728;
+        const screenH = resMatch ? parseInt(resMatch[2], 10) : 1117;
+
+        // Read and base64 encode
+        const imageBuffer = await readFile(tmpFile);
+        const imageBase64 = imageBuffer.toString("base64");
+
+        // Send to OmniParser
+        const result = await omniParserRequest(imageBase64, timeout);
+
+        // Convert ratio coordinates to screen pixels
+        const regionX = hasRegion ? x! : 0;
+        const regionY = hasRegion ? y! : 0;
+        const regionW = hasRegion ? width! : screenW;
+        const regionH = hasRegion ? height! : screenH;
+
+        const elements = result.elements.map((el) => {
+          const screenCx = Math.round(regionX + el.center[0] * regionW);
+          const screenCy = Math.round(regionY + el.center[1] * regionH);
+          const entry: Record<string, unknown> = {
+            id: el.id,
+            type: el.type,
+            label: el.label,
+            x: screenCx,
+            y: screenCy,
+          };
+          if (el.interactive) entry.interactive = true;
+          return entry;
+        });
+
+        // Group by type for summary
+        const textCount = elements.filter((e) => e.type === "text").length;
+        const iconCount = elements.filter((e) => e.type === "icon").length;
+
+        const output: Record<string, unknown> = {
+          elements,
+          total: elements.length,
+          textElements: textCount,
+          iconElements: iconCount,
+          elapsed: result.elapsed,
+          screenSize: [screenW, screenH],
+        };
+        if (hasRegion) output.region = { x, y, width, height };
+
+        return {
+          content: [
+            { type: "text" as const, text: JSON.stringify(output, null, 2) },
+          ],
+        };
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        return { content: [{ type: "text" as const, text: msg }], isError: true };
       } finally {
         await unlink(tmpFile).catch(() => {});
       }
