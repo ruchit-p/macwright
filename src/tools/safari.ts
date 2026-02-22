@@ -641,10 +641,10 @@ end tell`;
     async ({ startSelector, endSelector, wait, screenshot }) => {
       // findElementScreenCoords scrolls into view by default
       const start = await findElementScreenCoords(startSelector);
-      if ("error" in start) return { content: [{ type: "text", text: `Start element: ${start.error}` }], isError: true };
+      if ("error" in start) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: `Start element: ${start.error}` }, ...errShot], isError: true }; }
 
       const end = await findElementScreenCoords(endSelector);
-      if ("error" in end) return { content: [{ type: "text", text: `End element: ${end.error}` }], isError: true };
+      if ("error" in end) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: `End element: ${end.error}` }, ...errShot], isError: true }; }
 
       // Check if source element has draggable="true" — only HTML5 DnD elements use DragEvent API.
       // jQuery UI, Sortable.js etc. use mouse events and won't respond to synthetic DragEvents.
@@ -734,7 +734,7 @@ end tell`;
         text: z
           .string()
           .optional()
-          .describe("Filter elements by text content (substring match). Only elements whose textContent includes this string are returned."),
+          .describe("Filter elements by visible text content (substring match). Only elements whose text includes this string are returned."),
         href: z
           .string()
           .optional()
@@ -1019,7 +1019,7 @@ end tell`;
         text: z
           .string()
           .optional()
-          .describe("Filter elements by text content (substring match). When provided, clicks the first element matching selector whose textContent includes this string. Useful for disambiguating links: click_element(selector: 'a', text: 'Issues')."),
+          .describe("Filter elements by visible text content (substring match). When provided, clicks the first element matching selector whose text includes this string. Useful for disambiguating links: click_element(selector: 'a', text: 'Issues')."),
         href: z
           .string()
           .optional()
@@ -1180,7 +1180,7 @@ end tell`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       const output = result.stdout.trim();
-      try { const d = JSON.parse(output); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
+      try { const d = JSON.parse(output); if (d.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: d.error }, ...errShot], isError: true }; } } catch {}
       const extra = await afterAction(wait, screenshot);
       return { content: [{ type: "text", text: output }, ...extra] };
     }
@@ -1266,7 +1266,7 @@ end tell`;
         "Hover over a DOM element in Safari by CSS selector. Moves the mouse over the element without clicking — useful for triggering hover states, showing dropdown menus, revealing tooltips, or testing CSS :hover effects.",
       inputSchema: z.object({
         selector: z.string().describe("CSS selector for the element to hover over"),
-        text: z.string().optional().describe("Filter elements by text content (substring match). Hovers the first element matching selector whose textContent includes this string."),
+        text: z.string().optional().describe("Filter elements by visible text content (substring match). Hovers the first element matching selector whose text includes this string."),
         href: z.string().optional().describe("Filter elements by href attribute (substring match). Useful for hovering specific links by URL pattern."),
         index: z.number().optional().describe("Hover over the Nth matching element (0-based) instead of the first. Useful when multiple elements match."),
         timeout: z.number().optional().describe("Max milliseconds to wait for element to appear before hovering. Polls every 200ms. If not set, fails immediately when element not found."),
@@ -1354,8 +1354,8 @@ end tell`;
         : `document`;
       const queryAllExpr = `Array.from(${scopeRoot}.querySelectorAll(${JSON.stringify(tag)}))`;
       const matchExpr = exact
-        ? `(el.textContent.trim() === ${textJson} || (el.getAttribute("aria-label")||"") === ${textJson})`
-        : `(el.textContent.includes(${textJson}) || (el.getAttribute("aria-label")||"").includes(${textJson}))`;
+        ? `((el.innerText||el.textContent||"").trim() === ${textJson} || (el.getAttribute("aria-label")||"") === ${textJson})`
+        : `((el.innerText||el.textContent||"").includes(${textJson}) || (el.getAttribute("aria-label")||"").includes(${textJson}))`;
 
       // Auto-wait: if timeout is specified, poll for visible element with matching text
       if (timeout) {
@@ -1383,7 +1383,7 @@ end tell`;
   // Filter matching visible elements, then pick the one with shortest text (most specific match)
   var matches = els.filter(function(el) { if(!${matchExpr}) return false; var vis=el.offsetParent!==null; if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";} return vis; });
   var _idx = ${index !== undefined ? index : -1};
-  var el = _idx >= 0 ? (matches[_idx] || null) : (matches.length ? matches.reduce(function(a, b) { var al=a.textContent.length,bl=b.textContent.length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null);
+  var el = _idx >= 0 ? (matches[_idx] || null) : (matches.length ? matches.reduce(function(a, b) { var al=(a.innerText||a.textContent||"").length,bl=(b.innerText||b.textContent||"").length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null);
   if (!el) {if(_idx>=0&&matches.length>0)return JSON.stringify({error:"Index "+_idx+" out of range: only "+matches.length+" visible element"+(matches.length>1?"s":"")+" with text: "+${textJson}+" (on "+location.href+")"});var _allM=els.filter(function(el){return ${matchExpr}});var _hd=_allM.length;var _sug="";if(!_hd){var _btns=Array.from(document.querySelectorAll("a,button,[role='button'],[role='link'],[role='tab']"));var _vis=_btns.filter(function(e){return e.offsetParent!==null||getComputedStyle(e).position==="fixed"||getComputedStyle(e).position==="sticky"});var _txts=_vis.map(function(e){return(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim()}).filter(function(t){return t.length>0&&t.length<60});var _uniq=_txts.filter(function(t,i){return _txts.indexOf(t)===i}).slice(0,8);if(_uniq.length)_sug=". Visible buttons/links: "+_uniq.map(function(t){return JSON.stringify(t)}).join(", ")}return JSON.stringify({error: "No visible element with text: " + ${textJson} + (_hd>0?" ("+_hd+" matching element"+ (_hd>1?"s":"") +" found but hidden)":"") + _sug + " (on " + location.href + ")"});}
   el.scrollIntoView({block:'center',behavior:'instant'});
   var peers=matches.filter(function(m){return m!==el&&!el.contains(m)&&!m.contains(el)});var _total=peers.length+1;var _matches=peers.length>0?peers.slice(0,5).map(function(m){return m.tagName.toLowerCase()+":"+(m.innerText||m.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)}):undefined;
@@ -2004,7 +2004,7 @@ end tell`;
       // Section mode: extract all content from a heading to the next heading of same/higher level
       if (section && selector) {
         const textFilterJS = textFilter
-          ? `var _els=document.querySelectorAll(${JSON.stringify(selector)});var _tf=${JSON.stringify(textFilter)};var el=null;for(var _i=0;_i<_els.length;_i++){if((_els[_i].textContent||"").includes(_tf)){el=_els[_i];break;}}
+          ? `var _els=document.querySelectorAll(${JSON.stringify(selector)});var _tf=${JSON.stringify(textFilter)};var el=null;for(var _i=0;_i<_els.length;_i++){if((_els[_i].innerText||_els[_i].textContent||"").includes(_tf)){el=_els[_i];break;}}
   if(!el)return JSON.stringify({error:"No element found for: "+${JSON.stringify(selector)}+" with text: "+${JSON.stringify(textFilter)}+" (on "+location.href+")"});`
           : `var el=document.querySelector(${JSON.stringify(selector)});
   if(!el)return JSON.stringify({error:"No element found for: "+${JSON.stringify(selector)}+" (on "+location.href+")"});`;
@@ -2049,7 +2049,7 @@ end tell`;
 
       if (all && selector) {
         // Return text from all matching elements
-        const textFilterAllJS = textFilter ? `var _tf=${JSON.stringify(textFilter)};arr=arr.filter(function(el){return(el.textContent||"").includes(_tf)});` : "";
+        const textFilterAllJS = textFilter ? `var _tf=${JSON.stringify(textFilter)};arr=arr.filter(function(el){return(el.innerText||el.textContent||"").includes(_tf)});` : "";
         const jsCode = `(function() {
   var arr = Array.from(document.querySelectorAll(${JSON.stringify(selector)}));
   if (!arr.length) return JSON.stringify({error: "No elements found for: " + ${JSON.stringify(selector)} + " (on " + location.href + ")"});
@@ -2080,7 +2080,7 @@ end tell`;
       // If textFilter is provided, also filter by text content
       const findTarget = selector
         ? textFilter
-          ? `var _candidates=document.querySelectorAll(${JSON.stringify(selector)});var _tf=${JSON.stringify(textFilter)};var el=null;for(var _i=0;_i<_candidates.length;_i++){if((_candidates[_i].textContent||"").includes(_tf)){el=_candidates[_i];break;}}if(!el)el=null;`
+          ? `var _candidates=document.querySelectorAll(${JSON.stringify(selector)});var _tf=${JSON.stringify(textFilter)};var el=null;for(var _i=0;_i<_candidates.length;_i++){if((_candidates[_i].innerText||_candidates[_i].textContent||"").includes(_tf)){el=_candidates[_i];break;}}if(!el)el=null;`
           : `var _candidates=document.querySelectorAll(${JSON.stringify(selector)});var el=null;for(var _i=0;_i<_candidates.length;_i++){if((_candidates[_i].innerText||"").trim()){el=_candidates[_i];break;}}if(!el)el=_candidates[0]||null;`
         : `var el=document.body;`;
       const jsCode = `(function() {
@@ -2334,7 +2334,7 @@ end tell`;
   var visible=style.display!=="none"&&style.visibility!=="hidden"&&parseFloat(style.opacity)>0&&(el.offsetParent!==null||style.position==="fixed"||style.position==="sticky");
   var r=el.getBoundingClientRect();
   var inViewport=r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;
-  var o={exists:true,visible:visible,inViewport:inViewport,tag:el.tagName.toLowerCase(),text:(el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}};if(!visible){if(style.display==="none")o.reason="display:none";else if(style.visibility==="hidden")o.reason="visibility:hidden";else if(parseFloat(style.opacity)===0)o.reason="opacity:0";else o.reason="detached (no offsetParent)";}if(r.width===0&&r.height===0)o.zeroSize=true;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);
+  var o={exists:true,visible:visible,inViewport:inViewport,tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}};if(!visible){if(style.display==="none")o.reason="display:none";else if(style.visibility==="hidden")o.reason="visibility:hidden";else if(parseFloat(style.opacity)===0)o.reason="opacity:0";else o.reason="detached (no offsetParent)";}if(r.width===0&&r.height===0)o.zeroSize=true;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);
 })()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
