@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 122
+## Current Iteration: 128
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -548,6 +548,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 127 | safari.ts | **IMPROVEMENT**: click_element timeout diagnostics — reports selector match count, sample texts when filter excludes all, visibility state. Helps debug "why wasn't element found?" | ✓ |
 | 127 | safari.ts | **IMPROVEMENT**: click_text timeout diagnostics — reports if matching elements exist but are hidden (e.g. "3 matching elements exist but all hidden") | ✓ |
 | 127 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 128 | safari.ts | **FEAT**: page_snapshot detects `<details>` elements — summary text, open state, ID. Shows up to 10 with total count. Helps find collapsible FAQ/disclosure widgets on doc sites | ✓ |
+| 128 | safari.ts | **FEAT**: fill_form gains `waitUntil` param — wait for page load after submit, reports navigatedTo URL + pageTitle. Eliminates 3-call fill_form + wait + get_page_info pattern | ✓ |
+| 128 | finding | **CONFIRMED**: fill_form(submit:true) doesn't navigate because running MCP server has old code without requestSubmit(). Source code is correct (loop-108 fix). Server restart required | ✓ |
+| 128 | workflow | **TESTED**: httpbin pizza form (8 fields via label, all types, newlines in textarea, click_text submit + waitUntil → all fields correct), the-internet (disappearing_elements reload detection, redirect link detection, dynamic_loading wait_for_text gone, typos text extraction, challenging_dom table), MDN FormData (page_snapshot, scroll_to_element, safari_js method extraction), HN (30 titles via find_element all:true) | ✓ |
+| 128 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

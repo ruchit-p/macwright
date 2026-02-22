@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-127 (latest)
+### Loop-128 (latest)
+
+Improvements:
+- `page_snapshot`: detects `<details>` disclosure elements — reports summary text, open/closed state, and ID. Shows up to 10 with total count. Helps identify collapsible FAQ sections and documentation content.
+- `fill_form`: gains `waitUntil` param (requires `submit:true`) — waits for page load after form submission and reports `navigatedTo` URL + `pageTitle`. Eliminates common 3-call `fill_form` + `wait` + `get_page_info` pattern.
+
+### Loop-127
 
 Improvements:
 - `click_element`: timeout error now includes diagnostics — selector match count, sample element texts when text/href filter excludes all matches, visibility state. Helps quickly diagnose why an element wasn't found.
