@@ -16,7 +16,10 @@ export function registerScreenTools(server: McpServer) {
 ObjC.import('AppKit');
 var screen = $.NSScreen.mainScreen;
 var frame = screen.frame;
-JSON.stringify({width: frame.size.width, height: frame.size.height});
+var o = {width: frame.size.width, height: frame.size.height};
+var sf = screen.backingScaleFactor;
+if (sf > 1) o.scaleFactor = sf;
+JSON.stringify(o);
 `;
       const result = await execCommand(
         "/usr/bin/osascript",
