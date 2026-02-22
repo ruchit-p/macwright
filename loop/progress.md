@@ -806,6 +806,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 193 | safari.ts | **FEAT**: `wait_for_url` gains `regex` param — consistent with wait_for_text regex (loop 186). Returns matched portion. Useful for dynamic URLs like `/order/\d+` | ✓ |
 | 193 | workflow | **TESTED**: httpbin forms/post (fill_form 7 fields via label + click_text submit + JSON verify), TodoMVC React (fill_form submit 3 todos, safari_js toggle, click_text Active filter, get_page_text verify), Wikipedia Rust (infobox get_table_data, page_snapshot 13 tables), the-internet dynamic_loading (click_text Start + wait_for_text), tables (get_table_data 2 tables) | ✓ |
 | 193 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 194 | safari.ts | **IMPROVE**: `page_snapshot` tables field now shows array of table descriptions instead of just count — rows, selector, caption, first 5 headers per table (up to 8 tables). Helps identify which table to target with get_table_data without safari_js exploration | ✓ |
+| 194 | workflow | **TESTED**: verified table descriptions via safari_js on Wikipedia Rust (13 tables, infobox/Rust Foundation identified) and the-internet tables (2 tables, #table1/#table2 with headers). dynamic_controls fill_form+verify, httpbin forms/post full form fill+submit+JSON verify | ✓ |
+| 194 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-190–192 (latest)
+### Loop-193–194 (latest)
+
+Improvements:
+- **focus_element + scroll_to_element**: new `timeout` param — auto-waits for element to appear before acting. Consistent with `click_element`/`hover_element`/`find_element`.
+- **get_table_data**: new `index` param (0-based) for selecting among multiple matching tables. Reports `tableIndex`/`totalTables`. Error now lists available tables on the page.
+- **wait_for_url**: new `regex` param — consistent with `wait_for_text` regex support. Returns matched portion in result.
+- **page_snapshot**: `tables` field now shows array of table descriptions (rows, selector, caption, headers) instead of just a count. Up to 8 tables listed.
+
+### Loop-190–192
 
 Improvements:
 - **innerText migration**: completed migration from `textContent` to `innerText` for all text matching and display paths (`click_text`, `get_page_text`, `is_element_visible`). Hidden elements (display:none, script tags) are now correctly excluded from text matching.
