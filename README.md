@@ -493,7 +493,18 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-121 (latest)
+### Loop-123 (latest)
+
+Improvements:
+- `focus_element`: add `index` param for Nth match (consistent with click/find/hover/screenshot)
+- `scroll_to_element`: add `index` param for Nth match
+- `get_links`: text filter now matches `ariaLabel` in addition to `textContent` — icon-only links are now discoverable
+- `drag_element`: reports `method` ("dragEvent" or "native") in result
+
+Bug fixes:
+- `drag_element`: fix double-swap on `draggable="true"` web elements — synthetic DragEvents now run first, native cliclick skipped when web DnD succeeds
+
+### Loop-121
 
 Improvements:
 - `click_element`: native click path now includes `tag` in result (was already in jsClick path and click_text)

@@ -530,6 +530,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 121 | tests | **VERIFIED**: npm run build clean | ✓ |
 | 122 | workflow | **TESTED**: books.toscrape (multi-page scraping with find_element all:true + click_element .next a pagination), Wikipedia population table (get_table_data 238 rows with headers), click_text("next") specificity (correctly picks `<a>` over `<li>` on equal text length), the-internet iframe (safari_js iframe param), type_text clear:true, fill_form textarea replacement, get_element_attr all:true for prices | ✓ |
 | 122 | memory | **UPDATED**: MEMORY.md tool list to loop-121, added page_snapshot article-over-main note | ✓ |
+| 123 | safari.ts | **IMPROVEMENT**: focus_element gains `index` param — consistent with click_element/find_element/hover_element/screenshot_element | ✓ |
+| 123 | safari.ts | **IMPROVEMENT**: scroll_to_element gains `index` param — consistent with other element tools | ✓ |
+| 123 | safari.ts | **IMPROVEMENT**: get_links text filter now matches ariaLabel in addition to textContent — icon-only links discoverable | ✓ |
+| 123 | safari.ts | **FIX**: drag_element double-swap bug — run synthetic DragEvents BEFORE native cliclick, skip native if web DnD succeeded. Reports `method` in result | ✓ |
+| 123 | workflow | **TESTED**: the-internet login (fill_form + click_element waitUntil + wait_for_url), safari_navigate_back/forward, drag_and_drop (diagnosed double-swap, verified DragEvent-only fix swaps correctly) | ✓ |
+| 123 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
