@@ -493,7 +493,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-214–217 (latest)
+### Loop-218–219 (latest)
+
+Improvements:
+- **drag_element**: **BUG FIX** — HTML5 DnD DataTransfer interception. Synthetic DragEvent objects don't persist `setData`/`getData` across dispatches due to browser security model. Fixed with custom `_store` object that shadows the native DataTransfer, ensuring drag-and-drop data survives across `dragstart` → `drop` event chain.
+- **fill_form**: reports `(DISABLED)` warning in result text when filling disabled fields (previously silent).
+- **get_page_info**: now includes scroll position (`"top"` / `"bottom"` / `"42%"`) for scrollable pages — lightweight alternative to `page_snapshot` for checking scroll state.
+
+### Loop-214–217
 
 Improvements:
 - **waitForPageReady**: all navigation tools (`click_element`, `click_text`, `fill_form` submit, `navigate_back`, `navigate_forward`) now capture `previousUrl` before navigation, fixing cross-origin `waitUntil` race conditions (consistent with `safari_url` fix from loop-213).
