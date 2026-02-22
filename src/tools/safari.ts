@@ -2323,7 +2323,10 @@ end tell`;
       const textFn = `function _ftxt(el,v){el.focus();var proto=el instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;var setter=Object.getOwnPropertyDescriptor(proto,"value");if(setter&&setter.set){setter.set.call(el,v);}else{el.value=v;}el.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:"insertText",data:v}));el.dispatchEvent(new Event("change",{bubbles:true}));}`;
       const prefix = (needsLabel ? labelFn + ";" : "") + (needsSelect ? selectFn + ";" : "") + textFn + `;var _r=[];function _rp(el){var info=el.tagName.toLowerCase()+(el.id?"#"+el.id:el.name?"["+el.name+"]":"");var t=(el.type||"").toLowerCase();if(t==="checkbox"||t==="radio")info+="="+(el.checked?"checked":"unchecked");else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];info+="="+JSON.stringify(so?so.text.trim():"")}else{var cv=el.value||"";info+="="+JSON.stringify(cv.length>30?cv.slice(0,30)+"...":cv)}_r.push(info)};`;
       const innerCode = prefix + ops.join(";");
-      const jsCode = `(function(){try{${innerCode};return JSON.stringify(_r)}catch(e){return "error:"+e.message}})()`;
+      // Include location.href for waitUntil previousUrl detection (before submit navigates away)
+      const jsCode = submit && waitUntil
+        ? `(function(){try{var _u=location.href;${innerCode};return JSON.stringify({r:_r,u:_u})}catch(e){return "error:"+e.message}})()`
+        : `(function(){try{${innerCode};return JSON.stringify(_r)}catch(e){return "error:"+e.message}})()`;
       const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
         const pageUrl = await getCurrentPageUrl();
@@ -2338,12 +2341,21 @@ end tell`;
       }
       // Parse matched element info from JS result
       let matched: string[] = [];
-      try { matched = JSON.parse(jsResult); } catch {}
+      let prevUrl: string | undefined;
+      try {
+        const parsed = JSON.parse(jsResult);
+        if (submit && waitUntil && parsed.r) {
+          matched = parsed.r;
+          prevUrl = parsed.u;
+        } else {
+          matched = parsed;
+        }
+      } catch {}
 
       // If waitUntil specified with submit, wait for navigation
       let navInfo = "";
       if (submit && waitUntil) {
-        const readyInfo = await waitForPageReady(waitUntil, 150);
+        const readyInfo = await waitForPageReady(waitUntil, 150, prevUrl);
         const nav = await getPageNav();
         if (nav) navInfo = `, navigatedTo: ${nav.url}, pageTitle: ${JSON.stringify(nav.title)}${nav.h1 ? `, pageH1: ${JSON.stringify(nav.h1)}` : ""}`;
         if (readyInfo) navInfo += ` ${readyInfo}`;
