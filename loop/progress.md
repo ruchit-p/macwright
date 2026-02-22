@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 159
+## Current Iteration: 160
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -670,6 +670,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 158 | safari.ts | **IMPROVE**: get_page_text section mode now prepends heading/parts/length metadata before text content. Was computing but discarding `heading` and `sections` values from JS result | ✓ |
 | 158 | workflow | **TESTED**: HN (page_snapshot, find_element all:true 50 elements), the-internet (Dynamic Loading click_text + wait_for_text, dropdown fill_form + get_element_attr), Wikipedia Claude article (page_snapshot) | ✓ |
 | 158 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 159 | safari.ts | **IMPROVE**: wait_for_element timeout shows available elements when text filter fails — runs diagnostic JS to list matching base-selector elements with their texts | ✓ |
+| 159 | safari.ts | **IMPROVE**: wait_for_function timeout shows last evaluated value — evaluates raw expression on timeout so user sees why condition wasn't met (e.g. "Last value: 3") | ✓ |
+| 159 | safari.ts | **IMPROVE**: scroll_element error shows scrollable containers — scans page for overflow:auto/scroll elements when selector not found, lists up to 5 | ✓ |
+| 159 | safari.ts | **IMPROVE**: safari_js shows `""` for empty strings instead of `(no output)` — makes empty string results distinguishable from expressions with no output | ✓ |
+| 159 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

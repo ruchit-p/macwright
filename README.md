@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-158 (latest)
+### Loop-159 (latest)
+
+Improvements:
+- **wait_for_element**: timeout now shows available elements when text filter fails — runs diagnostic JS to list matching base-selector elements with their text content.
+- **wait_for_function**: timeout now shows last evaluated value — evaluates the raw expression one more time on timeout so user sees why the condition wasn't met (e.g. "Last value: 3").
+- **scroll_element**: error now shows scrollable containers — scans page for `overflow:auto/scroll` elements when selector not found, lists up to 5.
+- **safari_js**: returns `""` for empty strings instead of `(no output)` — makes empty string results distinguishable from expressions with no output.
+
+### Loop-158
 
 Refactors:
 - **safari.ts**: renamed `matchSamples` → `matches` across all tools (`findElementScreenCoords`, `click_element` jsClick/native, `hover_element`, `find_element`). Eliminates intermediate rename in handlers — JS output and TS types now use consistent naming.
