@@ -974,6 +974,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 242 | safari.ts | **IMPROVEMENT**: get_form_fields filters by visibility — only returns usable fields. Reports `hiddenFields` count when hidden fields exist (responsive duplicates, display:none) | Committed `eb877bd` ✓ |
 | 242 | safari.ts | **IMPROVEMENT**: get_table_data key-value tables with 2+ value columns now include `valueHeaders` array from header row — maps column names to value array indices. Previously column headers were lost in key-value format | Committed `3177f9d` ✓ |
 | 242 | workflow | **TESTED**: HN (find_element all 50 stories, page_snapshot), the-internet (horizontal slider range input fill_form, jQuery UI menus hover+submenu, redirector wait_for_url, login fill_form+submit, dynamic_loading/1 wait_for_text), Wikipedia Rust (scroll_to_element, page_snapshot), Wikipedia Comparison of programming languages (get_table_data key-value with multi-column values) | All ✓ |
+| 242 | safari.ts | **FIX**: find_element and findElementScreenCoords now surface JS errors — invalid CSS selectors caused silent "Failed to parse JS result:" with empty output. Added try/catch in all 3 IIFE paths (all:true, single, findElementScreenCoords) | Committed `97cd072` ✓ |
 | 242 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)

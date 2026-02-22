@@ -500,6 +500,9 @@ Improvements:
 - **get_form_fields**: filters by visibility — only returns usable fields. Reports `hiddenFields` count when responsive duplicates or hidden fields exist.
 - **get_table_data**: key-value tables with 2+ value columns now include `valueHeaders` array from the header row — maps column names to value array indices.
 
+Fixes:
+- **find_element / findElementScreenCoords**: invalid CSS selectors now return proper error messages instead of silent "Failed to parse JS result:". Added try/catch in all 3 IIFE paths.
+
 ### Loop-241
 
 Improvements:
