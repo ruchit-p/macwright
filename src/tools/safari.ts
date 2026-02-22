@@ -678,12 +678,18 @@ end tell`;
       }),
     },
     async ({ selector, y = 0, x = 0, absolute, screenshot }) => {
+      const selectorJson = JSON.stringify(selector);
       const fn = absolute ? "scrollTo" : "scrollBy";
-      const jsCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});if(!el)return JSON.stringify({error:"Not found: "+${JSON.stringify(selector)}+" (on "+location.href+")"});el.${fn}({top:${y},left:${x},behavior:"instant"});return JSON.stringify({scrollTop:el.scrollTop,scrollLeft:el.scrollLeft});})()`;
+      const jsCode = `(function(){var el=document.querySelector(${selectorJson});if(!el){var _sc=[];document.querySelectorAll("*").forEach(function(e){var s=getComputedStyle(e);if((s.overflow==="auto"||s.overflow==="scroll"||s.overflowY==="auto"||s.overflowY==="scroll")&&e.scrollHeight>e.clientHeight+10){var id=e.id?"#"+e.id:e.className?"."+e.className.split(" ")[0]:e.tagName.toLowerCase();_sc.push(id)}});var diag=_sc.length>0?". Scrollable containers: "+_sc.slice(0,5).join(", "):"";return JSON.stringify({error:"Not found: "+${selectorJson}+diag+" (on "+location.href+")"})}el.${fn}({top:${y},left:${x},behavior:"instant"});return JSON.stringify({scrollTop:Math.round(el.scrollTop),scrollLeft:Math.round(el.scrollLeft)});})()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+      const output = result.stdout.trim();
+      try {
+        const data = JSON.parse(output);
+        if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
+      } catch {}
       const extra = await afterAction(undefined, screenshot);
-      return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
+      return { content: [{ type: "text", text: output }, ...extra] };
     }
   );
 
@@ -1475,9 +1481,15 @@ end tell`;
         await new Promise(res => setTimeout(res, pollInterval));
       }
 
+      // Evaluate raw expression one more time to show the last value (helps debug)
+      let lastVal = "";
+      const rawResult = await runSafariJS(`JSON.stringify({v:(${expression})})`, 2000);
+      if (rawResult.exitCode === 0) {
+        try { const d = JSON.parse(rawResult.stdout.trim()); lastVal = `. Last value: ${JSON.stringify(d.v)}`; } catch {}
+      }
       const pageUrl = await getCurrentPageUrl();
       return {
-        content: [{ type: "text", text: `Timeout: condition not met after ${timeout}ms: ${expression}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
+        content: [{ type: "text", text: `Timeout: condition not met after ${timeout}ms: ${expression}${lastVal}${pageUrl ? ` (on ${pageUrl})` : ""}` }],
         isError: true,
       };
     }
