@@ -1597,7 +1597,8 @@ end tell`;
   if(formFields>0){var flds=document.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select");Array.from(flds).slice(0,20).forEach(function(f){var tag=f.tagName.toLowerCase();var type=f.type||tag;var label=null;if(f.id){var lbl=document.querySelector('label[for="'+CSS.escape(f.id)+'"]');if(lbl)label=lbl.textContent.trim();}if(!label){var pl=f.closest("label");if(pl){var t="";for(var _cn=0;_cn<pl.childNodes.length;_cn++){var _nd=pl.childNodes[_cn];if(_nd.nodeType===3)t+=_nd.textContent}t=t.trim();if(!t)t=pl.textContent.trim();if(t)label=t;}}if(!label&&f.placeholder)label=f.placeholder;if(!label&&f.getAttribute("aria-label"))label=f.getAttribute("aria-label");if(!label&&f.name)label=f.name;if(label)label=label.replace(/\\s+/g," ").trim().slice(0,40);var suffix="("+type;if(tag==="select"){var opts=Array.from(f.options).filter(function(o){return o.value}).map(function(o){return o.text.trim()}).slice(0,5);if(opts.length>0){suffix="(select: "+opts.join("|")+(f.options.length>5?"| ..."+f.options.length+" total":"")+""}var sv=f.options[f.selectedIndex]?.text.trim();if(sv)suffix+=" = "+sv}else if(type==="checkbox"||type==="radio"){if(f.checked)suffix+=": checked"}else{var cv=f.value;if(cv)suffix+=": "+cv.slice(0,20)+(cv.length>20?"...":"")}suffix+=")";formLabels.push(label?(label+" "+suffix):suffix);});}
   var sel=window.getSelection();var selectedText=sel&&sel.toString()?sel.toString().slice(0,200):null;
   var _dlgs=Array.from(document.querySelectorAll('dialog[open],[role="dialog"],[role="alertdialog"]')).filter(function(d){return d.offsetParent!==null||getComputedStyle(d).position==="fixed"||d.hasAttribute("open")}).slice(0,3).map(function(d){var o={};var t=(d.innerText||"").replace(/\\s+/g," ").trim().slice(0,100);if(t)o.text=t;if(d.id)o.id=d.id;return o});
-  var snap={url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings};if(iframeCount>0)snap.iframes=iframeCount;if(_dlgs.length>0)snap.dialogs=_dlgs;
+  var _details=document.querySelectorAll("details");var detailsCount=_details.length;var detailsInfo=null;if(detailsCount>0){detailsInfo=Array.from(_details).slice(0,10).map(function(d){var s=d.querySelector("summary");var o={summary:s?(s.innerText||"").replace(/\\s+/g," ").trim().slice(0,60):"(no summary)",open:d.open};if(d.id)o.id=d.id;return o});if(detailsCount>10)detailsInfo.push({total:detailsCount});}
+  var snap={url,title,h1,description:desc,textPreview:textSample,links:linkCount,formFields,images:imgCount,tables:tableCount,buttons:btns,readyState,scroll:{x:scrollX,y:scrollY},viewport:{width:viewportWidth,height:viewportHeight},pageHeight,headings};if(iframeCount>0)snap.iframes=iframeCount;if(_dlgs.length>0)snap.dialogs=_dlgs;if(detailsInfo)snap.details=detailsInfo;
   if(formLabels.length>0)snap.formLabels=formLabels;
   if(selectedText)snap.selectedText=selectedText;
   return JSON.stringify(snap);
@@ -1820,11 +1821,12 @@ end tell`;
           )
           .describe("Array of fields to fill"),
         submit: z.boolean().optional().describe("If true, press Enter on the last filled text field after filling. Useful for search boxes and forms that submit on Enter. Dispatches KeyboardEvent so React/Vue/etc. detect it."),
+        waitUntil: z.enum(["load", "domcontentloaded"]).optional().describe("Wait for page to reach this state after submitting (requires submit:true). Reports navigatedTo URL and pageTitle. 'load' = full page load, 'domcontentloaded' = DOM ready."),
         wait: z.number().optional().describe("Milliseconds to wait after filling. Useful for letting the page react."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after filling."),
       }),
     },
-    async ({ fields, submit, wait, screenshot }) => {
+    async ({ fields, submit, waitUntil, wait, screenshot }) => {
       // Validate each field has selector or label
       for (const f of fields) {
         if (!f.selector && !f.label) {
@@ -1892,6 +1894,21 @@ end tell`;
       // Parse matched element info from JS result
       let matched: string[] = [];
       try { matched = JSON.parse(jsResult); } catch {}
+
+      // If waitUntil specified with submit, wait for navigation
+      let navInfo = "";
+      if (submit && waitUntil) {
+        const readyInfo = await waitForPageReady(waitUntil, 150);
+        const pageInfo = await runSafariJS("JSON.stringify({url:location.href,title:document.title})", 3000);
+        if (pageInfo.exitCode === 0) {
+          try {
+            const info = JSON.parse(pageInfo.stdout.trim());
+            navInfo = `, navigatedTo: ${info.url}, pageTitle: ${JSON.stringify(info.title)}`;
+          } catch {}
+        }
+        if (readyInfo) navInfo += ` ${readyInfo}`;
+      }
+
       const extra = await afterAction(wait, screenshot);
       const submitNote = submit ? " (submitted)" : "";
       const fieldDescs = fields.map((f, i) => {
@@ -1901,7 +1918,7 @@ end tell`;
       });
       return {
         content: [
-          { type: "text", text: `Filled ${fields.length} field(s): ${fieldDescs.join(", ")}${submitNote}` },
+          { type: "text", text: `Filled ${fields.length} field(s): ${fieldDescs.join(", ")}${submitNote}${navInfo}` },
           ...extra,
         ],
       };
