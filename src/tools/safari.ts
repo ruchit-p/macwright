@@ -497,7 +497,7 @@ end tell`;
     {
       title: "Safari Execute JavaScript",
       description:
-        "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari Develop menu enabled, then Develop > Developer Settings > Allow JavaScript from Apple Events (macOS Sonoma+). If you get a permission error, use run_applescript to open Developer Settings via the Develop menu. Code can be a single expression (`document.title`), multi-statement code (`var x = 5; x + 10` — returns last expression), or multi-line with return statements — top-level `return` is auto-wrapped in an IIFE. For complex code, use `(function() { ... return value; })()` pattern explicitly.",
+        "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari Develop menu enabled, then Develop > Developer Settings > Allow JavaScript from Apple Events (macOS Sonoma+). If you get a permission error, use run_applescript to open Developer Settings via the Develop menu. Code can be a single expression (`document.title`), multi-statement code (`var x = 5; x + 10` — returns last expression), or multi-line with return statements — top-level `return` is auto-wrapped in an IIFE. For complex code, use `(function() { ... return value; })()` pattern explicitly. Supports `await` — async code is automatically detected and polled for completion (e.g. `await fetch(url).then(r => r.json())`).",
       inputSchema: z.object({
         code: z.string().describe("JavaScript code to execute in the page"),
         iframe: z.string().optional().describe("CSS selector of an iframe to execute code inside (e.g. '#mce_0_ifr', 'iframe[name=\"editor\"]'). Code runs in the iframe's context where document/window refer to the iframe's document/window. Only works for same-origin iframes."),
@@ -604,11 +604,46 @@ end tell`;
           ? `(function(){${ser};try{return __s((function(){${trimmed}})())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
           : `(function(){${ser};try{return __s(${trimmed})}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
       }
+      // Detect top-level `await` — needs async execution with polling pattern
+      const hasAwait = scanTopLevel(trimmed, (_ch, i, s) => !!s.slice(i).match(/^await[\s(]/));
+
       const effectiveTimeout = jsTimeout || 15000;
-      // Use AppleScript try/on error to catch SyntaxErrors that bypass JS-level try/catch.
-      // Normal runSafariJS returns empty stdout + exit 0 for SyntaxErrors, producing "(no output)".
-      const escaped = processedCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `try\ntell application "Safari" to do JavaScript "${escaped}" in current tab of window 1\non error errMsg\nreturn "__safari_js_error__: " & errMsg\nend try`;
+      let script: string;
+
+      if (hasAwait) {
+        // Async path: wrap code in async IIFE, store result in global, poll from AppleScript.
+        // The `do JavaScript` call returns immediately (Promise → {}), then we poll.
+        const asyncSer = ser;
+        // Build the async body: if user code has `return`, wrap in async inner fn;
+        // if multi-statement, auto-return last expression; otherwise wrap as expression
+        let asyncBody: string;
+        if (hasReturn) {
+          asyncBody = `return __s(await (async function(){${trimmed}})())`;
+        } else if (isStatement && lastSemi >= 0) {
+          const stmts = trimmed.slice(0, lastSemi + 1);
+          const rawTail = trimmed.slice(lastSemi + 1);
+          const tail = stripLeadingComments(rawTail);
+          asyncBody = tail ? `${stmts}${rawTail.slice(0, rawTail.length - tail.length)}return __s(await (${tail}))` : `${stmts}return __s(void 0)`;
+        } else if (isStatement) {
+          asyncBody = `${trimmed};return __s(void 0)`;
+        } else {
+          asyncBody = `return __s(await (${trimmed}))`;
+        }
+        const asyncCode = `(function(){${asyncSer};window.__sjsR=undefined;(async function(){${asyncBody}})().then(function(r){window.__sjsR={v:r}}).catch(function(e){window.__sjsR={e:"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})})()`;
+        const escapedStart = asyncCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        const pollCode = `(function(){var r=window.__sjsR;if(r===undefined)return"__pending__";delete window.__sjsR;return r.e||r.v})()`;
+        const escapedPoll = pollCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        // AppleScript: start async, then poll every 100ms until result or timeout
+        const pollCount = Math.max(10, Math.floor(effectiveTimeout / 100));
+        script = `try\ntell application "Safari"\ndo JavaScript "${escapedStart}" in current tab of window 1\nrepeat ${pollCount} times\ndelay 0.1\nset r to do JavaScript "${escapedPoll}" in current tab of window 1\nif r is not "__pending__" then return r\nend repeat\nreturn "__safari_js_error__: async operation timed out after ${effectiveTimeout}ms"\nend tell\non error errMsg\nreturn "__safari_js_error__: " & errMsg\nend try`;
+      } else {
+        // Sync path: existing approach
+        // Use AppleScript try/on error to catch SyntaxErrors that bypass JS-level try/catch.
+        // Normal runSafariJS returns empty stdout + exit 0 for SyntaxErrors, producing "(no output)".
+        const escaped = processedCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        script = `try\ntell application "Safari" to do JavaScript "${escaped}" in current tab of window 1\non error errMsg\nreturn "__safari_js_error__: " & errMsg\nend try`;
+      }
+
       const t0 = Date.now();
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: effectiveTimeout });
       if (result.exitCode !== 0) {
