@@ -520,7 +520,8 @@ end tell`;
         } else if (isSafariNotRunning(stderr)) {
           message = SAFARI_NOT_RUNNING_MSG;
         } else {
-          message = `JavaScript error: ${stderr}`;
+          const pageUrl = await getCurrentPageUrl();
+          message = `JavaScript error: ${stderr}${pageUrl ? ` (on ${pageUrl})` : ""}`;
         }
         return {
           content: [{ type: "text", text: message }],
@@ -529,7 +530,8 @@ end tell`;
       }
       const output = result.stdout.trim();
       if (output.startsWith("__safari_js_error__: ")) {
-        return { content: [{ type: "text", text: `JavaScript error: ${output.slice(21)}` }], isError: true };
+        const pageUrl = await getCurrentPageUrl();
+        return { content: [{ type: "text", text: `JavaScript error: ${output.slice(21)}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
       }
       const extra = await afterAction(wait, screenshot);
       return {
