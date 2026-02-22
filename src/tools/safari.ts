@@ -632,7 +632,7 @@ end tell`;
     {
       title: "Scroll Web Page",
       description:
-        "Scroll the current Safari page using JavaScript window.scrollBy() or scrollTo(). Works regardless of which app is frontmost — no focus required. Use this instead of scroll for web pages. Returns new scroll position. Use `pages` param to scroll by viewport heights (e.g. pages:1 = one screenful down, pages:-1 = one screenful up).",
+        "Scroll the current Safari page using JavaScript window.scrollBy() or scrollTo(). Works regardless of which app is frontmost — no focus required. Use this instead of scroll for web pages. Returns new scroll position and a preview of visible text content. Use `pages` param to scroll by viewport heights (e.g. pages:1 = one screenful down, pages:-1 = one screenful up).",
       inputSchema: z.object({
         x: z
           .number()
@@ -672,7 +672,7 @@ end tell`;
       const pyExpr = pages !== undefined
         ? `Math.round(${pages} * window.innerHeight * 0.9)`
         : String(y ?? 0);
-      const code = `(function(){var _py=${pyExpr};window.${fn}({top:_py,left:${px},behavior:'${behavior}'});return JSON.stringify({x:Math.round(window.scrollX),y:Math.round(window.scrollY),ph:document.documentElement.scrollHeight,vh:window.innerHeight,scrolledY:_py})})()`;
+      const code = `(function(){var _py=${pyExpr};window.${fn}({top:_py,left:${px},behavior:'${behavior}'});var o={x:Math.round(window.scrollX),y:Math.round(window.scrollY),ph:document.documentElement.scrollHeight,vh:window.innerHeight,scrolledY:_py};var _vt=window.scrollY,_vb=_vt+window.innerHeight;var _els=document.querySelectorAll("h1,h2,h3,h4,p,li,td,th,pre,blockquote,figcaption,dt,dd");var _tx=[];var _len=0;for(var i=0;i<_els.length&&_len<300;i++){var r=_els[i].getBoundingClientRect();if(r.bottom>0&&r.top<window.innerHeight&&r.height>0){var t=(_els[i].innerText||"").replace(/\\s+/g," ").trim();if(t.length>10){_tx.push(t);_len+=t.length}}}if(_tx.length>0){var _preview=_tx.join(" \\n").slice(0,300);o.visibleText=_preview}return JSON.stringify(o)})()`;
       const result = await runSafariJS(code, 5000);
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
@@ -685,9 +685,11 @@ end tell`;
         return { content: [{ type: "text", text: message }], isError: true };
       }
       let scrollX = 0, scrollY = 0, pageHeight = 0, viewportHeight = 0, scrolledY = 0;
+      let visibleText = "";
       try {
         const d = JSON.parse(result.stdout.trim());
         scrollX = d.x; scrollY = d.y; pageHeight = d.ph; viewportHeight = d.vh; scrolledY = d.scrolledY ?? 0;
+        visibleText = d.visibleText || "";
       } catch {
         // Fallback for old format
         [scrollX, scrollY] = result.stdout.trim().split(",").map(Number);
@@ -699,12 +701,13 @@ end tell`;
       const boundary = atTop && atBottom ? " (page fits in viewport)" : atTop ? " (at top)" : atBottom ? " (at bottom)" : ` (${pct}%)`;
       const py = pages !== undefined ? scrolledY : (y ?? 0);
       const pagesNote = pages !== undefined ? ` (${pages} page${Math.abs(pages) !== 1 ? "s" : ""} = ${scrolledY}px)` : "";
+      const textNote = visibleText ? `\nVisible: ${visibleText}` : "";
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
           {
             type: "text",
-            text: `Scrolled page ${absolute ? "to" : "by"} (${px}px, ${py}px)${pagesNote}. Position: scrollX=${scrollX}, scrollY=${scrollY}${boundary}`,
+            text: `Scrolled page ${absolute ? "to" : "by"} (${px}px, ${py}px)${pagesNote}. Position: scrollX=${scrollX}, scrollY=${scrollY}${boundary}${textNote}`,
           },
           ...extra,
         ],
