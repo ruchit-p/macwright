@@ -493,7 +493,14 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-241 (latest)
+### Loop-242 (latest)
+
+Improvements:
+- **page_snapshot `_vis()`**: now rejects `visibility:hidden` and `opacity:0` elements — previously only checked `offsetParent` for `display:none`. Consistent with `wait_for_element` / `is_element_visible`.
+- **get_form_fields**: filters by visibility — only returns usable fields. Reports `hiddenFields` count when responsive duplicates or hidden fields exist.
+- **get_table_data**: key-value tables with 2+ value columns now include `valueHeaders` array from the header row — maps column names to value array indices.
+
+### Loop-241
 
 Improvements:
 - **page_snapshot headings**: `{total:N}` appended when >25 headings truncated — consistent with tables, details, images truncation reporting.

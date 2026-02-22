@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 242
+## Current Iteration: 243
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -970,6 +970,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 241 | safari.ts | **FEAT**: get_element_attr supports `dataset.*` prefix for data-* attributes — `dataset.userId` reads `data-user-id`. Works in both single and all:true modes | Committed `9867996` ✓ |
 | 241 | workflow | **TESTED**: python.org (search pipeline), HN (find_element all 30 stories, scroll_page), Wikipedia Rust (page_snapshot 43 headings — truncation verified, get_table_data infobox, dataset attr verification), MDN Array.reduce (scroll_to_element header compensation), httpbin forms/post (8-field fill_form + submit + JSON verify), the-internet (tables sort, login form, dynamic_controls, dropdown, shadow DOM, optgroup select), books.toscrape (find_element all + safari_js extraction), GitHub claude-code (page_snapshot) | All ✓ |
 | 241 | tests | **VERIFIED**: 21/22 smoke tests pass (resize_window pre-existing), npm run build clean | ✓ |
+| 242 | safari.ts | **FIX**: page_snapshot `_vis()` now rejects `visibility:hidden` and `opacity:0` elements — previously only checked offsetParent. Consistent with wait_for_element/is_element_visible | Committed `eb877bd` ✓ |
+| 242 | safari.ts | **IMPROVEMENT**: get_form_fields filters by visibility — only returns usable fields. Reports `hiddenFields` count when hidden fields exist (responsive duplicates, display:none) | Committed `eb877bd` ✓ |
+| 242 | safari.ts | **IMPROVEMENT**: get_table_data key-value tables with 2+ value columns now include `valueHeaders` array from header row — maps column names to value array indices. Previously column headers were lost in key-value format | Committed `3177f9d` ✓ |
+| 242 | workflow | **TESTED**: HN (find_element all 50 stories, page_snapshot), the-internet (horizontal slider range input fill_form, jQuery UI menus hover+submenu, redirector wait_for_url, login fill_form+submit, dynamic_loading/1 wait_for_text), Wikipedia Rust (scroll_to_element, page_snapshot), Wikipedia Comparison of programming languages (get_table_data key-value with multi-column values) | All ✓ |
+| 242 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
