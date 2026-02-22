@@ -188,11 +188,11 @@ export function registerScreenshotTools(server: McpServer) {
         const imgW = wm ? parseInt(wm[1], 10) : 3456;
         const imgH = hm ? parseInt(hm[1], 10) : 1904;
 
-        // Get logical screen size for coordinate mapping
+        // Get logical screen size for coordinate mapping (need "UI Looks like" not raw "Resolution")
         const screenInfo = await execCommand("system_profiler", ["SPDisplaysDataType"], { timeout: 5000 });
-        const resMatch = screenInfo.stdout.match(/Resolution:\s*(\d+)\s*x\s*(\d+)/);
-        const screenW = resMatch ? parseInt(resMatch[1], 10) : 1728;
-        const screenH = resMatch ? parseInt(resMatch[2], 10) : 1117;
+        const uiMatch = screenInfo.stdout.match(/UI Looks like:\s*(\d+)\s*x\s*(\d+)/);
+        const screenW = uiMatch ? parseInt(uiMatch[1], 10) : 1728;
+        const screenH = uiMatch ? parseInt(uiMatch[2], 10) : 952;
 
         // Read and base64 encode
         const imageBuffer = await readFile(tmpFile);
