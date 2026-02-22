@@ -2073,9 +2073,19 @@ end tell`;
         maxRows: z.number().optional().describe("Maximum rows to return. Default: 100."),
         offset: z.number().optional().describe("Skip the first N data rows. Use with maxRows to paginate large tables (e.g. offset:10, maxRows:10 for rows 11-20). Default: 0."),
         maxColumns: z.number().optional().describe("Maximum columns to return. Default: 20. Wide tables are truncated with a totalColumns count."),
+        timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for the table to appear. Polls every 200ms. Useful for AJAX-loaded tables."),
       }),
     },
-    async ({ selector, index: tableIndex, maxRows, offset: rowOffset, maxColumns }) => {
+    async ({ selector, index: tableIndex, maxRows, offset: rowOffset, maxColumns, timeout }) => {
+      // Auto-wait for table element if timeout specified
+      if (timeout) {
+        const checkSel = selector || "table";
+        const checkCode = `(function(){var el=document.querySelector(${JSON.stringify(checkSel)});return el?"found":"not found"})()`;
+        if (!await pollForElement(checkCode, timeout)) {
+          const pageUrl = await getCurrentPageUrl();
+          return { content: [{ type: "text", text: `Timeout: table "${checkSel}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+        }
+      }
       const sel = JSON.stringify(selector || "table");
       const limit = maxRows || 100;
       const skip = rowOffset || 0;
