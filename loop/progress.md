@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 182
+## Current Iteration: 183
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -761,6 +761,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 182 | keyboard.ts | **BUG FIX**: `type_text` Unicode path (emoji/CJK) used `execCommand("pbcopy", {input})` which hangs because `execFile` doesn't close stdin properly for pbcopy. Would have caused indefinite hang when typing non-ASCII text | ✓ |
 | 182 | utils | **REFACTOR**: extracted `pbcopyText()` shared utility (spawn-based) to `utils/pbcopy.ts` — used by both clipboard.ts and keyboard.ts. Properly handles stdin EOF for pbcopy | ✓ |
 | 182 | tests | **VERIFIED**: 22/22 smoke tests pass, pbcopyText Unicode verified (emoji+CJK preserved), npm run build clean | ✓ |
+| 183 | exec.ts | **SAFETY**: removed dead `input` option from `execCommand` — prevents future EOF hang bugs (execFile doesn't close stdin for programs reading until EOF). Added safety comment | ✓ |
+| 183 | safari.ts | **IMPROVEMENT**: `safari_js` reports timing for slow executions (≥1s) — shows `(N.Ns)` suffix, consistent with run_shell. Timeout errors show actual elapsed time | ✓ |
+| 183 | safari.ts | **IMPROVEMENT**: switched from `textContent` to `innerText` for display text in tool results (findElementScreenCoords, find_element, click_element jsClick, click_text, scroll_to_element). `innerText` excludes display:none/script text, showing only visible content | ✓ |
+| 183 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
