@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
+import { pbcopyText } from "../utils/pbcopy.js";
 
 // Map named keys to AppleScript key codes
 const KEY_CODE_MAP: Record<string, number> = {
@@ -165,7 +166,8 @@ export function registerKeyboardTools(server: McpServer) {
         }
       } else if (hasNonAscii) {
         // Clipboard-based approach: pbcopy + Cmd+V (works for all Unicode)
-        const copyResult = await execCommand("pbcopy", [], { input: text });
+        // Must use spawn-based pbcopyText — execFile hangs because pbcopy reads until EOF
+        const copyResult = await pbcopyText(text);
         if (copyResult.exitCode !== 0) {
           return {
             content: [{ type: "text", text: `Failed to copy to clipboard: ${copyResult.stderr}` }],
