@@ -493,7 +493,21 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-188–189 (latest)
+### Loop-190–192 (latest)
+
+Improvements:
+- **innerText migration**: completed migration from `textContent` to `innerText` for all text matching and display paths (`click_text`, `get_page_text`, `is_element_visible`). Hidden elements (display:none, script tags) are now correctly excluded from text matching.
+- **click_text consistency**: now detects hidden (zero-size) elements with warning, includes `pageH1` in `waitUntil` navigation results — consistent with `click_element`.
+- **hover_element**: new `visible` param for timeout (consistent with `click_element`), hidden element detection with warning.
+- **page_snapshot**: textPreview now falls back to `#content`/`.content`/`[id*='main-content']` before `document.body` — better content extraction on pages without semantic `<main>`/`<article>` tags.
+- **find_element**: `_ep` helper includes `title` attribute when it differs from element text — useful for CSS-truncated links.
+- **Screenshot on error**: added to `focus_element` and `drag_element` (both start+end paths).
+
+Refactoring:
+- Extracted `buildTextMatchJS()` shared helper — contextual text matching `_tm` function defined once instead of inline in 3 places.
+- Extracted `runTimeoutDiag()` shared helper — deduplicates timeout diagnostic code from `click_element` and `hover_element`.
+
+### Loop-188–189
 
 Improvements:
 - **Screenshot on error**: tools with `screenshot:true` now include the screenshot in error responses (timeout, element not found, etc.) — saves a debug round-trip. Affected: `click_element`, `click_text`, `hover_element`, `wait_for_element`, `wait_for_text`, `wait_for_function`, `wait_for_url`, `scroll_to_element`, `fill_form`.

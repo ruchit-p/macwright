@@ -793,6 +793,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 191 | safari.ts | **DOCS**: schema descriptions updated — find_element/click_element/hover_element text param changed from "textContent" to "visible text content" | ✓ |
 | 191 | workflow | **TESTED**: DataTables (filter+sort), the-internet login (fill_form+click_text waitUntil), HN (find_element all:true 30 items, click_element waitUntil cross-domain), dynamic_loading innerText behavior (parent.innerText excludes display:none children) | ✓ |
 | 191 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 192 | safari.ts | **IMPROVE**: click_text consistency with click_element — hidden (zero-size) element detection + pageH1 in waitUntil navigation results (both jsClick and native paths) | ✓ |
+| 192 | safari.ts | **IMPROVE**: hover_element gains `visible` param for timeout (consistent with click_element) + hidden element warning in results | ✓ |
+| 192 | safari.ts | **REFACTOR**: extracted `runTimeoutDiag()` shared helper — deduplicates timeout diagnostic code from click_element and hover_element (net -6 lines) | ✓ |
+| 192 | safari.ts | **IMPROVE**: page_snapshot textPreview adds `#content`/`.content`/`[id*='main-content']` fallback before document.body — better content on DataTables-style pages without semantic tags | ✓ |
+| 192 | README | **DOCS**: changelog for loops 190-192 (innerText migration, click_text/hover_element consistency, page_snapshot content selector, refactoring) | ✓ |
+| 192 | workflow | **TESTED**: the-internet dynamic_controls (click_text Enable + wait_for_text + fill_form + verify), hovers (hover_element + screenshot), httpbin forms/post (get_form_fields), TodoMVC React (fill_form submit 3 todos, get_page_text verify), DataTables (page_snapshot content selector verified via safari_js) | ✓ |
+| 192 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
