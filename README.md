@@ -493,7 +493,19 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-180–182 (latest)
+### Loop-183–185 (latest)
+
+Bug fixes:
+- **fill_form(submit:true)**: `requestSubmit()` was called synchronously, racing with the IIFE return statement — navigation would swallow the result or fail silently. Now deferred via `setTimeout(fn,0)`, same pattern as `jsClick` in `click_element`.
+
+Improvements:
+- **click_text**: new `index` param — click the Nth matching element in document order (overrides default specificity sort). Useful when multiple buttons have the same text (e.g. "Delete").
+- **click_text**: error diagnostic now shows visible buttons/links text when no match found — helps correct typos and find the right text to use.
+- **Display text**: completed innerText migration for all remaining display-text locations (getPageNav, buildErrDiagJS diagnostics, get_links, get_page_info, page_snapshot h1/headings/navLinks/buttons). Filtering logic correctly kept as textContent.
+- **safari_js**: added timing suffix for slow calls (already in source from loop-183).
+- **execCommand**: removed broken `input` option (stdin doesn't work with execFile for EOF-sensitive programs). Added clear comment pointing to spawn-based alternatives.
+
+### Loop-180–182
 
 Bug fixes:
 - **type_text**: Unicode path (emoji, CJK, accents) used `execFile` for pbcopy which hangs indefinitely because `execFile` doesn't close stdin properly. Now uses spawn-based `pbcopyText` utility.

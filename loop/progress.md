@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 184
+## Current Iteration: 185
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -768,6 +768,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 184 | safari.ts | **BUG FIX**: `fill_form(submit:true)` defers `requestSubmit()` via `setTimeout(fn,0)` — same pattern as jsClick. Previously, synchronous requestSubmit raced with the IIFE return, causing navigation to swallow the result or fail silently | ✓ |
 | 184 | safari.ts | **IMPROVEMENT**: completed innerText migration for all remaining display-text locations: getPageNav, buildErrDiagJS, find_element/click_element/hover_element/wait_for_element diagnostics, get_links, get_page_info, page_snapshot (h1, headings, navLinks, buttons) | ✓ |
 | 184 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean. Tested fill_form submit, checkboxes, dropdowns, dynamic loading, hovers, key presses, scroll_to_element, screenshot_element on live sites | ✓ |
+| 185 | safari.ts | **IMPROVEMENT**: `click_text` `index` param for selecting Nth match in document order (default still picks most specific). Also added error diagnostic showing visible buttons/links text when no match found, and index out-of-range error | ✓ |
+| 185 | tests | **VERIFIED**: Full TodoMVC React workflow — add todos, check/uncheck, filter (Active/Completed), double-click edit, hover+delete. All tools worked correctly (click_element, type_text, click_text, hover_element, doubleClick) | ✓ |
 
 ## Session Summary (loops 10-25)
 
