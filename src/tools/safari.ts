@@ -1948,7 +1948,10 @@ end tell`;
       const jsCode = `(function() {
   var root = ${scope};
   if (!root) return JSON.stringify({error: "Scope not found: " + ${JSON.stringify(selector || "document")} + " (on " + location.href + ")"});
-  var fields = Array.from(root.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select")).map(function(el) {
+  var _allF = Array.from(root.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select"));
+  var _visF = _allF.filter(function(el){var s=getComputedStyle(el);if(s.visibility==="hidden"||s.opacity==="0"||s.display==="none")return false;return el.offsetParent!==null||s.position==="fixed"||s.position==="sticky"});
+  var _hiddenCount = _allF.length - _visF.length;
+  var fields = _visF.map(function(el) {
     var tag = el.tagName.toLowerCase();
     var lbl=el.id?document.querySelector("label[for="+JSON.stringify(el.id)+"]"):null;if(!lbl)lbl=el.closest("label");
     var lblText=null;if(lbl){var _lt="";for(var _li=0;_li<lbl.childNodes.length;_li++){if(lbl.childNodes[_li].nodeType===3)_lt+=lbl.childNodes[_li].textContent}_lt=_lt.trim();if(!_lt)_lt=lbl.textContent.trim();lblText=_lt.replace(/\\s+/g," ").slice(0,60)}
@@ -1977,7 +1980,9 @@ end tell`;
     }
     return obj;
   });
-  return JSON.stringify({count: fields.length, fields: fields});
+  var _out = {count: fields.length, fields: fields};
+  if (_hiddenCount > 0) _out.hiddenFields = _hiddenCount;
+  return JSON.stringify(_out);
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
@@ -2034,7 +2039,7 @@ end tell`;
       const tpLen = textPreviewLength ?? 500;
       const jsCode = `(function(){
   var _tpLen=${tpLen};
-  function _vis(el){var s=getComputedStyle(el);return el.offsetParent!==null||s.position==="fixed"||s.position==="sticky";}
+  function _vis(el){var s=getComputedStyle(el);if(s.visibility==="hidden"||s.opacity==="0")return false;return el.offsetParent!==null||s.position==="fixed"||s.position==="sticky";}
   var url=window.location.href;
   var title=document.title;
   var h1s=Array.from(document.querySelectorAll("h1"));var h1el=h1s.find(_vis)||h1s[0]||null;var h1=h1el?(h1el.innerText||h1el.textContent||"").replace(/\\s+/g," ").trim():null;
