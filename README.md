@@ -493,7 +493,15 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-195–196 (latest)
+### Loop-197–200 (latest)
+
+Improvements:
+- **scroll_to_element**: result now includes `tag`, `viewportTop`, `viewportLeft`, `width`, `height` — confirms element type and viewport position after scrolling.
+- **findElementScreenCoords**: detects when target element is obscured by another element (cookie banner, overlay). Reports `obscuredBy` field with obscuring element's tag+selector. Surfaced in `click_element`, `hover_element`, and `click_text` native path results.
+- **click_text**: native click path now detects obscured elements (consistent with `click_element`/`hover_element` via `findElementScreenCoords`).
+- **get_table_data**: new `offset` param — skip first N data rows for pagination. Use with `maxRows` for slicing large tables (e.g. `offset:10, maxRows:10` for rows 11-20). Works for both regular and key-value tables.
+
+### Loop-195–196
 
 Improvements:
 - **find_element**: timeout now calls `runTimeoutDiag` — shows selector match count and sample texts when text/href filter fails. Was bare error message without diagnostics.

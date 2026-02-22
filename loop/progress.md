@@ -823,6 +823,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 198 | safari.ts | **IMPROVE**: `scroll_to_element` result type and `findElementScreenCoords` return type updated to include new fields | ✓ |
 | 198 | workflow | **TESTED**: the-internet inputs (click_element + type_text + arrow-up), challenging_dom (find_element all:true + get_table_data), dynamic_controls, Wikipedia TypeScript | ✓ |
 | 198 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 199 | safari.ts | **IMPROVE**: `click_text` native path gains `obscuredBy` detection — consistent with `findElementScreenCoords` (loop-198). When both center and top-left hit-test miss, captures the obscuring element's tag+selector. Surfaced in native click result object | ✓ |
+| 199 | workflow | **TESTED**: the-internet dynamic_loading/2 (click_text Start + wait_for_text), challenging_dom (click_text edit), httpbin forms/post (7-field fill_form via label + click_text submit + JSON verify) | ✓ |
+| 199 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 200 | safari.ts | **FEAT**: `get_table_data` gains `offset` param for pagination — skip first N data rows. Use with maxRows to paginate large tables (e.g. offset:10, maxRows:10 for rows 11-20). Works for both regular and key-value tables. Reports offset in result | ✓ |
+| 200 | workflow | **TESTED**: DataTables (search filter + table extraction), Wikipedia TypeScript (page_snapshot + table data + scroll_to_element), the-internet login (fill_form + click_text waitUntil + get_page_text verify), safari_tabs new/close | ✓ |
+| 200 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
