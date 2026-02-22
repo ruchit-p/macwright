@@ -707,6 +707,8 @@ end tell`;
       const obj: Record<string, unknown> = { dragged: startSelector, to: endSelector, from: { x: start.x, y: start.y }, to_coords: { x: end.x, y: end.y }, method: webDnD ? "dragEvent" : "native" };
       if (start.hidden) obj.startHidden = true;
       if (end.hidden) obj.endHidden = true;
+      if (start.obscuredBy) obj.startObscuredBy = start.obscuredBy;
+      if (end.obscuredBy) obj.endObscuredBy = end.obscuredBy;
       return {
         content: [
           { type: "text", text: JSON.stringify(obj) },
