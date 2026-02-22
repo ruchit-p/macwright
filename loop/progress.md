@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 180
+## Current Iteration: 181
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -751,6 +751,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 179 | screenshot.ts | **IMPROVEMENT**: screenshot output now includes image dimensions (e.g. "1280×741") alongside file size | ✓ |
 | 179 | README | **DOCS**: changelog for loops 175-179 (6 improvements, 2 performance optimizations) | ✓ |
 | 179 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 181 | utils | **REFACTOR**: extracted `isScreenLocked()` to shared `utils/screen-lock.ts` — was duplicated between safari.ts (function) and screenshot.ts (inline ioreg). Now importable by any tool | ✓ |
+| 181 | capture.ts | **IMPROVEMENT**: `captureScreenshot()` (afterAction screenshots) now reports image dimensions and locked screen warning — consistent with main screenshot tool | ✓ |
+| 181 | shell.ts | **IMPROVEMENT**: `run_shell` reports execution time for slow commands (≥1s) — shows `(N.Ns)` suffix. Timeout message also includes elapsed time | ✓ |
+| 181 | applescript.ts | **REFACTOR**: DRY `run_applescript` — eliminated duplicate error/result handling between multi-line and single-line paths (net -19 lines) | ✓ |
+| 181 | screen.ts | **IMPROVEMENT**: `get_screen_size` reports `scaleFactor` on retina displays (>1) — helps understand screenshot coordinate conversion | ✓ |
+| 181 | clipboard.ts | **FINDING**: `execCommand` (execFile) doesn't handle stdin EOF properly for `pbcopy` — `spawnWithStdin` is necessary. Attempted refactor, reverted after smoke test failure | ✓ |
+| 181 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
