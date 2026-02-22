@@ -2375,7 +2375,7 @@ end tell`;
   var total = arr.length;
   ${textFilterAllJS}
   var texts = arr.slice(0, 100).map(function(el) {
-    return (el.innerText || "").replace(/\\s+/g, " ").trim().slice(0, ${maxLength});
+    return (el.innerText || "").replace(/[ \\t]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim().slice(0, ${maxLength});
   }).filter(Boolean);
   var r = {count: texts.length, total: total, texts: texts};
   ${textFilter ? `r.filter = ${JSON.stringify(textFilter)};r.matched = arr.length;` : ""}
