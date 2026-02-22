@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 232
+## Current Iteration: 233
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -920,6 +920,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 232 | safari.ts | **DIAGNOSTIC**: get_page_text now reports hidden reason when element has `visibility:hidden` or `display:none` but has textContent — "(no visible text — element has visibility:hidden, N chars hidden)" | Committed `22a8887` ✓ |
 | 232 | safari.ts | **CONSISTENCY**: get_table_data gains `timeout` param for auto-waiting (consistent with get_page_text) | Committed `121e411` ✓ |
 | 232 | workflow | **TESTED**: Wikipedia TypeScript infobox extraction (get_page_text), table key-value extraction (get_table_data), books.toscrape multi-page data pipeline, the-internet floating menu (find_element with position:fixed), dropdown select (fill_form) | ✓ |
+| 233 | safari.ts | **IMPROVE**: get_table_data cell value truncation at 300 chars — prevents layout tables (HN) from producing thousands of chars per cell in output | Committed `8f7803a` ✓ |
+| 233 | safari.ts | **IMPROVE**: find_element(all:true) now includes bounds {left,top,width,height} per element — matches single-mode behavior | Committed `8f7803a` ✓ |
+| 233 | safari.ts | **IMPROVE**: get_links text truncation 80→120 chars — preserves longer titles | Committed `68ca583` ✓ |
+| 233 | workflow | **TESTED**: HN (find_element all, get_table_data layout table, get_links), Wikipedia TypeScript (page_snapshot, scroll_to_element, safari_js paragraph analysis), TodoMVC React (fill_form submit, click_element toggle, click_text filter, get_page_text verify), the-internet tables (get_table_data, click sort, verify), dynamic_controls (get_form_fields disabled, click_text Enable, wait_for_text, get_element_attr verify), login (fill_form + click_element waitUntil + get_page_text flash), safari_tabs list/select | All ✓ |
+| 233 | README | **DOCS**: changelog for loops 227-233 (9 improvements, 2 fixes) | ✓ |
+| 233 | tests | **VERIFIED**: 21/22 smoke tests pass (resize_window pre-existing), npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

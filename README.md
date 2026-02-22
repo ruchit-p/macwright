@@ -493,7 +493,24 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-225–226 (latest)
+### Loop-227–233 (latest)
+
+Improvements:
+- **get_table_data**: cell value truncation at 300 chars — prevents layout tables (like HN's table-based layout) from producing thousands of chars per cell.
+- **get_table_data**: `timeout` param — auto-waits for table to appear before extracting (consistent with `get_page_text`).
+- **get_page_text**: `timeout` param — auto-waits for selector element before extracting text. Combines `wait_for_element` + `get_page_text` into single call.
+- **get_page_text**: hidden text diagnostic — when element has no visible text but has textContent, reports the CSS reason (visibility:hidden, display:none) and hidden char count.
+- **find_element**: `all:true` mode now includes `bounds` (left, top, width, height) per element — matches single-mode behavior, useful for layout analysis.
+- **get_links**: text truncation increased from 80 to 120 chars — preserves longer titles (e.g. GitHub issue titles).
+- **scroll_element**: `wait` param for consistency with other action tools.
+- **drag_element**: `timeout` param — auto-waits for both start and end elements to appear before dragging.
+- **wait_for_element**: `minCount` param — waits until at least N elements match (useful for lazy-loaded lists).
+
+Fixes:
+- **safari_js**: disabled async/await detection in iframe path — async polling uses `window.__sjsR` on main document, wrong context for iframe execution.
+- **safari_js**: async exec timeout headroom — `execCommand` timeout now adds 3s buffer so AppleScript poll loop can return its own timeout error before process kill.
+
+### Loop-225–226
 
 Improvements:
 - **safari_js**: **async/await support** — code containing top-level `await` is automatically detected and executed via async IIFE with AppleScript polling. Works for expressions (`await fetch(url).then(r => r.json())`), multi-statement code, and explicit `return`. Previously, async code returned `{}` (a Promise object).
