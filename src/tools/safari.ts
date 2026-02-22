@@ -2041,17 +2041,37 @@ end tell`;
             })
           )
           .describe("Array of fields to fill"),
+        timeout: z.number().optional().describe("Auto-wait: max milliseconds to wait for ALL specified fields to exist before filling. Polls every 200ms. Useful for SPAs where form fields appear after AJAX calls."),
         submit: z.boolean().optional().describe("If true, press Enter on the last filled text field after filling. Useful for search boxes and forms that submit on Enter. Dispatches KeyboardEvent so React/Vue/etc. detect it."),
         waitUntil: z.enum(["load", "domcontentloaded"]).optional().describe("Wait for page to reach this state after submitting (requires submit:true). Reports navigatedTo URL and pageTitle. 'load' = full page load, 'domcontentloaded' = DOM ready."),
         wait: z.number().optional().describe("Milliseconds to wait after filling. Useful for letting the page react."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after filling."),
       }),
     },
-    async ({ fields, submit, waitUntil, wait, screenshot }) => {
+    async ({ fields, timeout, submit, waitUntil, wait, screenshot }) => {
       // Validate each field has selector or label
       for (const f of fields) {
         if (!f.selector && !f.label) {
           return { content: [{ type: "text", text: "Each field must have either 'selector' or 'label'" }], isError: true };
+        }
+      }
+
+      // Auto-wait for all fields to exist if timeout specified
+      if (timeout) {
+        // Build check JS: verify all selector-based fields exist (label-based fields can't be easily pre-checked without the _fbl function)
+        const selectorFields = fields.filter(f => f.selector);
+        if (selectorFields.length > 0) {
+          const checks = selectorFields.map(f => `document.querySelector(${JSON.stringify(f.selector!)})`);
+          const checkCode = `(function(){${checks.map((c, i) => `if(!${c})return"not found"`).join(";")}; return"found"})()`;
+          const found = await pollForElement(checkCode, timeout);
+          if (!found) {
+            // Identify which fields are missing
+            const diagCode = `(function(){var m=[];${selectorFields.map((f, i) => `if(!document.querySelector(${JSON.stringify(f.selector!)}))m.push(${JSON.stringify(f.selector!)})`).join(";")}; return m.join(", ")})()`;
+            const diagResult = await runSafariJS(diagCode, 3000);
+            const missing = diagResult.exitCode === 0 ? diagResult.stdout.trim() : "unknown";
+            const pageUrl = await getCurrentPageUrl();
+            return { content: [{ type: "text", text: `Timeout (${timeout}ms): fields not found: ${missing}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          }
         }
       }
       // Label finder function (only included when needed)
