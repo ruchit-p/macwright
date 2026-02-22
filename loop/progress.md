@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 185
+## Current Iteration: 186
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -770,6 +770,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 184 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean. Tested fill_form submit, checkboxes, dropdowns, dynamic loading, hovers, key presses, scroll_to_element, screenshot_element on live sites | ✓ |
 | 185 | safari.ts | **IMPROVEMENT**: `click_text` `index` param for selecting Nth match in document order (default still picks most specific). Also added error diagnostic showing visible buttons/links text when no match found, and index out-of-range error | ✓ |
 | 185 | tests | **VERIFIED**: Full TodoMVC React workflow — add todos, check/uncheck, filter (Active/Completed), double-click edit, hover+delete. All tools worked correctly (click_element, type_text, click_text, hover_element, doubleClick) | ✓ |
+| 186 | safari.ts | **FEAT**: `find_element` gains `timeout` param — auto-waits for element to appear before returning. Uses pollForElement + buildElementCheckJS (consistent with click_element/wait_for_element). Saves chaining wait_for_element + find_element for AJAX-loaded content | ✓ |
+| 186 | safari.ts | **FEAT**: `wait_for_text` gains `regex` param — when true, treats text as a regular expression (e.g. `Order #\\d+`, `\\d+ results`). Returns matched text in result. Works with gone:true for disappearance detection | ✓ |
+| 186 | workflow | **TESTED**: the-internet dynamic_loading/1 (click_text Start + wait_for_text), dynamic_loading/2 (find_element timeout), tables (get_table_data + click_element sort), login form (fill_form + click_text waitUntil), Wikipedia MCP article (page_snapshot, infobox, section extraction, scroll_to_element). Regex JS pattern validated via safari_js — `Hello\\s+\\w+` correctly matches "Hello World" | ✓ |
+| 186 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
