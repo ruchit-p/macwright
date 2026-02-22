@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 176
+## Current Iteration: 180
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -738,6 +738,19 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 175 | applescript.ts | **FIX**: run_applescript trims trailing newlines from output | ✓ |
 | 175 | workflow | **TESTED**: TodoMVC React — fill_form+submit, click_element checkbox toggle, click_text filter buttons, get_page_text verification | ✓ |
 | 175 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 176 | keyboard.ts | **FEAT**: press_key new `count` param (1-100) — repeat key N times in one call, saves round trips for arrow navigation | ✓ |
+| 176 | window.ts | **PERF**: list_windows rewritten from N+1 AppleScript calls to single JXA call — gets all app names+titles+bounds in one osascript invocation | ✓ |
+| 176 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 177 | window.ts | **PERF**: get_frontmost_app consolidated from 2 AppleScript calls into single JXA call | ✓ |
+| 177 | window.ts | **CLEANUP**: removed dead `getAppWindowInfo` helper — both callers now use JXA (net -26 lines) | ✓ |
+| 177 | workflow | **TESTED**: HN search (fill_form+submit), table sorting (click header, verify get_table_data), shadow DOM introspection, notification messages | ✓ |
+| 177 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 178 | safari.ts | **IMPROVEMENT**: getPageNav() returns h1 text — click_element/click_text/fill_form/safari_tabs with waitUntil now show pageH1 in navigation results. Saves follow-up get_page_info call | ✓ |
+| 178 | workflow | **TESTED**: GitHub issues page (click_element href+jsClick+waitUntil, safari_js data extraction), Wikipedia scroll_to_element+text filter, table sorting verification | ✓ |
+| 178 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 179 | screenshot.ts | **IMPROVEMENT**: screenshot output now includes image dimensions (e.g. "1280×741") alongside file size | ✓ |
+| 179 | README | **DOCS**: changelog for loops 175-179 (6 improvements, 2 performance optimizations) | ✓ |
+| 179 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
