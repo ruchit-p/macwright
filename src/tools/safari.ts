@@ -1978,7 +1978,7 @@ end tell`;
       inputSchema: z.object({}),
     },
     async () => {
-      const jsCode = `(function(){var o={title:document.title,url:location.href,readyState:document.readyState};var h1=document.querySelector("h1");if(h1)o.h1=(h1.innerText||h1.textContent||"").replace(/\\s+/g," ").trim().slice(0,80);o.links=document.querySelectorAll("a[href]").length;var ff=document.querySelectorAll("input:not([type=hidden]),textarea,select").length;if(ff)o.formFields=ff;var sh=document.documentElement.scrollHeight,vh=window.innerHeight;if(sh>vh+10){var sy=Math.round(window.scrollY);var mx=sh-vh;o.scroll=mx<=0?"fits":sy<=0?"top":(sy+vh>=sh-1?"bottom":Math.round(sy/mx*100)+"%")}var _me=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var _tp="";var _pp=_me.querySelectorAll("p");for(var _i=0;_i<_pp.length;_i++){var _t=(_pp[_i].innerText||"").trim();if(_t.length>=60){_tp=_t.slice(0,200);break}}if(!_tp)_tp=(_me.innerText||"").replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim().slice(0,200);if(_tp){var _ls=_tp.lastIndexOf(" ");if(_ls>160)_tp=_tp.slice(0,_ls);o.textPreview=_tp}return JSON.stringify(o)})()`;
+      const jsCode = `(function(){var o={title:document.title,url:location.href,readyState:document.readyState};var h1=document.querySelector("h1");if(h1)o.h1=(h1.innerText||h1.textContent||"").replace(/\\s+/g," ").trim().slice(0,80);o.links=document.querySelectorAll("a[href]").length;var ff=document.querySelectorAll("input:not([type=hidden]),textarea,select").length;if(ff)o.formFields=ff;var sh=document.documentElement.scrollHeight,vh=window.innerHeight;if(sh>vh+10){var sy=Math.round(window.scrollY);var mx=sh-vh;o.scroll=mx<=0?"fits":sy<=0?"top":(sy+vh>=sh-1?"bottom":Math.round(sy/mx*100)+"%")}var _me=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var _tp="";var _pp=_me.querySelectorAll("p");for(var _i=0;_i<_pp.length;_i++){var _t=(_pp[_i].innerText||"").trim();if(_t.length>=60){_tp=_t.slice(0,200);break}}if(!_tp){var _ss2=[];_me.querySelectorAll("script,style,noscript").forEach(function(s){_ss2.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});_tp=(_me.innerText||"").replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim().slice(0,200);_ss2.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)})}if(_tp){var _ls=_tp.lastIndexOf(" ");if(_ls>160)_tp=_tp.slice(0,_ls);o.textPreview=_tp}return JSON.stringify(o)})()`;
       const jsResult = await runSafariJS(jsCode, 5000);
 
       if (jsResult.exitCode === 0) {
@@ -2325,6 +2325,11 @@ end tell`;
   }
   var level = parseInt(tag[1]);
   var container = el.closest(".mw-heading") || el;
+  // Detect generic heading wrappers (GitHub .markdown-heading, or any div/header that only wraps the heading)
+  if (container === el && el.parentElement && /^(DIV|HEADER)$/.test(el.parentElement.tagName) && el === el.parentElement.firstElementChild) {
+    var _pw = el.parentElement; var _pwt = (_pw.innerText || "").trim(); var _elt = (el.innerText || "").trim();
+    if (_pwt === _elt) container = _pw;
+  }
   var texts = [(el.innerText || el.textContent || "").replace(/\\s+/g," ").trim()];
   // MDN/doc sites wrap each heading+content in <section> — collect same-section siblings first, then walk parent-level siblings
   var _secParent = null;

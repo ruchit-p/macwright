@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 234
+## Current Iteration: 237
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -932,6 +932,15 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 234 | workflow | **TESTED**: drag_element with HTML5 DnD (the-internet drag_and_drop) — DragEvent path works correctly in compiled code; running server needs restart | ✓ |
 | 234 | workflow | **TESTED**: quotes.toscrape multi-page scraping (safari_js extraction, click .next link with waitUntil, get_element_attr all:true for authors) | All working ✓ |
 | 234 | tests | **VERIFIED**: 21/22 smoke tests pass, npm run build clean | ✓ |
+| 235 | safari.ts | **IMPROVE**: get_table_data `cleanHeader()` function strips `<sup>` citation references from table headers — "Status[35]" → "Status" | Committed `5748cd0` ✓ |
+| 235 | safari.ts | **FIX**: safari_tabs list uses tab character (ASCII 9) as field separator instead of pipe `\|` — page titles containing `\|` no longer break parsing | Committed `5748cd0` ✓ |
+| 235 | workflow | **TESTED**: the-internet sortable tables (get_table_data + click sort), login form (fill_form by label + click_element waitUntil + get_page_text flash), dynamic_loading/1 (click_text Start + wait_for_text 1172ms) | All working ✓ |
+| 235 | finding | **VERIFIED**: wait_for_text correctly uses innerText — excludes display:none content. After reload, body.innerText doesn't include "Hello World!" when #finish is hidden | ✓ |
+| 236 | safari.ts | **IMPROVE**: findElementScreenCoords returns image alt text for links with empty text (e.g., `<a><img alt="Logo"></a>` → text:"Logo"). Falls back to alt text before returning empty string | Committed `6965ed6` ✓ |
+| 236 | safari.ts | **IMPROVE**: findElementScreenCoords returns `title` attribute when different from text (truncated titles, tooltips). Also added to click_element, click_text, hover_element results in both native and jsClick paths | Committed `6899937` ✓ |
+| 236 | safari.ts | **FIX**: get_page_text(section:true) handles MDN-style nested `<section>` structure — when heading is first child of `<section>`, collects inner siblings then walks outer section siblings. Previously only worked with flat structures (Wikipedia). MDN "Making a request" now extracts 11 parts / 2000+ chars (was 4 parts / 494 chars) | Committed `ab8f269` ✓ |
+| 236 | finding | **DISCOVERED**: MDN uses `<mdn-code-example>` Web Components with open shadow roots — code blocks not reachable via standard DOM queries. get_page_text, wait_for_text, page_snapshot can't see shadow DOM content. Accessible only via `el.shadowRoot.querySelector('code')` in safari_js | Documented |
+| 236 | workflow | **TESTED**: books.toscrape (title attr on truncated book titles), MDN Fetch API (page_snapshot, scroll_to_element, section extraction h2+h3 level, shadow DOM code blocks), HN (find_element all:true), the-internet (fill_form login, get_table_data sortable, click_text dynamic loading, wait_for_text), Wikipedia (section extraction still works via .mw-heading path) | All ✓ |
 
 ## Session Summary (loops 10-25)
 
