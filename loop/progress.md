@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 121
+## Current Iteration: 122
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -528,6 +528,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 121 | safari.ts | **IMPROVEMENT**: click_element native path now includes `tag` in result — was missing while jsClick and click_text had it | ✓ |
 | 121 | workflow | **TESTED**: GitHub search (get_form_fields), the-internet dropdown (fill_form select), dynamic_loading/1 (wait_for_text with innerText correctly excludes display:none), dynamic_loading/2 (element added dynamically) | ✓ |
 | 121 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 122 | workflow | **TESTED**: books.toscrape (multi-page scraping with find_element all:true + click_element .next a pagination), Wikipedia population table (get_table_data 238 rows with headers), click_text("next") specificity (correctly picks `<a>` over `<li>` on equal text length), the-internet iframe (safari_js iframe param), type_text clear:true, fill_form textarea replacement, get_element_attr all:true for prices | ✓ |
+| 122 | memory | **UPDATED**: MEMORY.md tool list to loop-121, added page_snapshot article-over-main note | ✓ |
 
 ## Session Summary (loops 10-25)
 
