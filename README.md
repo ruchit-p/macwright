@@ -493,7 +493,13 @@ All tools verified on Apple Silicon Mac (M-series), screen resolution 1728×952.
 
 ## Changelog
 
-### Loop-125 (latest)
+### Loop-127 (latest)
+
+Improvements:
+- `click_element`: timeout error now includes diagnostics — selector match count, sample element texts when text/href filter excludes all matches, visibility state. Helps quickly diagnose why an element wasn't found.
+- `click_text`: timeout error reports if matching elements exist but are all hidden (e.g., "3 matching elements exist but all hidden")
+
+### Loop-125
 
 Improvements:
 - `page_snapshot`: detects open dialogs (`<dialog open>`, `[role="dialog"]`, `[role="alertdialog"]`) and reports their text + id. Helps LLMs know when a modal is blocking page interaction.

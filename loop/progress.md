@@ -545,6 +545,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 125 | tests | **VERIFIED**: npm run build clean | ✓ |
 | 126 | memory | **UPDATED**: MEMORY.md with loops 122-125 changes — index param consistency note, dialog detection, drag_element DnD-first, get_element_attr text+index, get_links ariaLabel filter | ✓ |
 | 126 | workflow | **TESTED**: GitHub claude-code repo (page_snapshot article-over-main, href filter click_element navigation to Issues, get_links ariaLabel filter via safari_js — finds aria-label="Homepage" icon links), floating_menu fixed positioning | ✓ |
+| 127 | safari.ts | **IMPROVEMENT**: click_element timeout diagnostics — reports selector match count, sample texts when filter excludes all, visibility state. Helps debug "why wasn't element found?" | ✓ |
+| 127 | safari.ts | **IMPROVEMENT**: click_text timeout diagnostics — reports if matching elements exist but are hidden (e.g. "3 matching elements exist but all hidden") | ✓ |
+| 127 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
