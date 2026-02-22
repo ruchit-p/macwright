@@ -605,7 +605,8 @@ end tell`;
           : `(function(){${ser};try{return __s(${trimmed})}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
       }
       // Detect top-level `await` — needs async execution with polling pattern
-      const hasAwait = scanTopLevel(trimmed, (_ch, i, s) => !!s.slice(i).match(/^await[\s(]/));
+      // Note: async + iframe not supported (polling uses main document's window.__sjsR)
+      const hasAwait = !iframe && scanTopLevel(trimmed, (_ch, i, s) => !!s.slice(i).match(/^await[\s(]/));
 
       const effectiveTimeout = jsTimeout || 15000;
       let script: string;
