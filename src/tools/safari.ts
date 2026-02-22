@@ -1865,12 +1865,14 @@ end tell`;
         selector: z.string().optional().describe("CSS selector for the table (e.g. 'table', '#results-table'). Default: first table on page."),
         index: z.number().optional().describe("Get the Nth matching table (0-based). Default: 0 (first match). Useful when a page has multiple tables matching the selector."),
         maxRows: z.number().optional().describe("Maximum rows to return. Default: 100."),
+        offset: z.number().optional().describe("Skip the first N data rows. Use with maxRows to paginate large tables (e.g. offset:10, maxRows:10 for rows 11-20). Default: 0."),
         maxColumns: z.number().optional().describe("Maximum columns to return. Default: 20. Wide tables are truncated with a totalColumns count."),
       }),
     },
-    async ({ selector, index: tableIndex, maxRows, maxColumns }) => {
+    async ({ selector, index: tableIndex, maxRows, offset: rowOffset, maxColumns }) => {
       const sel = JSON.stringify(selector || "table");
       const limit = maxRows || 100;
+      const skip = rowOffset || 0;
       const colLimit = maxColumns || 20;
       const idx = tableIndex ?? 0;
       const jsCode = `(function(){
@@ -1893,8 +1895,9 @@ end tell`;
   var kvDataRows=[];var kvSkipRows=0;
   for(var k=_ds;k<allTrs.length;k++){var kths=allTrs[k].querySelectorAll("th"),ktds=allTrs[k].querySelectorAll("td");if(kths.length===1&&ktds.length>=1&&ktds.length<=2){kvDataRows.push(allTrs[k]);}else if(kths.length===0||(kths.length===1&&ktds.length===0)){kvSkipRows++;}else{kvDataRows=[];break;}}
   if(kvDataRows.length>=2){
-    var kvRows=[];
+    var kvRows=[];var _kvSkip=${skip};
     for(var k=0;k<kvDataRows.length&&kvRows.length<${limit};k++){
+      if(_kvSkip>0){_kvSkip--;continue;}
       var key=cleanText(kvDataRows[k].querySelector("th"));
       var tds=kvDataRows[k].querySelectorAll("td");
       var val=tds.length===1?cleanText(tds[0]):Array.from(tds).map(function(td){return cleanText(td);});
@@ -1902,7 +1905,8 @@ end tell`;
     }
     var kvObj={type:"key-value",rowCount:kvRows.length,rows:kvRows};
     if(caption)kvObj.caption=caption;
-    if(kvDataRows.length>kvRows.length)kvObj.totalRows=kvDataRows.length;
+    if(kvDataRows.length>kvRows.length+${skip})kvObj.totalRows=kvDataRows.length;
+    if(${skip}>0)kvObj.offset=${skip};
     if(_ti)Object.assign(kvObj,_ti);
     return JSON.stringify(kvObj);
   }
@@ -1916,9 +1920,10 @@ end tell`;
   }
   var _totalCols=headers.length;
   if(headers.length>_maxCols)headers=headers.slice(0,_maxCols);
-  var rows=[];
+  var rows=[];var _skip=${skip};
   var totalDataRows=allTrs.length-_ds;
   for(var i=_ds;i<allTrs.length&&rows.length<${limit};i++){
+    if(_skip>0){_skip--;continue;}
     var cells=allTrs[i].querySelectorAll("td,th");
     if(!_totalCols&&cells.length>0)_totalCols=cells.length;
     var row={};
@@ -1932,7 +1937,8 @@ end tell`;
   var rObj={headers:headers,rowCount:rows.length,rows:rows};
   if(caption)rObj.caption=caption;
   if(_hdrTrs.length>1)rObj.headerRows=_hdrTrs.length;
-  if(totalDataRows>rows.length)rObj.totalRows=totalDataRows;
+  if(totalDataRows>rows.length+${skip})rObj.totalRows=totalDataRows;
+  if(${skip}>0)rObj.offset=${skip};
   if(_totalCols>_maxCols)rObj.totalColumns=_totalCols;
   if(_ti)Object.assign(rObj,_ti);
   return JSON.stringify(rObj);
