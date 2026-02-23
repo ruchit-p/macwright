@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 460
+## Current Iteration: 465
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -318,6 +318,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 458 | mouse.ts | **FEAT**: inspect_element `allAttributes` param — dumps all AX attribute names and values | Phase 5 |
 | 459 | management.ts | **FEAT**: list_windows `title` filter — search windows by title across all apps | Phase 5 |
 | 460 | progress/MEMORY | **DOCS**: progress update for iterations 455-460 | Phase 5 |
+| 461 | management.ts | **FEAT**: focus_window `hideOthers` param — hide all other apps for clean workspace | Phase 5 |
+| 462 | management.ts | **FEAT**: focus_window `pid` param — focus by PID for multi-instance disambiguation | Phase 5 |
+| 463 | keyboard.ts | **FEAT**: type_text `escape` param — press Escape before typing to dismiss autocomplete | Phase 5 |
+| 464 | native-ui.ts | **FEAT**: get_selected_text `selectAll` param — Cmd+A before reading for full field content | Phase 5 |
+| 465 | progress/MEMORY | **DOCS**: progress update for iterations 461-465 | Phase 5 |
 
 ## Key Lessons
 
