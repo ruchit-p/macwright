@@ -1,9 +1,4 @@
-import { readFile, unlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { execCommand } from "../../utils/exec.js";
-import { isScreenLocked } from "../../utils/screen-lock.js";
-import { captureScreenshot, afterAction } from "../../utils/capture.js";
 
 // Shared helper: detect "Safari not running" errors from AppleScript stderr
 export const SAFARI_NOT_RUNNING_MSG = "Safari is not running or has no open windows. Use safari_url(url: '...') to open Safari and navigate.";

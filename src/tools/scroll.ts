@@ -95,7 +95,6 @@ export function registerScrollTools(server: McpServer) {
 
       if (smooth && Math.abs(amount) > 3) {
         // Smooth scroll: break into 3-line increments with delay
-        const step = amount > 0 ? 3 : -3;
         const steps = Math.ceil(Math.abs(amount) / 3);
         const smoothScript = `ObjC.import('CoreGraphics');` +
           `for(var i=0;i<${steps};i++){` +

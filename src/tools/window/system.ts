@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { axRoleMap, axTextExtractAS, buildAXProcessLine, resolveGroupPath } from "./ax-helpers.js";
+import { axRoleMap, axTextExtractAS, resolveGroupPath } from "./ax-helpers.js";
 
 // Local helpers for menu items
 

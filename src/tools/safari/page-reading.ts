@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, buildTimeoutDiagJS, runTimeoutDiag, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
+import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, runTimeoutDiag, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
 
 export function registerSafariPageReadingTools(server: McpServer) {
   server.registerTool(
@@ -360,7 +360,6 @@ export function registerSafariPageReadingTools(server: McpServer) {
         return textResult(JSON.stringify(parsed));
       }
 
-      const target = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
       const errMsg = selector
         ? textFilter
           ? `"No element found for selector: " + ${JSON.stringify(selector)} + " with text: " + ${JSON.stringify(textFilter)} + " (on " + location.href + ")"`

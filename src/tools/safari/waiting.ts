@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, maybeScreenshot } from "../../utils/capture.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, getPageNav, buildFindElJS, buildElementCheckJS, buildFilterDesc, buildTimeoutDiagJS, runTimeoutDiag } from "./helpers.js";
+import { runSafariJS, getCurrentPageUrl, getPageNav, buildFindElJS, buildElementCheckJS, buildFilterDesc } from "./helpers.js";
 
 export function registerSafariWaitingTools(server: McpServer) {
   server.registerTool(

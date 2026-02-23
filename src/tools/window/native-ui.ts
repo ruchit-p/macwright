@@ -585,7 +585,7 @@ end tell`;
 
       // Escape key dismissal
       if (useEscape) {
-        const _appWarn = await activateApp(app);
+        await activateApp(app);
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events" to key code 53`
         ], { timeout: 3000 });
@@ -679,7 +679,7 @@ end tell`;
     async ({ app, selectAll, screenshot }) => {
       // Select all text first if requested
       if (selectAll) {
-        const _appWarn = await activateApp(app);
+        await activateApp(app);
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events" to keystroke "a" using command down`
         ], { timeout: 3000 });

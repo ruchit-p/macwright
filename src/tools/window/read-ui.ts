@@ -740,9 +740,7 @@ end tell`;
       }
       // Convert to window-relative coordinates if requested
       if (windowRelative) {
-        const processName2 = app || "frontmost";
         const winIdx2 = windowIndex ?? 1;
-        const posScript = `tell application "System Events" to tell process ${JSON.stringify(processName2 === "frontmost" ? "" : processName2)} to get position of window ${winIdx2}`;
         const actualPosScript = app
           ? `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window ${winIdx2}`
           : `tell application "System Events"\nset fp to first application process whose frontmost is true\ntell fp\nreturn position of window ${winIdx2}\nend tell\nend tell`;
