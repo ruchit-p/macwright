@@ -1035,6 +1035,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 261 | finding | **KEY INSIGHT**: OmniParser Florence-2 captions are accurate for macOS System Settings UI elements: "About", "Software Update", "Storage", "General", "AppleCare Warranty" all correct. Small icons get garbage captions ("capturing a picture", "sunshineshine") but those are less important. This makes `caption` field very valuable for native app automation | Documented |
 | 261 | finding | **OCR LIMITATION**: EasyOCR struggles with macOS SF Pro font at normal sizes. Sidebar labels (Wi-Fi, Bluetooth, Network) and panel labels (About, Storage) mostly missed by OCR. Florence-2 captions are the primary identification method for native macOS UI elements | Documented |
 | 261 | workflow | **TESTED**: screen_parse on System Settings General pane (detected 61 elements, icons correctly identified as interactive), About page (Mac mini info), Wikipedia Rust article (page_snapshot, section extraction, scroll_page, viewport text, scroll_to_element, find_element). All Safari tools working correctly on Wikipedia (42 headings, 1914 links, section extraction) | ✓ |
+| 261 | screenshot.ts | **FEAT**: screenshot also gains `app` param (same as screen_parse) — `screenshot(app:'Safari')` captures just that window | Committed `78f0fd4` ✓ |
+| 261 | screenshot.ts | **FIX**: app param activates target app before capture (screencapture captures whatever is on top, not the specified app). 300ms render delay after activate | Committed `afc8dea` ✓ |
+| 261 | screenshot.ts | **REFACTOR**: Extract `getAppWindowBounds()` shared helper — deduplicates app focus + bounds logic between screenshot and screen_parse | Committed `f553a95` ✓ |
+| 261 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
