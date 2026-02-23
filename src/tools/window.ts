@@ -828,6 +828,161 @@ end tell`;
   );
 
   server.registerTool(
+    "dismiss_sheet",
+    {
+      title: "Dismiss Sheet/Dialog",
+      description:
+        "Detect and dismiss a sheet or dialog in a native macOS app (e.g. Safari's 'Save Password?' prompt). " +
+        "Checks for open sheets on the app's window, lists available buttons, and clicks the specified one. " +
+        "If no button name given, returns the sheet info so you can choose which button to click. " +
+        "Common buttons: 'Not Now', 'Cancel', 'Don\\'t Save', 'Save', 'OK'.",
+      inputSchema: z.object({
+        app: z.string().optional()
+          .describe("App name. If omitted, uses frontmost app."),
+        button: z.string().optional()
+          .describe("Button text to click (e.g. 'Not Now', 'Cancel'). If omitted, just reports what sheets/buttons are present."),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after dismissing."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after dismissing."),
+      }),
+    },
+    async ({ app, button, wait: waitMs, screenshot }) => {
+      const processLine = app
+        ? `tell process ${JSON.stringify(app)}`
+        : `set fp to name of first application process whose frontmost is true\ntell process fp`;
+
+      // First detect sheets and their buttons
+      const detectScript = `tell application "System Events"
+${processLine}
+set w to window 1
+set sheetList to every sheet of w
+if (count of sheetList) is 0 then
+return "NO_SHEET"
+end if
+set lb to ASCII character 10
+set output to ""
+repeat with sh in sheetList
+set bList to every button of sh
+repeat with b in bList
+set bt to ""
+try
+set bt to title of b
+end try
+if bt is not missing value and bt is not "" then
+set output to output & bt & lb
+end if
+end repeat
+-- Also check for static text (sheet message)
+set tList to every static text of sh
+repeat with t in tList
+set tv to ""
+try
+set tv to value of t
+end try
+if tv is not missing value and tv is not "" then
+set output to output & "TEXT:" & tv & lb
+end if
+end repeat
+end repeat
+return "SHEET" & lb & output
+end tell
+end tell`;
+
+      const detectResult = await execCommand("/usr/bin/osascript", ["-e", detectScript], {
+        timeout: 10000,
+      });
+      if (detectResult.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `dismiss_sheet detection failed: ${detectResult.stderr}` }],
+          isError: true,
+        };
+      }
+
+      const output = detectResult.stdout.trimEnd();
+      if (output === "NO_SHEET") {
+        return {
+          content: [{ type: "text", text: JSON.stringify({ sheet: false, message: "No sheet/dialog found" }) }],
+        };
+      }
+
+      const lines = output.split("\n");
+      const buttons: string[] = [];
+      const texts: string[] = [];
+      for (let i = 1; i < lines.length; i++) {
+        if (lines[i].startsWith("TEXT:")) {
+          texts.push(lines[i].slice(5));
+        } else if (lines[i].length > 0) {
+          buttons.push(lines[i]);
+        }
+      }
+
+      // If no button specified, just report
+      if (!button) {
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({ sheet: true, buttons, texts, hint: "Provide 'button' param to dismiss" }),
+          }],
+        };
+      }
+
+      // Click the specified button
+      const clickScript = `tell application "System Events"
+${processLine}
+set w to window 1
+set sheetList to every sheet of w
+repeat with sh in sheetList
+set bList to every button of sh
+repeat with b in bList
+set bt to ""
+try
+set bt to title of b
+end try
+ignoring case
+if bt is ${JSON.stringify(button)} then
+click b
+return "CLICKED"
+end if
+end ignoring
+end repeat
+end repeat
+return "BUTTON_NOT_FOUND"
+end tell
+end tell`;
+
+      const clickResult = await execCommand("/usr/bin/osascript", ["-e", clickScript], {
+        timeout: 10000,
+      });
+      if (clickResult.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `dismiss_sheet click failed: ${clickResult.stderr}` }],
+          isError: true,
+        };
+      }
+
+      const clickOutput = clickResult.stdout.trim();
+      if (clickOutput === "BUTTON_NOT_FOUND") {
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({ error: `Button "${button}" not found`, availableButtons: buttons }),
+          }],
+          isError: true,
+        };
+      }
+
+      const extra = await afterAction(waitMs, screenshot);
+      return {
+        content: [
+          { type: "text", text: JSON.stringify({ dismissed: true, button, sheetTexts: texts }) },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
     "get_frontmost_app",
     {
       title: "Get Frontmost App",
