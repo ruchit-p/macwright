@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 262
+## Current Iteration: 263
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -1039,6 +1039,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 261 | screenshot.ts | **FIX**: app param activates target app before capture (screencapture captures whatever is on top, not the specified app). 300ms render delay after activate | Committed `afc8dea` ✓ |
 | 261 | screenshot.ts | **REFACTOR**: Extract `getAppWindowBounds()` shared helper — deduplicates app focus + bounds logic between screenshot and screen_parse | Committed `f553a95` ✓ |
 | 261 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 262 | keyboard.ts | **BUG FIX**: type_text newline handling — AppleScript `keystroke` silently drops `\n`. Split text on newlines, insert `key code 36` (Return) between segments. Fixed both normal ASCII and `slowly` paths | Committed `eb4a96f` ✓ |
+| 263 | keyboard.ts | **FIX**: cliclick fallback in type_text also handles newlines — splits segments with `kp:return` between them | Committed `8d1e7f0` ✓ |
+| 263 | window.ts, notification.ts | **FIX**: Use JSON.stringify for AppleScript string escaping (was manual .replace()) — safer, handles all special chars | Committed `8d1e7f0` ✓ |
+| 263 | window.ts | **NEW TOOL**: `read_ui` — reads native app UI text via Accessibility API (entire contents). Returns labels, buttons, inputs, checkboxes, popups, sliders. Filters: role (text/button/input/checkbox/popup/slider) and text (substring match) | Committed `0c5f00c`, rewritten `c0bd8a6` ✓ |
+| 263 | finding | **PERF**: JXA per-element IPC is ~6-11s for complex apps (System Settings: 170 elements). AppleScript `entire contents` + native property access is 2-3x faster. Text elements in System Settings are at depth 7+ | Documented |
+| 263 | finding | **read_ui tested on 3 apps**: Finder (24 elements: sidebar items, status bar, view mode), System Settings (32 elements: all settings categories, descriptions), Notes (sidebar, note titles, full note content, timestamps). All return useful text in <3s | Documented |
 
 ## Session Summary (loops 10-25)
 
