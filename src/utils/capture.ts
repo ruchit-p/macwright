@@ -30,12 +30,16 @@ export async function screenshotError(msg: string, screenshot?: boolean) {
   return errorResult(msg, ...extra);
 }
 
+/** Wake display if sleeping (caffeinate -u sends user-activity assertion). */
+export async function wakeDisplay(): Promise<void> {
+  await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
+}
+
 /** Capture a screenshot and return MCP image content blocks to append to a response. */
 export async function captureScreenshot(): Promise<
   Array<{ type: "image"; data: string; mimeType: string } | { type: "text"; text: string }>
 > {
-  // Wake display if sleeping (caffeinate -u sends user-activity assertion, waking the screen)
-  await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
+  await wakeDisplay();
 
   const tmpFile = join(tmpdir(), `macwright-capture-${Date.now()}.jpg`);
   try {

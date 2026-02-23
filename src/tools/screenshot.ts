@@ -7,6 +7,7 @@ import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult, getWindowBounds } from "../utils/exec.js";
+import { wakeDisplay } from "../utils/capture.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
 
 // OmniParser server config
@@ -152,8 +153,7 @@ export function registerScreenshotTools(server: McpServer) {
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
-        // Wake display if sleeping to avoid black screenshot
-        await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
+        await wakeDisplay();
         // If app specified, focus it and get window bounds automatically
         let appBounds: { x: number; y: number; width: number; height: number } | null = null;
         if (app && x === undefined) {
@@ -281,8 +281,7 @@ export function registerScreenshotTools(server: McpServer) {
         // Start OmniParser health check early (overlaps with screenshot capture)
         const omniReady = ensureOmniParser();
 
-        // Wake display
-        await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
+        await wakeDisplay();
 
         // If app specified, focus it and get window bounds automatically
         if (app && x === undefined) {

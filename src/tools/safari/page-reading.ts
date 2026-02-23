@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
+import { wakeDisplay } from "../../utils/capture.js";
 import { runSafariJS, runSafariAndReturn, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, runTimeoutDiag, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
 
 export function registerSafariPageReadingTools(server: McpServer) {
@@ -461,8 +462,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-elem-${Date.now()}.${ext}`);
       try {
-        // Wake display if sleeping to avoid black screenshot
-        await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
+        await wakeDisplay();
         const captureResult = await execCommand(
           "/usr/sbin/screencapture",
           ["-x", "-t", ext, "-R", `${x},${y},${w},${h}`, tmpFile],
