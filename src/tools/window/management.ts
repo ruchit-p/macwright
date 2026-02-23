@@ -134,35 +134,20 @@ export function registerWindowManagementTools(server: McpServer) {
         }
         return textResult(JSON.stringify({ hidden: app }));
       }
-      // Activate the app (by PID if provided, otherwise by name)
-      let activateScript: string;
+      // Activate + optionally raise window (combined into single osascript for non-PID paths)
+      const appJson = JSON.stringify(app);
       if (pid) {
-        activateScript = `ObjC.import('AppKit');var a=$.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid});a.activateWithOptions($.NSApplicationActivateAllWindows|$.NSApplicationActivateIgnoringOtherApps)`;
-        const activateResult = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", activateScript], { timeout: 3000 });
+        const activateResult = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
+          `ObjC.import('AppKit');var a=$.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid});a.activateWithOptions($.NSApplicationActivateAllWindows|$.NSApplicationActivateIgnoringOtherApps)`
+        ], { timeout: 3000 });
         if (activateResult.exitCode !== 0) {
           return errorResult(`Failed to focus PID ${pid}: ${activateResult.stderr}`);
         }
-      } else {
-        activateScript = `tell application ${JSON.stringify(app)} to activate`;
-        const activateResult = await execCommand("/usr/bin/osascript", ["-e", activateScript]);
-        if (activateResult.exitCode !== 0) {
-          return errorResult(`Failed to focus ${app}: ${activateResult.stderr}`);
-        }
-      }
-
-      // If window index specified, raise that window
-      if (windowIndex && !title) {
-        const raiseIdxScript = `tell application "System Events"\ntell process ${JSON.stringify(app)}\nset w to window ${windowIndex}\nperform action "AXRaise" of w\nreturn name of w\nend tell\nend tell`;
-        const raiseIdxResult = await execCommand("/usr/bin/osascript", ["-e", raiseIdxScript], { timeout: 5000 });
-        if (raiseIdxResult.exitCode !== 0) {
-          return errorResult(`Failed to raise window ${windowIndex} of ${app}: ${raiseIdxResult.stderr}`);
-        }
-      }
-
-      // If title specified, find and raise the matching window
-      if (title) {
-        const raiseScript = `tell application "System Events"
-tell process ${JSON.stringify(app)}
+      } else if (title) {
+        // Activate + find/raise window by title in one script
+        const raiseResult = await execCommand("/usr/bin/osascript", ["-e", `tell application ${appJson} to activate
+tell application "System Events"
+tell process ${appJson}
 set searchStr to ${JSON.stringify(title)}
 set allWins to every window
 repeat with w in allWins
@@ -176,7 +161,6 @@ end if
 end ignoring
 end if
 end repeat
--- Not found: list available window titles for diagnostics
 set titles to ""
 repeat with w in allWins
 try
@@ -186,8 +170,7 @@ end try
 end repeat
 return "NOTFOUND:" & titles
 end tell
-end tell`;
-        const raiseResult = await execCommand("/usr/bin/osascript", ["-e", raiseScript], { timeout: 5000 });
+end tell`], { timeout: 5000 });
         if (raiseResult.exitCode !== 0) {
           return errorResult(`Failed to find window "${title}" in ${app}: ${raiseResult.stderr}`);
         }
@@ -195,6 +178,19 @@ end tell`;
         if (output.startsWith("NOTFOUND:")) {
           const available = output.slice(9).split("\n").filter(l => l.length > 0);
           return errorResult(JSON.stringify({ error: `No window matching "${title}" in ${app}`, availableWindows: available }));
+        }
+      } else if (windowIndex) {
+        // Activate + raise window by index in one script
+        const raiseResult = await execCommand("/usr/bin/osascript", ["-e",
+          `tell application ${appJson} to activate\ntell application "System Events"\ntell process ${appJson}\nset w to window ${windowIndex}\nperform action "AXRaise" of w\nreturn name of w\nend tell\nend tell`
+        ], { timeout: 5000 });
+        if (raiseResult.exitCode !== 0) {
+          return errorResult(`Failed to raise window ${windowIndex} of ${app}: ${raiseResult.stderr}`);
+        }
+      } else {
+        const activateResult = await execCommand("/usr/bin/osascript", ["-e", `tell application ${appJson} to activate`]);
+        if (activateResult.exitCode !== 0) {
+          return errorResult(`Failed to focus ${app}: ${activateResult.stderr}`);
         }
       }
 
