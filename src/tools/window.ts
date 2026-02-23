@@ -224,12 +224,9 @@ JSON.stringify(result);
 
       // List top-level groups mode
       if (groupScope === "list") {
-        const listProcessLine = app
-          ? `tell process ${JSON.stringify(app)}`
-          : `set fp to name of first application process whose frontmost is true\ntell process fp`;
         const winIdx = windowIndex ?? 1;
         const listScript = `tell application "System Events"
-${listProcessLine}
+${buildAXProcessLine(app)}
 set w to window ${winIdx}
 set topEls to UI elements of w
 set output to ""
@@ -289,15 +286,12 @@ end tell`;
 
       // Determine which process to target
       const processName = app || "";
-      const processLine = app
-        ? `tell process ${JSON.stringify(app)}`
-        : `set fp to name of first application process whose frontmost is true\ntell process fp`;
 
       // Use AppleScript with `entire contents` — much faster than JXA per-element IPC
       // Each element gets position (x,y) and size (w,h) appended as tab-delimited fields
       const winIdx = windowIndex ?? 1;
       const script = `tell application "System Events"
-${processLine}
+${buildAXProcessLine(app)}
 set appName to name
 set wTitle to ""
 try
@@ -927,13 +921,9 @@ end tell`;
       }),
     },
     async ({ app, button, wait: waitMs, screenshot }) => {
-      const processLine = app
-        ? `tell process ${JSON.stringify(app)}`
-        : `set fp to name of first application process whose frontmost is true\ntell process fp`;
-
       // First detect sheets and their buttons
       const detectScript = `tell application "System Events"
-${processLine}
+${buildAXProcessLine(app)}
 set w to window 1
 set sheetList to every sheet of w
 if (count of sheetList) is 0 then
@@ -1008,7 +998,7 @@ end tell`;
 
       // Click the specified button
       const clickScript = `tell application "System Events"
-${processLine}
+${buildAXProcessLine(app)}
 set w to window 1
 set sheetList to every sheet of w
 repeat with sh in sheetList
@@ -1269,9 +1259,8 @@ JSON.stringify(o);
       await new Promise(r => setTimeout(r, 300));
 
       // Type the search query
-      const escaped = query.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const typeResult = await execCommand("/usr/bin/osascript", [
-        "-e", `tell application "System Events" to keystroke "${escaped}"`,
+        "-e", `tell application "System Events" to keystroke ${JSON.stringify(query)}`,
       ], { timeout: 5000 });
       if (typeResult.exitCode !== 0) {
         return {
