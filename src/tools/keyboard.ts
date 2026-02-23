@@ -3,6 +3,7 @@ import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
+import { buildAXProcessLine, buildAXFindScript, axRetryLoop } from "./window/ax-helpers.js";
 
 // Map named keys to AppleScript key codes
 const KEY_CODE_MAP: Record<string, number> = {
@@ -133,6 +134,8 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, select all existing text (Cmd+A) before typing — replaces current field content."),
         app: z.string().optional()
           .describe("App to send keystrokes to. If provided, activates this app first to ensure it receives the text."),
+        field: z.string().optional()
+          .describe("AX text field label/placeholder to focus before typing. Finds the input field via Accessibility API and clicks it. Combines ax_click + type_text in one call. Example: field:'Search' types into the Search field."),
         wait: z
           .number()
           .optional()
@@ -147,12 +150,35 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, clear, app, wait, verify, screenshot }) => {
+    async ({ text, slowly, charDelay, submit, clear, app, field, wait, verify, screenshot }) => {
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
         ], { timeout: 3000 });
+      }
+
+      // If field specified, find and click the text field via AX API
+      if (field) {
+        const findScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: field, roleFilter: "input", mode: "click",
+        });
+        const r = await axRetryLoop(findScript, "type_text", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
+        if ("error" in r) return r.error;
+        const fLines = r.output.split("\n");
+        if (fLines[0] === "FOUND" && fLines.length >= 4) {
+          const cx = parseInt(fLines[2], 10);
+          const cy = parseInt(fLines[3], 10);
+          // Activate app and click field
+          if (app) {
+            await execCommand("/usr/bin/osascript", ["-e",
+              `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+            ], { timeout: 3000 });
+          }
+          await execCommand("cliclick", [`c:${cx},${cy}`]);
+          await new Promise(r => setTimeout(r, 100)); // let focus settle
+        }
       }
 
       // Optional: select all first to replace existing content
