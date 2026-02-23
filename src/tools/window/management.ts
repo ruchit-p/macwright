@@ -155,9 +155,11 @@ end tell`;
       inputSchema: z.object({
         app: z.string().optional()
           .describe("Filter to a specific app name (e.g. 'Safari'). Shows all windows for that app with titles and bounds."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot alongside the window listing."),
       }),
     },
-    async ({ app: appFilter }) => {
+    async ({ app: appFilter, screenshot }) => {
       // Single JXA call to get all visible apps with window info (much faster than N+1 AppleScript calls)
       const appFilterStr = appFilter ? JSON.stringify(appFilter) : "null";
       const script = `
@@ -223,8 +225,9 @@ JSON.stringify(result);
         };
       }
 
+      const extra = await afterAction(undefined, screenshot);
       return {
-        content: [{ type: "text", text: result.stdout.trim() }],
+        content: [{ type: "text", text: result.stdout.trim() }, ...extra],
       };
     }
   );
