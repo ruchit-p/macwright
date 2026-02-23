@@ -261,24 +261,28 @@ end tell`;
           .describe("Filter windows by title substring (case-insensitive) across all apps. Useful for finding a specific document/page. Implies verbose mode. Example: title:'README' finds all windows with 'README' in the title."),
         verbose: z.boolean().optional()
           .describe("If true, show ALL windows with full details (title, bounds, state) for every app, not just the first window. Useful for getting a complete picture of all open windows."),
+        allApps: z.boolean().optional()
+          .describe("If true, include hidden and background apps (not just visible ones). Hidden apps show visible:false. Useful for finding apps that are running but hidden."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the window listing."),
       }),
     },
-    async ({ app: appFilter, title: titleFilter, verbose, screenshot }) => {
+    async ({ app: appFilter, title: titleFilter, verbose, allApps, screenshot }) => {
       // Single JXA call to get all visible apps with window info (much faster than N+1 AppleScript calls)
       const appFilterStr = appFilter ? JSON.stringify(appFilter) : "null";
       const titleFilterStr = titleFilter ? JSON.stringify(titleFilter.toLowerCase()) : "null";
       const verboseStr = (verbose || titleFilter) ? "true" : "false";
+      const allAppsStr = allApps ? "true" : "false";
       const script = `
 ObjC.import('CoreGraphics');
 var se = Application('System Events');
 var filterApp = ${appFilterStr};
 var filterTitle = ${titleFilterStr};
 var verbose = ${verboseStr};
+var showAll = ${allAppsStr};
 var procs = filterApp
   ? se.applicationProcesses.whose({name: filterApp})
-  : se.applicationProcesses.whose({visible: true});
+  : showAll ? se.applicationProcesses.whose({backgroundOnly: false}) : se.applicationProcesses.whose({visible: true});
 var result = [];
 for (var i = 0; i < procs.length; i++) {
   var p = procs[i];
@@ -286,6 +290,7 @@ for (var i = 0; i < procs.length; i++) {
   try { o.pid = p.unixId(); } catch(e) {}
   try { o.bundleId = p.bundleIdentifier(); } catch(e) {}
   try { if (p.frontmost()) o.frontmost = true; } catch(e) {}
+  if (showAll) { try { if (!p.visible()) o.hidden = true; } catch(e) {} }
   try {
     var wins = p.windows();
     o.windowCount = wins.length;
