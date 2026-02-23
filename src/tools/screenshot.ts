@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, textResult, errorResult, getWindowBounds } from "../utils/exec.js";
+import { execCommand, textResult, errorResult, getWindowBounds, getAllDisplayBounds } from "../utils/exec.js";
 import { wakeDisplay } from "../utils/capture.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
 
@@ -58,22 +58,10 @@ async function getLogicalScreenSize(): Promise<[number, number]> {
   return _cachedLogicalScreen;
 }
 
-// Get display bounds by display number (1-based). Returns {x, y, width, height} in logical pixels.
-// x,y is the display's origin in the global coordinate space.
+// Get display bounds by number (1-based) from shared cached helper
 async function getDisplayBounds(displayNum: number): Promise<{ x: number; y: number; width: number; height: number } | null> {
-  const script = `
-ObjC.import('AppKit');
-var screens = $.NSScreen.screens;
-var idx = ${displayNum - 1};
-if (idx >= screens.count) { JSON.stringify(null); } else {
-  var s = screens.objectAtIndex(idx);
-  var f = s.frame;
-  var mainH = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
-  JSON.stringify({x: f.origin.x, y: mainH - f.origin.y - f.size.height, width: f.size.width, height: f.size.height});
-}`;
-  const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
-  if (r.exitCode !== 0) return null;
-  try { return JSON.parse(r.stdout.trim()); } catch { return null; }
+  const all = await getAllDisplayBounds();
+  return displayNum >= 1 && displayNum <= all.length ? all[displayNum - 1] : null;
 }
 
 // Shared: focus app and get its window bounds

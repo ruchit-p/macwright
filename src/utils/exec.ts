@@ -68,6 +68,24 @@ export async function resolveWindowRelative(rawX: number, rawY: number, app?: st
   return [rawX, rawY];
 }
 
+// Cached display bounds (all screens). Refreshes every 30s for monitor connect/disconnect.
+export type DisplayBounds = { x: number; y: number; width: number; height: number };
+let _allDisplays: DisplayBounds[] | null = null;
+let _displaysTs = 0;
+export async function getAllDisplayBounds(): Promise<DisplayBounds[]> {
+  if (_allDisplays && Date.now() - _displaysTs < 30_000) return _allDisplays;
+  try {
+    const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
+      `ObjC.import('AppKit');var ss=$.NSScreen.screens;var r=[];var mh=ss.objectAtIndex(0).frame.size.height;for(var i=0;i<ss.count;i++){var f=ss.objectAtIndex(i).frame;r.push({x:f.origin.x,y:mh-f.origin.y-f.size.height,width:f.size.width,height:f.size.height})}JSON.stringify(r)`
+    ], { timeout: 3000 });
+    if (r.exitCode === 0) {
+      _allDisplays = JSON.parse(r.stdout.trim());
+      _displaysTs = Date.now();
+    }
+  } catch { /* ignore */ }
+  return _allDisplays || [{ x: 0, y: 0, width: 1728, height: 952 }];
+}
+
 export async function execCommand(
   cmd: string,
   args: string[],

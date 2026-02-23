@@ -1,37 +1,16 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, buildCliclickArgs } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, buildCliclickArgs, getAllDisplayBounds, type DisplayBounds } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 
-// Cache all display bounds for coordinate validation (logical pixels)
-// Refreshes every 30s to handle monitor connect/disconnect during session
-type DisplayBounds = { x: number; y: number; w: number; h: number };
-let _allDisplays: DisplayBounds[] | null = null;
-let _displaysTs = 0;
-const DISPLAY_CACHE_TTL = 30_000;
-async function getAllDisplayBounds(): Promise<DisplayBounds[]> {
-  if (_allDisplays && Date.now() - _displaysTs < DISPLAY_CACHE_TTL) return _allDisplays;
-  try {
-    const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
-      `ObjC.import('AppKit');var ss=$.NSScreen.screens;var r=[];var mh=ss.objectAtIndex(0).frame.size.height;for(var i=0;i<ss.count;i++){var f=ss.objectAtIndex(i).frame;r.push({x:f.origin.x,y:mh-f.origin.y-f.size.height,w:f.size.width,h:f.size.height})}JSON.stringify(r)`
-    ], { timeout: 3000 });
-    if (r.exitCode === 0) {
-      _allDisplays = JSON.parse(r.stdout.trim());
-      _displaysTs = Date.now();
-    }
-  } catch { /* ignore */ }
-  return _allDisplays || [{ x: 0, y: 0, w: 1728, h: 952 }];
-}
-
 function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
-  // Check if coords fall on ANY display
   for (const d of displays) {
-    if (x >= d.x && y >= d.y && x <= d.x + d.w && y <= d.y + d.h) {
+    if (x >= d.x && y >= d.y && x <= d.x + d.width && y <= d.y + d.height) {
       return "";
     }
   }
   const main = displays[0];
-  return ` (WARNING: coords outside all displays — main is ${main.w}×${main.h}. If using screenshot coords, convert: screen_x = screenshot_x / scale)`;
+  return ` (WARNING: coords outside all displays — main is ${main.width}×${main.height}. If using screenshot coords, convert: screen_x = screenshot_x / scale)`;
 }
 
 
@@ -357,7 +336,7 @@ export function registerMouseTools(server: McpServer) {
       const displays = await getAllDisplayBounds();
       for (let di = 0; di < displays.length; di++) {
         const d = displays[di];
-        if (px >= d.x && py >= d.y && px <= d.x + d.w && py <= d.y + d.h) {
+        if (px >= d.x && py >= d.y && px <= d.x + d.width && py <= d.y + d.height) {
           info.display = di + 1;
           break;
         }
