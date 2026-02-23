@@ -335,6 +335,47 @@ end tell`;
   );
 
   server.registerTool(
+    "minimize_window",
+    {
+      title: "Minimize Window",
+      description:
+        "Minimize a specific window of an application to the Dock. " +
+        "Use 'window' param to target a specific window (1-based index).",
+      inputSchema: z.object({
+        app: z.string().describe("Application name (e.g. 'Safari', 'Finder')"),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based). Defaults to 1 (frontmost)."),
+      }),
+    },
+    async ({ app, window: windowIndex }) => {
+      const winIdx = windowIndex ?? 1;
+      const script = `tell application "System Events"
+tell process ${JSON.stringify(app)}
+set w to window ${winIdx}
+set wName to ""
+try
+set wName to name of w
+end try
+-- Click the minimize button
+click (first button of w whose subrole is "AXMinimizeButton")
+return wName
+end tell
+end tell`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Failed to minimize window: ${result.stderr}` }],
+          isError: true,
+        };
+      }
+      const minimizedTitle = result.stdout.trim();
+      return {
+        content: [{ type: "text", text: JSON.stringify({ minimized: minimizedTitle || `window ${winIdx}`, app }) }],
+      };
+    }
+  );
+
+  server.registerTool(
     "get_frontmost_app",
     {
       title: "Get Frontmost App",
