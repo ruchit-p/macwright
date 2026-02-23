@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 365
+## Current Iteration: 373
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -223,6 +223,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 363 | native-ui.ts | **FEAT**: get_selected_text `screenshot` param | Phase 5 |
 | 364 | mouse.ts | **FEAT**: drag `dx`/`dy` relative offset params as alternative to absolute endX/endY | Phase 5 |
 | 365 | progress/MEMORY | **DOCS**: progress update for iterations 355-364 | Phase 5 |
+| 366 | keyboard.ts | **FEAT**: press_key `clipboard` param — read clipboard after keypress (e.g. Cmd+C in one call) | Phase 5 |
+| 367 | ax-helpers.ts | **FEAT**: ax_click/ax_action find empty input fields by placeholder or description | Phase 5 |
+| 368 | management.ts | **FEAT**: resize_window optional x/y/width/height — move or resize independently | Phase 5 |
+| 369 | native-ui.ts | **FEAT**: read_ui `cx`/`cy` center coordinates — ready for click() without math | Phase 5 |
+| 370 | system.ts | **FEAT**: click_menu_item `timeout` retry — handles menus not yet available | Phase 4 |
+| 371 | system.ts | **FEAT**: open_spotlight `index` param — select Nth Spotlight result | Phase 5 |
+| 372 | native-ui.ts | **FEAT**: ax_click `offsetX`/`offsetY` — click relative to element center | Phase 5 |
+| 373 | progress | **DOCS**: progress update for iterations 365-372 | Phase 5 |
 
 ## Key Lessons
 
