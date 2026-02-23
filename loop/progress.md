@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 667
+## Current Iteration: 674
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -520,6 +520,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 665 | capture.ts | **PERF**: Parallelized readFile + isScreenLocked in captureScreenshot (highest-impact — used by all tools via afterAction) | Phase 5 |
 | 666 | applescript.ts | **PERF**: Parallelized notification + afterAction in run_applescript, restructured error check | Phase 5 |
 | 667 | native-ui.ts | **PERF**: Parallelized post-click verify + afterAction in ax_click | Phase 5 |
+| 668 | management.ts | **PERF**: Merged bounds-setting into all focus_window activation paths (title/windowIndex/default). Computed boundsBlock once, shared across paths. Net -7 lines | Phase 5 |
+| 669 | 3 files | **CLEANUP**: Removed unnecessary exports from internal-only functions (buildTimeoutDiagJS, buildAXRoleFilter, captureScreenshot) | Phase 5 |
+| 670 | capture.ts | **PERF**: Added 5s TTL cache to wakeDisplay — skips caffeinate spawn if recently woken | Phase 5 |
+| 671 | exec.ts | **PERF**: Added 500ms per-app cache to activateApp — skips osascript for same app (high-impact: called by nearly every tool) | Phase 5 |
+| 672 | keyboard.ts | **PERF**: Batched press_key sequence into single AppleScript call (N keypresses = 1 osascript instead of N) | Phase 5 |
+| 673 | mouse.ts | **PERF**: Batched smooth mouse movement into single cliclick call (N steps = 1 process instead of N) | Phase 5 |
+| 674 | mouse.ts | **PERF**: Batched repeated clicks into single cliclick call (count>1 = 1 process instead of N) | Phase 5 |
 
 ## Key Lessons
 

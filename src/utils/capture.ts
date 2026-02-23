@@ -62,7 +62,6 @@ async function captureScreenshot(): Promise<
       const origW = parseInt(wm[1], 10);
       if (origW > 1280) {
         await execCommand("/usr/bin/sips", ["--resampleWidth", "1280", tmpFile], { timeout: 10000 });
-        // Compute new height proportionally (sips maintains aspect ratio)
         const newH = Math.round(parseInt(hm[1], 10) * 1280 / origW);
         dimStr = ` 1280×${newH}`;
       } else {

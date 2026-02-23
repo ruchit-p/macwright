@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, textResult, errorResult } from "../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
 import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement } from "./window/ax-helpers.js";
@@ -90,27 +90,8 @@ async function pressKeyCliclick(
   key: string,
   modifiers?: string[]
 ): Promise<{ success: boolean; error?: string }> {
-  const isNamedKey = CLICLICK_NAMED_KEYS.has(key);
-  const args: string[] = [];
-
-  if (modifiers && modifiers.length > 0) {
-    for (const mod of modifiers) {
-      args.push(`kd:${mod}`);
-    }
-  }
-
-  if (isNamedKey) {
-    args.push(`kp:${key}`);
-  } else {
-    args.push(`t:${key}`);
-  }
-
-  if (modifiers && modifiers.length > 0) {
-    for (const mod of [...modifiers].reverse()) {
-      args.push(`ku:${mod}`);
-    }
-  }
-
+  const cmd = CLICLICK_NAMED_KEYS.has(key) ? `kp:${key}` : `t:${key}`;
+  const args = buildCliclickArgs(cmd, modifiers);
   const result = await execCommand("cliclick", args);
   if (result.exitCode !== 0) {
     return { success: false, error: result.stderr };
