@@ -27,7 +27,8 @@ export function registerClipboardTools(server: McpServer) {
         const script = `ObjC.import('AppKit');var pb=$.NSPasteboard.generalPasteboard;var types=pb.types.js.map(t=>ObjC.unwrap(t));JSON.stringify(types)`;
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
         if (result.exitCode !== 0) return errorResult(`Failed to read clipboard types: ${result.stderr}`);
-        const types = JSON.parse(result.stdout.trim());
+        let types: string[];
+        try { types = JSON.parse(result.stdout.trim()); } catch { return errorResult(`Failed to parse clipboard types`); }
         return textResult(JSON.stringify({ types, count: types.length }));
       }
       if (format === "image") {
@@ -48,7 +49,9 @@ export function registerClipboardTools(server: McpServer) {
           `JSON.stringify({base64:ObjC.unwrap(b64),size:png.length})}}`;
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 10000 });
         if (result.exitCode !== 0) return errorResult(`Failed to read image clipboard: ${result.stderr}`);
-        const parsed = JSON.parse(result.stdout.trim());
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let parsed: any;
+        try { parsed = JSON.parse(result.stdout.trim()); } catch { return errorResult(`Failed to parse image clipboard data`); }
         if (parsed.error) return textResult(`No image on clipboard (${parsed.error})`);
         const sizeKB = Math.round(parsed.size / 1024);
         return textResult(`Clipboard image (${sizeKB}KB PNG)`, { type: "image" as const, data: parsed.base64, mimeType: "image/png" });
@@ -116,7 +119,9 @@ return htmlStr`;
           `var sz=img.size;JSON.stringify({ok:true,width:sz.width,height:sz.height})}}`;
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 10000 });
         if (result.exitCode !== 0) return errorResult(`Failed to copy image: ${result.stderr}`);
-        const parsed = JSON.parse(result.stdout.trim());
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let parsed: any;
+        try { parsed = JSON.parse(result.stdout.trim()); } catch { return errorResult(`Failed to parse image copy result`); }
         if (parsed.error) return errorResult(parsed.error);
         return textResult(`Image copied to clipboard (${parsed.width}×${parsed.height})`);
       }
@@ -133,7 +138,9 @@ return htmlStr`;
           `JSON.stringify({ok:true,path:ObjC.unwrap($.NSString.stringWithString(path))})}`;
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
         if (result.exitCode !== 0) return errorResult(`Failed to copy file: ${result.stderr}`);
-        const parsed = JSON.parse(result.stdout.trim());
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let parsed: any;
+        try { parsed = JSON.parse(result.stdout.trim()); } catch { return errorResult(`Failed to parse file copy result`); }
         if (parsed.error) return errorResult(parsed.error);
         return textResult(`File copied to clipboard: ${parsed.path}`);
       }
