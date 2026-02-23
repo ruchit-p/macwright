@@ -325,15 +325,14 @@ export function registerMouseTools(server: McpServer) {
       }
       const pos = result.stdout.trim();
       const [px, py] = pos.split(",").map(Number);
-      // Try to identify app/element under cursor via AX hit-test
+      // Parallelize independent lookups: window bounds, display bounds, and AX hit-test
+      const [wb, displays, axInfo] = await Promise.all([
+        app ? getWindowBounds(app) : Promise.resolve(null),
+        getAllDisplayBounds(),
+        axHitTest(px, py),
+      ]);
       const info: Record<string, unknown> = { x: px, y: py };
-      // Add window-relative coordinates if app specified
-      if (app) {
-        const wb = await getWindowBounds(app);
-        if (wb) { info.windowX = px - wb.x; info.windowY = py - wb.y; }
-      }
-      // Identify which display the cursor is on
-      const displays = await getAllDisplayBounds();
+      if (wb) { info.windowX = px - wb.x; info.windowY = py - wb.y; }
       for (let di = 0; di < displays.length; di++) {
         const d = displays[di];
         if (px >= d.x && py >= d.y && px <= d.x + d.width && py <= d.y + d.height) {
@@ -341,7 +340,6 @@ export function registerMouseTools(server: McpServer) {
           break;
         }
       }
-      const axInfo = await axHitTest(px, py);
       if (axInfo) {
         if (axInfo.app) info.app = axInfo.app;
         if (axInfo.role) info.elementRole = axInfo.role;
