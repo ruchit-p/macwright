@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 624
+## Current Iteration: 625
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -481,6 +481,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 621 | window-actions.ts | **REFACTOR**: DRY runWindowAction — shared handler for close/minimize/fullscreen error handling. window-actions.ts 257→243 (-14) | Phase 5 |
 | 622 | screenshot.ts | **FIX**: implement unused includeScreenshot param in screen_parse. Also tsc --noUnusedLocals audit | Phase 5 |
 | 623 | capture.ts + 4 files | **REFACTOR**: DRY screenshotError — shared helper combining maybeScreenshot+errorResult. Replaces 21 two-line errShot patterns across elements/waiting/forms/scrolling. Net -10 lines | Phase 5 |
+| 624 | system.ts → menu.ts | **REFACTOR**: Extract click_menu_item + 4 helpers to menu.ts (326 lines). system.ts 709→387 (-322 lines) | Phase 5 |
+| 625 | native-ui.ts → dialog.ts | **REFACTOR**: Extract dismiss_sheet + get_selected_text to dialog.ts (273 lines). native-ui.ts 719→453 (-266 lines) | Phase 5 |
 
 ## Key Lessons
 
