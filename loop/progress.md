@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 332
+## Current Iteration: 340
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -190,6 +190,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 330 | system.ts | **FEAT**: wait_for_ui `exact` match — case-insensitive exact matching consistent with ax_click/ax_action | Phase 5 |
 | 331 | native-ui.ts | **FEAT**: read_ui `exact` text filter — filters elements by exact text match instead of substring | Phase 5 |
 | 332 | mouse.ts | **FIX**: multi-display coordinate validation — coordWarning checks ALL connected displays instead of just main. Eliminates false warnings on secondary monitors | Phase 4 |
+| 333 | native-ui.ts | **FEAT**: read_ui `offset` param — pagination through large element lists. Reports totalMatched when offset or truncation active | Phase 5 |
+| 334 | system.ts | **FEAT**: wait_for_ui `screenshot` param — capture screenshot after element found/gone for visual verification | Phase 5 |
+| 335 | native-ui.ts | **FEAT**: dismiss_sheet `timeout` retry — auto-retry detection when sheets appear after delay | Phase 4 |
+| 336 | screen.ts | **FIX**: get_screen_size uses screen coords (top-left origin) — was outputting Cocoa coords. Consistent with all other tools now | Phase 4 |
+| 337 | scroll.ts | **FEAT**: scroll `modifiers` param — Ctrl+scroll for zoom, Shift+scroll for horizontal, via CGEvent flags | Phase 5 |
+| 338 | wait.ts | **FEAT**: wait `screenshot` param — capture screenshot after waiting to see UI state | Phase 5 |
+| 339 | applescript.ts | **FEAT**: run_applescript `timeout` param — configurable timeout (default 30s) | Phase 5 |
+| 340 | native-ui.ts, ax-helpers.ts, system.ts | **FEAT**: AXLink support — read_ui, ax_click, ax_action, wait_for_ui all handle links | Phase 5 |
 
 ## Key Lessons
 
