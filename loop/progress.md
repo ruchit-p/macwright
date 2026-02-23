@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 560
+## Current Iteration: 567
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -418,6 +418,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 558 | keyboard.ts | **FEAT**: type_text `at` param — click screen coordinates before typing (combines click + type) | Phase 5 |
 | 559 | keyboard.ts | **FEAT**: press_key `at` param — click screen coordinates before keypress | Phase 5 |
 | 560 | progress/MEMORY | **DOCS**: progress update for iterations 549-559 | Phase 5 |
+| 561 | mouse.ts | **FIX**: display bounds cache TTL (30s refresh) + DRY inspect_element coord resolution | Phase 4 |
+| 562 | exec.ts + mouse.ts + scroll.ts | **REFACTOR**: move `resolveWindowRelative` to shared exec.ts (DRY mouse + scroll) | Phase 5 |
+| 563 | mouse.ts | **REFACTOR**: extract shared `axHitTest` helper (DRY 3 inline AX hit-test scripts, net -20 lines) | Phase 5 |
+| 564 | mouse.ts | **FEAT**: get_mouse_position reports `display` number (multi-monitor) | Phase 4 |
+| 565 | scroll.ts | **FEAT**: scroll `toLeft`/`toRight` params for horizontal edge scrolling | Phase 5 |
+| 566 | mouse.ts | **FEAT**: click `interval` param for repeated click timing (replaces hardcoded 100ms), `count` max 100 | Phase 5 |
+| 567 | progress/MEMORY | **DOCS**: progress update for iterations 561-566 | Phase 5 |
 
 ## Key Lessons
 
