@@ -410,6 +410,8 @@ end tell`;
           .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu'"),
         group: z.string().optional()
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc. Match with read_ui(window:N) to target same window."),
         index: z.number().optional()
           .describe("0-based index when multiple elements match (default: 0, first match)"),
         modifiers: z.array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"])).optional()
@@ -424,10 +426,10 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, role: roleFilter, group, index, modifiers, doubleClick, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, timeout: retryTimeout, wait, screenshot }) => {
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
-        text, roleFilter, index, mode: "click", group,
+        text, roleFilter, index, mode: "click", group, window: windowIndex,
       });
 
       const r = await axRetryLoop(script, "ax_click", { text, roleFilter, app, retryTimeout });
@@ -535,6 +537,8 @@ end tell`;
           .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu'"),
         group: z.string().optional()
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc."),
         index: z.number().optional()
           .describe("0-based index when multiple elements match (default: 0)"),
         timeout: z.number().optional()
@@ -545,7 +549,7 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, action, value, role: roleFilter, group, index, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, action, value, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, wait, screenshot }) => {
       const axActionMap: Record<string, string> = {
         press: "AXPress", confirm: "AXConfirm", showMenu: "AXShowMenu",
         increment: "AXIncrement", decrement: "AXDecrement",
@@ -557,7 +561,7 @@ end tell`;
 
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
-        text, roleFilter, index, mode: "action", actionLine, group,
+        text, roleFilter, index, mode: "action", actionLine, group, window: windowIndex,
       });
 
       const r = await axRetryLoop(script, "ax_action", { text, roleFilter, app, retryTimeout });

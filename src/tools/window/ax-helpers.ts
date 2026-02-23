@@ -103,9 +103,9 @@ export function buildAXRoleFilter(roleFilter?: string): string {
 export function buildAXFindScript(opts: {
   processLine: string; text: string; roleFilter?: string;
   index?: number; mode: "click" | "action"; actionLine?: string;
-  group?: string;
+  group?: string; window?: number;
 }): string {
-  const { processLine, text, roleFilter, index, mode, actionLine, group } = opts;
+  const { processLine, text, roleFilter, index, mode, actionLine, group, window: winIdx } = opts;
   const roleCheck = buildAXRoleFilter(roleFilter);
   const enabledCheck = `set elEnabled to "1"
 try
@@ -132,7 +132,8 @@ return "SKIPPED" & lb & (matchCount as string) & lb & matchTexts
 end if
 return "NOTFOUND"`;
 
-  const scopeRef = group ? `${resolveGroupPath(group)} of window 1` : "window 1";
+  const winRef = `window ${winIdx ?? 1}`;
+  const scopeRef = group ? `${resolveGroupPath(group)} of ${winRef}` : winRef;
 
   return `tell application "System Events"
 ${processLine}
