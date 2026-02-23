@@ -37,6 +37,10 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, scroll to top of content (sends large upward scroll). Overrides amount/pages."),
         toBottom: z.boolean().optional()
           .describe("If true, scroll to bottom of content (sends large downward scroll). Overrides amount/pages."),
+        toLeft: z.boolean().optional()
+          .describe("If true, scroll to left edge of content (sends large leftward scroll). Overrides horizontalAmount."),
+        toRight: z.boolean().optional()
+          .describe("If true, scroll to right edge of content (sends large rightward scroll). Overrides horizontalAmount."),
         app: z.string().optional()
           .describe("App to scroll in. If provided, activates this app first to ensure it receives the scroll event."),
         windowRelative: z.boolean().optional()
@@ -51,7 +55,7 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, capture a screenshot after scrolling and include it in the response."),
       }),
     },
-    async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, app, windowRelative, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot }) => {
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       // Focus target app if specified
       await activateApp(app);
@@ -96,7 +100,7 @@ export function registerScrollTools(server: McpServer) {
         };
       }
 
-      const hAmount = horizontalAmount ?? 0;
+      const hAmount = toLeft ? -9999 : toRight ? 9999 : horizontalAmount ?? 0;
       // CGEvent modifier flags: Shift=0x20000, Ctrl=0x40000, Alt/Opt=0x80000, Cmd=0x100000
       const modFlagMap: Record<string, number> = { shift: 0x20000, ctrl: 0x40000, alt: 0x80000, cmd: 0x100000 };
       const flags = modifiers?.reduce((f, m) => f | (modFlagMap[m] || 0), 0) || 0;
