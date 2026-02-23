@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, captureScreenshot } from "../../utils/capture.js";
 import { isScreenLocked } from "../../utils/screen-lock.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildTimeoutDiagJS, runTimeoutDiag, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, isSafariNotRunning, SAFARI_NOT_RUNNING_MSG, type ClickData } from "./helpers.js";
+import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, buildTimeoutDiagJS, runTimeoutDiag, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, isSafariNotRunning, SAFARI_NOT_RUNNING_MSG, type ClickData } from "./helpers.js";
 
 export function registerSafariElementTools(server: McpServer) {
   server.registerTool(
@@ -287,7 +287,7 @@ export function registerSafariElementTools(server: McpServer) {
         if (!await pollForElement(checkCode, timeout)) {
           const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter);
           const pageUrl = await getCurrentPageUrl();
-          const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
+          const filterDesc = buildFilterDesc(textFilter, hrefFilter);
           const errShot = screenshot ? await captureScreenshot() : [];
           return errorResult(`Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
@@ -334,7 +334,7 @@ export function registerSafariElementTools(server: McpServer) {
         if (!await pollForElement(checkCode, timeout)) {
           const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter);
           const pageUrl = await getCurrentPageUrl();
-          const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
+          const filterDesc = buildFilterDesc(textFilter, hrefFilter);
           const errShot = screenshot ? await captureScreenshot() : [];
           return errorResult(`Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }

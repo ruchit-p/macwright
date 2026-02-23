@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, captureScreenshot } from "../../utils/capture.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, getPageNav, buildFindElJS, buildElementCheckJS, buildTimeoutDiagJS, runTimeoutDiag } from "./helpers.js";
+import { runSafariJS, pollForElement, getCurrentPageUrl, getPageNav, buildFindElJS, buildElementCheckJS, buildFilterDesc, buildTimeoutDiagJS, runTimeoutDiag } from "./helpers.js";
 
 export function registerSafariWaitingTools(server: McpServer) {
   server.registerTool(
@@ -61,12 +61,12 @@ export function registerSafariWaitingTools(server: McpServer) {
           if (result.exitCode !== 0 || result.stdout.trim() !== "found") {
             const elapsed = Date.now() - start;
             const extra = await afterAction(undefined, screenshot);
-            const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
+            const filterDesc = buildFilterDesc(textFilter, hrefFilter);
             return textResult(`Element "${selector}"${filterDesc} gone after ${elapsed}ms`, ...extra);
           }
           await new Promise(res => setTimeout(res, pollInterval));
         }
-        const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
+        const filterDesc = buildFilterDesc(textFilter, hrefFilter);
         // Diagnostic: show what element is still present + check if hidden + URL in one JS call
         let diag = "";
         let pageUrl = "";
@@ -105,7 +105,7 @@ export function registerSafariWaitingTools(server: McpServer) {
           const elapsed = Date.now() - start;
           const elText = out.slice(6);
           const extra = await afterAction(undefined, screenshot);
-          const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
+          const filterDesc = buildFilterDesc(textFilter, hrefFilter);
           if (needCount) {
             return textResult(`Found ${elText} "${selector}"${filterDesc} elements after ${elapsed}ms (wanted >=${minCount})`, ...extra);
           }
@@ -114,7 +114,7 @@ export function registerSafariWaitingTools(server: McpServer) {
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
-      const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
+      const filterDesc = buildFilterDesc(textFilter, hrefFilter);
       // Diagnostic: when text/href filter is used, show available elements + URL in one JS call
       let diag = "";
       let pageUrl = "";

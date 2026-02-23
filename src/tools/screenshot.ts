@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, errorResult } from "../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../utils/exec.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
 
 // OmniParser server config
@@ -257,12 +257,7 @@ export function registerScreenshotTools(server: McpServer) {
         const lockWarning = await isScreenLocked()
           ? "\n⚠️ Screen is LOCKED — this shows the lock screen, not the active app. Native clicks/keystrokes will go to the lock screen. JS-based Safari tools still work."
           : "";
-        return {
-          content: [
-            { type: "image", data: base64String, mimeType },
-            { type: "text", text: `${tag ? `[${tag}] ` : ""}Screenshot captured (${sizeKB}KB ${ext}${dimStr})${display && !appBounds && x === undefined ? ` — display ${display}` : ""}${appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appBounds.width}/image_width, screen_y = ${appBounds.y} + screenshot_y × ${appBounds.height}/image_height` : scaleNote}${lockWarning}` },
-          ],
-        };
+        return textResult(`${tag ? `[${tag}] ` : ""}Screenshot captured (${sizeKB}KB ${ext}${dimStr})${display && !appBounds && x === undefined ? ` — display ${display}` : ""}${appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appBounds.width}/image_width, screen_y = ${appBounds.y} + screenshot_y × ${appBounds.height}/image_height` : scaleNote}${lockWarning}`, { type: "image", data: base64String, mimeType });
       } finally {
         await unlink(tmpFile).catch(() => {});
       }

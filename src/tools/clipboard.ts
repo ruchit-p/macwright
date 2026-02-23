@@ -51,12 +51,7 @@ export function registerClipboardTools(server: McpServer) {
         const parsed = JSON.parse(result.stdout.trim());
         if (parsed.error) return textResult(`No image on clipboard (${parsed.error})`);
         const sizeKB = Math.round(parsed.size / 1024);
-        return {
-          content: [
-            { type: "image" as const, data: parsed.base64, mimeType: "image/png" },
-            { type: "text" as const, text: `Clipboard image (${sizeKB}KB PNG)` },
-          ],
-        };
+        return textResult(`Clipboard image (${sizeKB}KB PNG)`, { type: "image" as const, data: parsed.base64, mimeType: "image/png" });
       }
       if (format === "html") {
         // Use AppleScript to get HTML clipboard data

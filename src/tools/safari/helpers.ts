@@ -140,6 +140,11 @@ export function buildTextMatchJS(textFilter: string): string {
   return `var _tf=${JSON.stringify(textFilter)};function _tm(e){var s=e.innerText||e.textContent||"";if(s.includes(_tf))return true;if(s.trim())return false;var p=e.closest("li,label,tr,td,fieldset");return !!p&&(p.innerText||"").includes(_tf)}`;
 }
 
+// Shared helper: build human-readable filter description for error/success messages
+export function buildFilterDesc(textFilter?: string, hrefFilter?: string): string {
+  return `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
+}
+
 // Shared helper: generate JS code to find an element by selector, optionally filtered by text content and/or href.
 // Two forms: statement (`var el=querySelector(...);`) and expression (`querySelector(...)` or IIFE).
 // Use stmt form when building standalone JS blocks; use expr form when assigning `var el=${expr}`.
