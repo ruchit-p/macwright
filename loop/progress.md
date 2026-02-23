@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 250
+## Current Iteration: 252
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -1011,6 +1011,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 249 | safari.ts | **IMPROVEMENT**: safari_tabs select matches both URL AND title — `safari_tabs(action:'select', url:'Hacker News')` now finds tabs by title, not just URL | Committed `791d151` ✓ |
 | 249 | safari.ts | **IMPROVEMENT**: get_element_attr adds `href` filter param — consistent with all other element tools (click_element, find_element, hover_element, etc.) | Committed `791d151` ✓ |
 | 249 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 250 | safari.ts | **FIX**: wait_for_text invalid regex returns immediate error instead of silently looping to timeout. Wraps `new RegExp()` in try/catch inside Safari JS | Committed `971ec06` ✓ |
+| 250 | safari.ts | **FIX**: wait_for_url invalid regex pattern caught before polling loop starts — clear "Invalid regex" error instead of uncaught exception | Committed `971ec06` ✓ |
+| 250 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 251 | safari.ts | **FIX**: scroll_page duplicate JSON.parse — parsed result.stdout twice (once for fields, once for nextHeading). Now extracts nextHeading in first parse, nextHeadingNote is const | Committed `d1ca9bb` ✓ |
+| 251 | testing | **CONFIRMED**: Running MCP server has stale code (safari_js multi-statement, get_page_text h2). Source code is correct — server just needs restart between sessions | Known issue ✓ |
 
 ## Session Summary (loops 10-25)
 
