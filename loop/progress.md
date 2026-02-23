@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 346
+## Current Iteration: 349
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -204,6 +204,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 344 | system.ts | **FEAT**: wait_for_ui `index` param — wait for Nth matching element | Phase 5 |
 | 345 | management.ts | **FEAT**: get_frontmost_app `bundleId` + `pid` — precise app identification | Phase 5 |
 | 346 | management.ts | **FEAT**: list_windows `bundleId` — per-app bundle identifier | Phase 5 |
+| 347 | management.ts | **NEW TOOL**: close_window — close via AXCloseButton. Supports window index | Phase 5 |
+| 348 | management.ts | **NEW TOOL**: minimize_window — minimize to Dock via AXMinimizeButton | Phase 5 |
+| 349 | management.ts | **NEW TOOL**: fullscreen_window — toggle fullscreen via AXFullScreenButton | Phase 5 |
 
 ## Key Lessons
 
