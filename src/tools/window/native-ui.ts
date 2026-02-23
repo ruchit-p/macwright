@@ -193,36 +193,38 @@ export function registerNativeUITools(server: McpServer) {
         }
       }
 
-      // Post-click verification: re-query AX element state (single osascript call returns value too)
-      let verifyInfo: Record<string, unknown> | undefined;
-      if (verify) {
-        await new Promise(r => setTimeout(r, 200)); // let UI settle
-        try {
-          // Use "action" mode with no-op action — returns role, enabled, value, and position in one call
-          const verifyScript = buildAXFindScript({
-            processLine: buildAXProcessLine(app),
-            text: searchText, roleFilter, index: regexMatch ? 0 : index, mode: "action",
-            actionLine: "log \"\"", group, window: windowIndex, exact: useExact,
-          });
-          const vr = await execCommand("/usr/bin/osascript", ["-e", verifyScript], { timeout: 5000 });
-          if (vr.exitCode === 0) {
-            const vLines = vr.stdout.trimEnd().split("\n");
-            if (vLines[0] === "OK" && vLines.length >= 4) {
-              const vRole = vLines[2];
-              const vVal = vLines.length > 4 ? vLines[4] : "";
-              verifyInfo = { elementFound: true, role: vRole };
-              if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle"].includes(vRole)) {
-                verifyInfo.checked = vVal === "1";
+      // Parallelize: post-click verify (AX read) + afterAction (both independent reads)
+      const verifyPromise = verify
+        ? new Promise<Record<string, unknown> | undefined>(async (resolve) => {
+            await new Promise(r => setTimeout(r, 200)); // let UI settle
+            try {
+              const verifyScript = buildAXFindScript({
+                processLine: buildAXProcessLine(app),
+                text: searchText, roleFilter, index: regexMatch ? 0 : index, mode: "action",
+                actionLine: "log \"\"", group, window: windowIndex, exact: useExact,
+              });
+              const vr = await execCommand("/usr/bin/osascript", ["-e", verifyScript], { timeout: 5000 });
+              if (vr.exitCode === 0) {
+                const vLines = vr.stdout.trimEnd().split("\n");
+                if (vLines[0] === "OK" && vLines.length >= 4) {
+                  const vRole = vLines[2];
+                  const vVal = vLines.length > 4 ? vLines[4] : "";
+                  const info: Record<string, unknown> = { elementFound: true, role: vRole };
+                  if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle"].includes(vRole)) {
+                    info.checked = vVal === "1";
+                  }
+                  return resolve(info);
+                } else if (vLines[0] === "NOTFOUND" || vLines[0]?.startsWith("NOTFOUND")) {
+                  return resolve({ elementFound: false, warning: "Element not found after click" });
+                }
               }
-            } else if (vLines[0] === "NOTFOUND" || vLines[0]?.startsWith("NOTFOUND")) {
-              verifyInfo = { elementFound: false, warning: "Element not found after click" };
-            }
-          }
-        } catch { /* best-effort */ }
-      }
+            } catch { /* best-effort */ }
+            resolve(undefined);
+          })
+        : Promise.resolve(undefined);
 
       const elapsed = Date.now() - t0;
-      const extra = await afterAction(wait, screenshot);
+      const [verifyInfo, extra] = await Promise.all([verifyPromise, afterAction(wait, screenshot)]);
       return textResult(JSON.stringify({
         clicked: elText,
         role: axRole,
