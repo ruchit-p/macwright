@@ -749,13 +749,15 @@ end tell`;
           .describe("If true, perform AXScrollToVisible before clicking. Scrolls the parent scroll area to reveal off-screen elements. Essential for long lists in Finder, System Settings, etc."),
         verify: z.boolean().optional()
           .describe("If true, re-check the element after clicking and report its new state. Useful for verifying checkbox toggles, button presses."),
+        count: z.number().int().min(1).max(20).optional()
+          .describe("Click this many times with 100ms delay between clicks. Useful for stepper/increment buttons. Default: 1."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, timeout: retryTimeout, wait, screenshot }) => {
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text, roleFilter, index, mode: "click", group, window: windowIndex, exact,
@@ -842,15 +844,19 @@ end tell`;
       if (modifiers?.length) {
         for (const mod of [...modifiers].reverse()) clickArgs.push(`ku:${mod}`);
       }
-      const clickResult = await execCommand("cliclick", clickArgs);
-      if (clickResult.exitCode !== 0) {
-        return {
-          content: [{
-            type: "text",
-            text: `Found "${elText}" at (${cx},${cy}) but click failed: ${clickResult.stderr}`,
-          }],
-          isError: true,
-        };
+      const totalClicks = clickCount ?? 1;
+      for (let ci = 0; ci < totalClicks; ci++) {
+        if (ci > 0) await new Promise(r => setTimeout(r, 100));
+        const clickResult = await execCommand("cliclick", clickArgs);
+        if (clickResult.exitCode !== 0) {
+          return {
+            content: [{
+              type: "text",
+              text: `Found "${elText}" at (${cx},${cy}) but click ${ci + 1}/${totalClicks} failed: ${clickResult.stderr}`,
+            }],
+            isError: true,
+          };
+        }
       }
 
       // Post-click verification: re-query AX element state
@@ -892,6 +898,7 @@ end tell`;
               role: axRole,
               center: { x: cx, y: cy },
               bounds: { x: ex, y: ey, width: ew, height: eh },
+              ...(totalClicks > 1 ? { count: totalClicks } : {}),
               ...(modifiers?.length ? { modifiers } : {}),
               ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
               ...(verifyInfo ? { verify: verifyInfo } : {}),
