@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 454
+## Current Iteration: 460
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -312,6 +312,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 452 | mouse.ts | **FEAT**: inspect_element `app` param — activate target app before inspecting | Phase 5 |
 | 453 | mouse.ts | **FEAT**: click `holdDuration` param — long-press via mousedown-wait-mouseup for force-click menus | Phase 5 |
 | 454 | progress | **DOCS**: progress update for iterations 444-454 | Phase 5 |
+| 455 | mouse.ts | **FEAT**: click `count` param — repeated clicks at same position with 100ms delay | Phase 5 |
+| 456 | mouse.ts | **FEAT**: inspect_element reports AXSelectedText and AXNumberOfCharacters for text fields | Phase 5 |
+| 457 | management.ts | **FEAT**: list_windows `verbose` param — full details for all windows across all apps | Phase 5 |
+| 458 | mouse.ts | **FEAT**: inspect_element `allAttributes` param — dumps all AX attribute names and values | Phase 5 |
+| 459 | management.ts | **FEAT**: list_windows `title` filter — search windows by title across all apps | Phase 5 |
+| 460 | progress/MEMORY | **DOCS**: progress update for iterations 455-460 | Phase 5 |
 
 ## Key Lessons
 
