@@ -41,9 +41,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, only return interactive elements (buttons, inputs, checkboxes, popups, sliders, radios, menus, links, disclosures). Skips static text and images."),
         sort: z.enum(["position", "position-x"]).optional()
           .describe("Sort elements by position: 'position' = top-to-bottom then left-to-right (row order), 'position-x' = left-to-right then top-to-bottom (column order). Default: AX tree order."),
+        compact: z.boolean().optional()
+          .describe("If true, return elements as compact strings instead of objects. Format: 'type:text@x,y,w,h' (e.g. 'button:Save@100,200,50,30'). Much smaller output for large UIs."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -595,10 +597,25 @@ end tell`;
         truncated = true;
         filtered = filtered.slice(0, maxResults);
       }
+      // Compact mode: convert elements to short strings
+      const outputElements: unknown = compact
+        ? filtered.map(el => {
+            let s = `${el.type}:${el.text}`;
+            if (el.checked !== undefined) s += el.checked ? "[x]" : "[ ]";
+            if (el.x !== undefined) s += `@${el.x},${el.y},${el.width},${el.height}`;
+            if (el.placeholder) s += `(${el.placeholder})`;
+            if (el.label) s += `[${el.label}]`;
+            if (el.options) s += `{${el.options.join("|")}}`;
+            if (el.min !== undefined) s += `[${el.min}-${el.max}]`;
+            if (el.enabled === false) s += " DISABLED";
+            if (el.focused) s += " *FOCUSED*";
+            return s;
+          })
+        : filtered;
       const output: Record<string, unknown> = {
         app: appName,
         window: windowTitle || undefined,
-        elements: filtered,
+        elements: outputElements,
         total: filtered.length,
         axElements: totalAXElements,
       };
