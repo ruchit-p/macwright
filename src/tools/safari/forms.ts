@@ -113,9 +113,9 @@ export function registerSafariFormTools(server: McpServer) {
             return `if(!${expr})m.push(${JSON.stringify(label)})`;
           });
           const diagCode = `(function(){${labelPrefix}var m=[];${diagChecks.join(";")}; return m.join(", ")})()`;
-          const diagResult = await runSafariJS(diagCode, 3000);
+          // Parallelize: diagnostic + getCurrentPageUrl (both independent reads)
+          const [diagResult, pageUrl] = await Promise.all([runSafariJS(diagCode, 3000), getCurrentPageUrl()]);
           const missing = diagResult.exitCode === 0 ? diagResult.stdout.trim() : "unknown";
-          const pageUrl = await getCurrentPageUrl();
           return screenshotError(`Timeout (${timeout}ms): fields not found: ${missing}${pageUrl ? ` (on ${pageUrl})` : ""}`, screenshot);
         }
       }
@@ -196,14 +196,17 @@ export function registerSafariFormTools(server: McpServer) {
 
       // If waitUntil specified with submit, wait for navigation
       let navInfo = "";
+      let readyInfo = "";
       if (submit && waitUntil) {
-        const readyInfo = await waitForPageReady(waitUntil, 150, prevUrl);
-        const nav = await getPageNav();
-        if (nav) navInfo = `, navigatedTo: ${nav.url}, pageTitle: ${JSON.stringify(nav.title)}${nav.h1 ? `, pageH1: ${JSON.stringify(nav.h1)}` : ""}`;
-        if (readyInfo) navInfo += ` ${readyInfo}`;
+        readyInfo = await waitForPageReady(waitUntil, 150, prevUrl);
       }
-
-      const extra = await afterAction(wait, screenshot);
+      // Parallelize: getPageNav + afterAction (both read-only after page load)
+      const [nav, extra] = await Promise.all([
+        submit && waitUntil ? getPageNav() : Promise.resolve(null),
+        afterAction(wait, screenshot),
+      ]);
+      if (nav) navInfo = `, navigatedTo: ${nav.url}, pageTitle: ${JSON.stringify(nav.title)}${nav.h1 ? `, pageH1: ${JSON.stringify(nav.h1)}` : ""}`;
+      if (readyInfo) navInfo += ` ${readyInfo}`;
       const submitNote = submit ? " (submitted)" : "";
       const fieldDescs = fields.map((f, i) => {
         const key = f.selector || `[label: ${f.label}]`;
