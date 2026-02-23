@@ -96,14 +96,16 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true, verify the click target by doing an AX hit-test at the coordinates. Reports what app/element is at that position."),
         holdDuration: z.number().int().min(100).max(5000).optional()
           .describe("Hold mouse button for this many ms before releasing. Triggers long-press/force-click menus in Dock, toolbar items, etc. Uses mousedown-wait-mouseup pattern."),
-        count: z.number().int().min(1).max(20).optional()
-          .describe("Click this many times with 100ms delay between. Useful for stepper buttons, increment/decrement controls. Default: 1."),
+        count: z.number().int().min(1).max(100).optional()
+          .describe("Click this many times. Useful for stepper buttons, increment/decrement controls. Default: 1."),
+        interval: z.number().int().min(10).max(2000).optional()
+          .describe("Delay in ms between repeated clicks when count > 1. Default 100ms. Use lower (30-50ms) for fast steppers, higher (200-500ms) for controls that need processing time."),
         modifiers: modifiersSchema,
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, windowRelative, hitTest, holdDuration, count: clickCount, modifiers, app, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, windowRelative, hitTest, holdDuration, count: clickCount, interval, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
       const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       const displays = await getAllDisplayBounds();
@@ -115,8 +117,9 @@ export function registerMouseTools(server: McpServer) {
         ? [...(modifiers?.length ? modifiers.map(m => `kd:${CLICLICK_MOD_MAP[m] || m}`) : []), ...clickCmd, ...(modifiers?.length ? [...modifiers].reverse().map(m => `ku:${CLICLICK_MOD_MAP[m] || m}`) : [])]
         : buildClickArgs(`c:${x},${y}`, modifiers);
       const totalClicks = clickCount ?? 1;
+      const clickInterval = interval ?? 100;
       for (let ci = 0; ci < totalClicks; ci++) {
-        if (ci > 0) await new Promise(r => setTimeout(r, 100));
+        if (ci > 0) await new Promise(r => setTimeout(r, clickInterval));
         const result = await execCommand("cliclick", args);
         if (result.exitCode !== 0) {
           return {
