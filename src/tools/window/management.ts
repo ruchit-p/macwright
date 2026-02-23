@@ -335,26 +335,49 @@ JSON.stringify(result);
         app: z.string().describe("Application name (e.g. 'Safari', 'Finder')"),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost). Use list_windows(app:'name') to see all windows."),
+        title: z.string().optional()
+          .describe("Close window matching this title (case-insensitive substring). Overrides 'window' param. Use list_windows to see available titles."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after closing."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after closing."),
       }),
     },
-    async ({ app, window: windowIndex, wait, screenshot }) => {
-      const winIdx = windowIndex ?? 1;
-      const script = `tell application "System Events"
+    async ({ app, window: windowIndex, title, wait, screenshot }) => {
+      let script: string;
+      if (title) {
+        script = `tell application "System Events"
+tell process ${JSON.stringify(app)}
+set allWins to every window
+repeat with w in allWins
+set wName to ""
+try
+set wName to name of w as string
+end try
+ignoring case
+if wName contains ${JSON.stringify(title)} then
+click (first button of w whose subrole is "AXCloseButton")
+return wName
+end if
+end ignoring
+end repeat
+return "NOT_FOUND"
+end tell
+end tell`;
+      } else {
+        const winIdx = windowIndex ?? 1;
+        script = `tell application "System Events"
 tell process ${JSON.stringify(app)}
 set w to window ${winIdx}
 set wName to ""
 try
 set wName to name of w
 end try
--- Click the close button (first button in window)
 click (first button of w whose subrole is "AXCloseButton")
 return wName
 end tell
 end tell`;
+      }
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
         return {
@@ -362,10 +385,16 @@ end tell`;
           isError: true,
         };
       }
-      const extra = await afterAction(wait, screenshot);
       const closedTitle = result.stdout.trim();
+      if (closedTitle === "NOT_FOUND") {
+        return {
+          content: [{ type: "text", text: `No window matching "${title}" found in ${app}` }],
+          isError: true,
+        };
+      }
+      const extra = await afterAction(wait, screenshot);
       return {
-        content: [{ type: "text", text: JSON.stringify({ closed: closedTitle || `window ${winIdx}`, app }) }, ...extra],
+        content: [{ type: "text", text: JSON.stringify({ closed: closedTitle || `window ${windowIndex ?? 1}`, app }) }, ...extra],
       };
     }
   );
