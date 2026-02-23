@@ -201,8 +201,7 @@ export function registerKeyboardTools(server: McpServer) {
         if (fLines[0] === "FOUND" && fLines.length >= 4) {
           const cx = parseInt(fLines[2], 10);
           const cy = parseInt(fLines[3], 10);
-          // Activate app and click field
-          await activateApp(app);
+          // App already activated above — just click field
           await execCommand("cliclick", [`c:${cx},${cy}`]);
           await new Promise(r => setTimeout(r, 100)); // let focus settle
         }
