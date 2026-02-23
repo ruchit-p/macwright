@@ -62,9 +62,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Filter checkboxes/radios/disclosures by checked state. true = only checked, false = only unchecked."),
         enabled: z.boolean().optional()
           .describe("Filter by enabled state. true = only enabled elements, false = only disabled elements. Useful for finding greyed-out controls."),
+        focusedOnly: z.boolean().optional()
+          .describe("If true, return ONLY the currently focused element. Much faster than full traversal — skips entire contents scan. Returns role, text, value, position, enabled state."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, focusedOnly }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -128,6 +130,66 @@ end tell`;
         return {
           content: [{ type: "text", text: JSON.stringify({ groups, total: groups.length, hint: "Use role as 'group' param (e.g. 'toolbar 1', 'split group 1')" }, null, 2) }],
         };
+      }
+
+      // Fast path: focused element only
+      if (focusedOnly) {
+        const focScript = `tell application "System Events"
+${buildAXProcessLine(app)}
+set appName to name
+set w to window ${windowIndex ?? 1}
+set focEl to value of attribute "AXFocusedUIElement"
+if focEl is missing value then return "NOFOCUS"
+set dlm to ASCII character 9
+set r to role of focEl as string
+set elText to ""
+try
+set elText to value of focEl as string
+end try
+if elText is "" or elText is missing value then
+try
+set elText to title of focEl as string
+end try
+end if
+if elText is "" or elText is missing value then
+try
+set elText to description of focEl as string
+end try
+end if
+set posStr to ""
+try
+set p to position of focEl
+set s to size of focEl
+set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
+end try
+set elEnabled to "1"
+try
+if not (enabled of focEl) then set elEnabled to "0"
+end try
+set elVal to ""
+try
+set elVal to (value of focEl) as string
+end try
+return appName & dlm & r & dlm & elText & posStr & dlm & elEnabled & dlm & elVal
+end tell
+end tell`;
+        const focResult = await execCommand("/usr/bin/osascript", ["-e", focScript], { timeout: 5000 });
+        if (focResult.exitCode !== 0 || focResult.stdout.trim() === "NOFOCUS") {
+          const extra = await afterAction(undefined, screenshot);
+          return { content: [{ type: "text", text: JSON.stringify({ app: app || "frontmost", focused: null }) }, ...extra] };
+        }
+        const parts = focResult.stdout.trimEnd().split("\t");
+        const info: Record<string, unknown> = { app: parts[0], role: parts[1], text: parts[2] };
+        if (parts.length >= 7) {
+          info.x = parseInt(parts[3], 10); info.y = parseInt(parts[4], 10);
+          info.width = parseInt(parts[5], 10); info.height = parseInt(parts[6], 10);
+          info.cx = info.x as number + Math.round((info.width as number) / 2);
+          info.cy = info.y as number + Math.round((info.height as number) / 2);
+        }
+        if (parts.length >= 8 && parts[7] === "0") info.enabled = false;
+        if (parts.length >= 9 && parts[8]) info.value = parts[8];
+        const extra = await afterAction(undefined, screenshot);
+        return { content: [{ type: "text", text: JSON.stringify({ focused: info }) }, ...extra] };
       }
 
       // Determine which process to target
