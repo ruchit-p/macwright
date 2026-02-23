@@ -34,6 +34,9 @@ export function registerSystemTools(server: McpServer) {
       }),
     },
     async ({ query, index: resultIndex, delay, waitForApp, waitTimeout, noEnter, wait: waitMs, screenshot }) => {
+      if (noEnter && waitForApp) {
+        return errorResult("noEnter:true prevents Enter from being pressed, so waitForApp would always timeout. Remove one of them.");
+      }
       // Single AppleScript: Cmd+Space → type query → wait → optional arrow-down → Enter
       const delaySeconds = (delay / 1000).toFixed(2);
       const arrowDowns = (resultIndex && resultIndex > 0)
