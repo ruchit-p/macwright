@@ -35,6 +35,7 @@ export const axRoleMap: Record<string, string[]> = {
   text: ["AXStaticText"],
   image: ["AXImage"],
   menu: ["AXMenuButton"],
+  link: ["AXLink"],
 };
 
 export function buildAXProcessLine(app?: string): string {
@@ -88,6 +89,20 @@ end try
 if elText is "" or elText is missing value then
 try
 set elText to description of el
+end try
+end if
+else if r is "AXLink" then
+try
+set elText to title of el
+end try
+if elText is "" or elText is missing value then
+try
+set elText to description of el
+end try
+end if
+if elText is "" or elText is missing value then
+try
+set elText to value of el
 end try
 end if
 end if`;

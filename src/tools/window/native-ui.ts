@@ -23,7 +23,7 @@ export function registerNativeUITools(server: McpServer) {
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost window). Use 2 for second window, etc."),
         role: z.string().optional()
-          .describe("Filter by role: 'text' (labels), 'button', 'input' (text fields), 'checkbox', 'popup', 'slider', 'radio', 'image' (file/folder icons)"),
+          .describe("Filter by role: 'text' (labels), 'button', 'input' (text fields), 'checkbox', 'popup', 'slider', 'radio', 'image' (file/folder icons), 'link'"),
         text: z.string().optional()
           .describe("Filter elements by text (case-insensitive substring match)"),
         exact: z.boolean().optional()
@@ -265,6 +265,24 @@ end if
 if t is not missing value and (length of (t as string)) > 0 then
 set line_ to "M" & dlm & (t as string)
 end if
+else if r is "AXLink" then
+set t to ""
+try
+set t to title of el
+end try
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to value of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
+set line_ to "L" & dlm & (t as string)
+end if
 end if
 if (length of line_) > 0 then
 -- Check enabled state for interactive elements (not text/image)
@@ -330,7 +348,7 @@ end tell`;
       };
       const roleMap: Record<string, string> = {
         T: "text", B: "button", C: "checkbox", I: "input",
-        P: "popup", S: "slider", R: "radio", G: "image", M: "menu",
+        P: "popup", S: "slider", R: "radio", G: "image", M: "menu", L: "link",
       };
 
       const elements: UIElement[] = [];
