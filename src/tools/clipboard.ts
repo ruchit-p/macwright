@@ -94,6 +94,13 @@ return htmlStr`;
       }),
     },
     async ({ text, html, file, image }) => {
+      const modes = [text && "text", file && "file", image && "image"].filter(Boolean);
+      if (modes.length > 1) {
+        return errorResult(`Cannot combine ${modes.join(" and ")} — each sets the clipboard differently. Use only one.`);
+      }
+      if (html && !text) {
+        return errorResult("html requires text — both are set on the clipboard together (rich + plain text).");
+      }
       // Image data to clipboard
       if (image) {
         const script = `ObjC.import('AppKit');ObjC.import('Foundation');` +
