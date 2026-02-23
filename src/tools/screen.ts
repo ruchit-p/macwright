@@ -41,7 +41,16 @@ for (var i = 0; i < count; i++) {
   };
   result.push(d);
 }
-JSON.stringify(result.length === 1 ? result[0] : {displays: result, count: count});
+// Detect dark mode
+var isDark = false;
+try {
+  var ud = $.NSUserDefaults.standardUserDefaults;
+  var style = ud.stringForKey('AppleInterfaceStyle');
+  if (style && ObjC.unwrap(style) === 'Dark') isDark = true;
+} catch(e) {}
+var out = result.length === 1 ? result[0] : {displays: result, count: count};
+if (isDark) out.darkMode = true;
+JSON.stringify(out);
 `;
       const result = await execCommand(
         "/usr/bin/osascript",
