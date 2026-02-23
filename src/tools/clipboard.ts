@@ -126,12 +126,36 @@ return htmlStr`;
       description:
         "Set the system clipboard contents. Supports plain text and HTML. When HTML is provided, both HTML and plain text are set so paste works in both rich and plain text editors.",
       inputSchema: z.object({
-        text: z.string().optional().describe("Text to copy to the clipboard (plain text). Required unless 'file' is provided."),
+        text: z.string().optional().describe("Text to copy to the clipboard (plain text). Required unless 'file' or 'image' is provided."),
         html: z.string().optional().describe("HTML content to also set on clipboard. When pasting into rich text editors (Mail, Notes, Pages), the HTML formatting is preserved."),
         file: z.string().optional().describe("File path to copy to clipboard as a file reference. Finder and other apps can then paste the file. Shell ~ expansion is supported."),
+        image: z.string().optional().describe("Image file path to copy image DATA to clipboard. The image is loaded and placed on the clipboard so it can be pasted into image editors, chat apps, etc. Supports PNG, JPEG, TIFF. Shell ~ expansion supported."),
       }),
     },
-    async ({ text, html, file }) => {
+    async ({ text, html, file, image }) => {
+      // Image data to clipboard
+      if (image) {
+        const script = `ObjC.import('AppKit');ObjC.import('Foundation');` +
+          `var path=${JSON.stringify(image)};` +
+          `if(path.startsWith('~'))path=ObjC.unwrap($.NSString.stringWithString(path).stringByExpandingTildeInPath);` +
+          `var fm=$.NSFileManager.defaultManager;` +
+          `if(!fm.fileExistsAtPath(path)){JSON.stringify({error:'File not found: '+path})}else{` +
+          `var data=$.NSData.dataWithContentsOfFile(path);` +
+          `var img=$.NSImage.alloc.initWithData(data);` +
+          `if(!img){JSON.stringify({error:'Not a valid image: '+path})}else{` +
+          `var pb=$.NSPasteboard.generalPasteboard;pb.clearContents();` +
+          `pb.writeObjectsForPasteboardWriting($.NSArray.arrayWithObject(img));` +
+          `var sz=img.size;JSON.stringify({ok:true,width:sz.width,height:sz.height})}}`;
+        const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 10000 });
+        if (result.exitCode !== 0) {
+          return { content: [{ type: "text", text: `Failed to copy image: ${result.stderr}` }], isError: true };
+        }
+        const parsed = JSON.parse(result.stdout.trim());
+        if (parsed.error) {
+          return { content: [{ type: "text", text: parsed.error }], isError: true };
+        }
+        return { content: [{ type: "text", text: `Image copied to clipboard (${parsed.width}×${parsed.height})` }] };
+      }
       if (file) {
         // Copy file reference to clipboard so Finder can paste it
         const script = `ObjC.import('AppKit');ObjC.import('Foundation');` +
@@ -154,7 +178,7 @@ return htmlStr`;
         return { content: [{ type: "text", text: `File copied to clipboard: ${parsed.path}` }] };
       }
       if (!text) {
-        return { content: [{ type: "text", text: "Either 'text' or 'file' is required" }], isError: true };
+        return { content: [{ type: "text", text: "Either 'text', 'file', or 'image' is required" }], isError: true };
       }
       if (html) {
         // Use AppleScript to set both plain text and HTML on clipboard
