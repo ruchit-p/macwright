@@ -86,18 +86,18 @@ async function simpleClickHandler(
   modifiers: string[] | undefined, app: string | undefined,
   wait: number | undefined, screenshot: boolean | undefined,
 ) {
-  await activateApp(app);
+  const appWarn = await activateApp(app);
   const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
   const displays = await getAllDisplayBounds();
   const args = buildClickArgs(`${cmd}:${x},${y}`, modifiers);
   const result = await execCommand("cliclick", args);
   if (result.exitCode !== 0) {
-    return { content: [{ type: "text" as const, text: `${label} failed: ${result.stderr}` }], isError: true };
+    return { content: [{ type: "text" as const, text: `${label} failed: ${result.stderr}${appWarn}` }], isError: true };
   }
   const extra = await afterAction(wait, screenshot);
   const warn = coordWarning(x, y, displays);
   const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
-  return { content: [{ type: "text" as const, text: `${label} at (${x}, ${y})${modStr}${warn}` }, ...extra] };
+  return { content: [{ type: "text" as const, text: `${label} at (${x}, ${y})${modStr}${warn}${appWarn}` }, ...extra] };
 }
 
 export function registerMouseTools(server: McpServer) {
@@ -127,7 +127,7 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x: rawX, y: rawY, windowRelative, hitTest, holdDuration, count: clickCount, interval, modifiers, app, wait, screenshot }) => {
-      await activateApp(app);
+      const appWarn = await activateApp(app);
       const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       const displays = await getAllDisplayBounds();
       // Long-press: mousedown, wait, mouseup (instead of click)
@@ -158,7 +158,7 @@ export function registerMouseTools(server: McpServer) {
         if (info) hitInfo = ` — hit: ${info.role}${info.title ? ` "${info.title}"` : ""} in ${info.app}`;
       }
       return {
-        content: [{ type: "text", text: `Clicked${totalClicks > 1 ? ` ${totalClicks}x` : ""} at (${x}, ${y})${modStr}${hitInfo}${warn}` }, ...extra],
+        content: [{ type: "text", text: `Clicked${totalClicks > 1 ? ` ${totalClicks}x` : ""} at (${x}, ${y})${modStr}${hitInfo}${warn}${appWarn}` }, ...extra],
       };
     }
   );
@@ -246,7 +246,7 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x, y, dx, dy, steps, duration, windowRelative, app, wait, screenshot }) => {
-      await activateApp(app);
+      const appWarn = await activateApp(app);
       const displays = await getAllDisplayBounds();
       const [resolvedX, resolvedY] = await resolveWindowRelative(x ?? 0, y ?? 0, app, windowRelative && x !== undefined);
       let finalX = windowRelative && x !== undefined ? resolvedX : (x ?? 0);
@@ -298,7 +298,7 @@ export function registerMouseTools(server: McpServer) {
       const relNote = (dx !== undefined || dy !== undefined) ? ` (relative: dx=${dx ?? 0}, dy=${dy ?? 0})` : "";
       const smoothNote = steps ? ` (smooth: ${steps} steps)` : "";
       return {
-        content: [{ type: "text", text: `Moved mouse to (${finalX}, ${finalY})${relNote}${smoothNote}${warn}` }, ...extra],
+        content: [{ type: "text", text: `Moved mouse to (${finalX}, ${finalY})${relNote}${smoothNote}${warn}${appWarn}` }, ...extra],
       };
     }
   );
@@ -329,7 +329,7 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, steps, duration, windowRelative, modifiers, app, wait, screenshot }) => {
-      await activateApp(app);
+      const appWarn = await activateApp(app);
       const [startX, startY] = await resolveWindowRelative(rawStartX, rawStartY, app, windowRelative);
       const displays = await getAllDisplayBounds();
       // Resolve end coordinates from absolute or relative
@@ -373,7 +373,7 @@ export function registerMouseTools(server: McpServer) {
         content: [
           {
             type: "text",
-            text: `Dragged from (${startX}, ${startY}) to (${finalEndX}, ${finalEndY})${modStr}${warn}`,
+            text: `Dragged from (${startX}, ${startY}) to (${finalEndX}, ${finalEndY})${modStr}${warn}${appWarn}`,
           },
           ...extra,
         ],
@@ -474,13 +474,13 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x: rawX, y: rawY, delay: hoverDelay, axRead, windowRelative, app }) => {
-      await activateApp(app);
+      const appWarn = await activateApp(app);
       const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       const displays = await getAllDisplayBounds();
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
       if (moveResult.exitCode !== 0) {
         return {
-          content: [{ type: "text", text: `Hover failed: ${moveResult.stderr}` }],
+          content: [{ type: "text", text: `Hover failed: ${moveResult.stderr}${appWarn}` }],
           isError: true,
         };
       }
@@ -499,7 +499,7 @@ export function registerMouseTools(server: McpServer) {
       const extra = await afterAction(undefined, true);
       const warn = coordWarning(x, y, displays);
       return {
-        content: [{ type: "text", text: `Hovered at (${x}, ${y}) and waited ${hoverDelay}ms${warn}${axInfo}` }, ...extra],
+        content: [{ type: "text", text: `Hovered at (${x}, ${y}) and waited ${hoverDelay}ms${warn}${axInfo}${appWarn}` }, ...extra],
       };
     }
   );
@@ -530,7 +530,7 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x: rawX, y: rawY, parent, children, allAttributes, app, windowRelative, screenshot }) => {
-      await activateApp(app);
+      const appWarn = await activateApp(app);
       const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
         `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
@@ -585,12 +585,12 @@ export function registerMouseTools(server: McpServer) {
       const parsed = JSON.parse(result.stdout.trim());
       if (parsed.error) {
         return {
-          content: [{ type: "text", text: `No element at (${x}, ${y})` }],
+          content: [{ type: "text", text: `No element at (${x}, ${y})${appWarn}` }],
         };
       }
       const extra = await afterAction(undefined, screenshot);
       return {
-        content: [{ type: "text", text: JSON.stringify(parsed) }, ...extra],
+        content: [{ type: "text", text: `${JSON.stringify(parsed)}${appWarn}` }, ...extra],
       };
     }
   );

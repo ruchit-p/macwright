@@ -58,7 +58,7 @@ export function registerScrollTools(server: McpServer) {
     async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot }) => {
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       // Focus target app if specified
-      await activateApp(app);
+      const appWarn = await activateApp(app);
 
       // Auto-detect window center when x/y not provided and app is set
       let x = rawX;
@@ -158,7 +158,7 @@ $.CGEventPost($.kCGHIDEventTap, event);
             text: [
               `Scrolled ${amount > 0 ? "down" : "up"} ${Math.abs(amount)} lines`,
               hAmount !== 0 ? `, ${hAmount > 0 ? "right" : "left"} ${Math.abs(hAmount)} lines` : "",
-              ` at (${x}, ${y})${modStr}`,
+              ` at (${x}, ${y})${modStr}${appWarn}`,
             ].join(""),
           },
           ...extra,

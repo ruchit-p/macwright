@@ -993,7 +993,7 @@ end tell`;
       }
 
       // Ensure the app is frontmost before interacting
-      await activateApp(app);
+      const appWarn = await activateApp(app);
 
       // Hover-only mode: move mouse to element center without clicking
       if (hoverOnly) {
@@ -1095,6 +1095,7 @@ end tell`;
               ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
               ...(verifyInfo ? { verify: verifyInfo } : {}),
               ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
+              ...(appWarn ? { appWarning: appWarn.trim() } : {}),
             }),
           },
           ...extra,
@@ -1455,7 +1456,7 @@ end tell`;
 
       // Escape key dismissal
       if (useEscape) {
-        await activateApp(app);
+        const _appWarn = await activateApp(app);
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events" to key code 53`
         ], { timeout: 3000 });
@@ -1573,7 +1574,7 @@ end tell`;
     async ({ app, selectAll, screenshot }) => {
       // Select all text first if requested
       if (selectAll) {
-        await activateApp(app);
+        const _appWarn = await activateApp(app);
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events" to keystroke "a" using command down`
         ], { timeout: 3000 });

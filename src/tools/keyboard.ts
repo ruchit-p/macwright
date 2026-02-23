@@ -173,7 +173,7 @@ export function registerKeyboardTools(server: McpServer) {
     },
     async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, at, wait, paste, verify, returnValue, screenshot }) => {
       // Focus target app if specified
-      await activateApp(app);
+      const appWarn = await activateApp(app);
 
       // Press Escape first to dismiss autocomplete/popups
       if (escape) {
@@ -371,7 +371,7 @@ export function registerKeyboardTools(server: McpServer) {
       const pasteNote = (paste && !hasNonAscii) ? " (pasted)" : "";
       const tabNote = tab ? " (tabbed)" : "";
       return {
-        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}` }, ...extra],
+        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${appWarn}` }, ...extra],
       };
     }
   );
@@ -439,16 +439,17 @@ export function registerKeyboardTools(server: McpServer) {
       }),
     },
     async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, at }) => {
+      let appWarn = "";
       // Click at coordinates to focus target before keypress
       if (at) {
-        await activateApp(app);
+        appWarn = await activateApp(app);
         await execCommand("cliclick", [`c:${at.x},${at.y}`]);
         await new Promise(r => setTimeout(r, 100));
       }
 
       // Sequence mode: press multiple key combos in order
       if (sequence && sequence.length > 0) {
-        await activateApp(app);
+        if (!appWarn) appWarn = await activateApp(app);
         const stepDelay = keyDelay ?? 100;
         const pressed: string[] = [];
         for (let i = 0; i < sequence.length; i++) {
@@ -481,7 +482,7 @@ export function registerKeyboardTools(server: McpServer) {
           clipStr = `\nClipboard (${clipResult.stdout.length} chars): ${clipResult.stdout.length > 500 ? clipResult.stdout.slice(0, 500) + "..." : clipResult.stdout}`;
         }
         const extra = await afterAction(wait, screenshot);
-        return { content: [{ type: "text", text: `Pressed sequence: ${pressed.join(" → ")}${clipStr}` }, ...extra] };
+        return { content: [{ type: "text", text: `Pressed sequence: ${pressed.join(" → ")}${clipStr}${appWarn}` }, ...extra] };
       }
 
       if (!rawKey) {
@@ -503,7 +504,7 @@ export function registerKeyboardTools(server: McpServer) {
       }
 
       // Focus target app if specified
-      await activateApp(app);
+      if (!appWarn) appWarn = await activateApp(app);
 
       const repeat = count ?? 1;
       const desc = modifiers?.length ? `${modifiers.join("+")}+${key}` : key;
@@ -586,7 +587,7 @@ export function registerKeyboardTools(server: McpServer) {
       const countStr = repeat > 1 ? ` (×${repeat})` : "";
       const clipStr = clipboard ? `\nClipboard (${clipboardText.length} chars): ${clipboardText.length > 500 ? clipboardText.slice(0, 500) + "..." : clipboardText}` : "";
       return {
-        content: [{ type: "text", text: `Pressed: ${desc}${countStr}${clipStr}${focusStr}` }, ...extra],
+        content: [{ type: "text", text: `Pressed: ${desc}${countStr}${clipStr}${focusStr}${appWarn}` }, ...extra],
       };
     }
   );

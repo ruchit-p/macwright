@@ -176,7 +176,7 @@ export function registerSystemTools(server: McpServer) {
     },
     async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot }) => {
       // Activate target app to ensure menu bar is accessible
-      await activateApp(app);
+      const appWarn = await activateApp(app);
       if (app) await new Promise(r => setTimeout(r, 100));
       const processLine = app
         ? `set targetProc to ${JSON.stringify(app)}`
@@ -237,7 +237,7 @@ end tell
 end tell`;
         const searchResult = await execCommand("/usr/bin/osascript", ["-e", searchScript], { timeout: 10000 });
         if (searchResult.exitCode !== 0) {
-          return { content: [{ type: "text", text: `Menu search failed: ${searchResult.stderr}` }], isError: true };
+          return { content: [{ type: "text", text: `Menu search failed: ${searchResult.stderr}${appWarn}` }], isError: true };
         }
         const output = searchResult.stdout.trimEnd();
         if (output === "NOT_FOUND") {
@@ -422,7 +422,7 @@ end tell`;
           content: [
             {
               type: "text",
-              text: `Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}${diagnostic}`,
+              text: `Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}${diagnostic}${appWarn}`,
             },
           ],
           isError: true,

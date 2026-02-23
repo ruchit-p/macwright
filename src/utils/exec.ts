@@ -8,12 +8,19 @@ const execFileAsync = promisify(execFileCb);
 // For stdin piping, use spawn() with explicit stdin.write() + stdin.end().
 // See src/utils/pbcopy.ts and src/tools/shell.ts for correct stdin patterns.
 // Shared: bring an app's process to frontmost (no-op if app is undefined)
-export async function activateApp(app?: string): Promise<void> {
-  if (app) {
-    await execCommand("/usr/bin/osascript", ["-e",
-      `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-    ], { timeout: 3000 });
+// Returns a warning string if activation fails (e.g. app not running), empty string on success
+export async function activateApp(app?: string): Promise<string> {
+  if (!app) return "";
+  const r = await execCommand("/usr/bin/osascript", ["-e",
+    `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+  ], { timeout: 3000 });
+  if (r.exitCode !== 0) {
+    if (r.stderr.includes("Can\u2019t get process") || r.stderr.includes("Can't get process")) {
+      return ` (warning: "${app}" is not running — use open_app to launch it first)`;
+    }
+    return ` (warning: failed to activate ${app})`;
   }
+  return "";
 }
 
 // Resolve window-relative coordinates to absolute screen coords

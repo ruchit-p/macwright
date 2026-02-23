@@ -23,11 +23,11 @@ export function registerWaitTools(server: McpServer) {
       }),
     },
     async ({ ms, app, screenshot }) => {
-      await activateApp(app);
+      const appWarn = await activateApp(app);
       await new Promise((resolve) => setTimeout(resolve, ms));
       const extra = await afterAction(undefined, screenshot);
       return {
-        content: [{ type: "text", text: `Waited ${ms}ms` }, ...extra],
+        content: [{ type: "text", text: `Waited ${ms}ms${appWarn}` }, ...extra],
       };
     }
   );
