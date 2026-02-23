@@ -185,14 +185,23 @@ export function registerScreenshotTools(server: McpServer) {
           timeout: 15000,
         });
         if (result.exitCode !== 0) return errorResult(`Screenshot failed: ${result.stderr}`);
-        // Downscale if image is wider than maxWidth (default 1280px, 0 to disable)
-        if (maxWidth && maxWidth > 0) {
-          // Check current width first to avoid upscaling (-Z upscales, --resampleWidth upscales too)
-          const info = await execCommand("/usr/bin/sips", ["-g", "pixelWidth", tmpFile], { timeout: 5000 });
-          const widthMatch = info.stdout.match(/pixelWidth:\s*(\d+)/);
-          if (widthMatch && parseInt(widthMatch[1], 10) > maxWidth) {
-            await execCommand("/usr/bin/sips", ["--resampleWidth", String(maxWidth), tmpFile], { timeout: 10000 });
-          }
+        // Read dimensions upfront (both W+H in one sips call)
+        let imgWidth = 0;
+        let imgHeight = 0;
+        try {
+          const dimInfo = await execCommand("/usr/bin/sips", ["-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 5000 });
+          const wm = dimInfo.stdout.match(/pixelWidth:\s*(\d+)/);
+          const hm = dimInfo.stdout.match(/pixelHeight:\s*(\d+)/);
+          if (wm) imgWidth = parseInt(wm[1], 10);
+          if (hm) imgHeight = parseInt(hm[1], 10);
+        } catch { /* ignore */ }
+
+        // Downscale if wider than maxWidth (default 1280px, 0 to disable)
+        if (maxWidth && maxWidth > 0 && imgWidth > maxWidth) {
+          const origW = imgWidth;
+          await execCommand("/usr/bin/sips", ["--resampleWidth", String(maxWidth), tmpFile], { timeout: 10000 });
+          imgHeight = origW > 0 ? Math.round(imgHeight * maxWidth / origW) : 0;
+          imgWidth = maxWidth;
         }
 
         // Apply JPEG quality if specified
@@ -205,22 +214,7 @@ export function registerScreenshotTools(server: McpServer) {
           await execCommand("/usr/bin/sips", ["-m", "/System/Library/ColorSync/Profiles/Generic Gray Gamma 2.2 Profile.icc", tmpFile], { timeout: 5000 });
         }
 
-        // Get final dimensions for reporting
-        let dimStr = "";
-        let imgWidth = 0;
-        try {
-          const dimInfo = await execCommand(
-            "/usr/bin/sips",
-            ["-g", "pixelWidth", "-g", "pixelHeight", tmpFile],
-            { timeout: 3000 }
-          );
-          const wm = dimInfo.stdout.match(/pixelWidth:\s*(\d+)/);
-          const hm = dimInfo.stdout.match(/pixelHeight:\s*(\d+)/);
-          if (wm && hm) {
-            imgWidth = parseInt(wm[1], 10);
-            dimStr = ` ${wm[1]}×${hm[1]}`;
-          }
-        } catch { /* ignore */ }
+        const dimStr = imgWidth > 0 && imgHeight > 0 ? ` ${imgWidth}×${imgHeight}` : "";
 
         // Compute scale factor for coordinate conversion (using cached screen size)
         let scaleNote = "";
