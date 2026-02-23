@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { buildAXProcessLine } from "./ax-helpers.js";
 
@@ -212,12 +212,12 @@ end tell`;
         else if (dLines[i].length > 0) buttons.push(dLines[i]);
       }
 
-      // Escape key dismissal
+      // Escape key dismissal (activate + key code 53 in one script)
       if (useEscape) {
-        await activateApp(app);
-        await execCommand("/usr/bin/osascript", ["-e",
-          `tell application "System Events" to key code 53`
-        ], { timeout: 3000 });
+        const escScript = app
+          ? `tell application "System Events"\nset frontmost of process ${JSON.stringify(app)} to true\nkey code 53\nend tell`
+          : `tell application "System Events" to key code 53`;
+        await execCommand("/usr/bin/osascript", ["-e", escScript], { timeout: 3000 });
         const extra = await afterAction(waitMs, screenshot);
         return textResult(JSON.stringify({ dismissed: true, method: "escape", sheetTexts: texts }), ...extra);
       }
@@ -250,17 +250,14 @@ end tell`;
       }),
     },
     async ({ app, selectAll, screenshot }) => {
-      // Select all text first if requested
-      if (selectAll) {
-        await activateApp(app);
-        await execCommand("/usr/bin/osascript", ["-e",
-          `tell application "System Events" to keystroke "a" using command down`
-        ], { timeout: 3000 });
-        await new Promise(r => setTimeout(r, 100));
-      }
-      // Try AXSelectedText first (faster, non-destructive)
+      // Try AXSelectedText (optionally with Cmd+A select-all first, combined in one script)
+      const selectAllLines = selectAll ? (app
+        ? `set frontmost of process ${JSON.stringify(app)} to true\nkeystroke "a" using command down\ndelay 0.1`
+        : `keystroke "a" using command down\ndelay 0.1`
+      ) : "";
       const script = `tell application "System Events"
 ${buildAXProcessLine(app)}
+${selectAllLines}
 set focEl to value of attribute "AXFocusedUIElement"
 if focEl is missing value then return "NO_FOCUS"
 try
