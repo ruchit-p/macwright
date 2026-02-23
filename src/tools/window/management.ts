@@ -448,16 +448,22 @@ JSON.stringify(result);
       }
       const right = cx + cw;
       const bottom = cy + ch;
-      const script = `tell application ${JSON.stringify(app)} to set bounds of window ${winIdx} to {${cx}, ${cy}, ${right}, ${bottom}}`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+      // Single JXA call: set bounds + read back verification info (pid, bundleId, title, actual bounds)
+      const appJson = JSON.stringify(app);
+      const jxaScript = `var a=Application(${appJson});a.windows[${winIdx - 1}].bounds={x:${cx},y:${cy},width:${cw},height:${ch}};` +
+        `var o={};try{var se=Application('System Events');var p=se.processes[${appJson}];` +
+        `o.pid=p.unixId();}catch(e){}try{o.bundleId=p.bundleIdentifier();}catch(e){}` +
+        `try{o.title=a.windows[${winIdx - 1}].name();}catch(e){}` +
+        `try{o.bounds=a.windows[${winIdx - 1}].bounds();}catch(e){}JSON.stringify(o);`;
+      const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", jxaScript], {
         timeout: 5000,
       });
       if (result.exitCode !== 0) {
         return errorResult(`Failed to resize ${app} window: ${result.stderr}`);
       }
       const extra = await afterAction(undefined, screenshot);
-      // Verify actual bounds after resize
-      const winInfo = await getWindowInfo(app);
+      let winInfo: Record<string, unknown> = {};
+      try { winInfo = JSON.parse(result.stdout.trim()); } catch { /* use empty */ }
       return textResult(JSON.stringify({ resized: app, requested: { x: cx, y: cy, width: cw, height: ch }, ...winInfo }), ...extra);
     }
   );
