@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../../utils/exec.js";
+import { execCommand, activateApp } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { axRoleMap, buildAXProcessLine, resolveGroupPath } from "./ax-helpers.js";
 
@@ -176,12 +176,8 @@ export function registerSystemTools(server: McpServer) {
     },
     async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot }) => {
       // Activate target app to ensure menu bar is accessible
-      if (app) {
-        await execCommand("/usr/bin/osascript", ["-e",
-          `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-        ], { timeout: 3000 });
-        await new Promise(r => setTimeout(r, 100));
-      }
+      await activateApp(app);
+      if (app) await new Promise(r => setTimeout(r, 100));
       const processLine = app
         ? `set targetProc to ${JSON.stringify(app)}`
         : `set targetProc to name of first application process whose frontmost is true`;

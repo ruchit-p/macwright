@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../utils/exec.js";
+import { execCommand, activateApp } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
 import { buildAXProcessLine, buildAXFindScript, axRetryLoop } from "./window/ax-helpers.js";
@@ -168,11 +168,7 @@ export function registerKeyboardTools(server: McpServer) {
     },
     async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, wait, paste, verify, returnValue, screenshot }) => {
       // Focus target app if specified
-      if (app) {
-        await execCommand("/usr/bin/osascript", ["-e",
-          `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-        ], { timeout: 3000 });
-      }
+      await activateApp(app);
 
       // Press Escape first to dismiss autocomplete/popups
       if (escape) {
@@ -195,11 +191,7 @@ export function registerKeyboardTools(server: McpServer) {
           const cx = parseInt(fLines[2], 10);
           const cy = parseInt(fLines[3], 10);
           // Activate app and click field
-          if (app) {
-            await execCommand("/usr/bin/osascript", ["-e",
-              `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-            ], { timeout: 3000 });
-          }
+          await activateApp(app);
           await execCommand("cliclick", [`c:${cx},${cy}`]);
           await new Promise(r => setTimeout(r, 100)); // let focus settle
         }
@@ -433,11 +425,7 @@ export function registerKeyboardTools(server: McpServer) {
     async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement }) => {
       // Sequence mode: press multiple key combos in order
       if (sequence && sequence.length > 0) {
-        if (app) {
-          await execCommand("/usr/bin/osascript", ["-e",
-            `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-          ], { timeout: 3000 });
-        }
+        await activateApp(app);
         const stepDelay = keyDelay ?? 100;
         const pressed: string[] = [];
         for (let i = 0; i < sequence.length; i++) {
@@ -492,11 +480,7 @@ export function registerKeyboardTools(server: McpServer) {
       }
 
       // Focus target app if specified
-      if (app) {
-        await execCommand("/usr/bin/osascript", ["-e",
-          `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-        ], { timeout: 3000 });
-      }
+      await activateApp(app);
 
       const repeat = count ?? 1;
       const desc = modifiers?.length ? `${modifiers.join("+")}+${key}` : key;

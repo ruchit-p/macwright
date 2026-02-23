@@ -7,6 +7,15 @@ const execFileAsync = promisify(execFileCb);
 // properly for programs that read until EOF (e.g. pbcopy), causing them to hang.
 // For stdin piping, use spawn() with explicit stdin.write() + stdin.end().
 // See src/utils/pbcopy.ts and src/tools/shell.ts for correct stdin patterns.
+// Shared: bring an app's process to frontmost (no-op if app is undefined)
+export async function activateApp(app?: string): Promise<void> {
+  if (app) {
+    await execCommand("/usr/bin/osascript", ["-e",
+      `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+    ], { timeout: 3000 });
+  }
+}
+
 export async function execCommand(
   cmd: string,
   args: string[],

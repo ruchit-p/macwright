@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../utils/exec.js";
+import { execCommand, activateApp } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 
 // Cache all display bounds for coordinate validation (logical pixels)
@@ -26,15 +26,6 @@ function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
   }
   const main = displays[0];
   return ` (WARNING: coords outside all displays — main is ${main.w}×${main.h}. If using screenshot coords, convert: screen_x = screenshot_x / scale)`;
-}
-
-// Activate target app if specified
-async function activateApp(app?: string): Promise<void> {
-  if (app) {
-    await execCommand("/usr/bin/osascript", ["-e",
-      `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-    ], { timeout: 3000 });
-  }
 }
 
 // cliclick modifier key names
@@ -590,11 +581,7 @@ export function registerMouseTools(server: McpServer) {
     },
     async ({ x: rawX, y: rawY, parent, children, allAttributes, app, windowRelative, screenshot }) => {
       // Activate target app if specified
-      if (app) {
-        await execCommand("/usr/bin/osascript", ["-e",
-          `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-        ], { timeout: 3000 });
-      }
+      await activateApp(app);
       // Convert window-relative coords to screen coords
       let x = rawX, y = rawY;
       if (windowRelative && app) {

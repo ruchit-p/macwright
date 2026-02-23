@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../utils/exec.js";
+import { execCommand, activateApp } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 export function registerScrollTools(server: McpServer) {
@@ -54,11 +54,7 @@ export function registerScrollTools(server: McpServer) {
     async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, app, windowRelative, wait, screenshot }) => {
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       // Focus target app if specified
-      if (app) {
-        await execCommand("/usr/bin/osascript", ["-e",
-          `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-        ], { timeout: 3000 });
-      }
+      await activateApp(app);
 
       // Auto-detect window center when x/y not provided and app is set
       let x = rawX;

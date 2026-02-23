@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../../utils/exec.js";
+import { execCommand, activateApp } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { resolveGroupPath, axRoleMap, buildAXProcessLine, axTextExtractAS, buildAXRoleFilter, buildAXFindScript, axRetryLoop } from "./ax-helpers.js";
 
@@ -990,11 +990,7 @@ end tell`;
       }
 
       // Ensure the app is frontmost before interacting
-      if (app) {
-        await execCommand("/usr/bin/osascript", ["-e",
-          `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-        ], { timeout: 3000 });
-      }
+      await activateApp(app);
 
       // Hover-only mode: move mouse to element center without clicking
       if (hoverOnly) {
@@ -1456,11 +1452,7 @@ end tell`;
 
       // Escape key dismissal
       if (useEscape) {
-        if (app) {
-          await execCommand("/usr/bin/osascript", ["-e",
-            `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-          ], { timeout: 3000 });
-        }
+        await activateApp(app);
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events" to key code 53`
         ], { timeout: 3000 });
@@ -1578,11 +1570,7 @@ end tell`;
     async ({ app, selectAll, screenshot }) => {
       // Select all text first if requested
       if (selectAll) {
-        if (app) {
-          await execCommand("/usr/bin/osascript", ["-e",
-            `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
-          ], { timeout: 3000 });
-        }
+        await activateApp(app);
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events" to keystroke "a" using command down`
         ], { timeout: 3000 });
