@@ -407,17 +407,22 @@ end tell`;
     {
       title: "Minimize Window",
       description:
-        "Minimize a specific window of an application to the Dock. " +
-        "Use 'window' param to target a specific window (1-based index).",
+        "Minimize a specific window of an application to the Dock, or restore (unminimize) it. " +
+        "Use 'window' param to target a specific window (1-based index). Use 'restore: true' to unminimize.",
       inputSchema: z.object({
         app: z.string().describe("Application name (e.g. 'Safari', 'Finder')"),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost)."),
         title: z.string().optional()
           .describe("Window title substring (case-insensitive). Overrides 'window' param."),
+        restore: z.boolean().optional()
+          .describe("If true, unminimize (restore) the window instead of minimizing it."),
       }),
     },
-    async ({ app, window: windowIndex, title }) => {
+    async ({ app, window: windowIndex, title, restore }) => {
+      const actionStr = restore
+        ? "set value of attribute \"AXMinimized\" of w to false"
+        : "click (first button of w whose subrole is \"AXMinimizeButton\")";
       let script: string;
       if (title) {
         script = `tell application "System Events"
@@ -430,7 +435,7 @@ set wName to name of w as string
 end try
 ignoring case
 if wName contains ${JSON.stringify(title)} then
-click (first button of w whose subrole is "AXMinimizeButton")
+${actionStr}
 return wName
 end if
 end ignoring
@@ -447,7 +452,7 @@ set wName to ""
 try
 set wName to name of w
 end try
-click (first button of w whose subrole is "AXMinimizeButton")
+${actionStr}
 return wName
 end tell
 end tell`;
@@ -455,19 +460,20 @@ end tell`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
         return {
-          content: [{ type: "text", text: `Failed to minimize window: ${result.stderr}` }],
+          content: [{ type: "text", text: `Failed to ${restore ? "restore" : "minimize"} window: ${result.stderr}` }],
           isError: true,
         };
       }
-      const minimizedTitle = result.stdout.trim();
-      if (minimizedTitle === "NOT_FOUND") {
+      const winTitle = result.stdout.trim();
+      if (winTitle === "NOT_FOUND") {
         return {
           content: [{ type: "text", text: `No window matching "${title}" found in ${app}` }],
           isError: true,
         };
       }
+      const actionResult = restore ? "restored" : "minimized";
       return {
-        content: [{ type: "text", text: JSON.stringify({ minimized: minimizedTitle || `window ${windowIndex ?? 1}`, app }) }],
+        content: [{ type: "text", text: JSON.stringify({ [actionResult]: winTitle || `window ${windowIndex ?? 1}`, app }) }],
       };
     }
   );
