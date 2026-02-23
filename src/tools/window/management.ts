@@ -275,6 +275,22 @@ end tell`;
       const allAppsStr = allApps ? "true" : "false";
       const script = `
 ObjC.import('CoreGraphics');
+ObjC.import('AppKit');
+var screens = $.NSScreen.screens;
+var screenCount = screens.count;
+var mainH = screens.objectAtIndex(0).frame.size.height;
+var screenBounds = [];
+for (var si = 0; si < screenCount; si++) {
+  var sf = screens.objectAtIndex(si).frame;
+  screenBounds.push({x: sf.origin.x, y: mainH - sf.origin.y - sf.size.height, w: sf.size.width, h: sf.size.height});
+}
+function whichDisplay(cx, cy) {
+  for (var di = 0; di < screenBounds.length; di++) {
+    var sb = screenBounds[di];
+    if (cx >= sb.x && cx < sb.x + sb.w && cy >= sb.y && cy < sb.y + sb.h) return di + 1;
+  }
+  return 1;
+}
 var se = Application('System Events');
 var filterApp = ${appFilterStr};
 var filterTitle = ${titleFilterStr};
@@ -304,6 +320,7 @@ for (var i = 0; i < procs.length; i++) {
           var pos = wins[j].position();
           var sz = wins[j].size();
           wi.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
+          if (screenCount > 1) wi.display = whichDisplay(pos[0] + sz[0] / 2, pos[1] + sz[1] / 2);
         } catch(e) {}
         try { if (wins[j].attributes.byName('AXMinimized').value()) wi.minimized = true; } catch(e) {}
         try { if (wins[j].attributes.byName('AXFullScreen').value()) wi.fullscreen = true; } catch(e) {}
@@ -321,6 +338,7 @@ for (var i = 0; i < procs.length; i++) {
         var pos = w.position();
         var sz = w.size();
         o.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
+        if (screenCount > 1) o.display = whichDisplay(pos[0] + sz[0] / 2, pos[1] + sz[1] / 2);
       } catch(e) {}
       try { if (w.attributes.byName('AXMinimized').value()) o.minimized = true; } catch(e) {}
       try { if (w.attributes.byName('AXFullScreen').value()) o.fullscreen = true; } catch(e) {}
