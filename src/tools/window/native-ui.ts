@@ -398,6 +398,7 @@ end tell`;
         "Searches the Accessibility tree for buttons, text fields, checkboxes, popups, radio buttons, and static text. " +
         "Uses case-insensitive substring matching. If multiple elements match, clicks the first one (or use index param). " +
         "Much faster than screenshot+OCR for native app automation. " +
+        "Use modifiers for Cmd-click (select multiple items), Shift-click (extend selection), etc. " +
         "Optionally filter by role (button, checkbox, input, popup, slider, radio, text, image, menu). " +
         "Use 'group' to scope search to a UI region (faster for complex apps).",
       inputSchema: z.object({
@@ -411,6 +412,8 @@ end tell`;
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
         index: z.number().optional()
           .describe("0-based index when multiple elements match (default: 0, first match)"),
+        modifiers: z.array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"])).optional()
+          .describe("Modifier keys to hold while clicking (e.g. ['cmd'] for Cmd-click, ['shift'] for Shift-click)"),
         doubleClick: z.boolean().optional()
           .describe("If true, double-click instead of single click"),
         timeout: z.number().optional()
@@ -421,7 +424,7 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, role: roleFilter, group, index, doubleClick, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, role: roleFilter, group, index, modifiers, doubleClick, timeout: retryTimeout, wait, screenshot }) => {
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text, roleFilter, index, mode: "click", group,
@@ -468,7 +471,16 @@ end tell`;
       }
 
       const clickCmd = doubleClick ? `dc:${cx},${cy}` : `c:${cx},${cy}`;
-      const clickResult = await execCommand("cliclick", [clickCmd]);
+      // Build cliclick args with modifier key down/up wrapping
+      const clickArgs: string[] = [];
+      if (modifiers?.length) {
+        for (const mod of modifiers) clickArgs.push(`kd:${mod}`);
+      }
+      clickArgs.push(clickCmd);
+      if (modifiers?.length) {
+        for (const mod of [...modifiers].reverse()) clickArgs.push(`ku:${mod}`);
+      }
+      const clickResult = await execCommand("cliclick", clickArgs);
       if (clickResult.exitCode !== 0) {
         return {
           content: [{
@@ -489,6 +501,7 @@ end tell`;
               role: axRole,
               center: { x: cx, y: cy },
               bounds: { x: ex, y: ey, width: ew, height: eh },
+              ...(modifiers?.length ? { modifiers } : {}),
               ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
             }),
           },
