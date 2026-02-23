@@ -521,6 +521,8 @@ end tell`;
           .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc."),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
+        regex: z.boolean().optional()
+          .describe("If true, text is treated as a regex pattern (case-insensitive). Overrides 'exact'. Use for complex matching like 'Save.*As' or '\\\\d+ items'."),
         index: z.number().int().min(0).optional()
           .describe("Wait for at least (index+1) matching elements. Default 0 (wait for first match). Use index:2 to wait for 3+ matches."),
         value: z.string().optional()
@@ -538,14 +540,19 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text, texts, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, pollInterval, notify, screenshot }) => {
+    async ({ text, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, pollInterval, notify, screenshot }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
+
+      // Validate regex early
+      let re: RegExp | undefined;
+      if (regexMatch) {
+        try { re = new RegExp(text, "i"); } catch { return errorResult(`Invalid regex: ${text}`); }
+      }
 
       // Build a fast AppleScript that checks for text match in AX tree
       const roleFilter = role || "";
 
-      // Quick search script — returns "FOUND:elementText" or "NOTFOUND"
       const appTarget = processName
         ? `set targetProc to ${JSON.stringify(processName)}`
         : `set targetProc to name of first process whose frontmost is true`;
@@ -572,7 +579,64 @@ end if`
         ? `set searchStr to ${JSON.stringify(searchTexts[0])}`
         : `set searchTexts to {${searchTexts.map(t => JSON.stringify(t)).join(", ")}}`;
 
-      const script = `tell application "System Events"
+      // Regex mode: bulk script returns ALL elements for TypeScript matching
+      const bulkScript = regexMatch ? `tell application "System Events"
+${appTarget}
+tell process targetProc
+set w to window ${winIdx}
+set allEls to entire contents of ${waitScope}
+set dlm to ASCII character 9
+set lb to ASCII character 10
+set res to ""
+set cnt to 0
+repeat with el in allEls
+if cnt > 500 then exit repeat
+try
+set skip to false
+${roleCheck}
+if not skip then
+set elText to ""
+try
+set elText to value of el as string
+end try
+if elText is "" or elText is missing value then
+try
+set elText to title of el as string
+end try
+end if
+if elText is "" or elText is missing value then
+try
+set elText to description of el as string
+end try
+end if
+if elText is not "" and elText is not missing value then
+set r to role of el as string
+set posStr to ""
+try
+set p to position of el
+set s to size of el
+set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
+end try
+set elVal to ""
+try
+set elVal to value of el as string
+end try
+set elEn to "1"
+try
+if not (enabled of el) then set elEn to "0"
+end try
+set res to res & elText & dlm & r & posStr & dlm & elVal & dlm & elEn & lb
+set cnt to cnt + 1
+end if
+end if
+end try
+end repeat
+if cnt is 0 then return "EMPTY"
+return res
+end tell
+end tell` : "";
+
+      const script = regexMatch ? "" : `tell application "System Events"
 ${appTarget}
 tell process targetProc
 set w to window ${winIdx}
@@ -639,9 +703,38 @@ return "NOTFOUND"
 end tell
 end tell`;
 
+      // Parse bulk output for regex mode — match elements in TypeScript
+      function regexParseBulk(bulkOutput: string): string {
+        const lines = bulkOutput.trimEnd().split("\n").filter(l => l);
+        let matchIdx = 0;
+        for (const line of lines) {
+          const parts = line.split("\t");
+          const elText = parts[0] || "";
+          if (!re!.test(elText)) continue;
+          // Check value filter
+          if (expectedValue) {
+            const valIdx = parts.length >= 7 ? 7 : 3;
+            if ((parts[valIdx] || "") !== expectedValue) continue;
+          }
+          if (matchIdx === targetIdx) {
+            return "FOUND\t" + line;
+          }
+          matchIdx++;
+        }
+        return "NOTFOUND";
+      }
+
       while (true) {
-        const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 10000 });
-        const output = result.stdout.trimEnd();
+        const activeScript = regexMatch ? bulkScript : script;
+        const result = await execCommand("/usr/bin/osascript", ["-e", activeScript], { timeout: 10000 });
+        let output = result.stdout.trimEnd();
+
+        // For regex mode, parse bulk output and find matching element
+        if (regexMatch && result.exitCode === 0 && output !== "EMPTY") {
+          output = regexParseBulk(output);
+        } else if (regexMatch && (result.exitCode !== 0 || output === "EMPTY")) {
+          output = "NOTFOUND";
+        }
 
         if (gone) {
           // Wait for element to disappear

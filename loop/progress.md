@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 583
+## Current Iteration: 588
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -441,6 +441,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 581 | exec.ts + mouse/scroll | **REFACTOR**: extract formatModifiers helper (DRY 4 copies) | Phase 5 |
 | 582 | capture.ts + 4 safari files | **REFACTOR**: extract maybeScreenshot helper (DRY 21 copies) | Phase 5 |
 | 583 | progress/MEMORY | **DOCS**: progress update for iterations 578-582 | Phase 5 |
+| 584 | safari/helpers.ts | **REFACTOR**: consolidate Safari JS error messages in runSafariJS (auto-replace "Allow JavaScript") | Phase 5 |
+| 585 | ax-helpers.ts | **FEAT**: NOTFOUND diagnostics — ax_click/ax_action show available elements when search fails | Phase 4 |
+| 586 | screen-lock.ts + screenshot.ts | **PERF**: isScreenLocked 2s TTL cache + screenshot resize simplification | Phase 5 |
+| 587 | safari/helpers.ts + elements.ts | **CLEANUP**: remove unused CLICLICK_MOD_MAP export + unused imports | Phase 5 |
+| 588 | system.ts | **FEAT**: wait_for_ui `regex` param — regex text matching via bulk AX retrieval + TypeScript matching | Phase 5 |
 
 ## Key Lessons
 
