@@ -4,6 +4,21 @@ import { execCommand } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 export function registerWindowTools(server: McpServer) {
+  // Helper: get window title + bounds for an app (best-effort, returns partial info)
+  async function getWindowInfo(appName: string): Promise<Record<string, unknown>> {
+    try {
+      const script = `
+var se = Application('System Events');
+var p = se.processes[${JSON.stringify(appName)}];
+var o = {};
+try { var w = p.windows[0]; o.title = w.name(); var pos = w.position(); var sz = w.size(); o.bounds = {x:pos[0], y:pos[1], width:sz[0], height:sz[1]}; } catch(e) {}
+JSON.stringify(o);`;
+      const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 3000 });
+      if (r.exitCode === 0) return JSON.parse(r.stdout.trim());
+    } catch { /* best-effort */ }
+    return {};
+  }
+
   server.registerTool(
     "open_app",
     {
@@ -37,22 +52,8 @@ export function registerWindowTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
-      // Get window info after launch
-      let info: Record<string, unknown> = { opened: name };
-      try {
-        const infoScript = `
-var se = Application('System Events');
-var p = se.processes[${JSON.stringify(name)}];
-var o = {};
-try { var w = p.windows[0]; o.title = w.name(); var pos = w.position(); var sz = w.size(); o.bounds = {x:pos[0], y:pos[1], width:sz[0], height:sz[1]}; } catch(e) {}
-JSON.stringify(o);`;
-        const infoResult = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", infoScript], { timeout: 3000 });
-        if (infoResult.exitCode === 0) {
-          const parsed = JSON.parse(infoResult.stdout.trim());
-          if (parsed.title) info.title = parsed.title;
-          if (parsed.bounds) info.bounds = parsed.bounds;
-        }
-      } catch { /* best-effort */ }
+      const winInfo = await getWindowInfo(name);
+      const info: Record<string, unknown> = { opened: name, ...winInfo };
       return {
         content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
       };
@@ -91,8 +92,10 @@ JSON.stringify(o);`;
         };
       }
       const extra = await afterAction(wait, screenshot);
+      const winInfo = await getWindowInfo(app);
+      const info: Record<string, unknown> = { focused: app, ...winInfo };
       return {
-        content: [{ type: "text", text: `Focused: ${app}` }, ...extra],
+        content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
       };
     }
   );
