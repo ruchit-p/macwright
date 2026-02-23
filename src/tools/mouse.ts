@@ -509,7 +509,9 @@ export function registerMouseTools(server: McpServer) {
         `JSON.stringify(o)}`;
       const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 5000 });
       if (result.exitCode !== 0) return errorResult(`Inspect failed: ${result.stderr}`);
-      const parsed = JSON.parse(result.stdout.trim());
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let parsed: any;
+      try { parsed = JSON.parse(result.stdout.trim()); } catch { return errorResult(`Inspect failed: invalid output from AX query`); }
       if (parsed.error) return textResult(`No element at (${x}, ${y})${appWarn}`);
       // Post-process Position/Size from JXA string format "{x, y}" to numeric objects
       if (parsed.Position?._) {
