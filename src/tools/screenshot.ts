@@ -105,7 +105,8 @@ export function registerScreenshotTools(server: McpServer) {
     {
       title: "Screenshot",
       description:
-        "Capture a screenshot of the screen or a region. Returns a base64-encoded image. Defaults to JPEG at 1280px width for fast, compact results. Use region params (x, y, width, height) to capture just part of the screen - much faster and smaller for focused areas.",
+        "Capture a screenshot of the screen or a region. Returns a base64-encoded image. Defaults to JPEG at 1280px width for fast, compact results. Use region params (x, y, width, height) to capture just part of the screen - much faster and smaller for focused areas. " +
+        "Use 'display' to capture a specific monitor (1=main, 2=secondary, etc.) in multi-display setups.",
       inputSchema: z.object({
         format: z
           .enum(["png", "jpg"])
@@ -118,13 +119,15 @@ export function registerScreenshotTools(server: McpServer) {
           .default(1280)
           .describe("Max width in pixels. Defaults to 1280. Set 0 for full resolution."),
         app: z.string().optional().describe("App name to capture (e.g. 'Safari'). Auto-detects window bounds — captures just that app's window."),
+        display: z.number().int().min(1).optional()
+          .describe("Display number to capture (1=main, 2=secondary, etc.). Use get_screen_size to see available displays. Ignored if app or region params are set."),
         x: z.number().optional().describe("Region capture: X origin (top-left)"),
         y: z.number().optional().describe("Region capture: Y origin (top-left)"),
         width: z.number().optional().describe("Region capture: width in pixels"),
         height: z.number().optional().describe("Region capture: height in pixels"),
       }),
     },
-    async ({ format, maxWidth, app, x, y, width, height }) => {
+    async ({ format, maxWidth, app, display, x, y, width, height }) => {
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
@@ -137,6 +140,10 @@ export function registerScreenshotTools(server: McpServer) {
           if (appBounds) { x = appBounds.x; y = appBounds.y; width = appBounds.width; height = appBounds.height; }
         }
         const args = ["-x", "-t", ext];
+        // Display capture (only when no app or region specified)
+        if (display && !appBounds && x === undefined) {
+          args.push("-D", String(display));
+        }
         // Region capture if all 4 params provided
         if (
           x !== undefined &&
@@ -202,7 +209,7 @@ export function registerScreenshotTools(server: McpServer) {
         return {
           content: [
             { type: "image", data: base64String, mimeType },
-            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext}${dimStr})${appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appBounds.width}/image_width, screen_y = ${appBounds.y} + screenshot_y × ${appBounds.height}/image_height` : ""}${lockWarning}` },
+            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext}${dimStr})${display && !appBounds && x === undefined ? ` — display ${display}` : ""}${appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appBounds.width}/image_width, screen_y = ${appBounds.y} + screenshot_y × ${appBounds.height}/image_height` : ""}${lockWarning}` },
           ],
         };
       } finally {
