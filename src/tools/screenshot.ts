@@ -20,7 +20,7 @@ async function getLogicalScreenSize(): Promise<[number, number]> {
   return _cachedLogicalScreen;
 }
 
-function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elements: Array<{ id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean }>; imageSize: number[]; elapsed: number }> {
+function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elements: Array<{ id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean }>; imageSize: number[]; elapsed: number; annotatedImage?: string }> {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify({ image: imageBase64 });
     const url = new URL(OMNIPARSER_URL + "/parse");
@@ -42,7 +42,7 @@ function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elem
         }
       });
     });
-    req.on("error", (e) => reject(new Error(`OmniParser not reachable: ${e.message}. Start it with: cd ~/Documents/projects/OmniParser && .venv/bin/python3 server.py`)));
+    req.on("error", (e) => reject(new Error(`OmniParser not reachable: ${e.message}. Start it with: npm run omniparser:start (or cd omniparser && ./start.sh)`)));
     req.on("timeout", () => { req.destroy(); reject(new Error(`OmniParser timed out after ${timeout}ms`)); });
     req.write(data);
     req.end();
@@ -169,14 +169,14 @@ export function registerScreenshotTools(server: McpServer) {
         y: z.number().optional().describe("Region capture: Y origin (top-left) in screen pixels"),
         width: z.number().optional().describe("Region capture: width in pixels"),
         height: z.number().optional().describe("Region capture: height in pixels"),
-        screenshot: z.boolean().optional().default(false).describe("Also return the screenshot as an image (useful for visual verification)"),
         filter: z.enum(["all", "text", "icon", "interactive"]).optional().default("all")
           .describe("Filter elements: 'text' (OCR only), 'icon' (visual only), 'interactive' (clickable icons), 'all' (default)"),
-        text: z.string().optional().describe("Filter elements by label text (case-insensitive substring match)"),
+        text: z.string().optional().describe("Filter elements by label text (case-insensitive substring match). Searches OCR labels, icon captions, and nearby text."),
+        minTextLength: z.number().optional().describe("Minimum character length for OCR text elements. Filters short garbage fragments (e.g. minTextLength:3 removes 'ne', 'Sc'). Default: no filter."),
         timeout: z.number().optional().default(60000).describe("Max wait time for OmniParser in ms (default 60s)"),
       }),
     },
-    async ({ x, y, width, height, screenshot: includeScreenshot, filter, text: textFilter, timeout }) => {
+    async ({ x, y, width, height, filter, text: textFilter, minTextLength, timeout }) => {
       const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
       try {
         // Wake display
@@ -218,21 +218,61 @@ export function registerScreenshotTools(server: McpServer) {
           const entry: Record<string, unknown> = {
             id: el.id,
             type: el.type,
-            label: el.label,
             x: screenCx,
             y: screenCy,
           };
+          if (el.type === "text" && el.label) entry.label = el.label;
+          // Include Florence-2 caption for icons — marked separately since AI-generated
+          if (el.type === "icon" && el.label) entry.caption = el.label;
           if (el.interactive) entry.interactive = true;
           return entry;
         });
+
+        // Icon-text grouping: pair each icon with nearest OCR text
+        // Heuristic: UI labels are typically to the right of icons, within 30px vertically
+        const textEls = elements.filter((e) => e.type === "text" && e.label);
+        const usedTextIds = new Set<unknown>();
+        for (const el of elements) {
+          if (el.type !== "icon") continue;
+          let bestDist = Infinity;
+          let bestText: Record<string, unknown> | null = null;
+          for (const t of textEls) {
+            if (usedTextIds.has(t.id)) continue;
+            const dy = Math.abs((t.y as number) - (el.y as number));
+            const dx = (t.x as number) - (el.x as number);
+            if (dy > 30) continue; // must be vertically close
+            // Prefer text to the right (common UI pattern), allow small left offset
+            if (dx < -20) continue;
+            const dist = Math.abs(dx) + dy; // Manhattan distance
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestText = t;
+            }
+          }
+          if (bestText) {
+            el.nearbyText = bestText.label;
+            usedTextIds.add(bestText.id);
+          }
+        }
 
         // Apply filters
         const totalBefore = elements.length;
         if (filter === "text") elements = elements.filter((e) => e.type === "text");
         else if (filter === "icon") elements = elements.filter((e) => e.type === "icon");
         else if (filter === "interactive") elements = elements.filter((e) => e.interactive);
+        // minTextLength: filter short OCR garbage
+        if (minTextLength && minTextLength > 0) {
+          elements = elements.filter((e) => e.type !== "text" || (e.label as string).length >= minTextLength);
+        }
         if (textFilterLower) {
-          elements = elements.filter((e) => (e.label as string).toLowerCase().includes(textFilterLower));
+          elements = elements.filter((e) => {
+            const label = (e.label as string)?.toLowerCase();
+            const caption = (e.caption as string)?.toLowerCase();
+            const nearby = (e.nearbyText as string)?.toLowerCase();
+            return (label && label.includes(textFilterLower)) ||
+              (caption && caption.includes(textFilterLower)) ||
+              (nearby && nearby.includes(textFilterLower));
+          });
         }
 
         // Group by type for summary
@@ -251,18 +291,9 @@ export function registerScreenshotTools(server: McpServer) {
         if (filter !== "all" || textFilter) output.totalUnfiltered = totalBefore;
 
         const content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];
-        if (includeScreenshot) {
-          // Downscale for display
-          const scaled = join(tmpdir(), `macwright-omni-scaled-${Date.now()}.jpg`);
-          try {
-            await execCommand("/usr/bin/sips", ["--resampleWidth", "1280", tmpFile, "--out", scaled], { timeout: 5000 });
-            const scaledBuf = await readFile(scaled);
-            content.push({ type: "image" as const, data: scaledBuf.toString("base64"), mimeType: "image/jpeg" });
-            await unlink(scaled).catch(() => {});
-          } catch {
-            // If scaling fails, use original
-            content.push({ type: "image" as const, data: imageBase64, mimeType: "image/jpeg" });
-          }
+        // Always include the annotated image with bounding boxes
+        if (result.annotatedImage) {
+          content.push({ type: "image" as const, data: result.annotatedImage, mimeType: "image/png" });
         }
         content.push({ type: "text" as const, text: JSON.stringify(output, null, 2) });
         return { content };
