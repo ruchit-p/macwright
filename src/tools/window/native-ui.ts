@@ -167,10 +167,16 @@ try
 set focT to description of focEl as string
 end try
 end if
+set focPosStr to ""
+try
+set fp to position of focEl
+set fs to size of focEl
+set focPosStr to "@" & (item 1 of fp as string) & "," & (item 2 of fp as string) & "," & (item 1 of fs as string) & "," & (item 2 of fs as string)
+end try
 if focT is not missing value and (length of (focT as string)) > 0 then
-set focInfo to focR & ":" & focT
+set focInfo to focR & ":" & focT & focPosStr
 else
-set focInfo to focR
+set focInfo to focR & focPosStr
 end if
 end if
 end try
@@ -414,6 +420,15 @@ end tell`;
       const totalAXElements = parseInt(headerParts[2] || "0", 10);
       const sheetInfo = headerParts[3] || "";
       const focusInfo = headerParts[4] || "";
+      // Parse focused element position from "@x,y,w,h" suffix
+      let focusPos: { x: number; y: number; w: number; h: number } | undefined;
+      const atIdx = focusInfo.indexOf("@");
+      if (atIdx > 0) {
+        const coords = focusInfo.slice(atIdx + 1).split(",").map(Number);
+        if (coords.length === 4 && coords.every(n => !isNaN(n))) {
+          focusPos = { x: coords[0], y: coords[1], w: coords[2], h: coords[3] };
+        }
+      }
 
       type UIElement = {
         type: string; text: string; checked?: boolean;
@@ -423,6 +438,7 @@ end tell`;
         x?: number; y?: number; width?: number; height?: number;
         cx?: number; cy?: number;
         enabled?: boolean;
+        focused?: boolean;
       };
       const roleMap: Record<string, string> = {
         T: "text", B: "button", C: "checkbox", I: "input",
@@ -487,6 +503,11 @@ end tell`;
         }
         // "D" flag means disabled (only for interactive elements)
         if (parts.includes("D")) el.enabled = false;
+        // Mark element as focused if its position matches the focused element
+        if (focusPos && el.x === focusPos.x && el.y === focusPos.y &&
+            el.width === focusPos.w && el.height === focusPos.h) {
+          el.focused = true;
+        }
         elements.push(el);
       }
 
@@ -548,12 +569,13 @@ end tell`;
         output.sheet = { detected: true, buttons };
       }
       if (focusInfo) {
-        // focusInfo format: "AXRole:text" or just "AXRole"
-        const colonIdx = focusInfo.indexOf(":");
+        // focusInfo format: "AXRole:text@x,y,w,h" or "AXRole@x,y,w,h" or just "AXRole"
+        const cleanFocus = atIdx > 0 ? focusInfo.slice(0, atIdx) : focusInfo;
+        const colonIdx = cleanFocus.indexOf(":");
         if (colonIdx > 0) {
-          output.focused = { role: focusInfo.slice(0, colonIdx), text: focusInfo.slice(colonIdx + 1) };
+          output.focused = { role: cleanFocus.slice(0, colonIdx), text: cleanFocus.slice(colonIdx + 1) };
         } else {
-          output.focused = { role: focusInfo };
+          output.focused = { role: cleanFocus };
         }
       }
       if (roleFilter || textFilter) output.totalUnfiltered = elements.length;
