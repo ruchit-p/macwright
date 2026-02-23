@@ -958,11 +958,9 @@ end tell`;
       const detectScript = `tell application "System Events"
 ${buildAXProcessLine(app)}
 set w to window ${winIdx}
-set sheetList to every sheet of w
-if (count of sheetList) is 0 then
-return "NO_SHEET"
-end if
 set lb to ASCII character 10
+set sheetList to every sheet of w
+if (count of sheetList) > 0 then
 set output to ""
 repeat with sh in sheetList
 set bList to every button of sh
@@ -975,7 +973,6 @@ if bt is not missing value and bt is not "" then
 set output to output & bt & lb
 end if
 end repeat
--- Also check for static text (sheet message)
 set tList to every static text of sh
 repeat with t in tList
 set tv to ""
@@ -988,6 +985,36 @@ end if
 end repeat
 end repeat
 return "SHEET" & lb & output
+end if
+-- Check if window is a dialog (AXDialog subrole)
+try
+set subR to subrole of w as string
+if subR is "AXDialog" then
+set output to ""
+set bList to every button of w
+repeat with b in bList
+set bt to ""
+try
+set bt to title of b
+end try
+if bt is not missing value and bt is not "" then
+set output to output & bt & lb
+end if
+end repeat
+set tList to every static text of w
+repeat with t in tList
+set tv to ""
+try
+set tv to value of t
+end try
+if tv is not missing value and tv is not "" then
+set output to output & "TEXT:" & tv & lb
+end if
+end repeat
+return "DIALOG" & lb & output
+end if
+end try
+return "NO_SHEET"
 end tell
 end tell`;
 
@@ -1008,22 +1035,23 @@ end tell`;
         if (detectOutput === "NO_SHEET") {
           if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
           return {
-            content: [{ type: "text", text: JSON.stringify({ sheet: false, message: `No sheet/dialog found${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}` }) }],
+            content: [{ type: "text", text: JSON.stringify({ sheet: false, dialog: false, message: `No sheet/dialog found${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}` }) }],
           };
         }
         break;
       }
 
       const output = detectOutput;
+      const isDialog = output.startsWith("DIALOG");
 
-      const lines = output.split("\n");
+      const dLines = output.split("\n");
       const buttons: string[] = [];
       const texts: string[] = [];
-      for (let i = 1; i < lines.length; i++) {
-        if (lines[i].startsWith("TEXT:")) {
-          texts.push(lines[i].slice(5));
-        } else if (lines[i].length > 0) {
-          buttons.push(lines[i]);
+      for (let i = 1; i < dLines.length; i++) {
+        if (dLines[i].startsWith("TEXT:")) {
+          texts.push(dLines[i].slice(5));
+        } else if (dLines[i].length > 0) {
+          buttons.push(dLines[i]);
         }
       }
 
@@ -1032,15 +1060,20 @@ end tell`;
         return {
           content: [{
             type: "text",
-            text: JSON.stringify({ sheet: true, buttons, texts, hint: "Provide 'button' param to dismiss" }),
+            text: JSON.stringify({
+              ...(isDialog ? { dialog: true } : { sheet: true }),
+              buttons, texts,
+              hint: "Provide 'button' param to dismiss",
+            }),
           }],
         };
       }
 
-      // Click the specified button
+      // Click the specified button (search sheets first, then dialog buttons)
       const clickScript = `tell application "System Events"
 ${buildAXProcessLine(app)}
 set w to window ${winIdx}
+-- Check sheets first
 set sheetList to every sheet of w
 repeat with sh in sheetList
 set bList to every button of sh
@@ -1056,6 +1089,20 @@ return "CLICKED"
 end if
 end ignoring
 end repeat
+end repeat
+-- Check dialog buttons (window itself is a dialog)
+set bList to every button of w
+repeat with b in bList
+set bt to ""
+try
+set bt to title of b
+end try
+ignoring case
+if bt is ${JSON.stringify(button)} then
+click b
+return "CLICKED"
+end if
+end ignoring
 end repeat
 return "BUTTON_NOT_FOUND"
 end tell
