@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 402
+## Current Iteration: 411
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -260,6 +260,15 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 400 | system.ts | **FEAT**: wait_for_ui `value` param — wait for element to have specific value (checkbox checked, slider position) | Phase 5 |
 | 401 | screenshot.ts | **FEAT**: screenshot `cursor` param — include mouse cursor in capture (`-C` flag) | Phase 5 |
 | 402 | progress/MEMORY | **DOCS**: progress update for iterations 400-402 | Phase 5 |
+| 403 | native-ui.ts | **FEAT**: ax_action `scrollToVisible` action — scroll parent container to reveal off-screen elements | Phase 4 |
+| 404 | native-ui.ts | **FEAT**: ax_click `scrollToVisible` param — auto-scroll to element before clicking, re-queries coords | Phase 4 |
+| 405 | native-ui.ts | **FEAT**: read_ui `compact` mode — elements as short strings (type:text@x,y,w,h) for reduced output | Phase 5 |
+| 406 | native-ui.ts | **FEAT**: ax_action `pick` action — select popup option by title in one call (showMenu + click item) | Phase 5 |
+| 407 | screenshot.ts | **FEAT**: screenshot `quality` param — JPEG compression control (1-100) | Phase 5 |
+| 408 | management.ts | **FEAT**: list_windows shows `subrole` for non-standard windows (AXDialog, AXFloatingWindow) | Phase 5 |
+| 409 | management.ts | **FEAT**: minimize_window `restore` param — unminimize windows from Dock | Phase 5 |
+| 410 | mouse.ts | **FEAT**: get_mouse_position `screenshot` param — visual context for cursor position | Phase 5 |
+| 411 | progress/MEMORY | **DOCS**: progress update for iterations 403-411 | Phase 5 |
 
 ## Key Lessons
 
