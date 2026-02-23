@@ -57,6 +57,24 @@ async function getLogicalScreenSize(): Promise<[number, number]> {
   return _cachedLogicalScreen;
 }
 
+// Get display bounds by display number (1-based). Returns {x, y, width, height} in logical pixels.
+// x,y is the display's origin in the global coordinate space.
+async function getDisplayBounds(displayNum: number): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  const script = `
+ObjC.import('AppKit');
+var screens = $.NSScreen.screens;
+var idx = ${displayNum - 1};
+if (idx >= screens.count) { JSON.stringify(null); } else {
+  var s = screens.objectAtIndex(idx);
+  var f = s.frame;
+  var mainH = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
+  JSON.stringify({x: f.origin.x, y: mainH - f.origin.y - f.size.height, width: f.size.width, height: f.size.height});
+}`;
+  const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
+  if (r.exitCode !== 0) return null;
+  try { return JSON.parse(r.stdout.trim()); } catch { return null; }
+}
+
 // Shared: focus app and get its window bounds
 async function getAppWindowBounds(app: string): Promise<{ x: number; y: number; width: number; height: number } | null> {
   await execCommand("osascript", ["-e", `tell application ${JSON.stringify(app)} to activate`], { timeout: 3000 });
@@ -233,6 +251,8 @@ export function registerScreenshotTools(server: McpServer) {
         "Use 'text' filter to search across labels, captions, and nearbyText. Use minTextLength to filter OCR noise.",
       inputSchema: z.object({
         app: z.string().optional().describe("App name to capture (e.g. 'System Settings'). Auto-detects window bounds — no manual x/y/width/height needed. Prevents edge-bleed from other windows."),
+        display: z.number().int().min(1).optional()
+          .describe("Display number to capture (1=main, 2=secondary, etc.). Returned coordinates are absolute screen coordinates. Use get_screen_size to see available displays. Ignored if app or region params are set."),
         x: z.number().optional().describe("Region capture: X origin (top-left) in screen pixels"),
         y: z.number().optional().describe("Region capture: Y origin (top-left) in screen pixels"),
         width: z.number().optional().describe("Region capture: width in pixels"),
@@ -244,7 +264,7 @@ export function registerScreenshotTools(server: McpServer) {
         timeout: z.number().optional().default(60000).describe("Max wait time for OmniParser in ms (default 60s)"),
       }),
     },
-    async ({ app, x, y, width, height, filter, text: textFilter, minTextLength, timeout }) => {
+    async ({ app, display, x, y, width, height, filter, text: textFilter, minTextLength, timeout }) => {
       const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
       try {
         // Wake display
@@ -259,6 +279,10 @@ export function registerScreenshotTools(server: McpServer) {
         // Capture screenshot (full resolution for best OCR)
         const args = ["-x", "-t", "jpg"];
         const hasRegion = x !== undefined && y !== undefined && width !== undefined && height !== undefined;
+        // Display capture (only when no app or region specified)
+        if (display && !hasRegion && !app) {
+          args.push("-D", String(display));
+        }
         if (hasRegion) {
           args.push("-R", `${x},${y},${width},${height}`);
         }
@@ -269,8 +293,14 @@ export function registerScreenshotTools(server: McpServer) {
           return { content: [{ type: "text" as const, text: `Screenshot failed: ${capResult.stderr}` }], isError: true };
         }
 
-        // Get logical screen size (cached)
+        // Get logical screen size (cached) — used for main display
         const [screenW, screenH] = await getLogicalScreenSize();
+
+        // For multi-display, get target display bounds for coordinate mapping
+        let displayBounds: { x: number; y: number; width: number; height: number } | null = null;
+        if (display && !hasRegion && !app) {
+          displayBounds = await getDisplayBounds(display);
+        }
 
         // Read and base64 encode
         const imageBuffer = await readFile(tmpFile);
@@ -283,10 +313,11 @@ export function registerScreenshotTools(server: McpServer) {
         const result = await omniParserRequest(imageBase64, timeout);
 
         // Convert ratio coordinates to screen pixels
-        const regionX = hasRegion ? x! : 0;
-        const regionY = hasRegion ? y! : 0;
-        const regionW = hasRegion ? width! : screenW;
-        const regionH = hasRegion ? height! : screenH;
+        // When display is specified, use that display's bounds for coordinate mapping
+        const regionX = hasRegion ? x! : (displayBounds?.x ?? 0);
+        const regionY = hasRegion ? y! : (displayBounds?.y ?? 0);
+        const regionW = hasRegion ? width! : (displayBounds?.width ?? screenW);
+        const regionH = hasRegion ? height! : (displayBounds?.height ?? screenH);
 
         const textFilterLower = textFilter?.toLowerCase();
         let elements = result.elements.map((el) => {
@@ -365,6 +396,7 @@ export function registerScreenshotTools(server: McpServer) {
           screenSize: [screenW, screenH],
         };
         if (hasRegion) output.region = app ? { app, x, y, width, height } : { x, y, width, height };
+        if (displayBounds) output.display = { number: display, ...displayBounds };
         if (filter !== "all" || textFilter) output.totalUnfiltered = totalBefore;
 
         const content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];
