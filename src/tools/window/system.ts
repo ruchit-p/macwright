@@ -150,6 +150,10 @@ export function registerSystemTools(server: McpServer) {
           .describe(
             "If true, list available items at this menu level instead of clicking. Use with empty menuPath [] to discover all top-level menus."
           ),
+        timeout: z
+          .number()
+          .optional()
+          .describe("Retry timeout in ms. If menu item not found, retries every 500ms until timeout. Useful after app activation when menus aren't ready yet."),
         wait: z
           .number()
           .optional()
@@ -160,7 +164,7 @@ export function registerSystemTools(server: McpServer) {
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, menuPath, list: listMode, wait, screenshot }) => {
+    async ({ app, menuPath, list: listMode, timeout: retryTimeout, wait, screenshot }) => {
       const processLine = app
         ? `set targetProc to ${JSON.stringify(app)}`
         : `set targetProc to name of first application process whose frontmost is true`;
@@ -229,10 +233,17 @@ end tell`;
       }
 
       const script = buildClickScript(processLine, menuPath);
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
-        timeout: 10000,
-      });
-      if (result.exitCode !== 0) {
+      const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
+      let result: { stdout: string; stderr: string; exitCode: number };
+      while (true) {
+        result = await execCommand("/usr/bin/osascript", ["-e", script], {
+          timeout: 10000,
+        });
+        if (result.exitCode === 0) break;
+        if (deadline && Date.now() < deadline) {
+          await new Promise(r => setTimeout(r, 500));
+          continue;
+        }
         // Error diagnostics: list available items at the parent menu level
         let diagnostic = "";
         try {
