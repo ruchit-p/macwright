@@ -198,11 +198,13 @@ JSON.stringify(result);
         };
       }
       const extra = await afterAction(undefined, screenshot);
+      // Verify actual bounds after resize
+      const winInfo = await getWindowInfo(app);
       return {
         content: [
           {
             type: "text",
-            text: `Resized ${app} window to x=${x}, y=${y}, ${width}x${height}`,
+            text: JSON.stringify({ resized: app, requested: { x, y, width, height }, ...winInfo }),
           },
           ...extra,
         ],
