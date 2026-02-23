@@ -459,6 +459,15 @@ export function registerMouseTools(server: McpServer) {
           }
         } catch { /* ignore */ }
       }
+      // Identify which display the cursor is on
+      const displays = await getAllDisplayBounds();
+      for (let di = 0; di < displays.length; di++) {
+        const d = displays[di];
+        if (px >= d.x && py >= d.y && px <= d.x + d.w && py <= d.y + d.h) {
+          info.display = di + 1;
+          break;
+        }
+      }
       const axInfo = await axHitTest(px, py);
       if (axInfo) {
         if (axInfo.app) info.app = axInfo.app;
