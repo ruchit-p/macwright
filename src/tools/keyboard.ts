@@ -297,17 +297,13 @@ export function registerKeyboardTools(server: McpServer) {
       let verifyNote = "";
       if (verify) {
         await new Promise(r => setTimeout(r, 100)); // let UI settle
-        // Cmd+A to select all
-        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to keystroke "a" using command down`], { timeout: 3000 });
-        await new Promise(r => setTimeout(r, 50));
-        // Cmd+C to copy
-        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to keystroke "c" using command down`], { timeout: 3000 });
-        await new Promise(r => setTimeout(r, 100)); // clipboard needs time
-        // Read clipboard
+        // Single osascript: Cmd+A, delay, Cmd+C, delay, right-arrow (deselect)
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events"\nkeystroke "a" using command down\ndelay 0.05\nkeystroke "c" using command down\ndelay 0.1\nkey code 124\nend tell`
+        ], { timeout: 5000 });
+        await new Promise(r => setTimeout(r, 50)); // clipboard needs time
         const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
         const clipboard = clipResult.stdout;
-        // Deselect by pressing right arrow (moves cursor to end without changing text)
-        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 124`], { timeout: 3000 });
         if (clipboard === text) {
           verifyNote = " [verified: match]";
         } else {
@@ -315,14 +311,14 @@ export function registerKeyboardTools(server: McpServer) {
         }
       }
 
-      // Submit by pressing Enter if requested
-      if (submit) {
-        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 36`], { timeout: 3000 });
-      }
-
-      // Tab to next field if requested
-      if (tab) {
-        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 48`], { timeout: 3000 });
+      // Submit (Enter) and/or Tab — combined into one osascript call if both
+      if (submit || tab) {
+        const keys: string[] = [];
+        if (submit) keys.push("key code 36");
+        if (tab) keys.push("key code 48");
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events"\n${keys.join("\n")}\nend tell`
+        ], { timeout: 3000 });
       }
 
       // Read focused field value via AX (non-destructive verification)
