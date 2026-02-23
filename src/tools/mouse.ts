@@ -469,11 +469,14 @@ export function registerMouseTools(server: McpServer) {
         delay: z.number().optional().default(800).describe("Milliseconds to wait after hover for tooltip to appear. Default 800ms."),
         axRead: z.boolean().optional()
           .describe("If true, also read the AX element at hover position after waiting. Returns element role, title, and value alongside the screenshot."),
+        windowRelative: z.boolean().optional()
+          .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         app: appSchema,
       }),
     },
-    async ({ x, y, delay: hoverDelay, axRead, app }) => {
+    async ({ x: rawX, y: rawY, delay: hoverDelay, axRead, windowRelative, app }) => {
       await activateApp(app);
+      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       const displays = await getAllDisplayBounds();
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
       if (moveResult.exitCode !== 0) {
