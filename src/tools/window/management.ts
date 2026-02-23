@@ -4,6 +4,43 @@ import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { getWindowInfo, moveWindowToDisplay } from "./ax-helpers.js";
 
+// Build AppleScript to perform an action on a window (by title or index).
+// Returns window name on success, "NOT_FOUND" if title doesn't match.
+function buildWindowActionScript(app: string, actionLine: string, title?: string, windowIndex?: number): string {
+  if (title) {
+    return `tell application "System Events"
+tell process ${JSON.stringify(app)}
+set allWins to every window
+repeat with w in allWins
+set wName to ""
+try
+set wName to name of w as string
+end try
+ignoring case
+if wName contains ${JSON.stringify(title)} then
+${actionLine}
+return wName
+end if
+end ignoring
+end repeat
+return "NOT_FOUND"
+end tell
+end tell`;
+  }
+  const winIdx = windowIndex ?? 1;
+  return `tell application "System Events"
+tell process ${JSON.stringify(app)}
+set w to window ${winIdx}
+set wName to ""
+try
+set wName to name of w
+end try
+${actionLine}
+return wName
+end tell
+end tell`;
+}
+
 // Build AppleScript to click a button in a save-changes sheet
 function buildSaveDialogScript(app: string, btnName: string): string {
   return `tell application "System Events"\ntry\ntell process ${JSON.stringify(app)}\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${JSON.stringify(btnName)} then\nclick b\nreturn "clicked"\nend if\nend repeat\nend tell\nend try\nreturn "none"\nend tell`;
@@ -556,40 +593,8 @@ end tell`;
         const closed = allResult.exitCode === 0 ? parseInt(allResult.stdout.trim(), 10) || 0 : 0;
         return textResult(JSON.stringify({ closedAll: true, count: closed, app }), ...extra);
       }
-      let script: string;
-      if (title) {
-        script = `tell application "System Events"
-tell process ${JSON.stringify(app)}
-set allWins to every window
-repeat with w in allWins
-set wName to ""
-try
-set wName to name of w as string
-end try
-ignoring case
-if wName contains ${JSON.stringify(title)} then
-click (first button of w whose subrole is "AXCloseButton")
-return wName
-end if
-end ignoring
-end repeat
-return "NOT_FOUND"
-end tell
-end tell`;
-      } else {
-        const winIdx = windowIndex ?? 1;
-        script = `tell application "System Events"
-tell process ${JSON.stringify(app)}
-set w to window ${winIdx}
-set wName to ""
-try
-set wName to name of w
-end try
-click (first button of w whose subrole is "AXCloseButton")
-return wName
-end tell
-end tell`;
-      }
+      const script = buildWindowActionScript(app,
+        `click (first button of w whose subrole is "AXCloseButton")`, title, windowIndex);
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
         return errorResult(`Failed to close window: ${result.stderr}`);
@@ -635,43 +640,10 @@ end tell`;
       }),
     },
     async ({ app, window: windowIndex, title, restore, wait: waitMs, screenshot }) => {
-      const actionStr = restore
-        ? "set value of attribute \"AXMinimized\" of w to false"
-        : "click (first button of w whose subrole is \"AXMinimizeButton\")";
-      let script: string;
-      if (title) {
-        script = `tell application "System Events"
-tell process ${JSON.stringify(app)}
-set allWins to every window
-repeat with w in allWins
-set wName to ""
-try
-set wName to name of w as string
-end try
-ignoring case
-if wName contains ${JSON.stringify(title)} then
-${actionStr}
-return wName
-end if
-end ignoring
-end repeat
-return "NOT_FOUND"
-end tell
-end tell`;
-      } else {
-        const winIdx = windowIndex ?? 1;
-        script = `tell application "System Events"
-tell process ${JSON.stringify(app)}
-set w to window ${winIdx}
-set wName to ""
-try
-set wName to name of w
-end try
-${actionStr}
-return wName
-end tell
-end tell`;
-      }
+      const actionLine = restore
+        ? `set value of attribute "AXMinimized" of w to false`
+        : `click (first button of w whose subrole is "AXMinimizeButton")`;
+      const script = buildWindowActionScript(app, actionLine, title, windowIndex);
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
         return errorResult(`Failed to ${restore ? "restore" : "minimize"} window: ${result.stderr}`);
@@ -706,40 +678,8 @@ end tell`;
       }),
     },
     async ({ app, window: windowIndex, title, wait: waitMs, screenshot }) => {
-      let script: string;
-      if (title) {
-        script = `tell application "System Events"
-tell process ${JSON.stringify(app)}
-set allWins to every window
-repeat with w in allWins
-set wName to ""
-try
-set wName to name of w as string
-end try
-ignoring case
-if wName contains ${JSON.stringify(title)} then
-click (first button of w whose subrole is "AXFullScreenButton")
-return wName
-end if
-end ignoring
-end repeat
-return "NOT_FOUND"
-end tell
-end tell`;
-      } else {
-        const winIdx = windowIndex ?? 1;
-        script = `tell application "System Events"
-tell process ${JSON.stringify(app)}
-set w to window ${winIdx}
-set wName to ""
-try
-set wName to name of w
-end try
-click (first button of w whose subrole is "AXFullScreenButton")
-return wName
-end tell
-end tell`;
-      }
+      const script = buildWindowActionScript(app,
+        `click (first button of w whose subrole is "AXFullScreenButton")`, title, windowIndex);
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
         return errorResult(`Failed to toggle fullscreen: ${result.stderr}`);
