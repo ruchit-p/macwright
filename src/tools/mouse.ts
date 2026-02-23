@@ -18,6 +18,14 @@ const modifiersSchema = z.array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"])).o
 const appSchema = z.string().optional()
   .describe("App to click in. If provided, activates this app first to ensure it's frontmost.");
 
+// Read current mouse position from cliclick
+async function readMousePos(): Promise<[number, number] | null> {
+  const r = await execCommand("cliclick", ["p:"]);
+  if (r.exitCode !== 0) return null;
+  const m = r.stdout.match(/(\d+),(\d+)/);
+  return m ? [parseInt(m[1], 10), parseInt(m[2], 10)] : null;
+}
+
 // Shared AX hit-test: identify element at screen coordinates
 type AXHitInfo = { app?: string; role?: string; title?: string; value?: string; description?: string; help?: string };
 async function axHitTest(x: number, y: number): Promise<AXHitInfo | null> {
@@ -219,27 +227,14 @@ export function registerMouseTools(server: McpServer) {
       let finalY = windowRelative && y !== undefined ? resolvedY : (y ?? 0);
       // Relative movement: get current position and add offsets
       if (dx !== undefined || dy !== undefined) {
-        const posResult = await execCommand("cliclick", ["p:"]);
-        if (posResult.exitCode === 0) {
-          const match = posResult.stdout.match(/(\d+),(\d+)/);
-          if (match) {
-            finalX = parseInt(match[1], 10) + (dx ?? 0);
-            finalY = parseInt(match[2], 10) + (dy ?? 0);
-          }
-        }
+        const pos = await readMousePos();
+        if (pos) { finalX = pos[0] + (dx ?? 0); finalY = pos[1] + (dy ?? 0); }
       }
       // Smooth movement: batch all interpolated positions into single cliclick call
       if (steps && steps >= 2) {
         // Get current position for interpolation start
-        const posResult = await execCommand("cliclick", ["p:"]);
-        let startX = finalX, startY = finalY;
-        if (posResult.exitCode === 0) {
-          const match = posResult.stdout.match(/(\d+),(\d+)/);
-          if (match) {
-            startX = parseInt(match[1], 10);
-            startY = parseInt(match[2], 10);
-          }
-        }
+        const pos = await readMousePos();
+        let startX = pos?.[0] ?? finalX, startY = pos?.[1] ?? finalY;
         const stepDelay = Math.max(1, Math.floor((duration ?? 300) / steps));
         const cmds: string[] = [];
         for (let i = 1; i <= steps; i++) {
@@ -338,12 +333,9 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ app, screenshot }) => {
-      const result = await execCommand("cliclick", ["p:"]);
-      if (result.exitCode !== 0) {
-        return errorResult(`Failed to get mouse position: ${result.stderr}`);
-      }
-      const pos = result.stdout.trim();
-      const [px, py] = pos.split(",").map(Number);
+      const pos = await readMousePos();
+      if (!pos) return errorResult("Failed to get mouse position");
+      const [px, py] = pos;
       // Parallelize independent lookups: window bounds, display bounds, and AX hit-test
       const [wb, displays, axInfo] = await Promise.all([
         app ? getWindowBounds(app) : Promise.resolve(null),
