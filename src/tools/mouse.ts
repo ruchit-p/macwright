@@ -73,15 +73,23 @@ export function registerMouseTools(server: McpServer) {
         y: z.number().describe("Y coordinate in screen pixels"),
         hitTest: z.boolean().optional()
           .describe("If true, verify the click target by doing an AX hit-test at the coordinates. Reports what app/element is at that position."),
+        holdDuration: z.number().int().min(100).max(5000).optional()
+          .describe("Hold mouse button for this many ms before releasing. Triggers long-press/force-click menus in Dock, toolbar items, etc. Uses mousedown-wait-mouseup pattern."),
         modifiers: modifiersSchema,
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, hitTest, modifiers, app, wait, screenshot }) => {
+    async ({ x, y, hitTest, holdDuration, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
       const displays = await getAllDisplayBounds();
-      const args = buildClickArgs(`c:${x},${y}`, modifiers);
+      // Long-press: mousedown, wait, mouseup (instead of click)
+      const clickCmd = holdDuration
+        ? [`dd:${x},${y}`, `w:${holdDuration}`, `du:${x},${y}`]
+        : [`c:${x},${y}`];
+      const args = holdDuration
+        ? [...(modifiers?.length ? modifiers.map(m => `kd:${CLICLICK_MOD_MAP[m] || m}`) : []), ...clickCmd, ...(modifiers?.length ? [...modifiers].reverse().map(m => `ku:${CLICLICK_MOD_MAP[m] || m}`) : [])]
+        : buildClickArgs(`c:${x},${y}`, modifiers);
       const result = await execCommand("cliclick", args);
       if (result.exitCode !== 0) {
         return {
