@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 554
+## Current Iteration: 560
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -411,6 +411,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 551 | management.ts | **FEAT**: open_app `display` param — move window to target display after launch | Phase 4/5 |
 | 552 | management.ts | **FEAT**: focus_window `display` param — move window to target display | Phase 4/5 |
 | 553 | ax-helpers.ts | **REFACTOR**: extract `moveWindowToDisplay` shared helper (DRY open_app + focus_window) | Phase 5 |
+| 554 | management.ts | **FIX**: resize_window `center` uses actual visible frame instead of hardcoded 25px menu bar | Phase 4 |
+| 555 | ax-helpers.ts | **FIX**: moveWindowToDisplay centering uses si.y directly (was computing dock height instead of menu bar height) | Phase 4 |
+| 556 | management.ts | **REFACTOR**: DRY menuBarH computation in resize_window (computed once instead of 5×) | Phase 5 |
+| 557 | exec.ts + 6 files | **REFACTOR**: extract shared `activateApp()` to exec.ts (replaces 12 inline calls, net -44 lines) | Phase 5 |
+| 558 | keyboard.ts | **FEAT**: type_text `at` param — click screen coordinates before typing (combines click + type) | Phase 5 |
+| 559 | keyboard.ts | **FEAT**: press_key `at` param — click screen coordinates before keypress | Phase 5 |
+| 560 | progress/MEMORY | **DOCS**: progress update for iterations 549-559 | Phase 5 |
 
 ## Key Lessons
 
