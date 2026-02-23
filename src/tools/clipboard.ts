@@ -111,11 +111,36 @@ return htmlStr`;
       description:
         "Set the system clipboard contents. Supports plain text and HTML. When HTML is provided, both HTML and plain text are set so paste works in both rich and plain text editors.",
       inputSchema: z.object({
-        text: z.string().describe("Text to copy to the clipboard (plain text)"),
+        text: z.string().optional().describe("Text to copy to the clipboard (plain text). Required unless 'file' is provided."),
         html: z.string().optional().describe("HTML content to also set on clipboard. When pasting into rich text editors (Mail, Notes, Pages), the HTML formatting is preserved."),
+        file: z.string().optional().describe("File path to copy to clipboard as a file reference. Finder and other apps can then paste the file. Shell ~ expansion is supported."),
       }),
     },
-    async ({ text, html }) => {
+    async ({ text, html, file }) => {
+      if (file) {
+        // Copy file reference to clipboard so Finder can paste it
+        const script = `ObjC.import('AppKit');ObjC.import('Foundation');` +
+          `var pb=$.NSPasteboard.generalPasteboard;pb.clearContents();` +
+          `var path=${JSON.stringify(file)};` +
+          `if(path.startsWith('~'))path=ObjC.unwrap($.NSString.stringWithString(path).stringByExpandingTildeInPath);` +
+          `var url=$.NSURL.fileURLWithPath(path);` +
+          `var fm=$.NSFileManager.defaultManager;` +
+          `if(!fm.fileExistsAtPath(path)){JSON.stringify({error:'File not found: '+path})}else{` +
+          `pb.writeObjectsForPasteboardWriting($.NSArray.arrayWithObject(url));` +
+          `JSON.stringify({ok:true,path:ObjC.unwrap($.NSString.stringWithString(path))})}`;
+        const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
+        if (result.exitCode !== 0) {
+          return { content: [{ type: "text", text: `Failed to copy file: ${result.stderr}` }], isError: true };
+        }
+        const parsed = JSON.parse(result.stdout.trim());
+        if (parsed.error) {
+          return { content: [{ type: "text", text: parsed.error }], isError: true };
+        }
+        return { content: [{ type: "text", text: `File copied to clipboard: ${parsed.path}` }] };
+      }
+      if (!text) {
+        return { content: [{ type: "text", text: "Either 'text' or 'file' is required" }], isError: true };
+      }
       if (html) {
         // Use AppleScript to set both plain text and HTML on clipboard
         const script = `use framework "AppKit"
