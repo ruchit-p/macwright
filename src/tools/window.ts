@@ -324,6 +324,33 @@ end if
 end try
 end if
 end try
+-- Detect focused element
+set focusInfo to ""
+try
+set focEl to value of attribute "AXFocusedUIElement"
+if focEl is not missing value then
+set focR to role of focEl as string
+set focT to ""
+try
+set focT to title of focEl as string
+end try
+if focT is "" or focT is missing value then
+try
+set focT to value of focEl as string
+end try
+end if
+if focT is "" or focT is missing value then
+try
+set focT to description of focEl as string
+end try
+end if
+if focT is not missing value and (length of (focT as string)) > 0 then
+set focInfo to focR & ":" & focT
+else
+set focInfo to focR
+end if
+end if
+end try
 ${groupScope ? `set scopeTarget to ${buildScopeRef(groupScope)} of w
 set allEls to entire contents of scopeTarget` : "set allEls to entire contents of w"}
 set elCount to count of allEls
@@ -434,7 +461,7 @@ set output to output & line_ & posStr & enStr & lb
 end if
 end try
 end repeat
-return appName & dlm & wTitle & dlm & (elCount as string) & dlm & sheetInfo & lb & output
+return appName & dlm & wTitle & dlm & (elCount as string) & dlm & sheetInfo & dlm & focusInfo & lb & output
 end tell
 end tell`;
 
@@ -462,6 +489,7 @@ end tell`;
       const windowTitle = headerParts[1] || "";
       const totalAXElements = parseInt(headerParts[2] || "0", 10);
       const sheetInfo = headerParts[3] || "";
+      const focusInfo = headerParts[4] || "";
 
       type UIElement = {
         type: string; text: string; checked?: boolean;
@@ -529,6 +557,15 @@ end tell`;
         const sheetParts = sheetInfo.split(":");
         const buttons = sheetParts[1] ? sheetParts[1].split(", ").filter(b => b.length > 0) : [];
         output.sheet = { detected: true, buttons };
+      }
+      if (focusInfo) {
+        // focusInfo format: "AXRole:text" or just "AXRole"
+        const colonIdx = focusInfo.indexOf(":");
+        if (colonIdx > 0) {
+          output.focused = { role: focusInfo.slice(0, colonIdx), text: focusInfo.slice(colonIdx + 1) };
+        } else {
+          output.focused = { role: focusInfo };
+        }
       }
       if (roleFilter || textFilter) output.totalUnfiltered = elements.length;
 
