@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 621
+## Current Iteration: 624
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -479,6 +479,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 619 | helpers.ts, forms.ts, page-reading.ts, waiting.ts | **REFACTOR**: DRY runSafariAndReturn — shared helper for 6 call sites with identical "run JS → check exit → parse JSON error → return" pattern. Net -22 | Phase 5 |
 | 620 | ax-helpers.ts, keyboard.ts | **REFACTOR**: DRY readFocusedElement — shared helper for type_text returnValue + press_key focusedElement. Eliminates duplicate AppleScript construction | Phase 5 |
 | 621 | window-actions.ts | **REFACTOR**: DRY runWindowAction — shared handler for close/minimize/fullscreen error handling. window-actions.ts 257→243 (-14) | Phase 5 |
+| 622 | screenshot.ts | **FIX**: implement unused includeScreenshot param in screen_parse. Also tsc --noUnusedLocals audit | Phase 5 |
+| 623 | capture.ts + 4 files | **REFACTOR**: DRY screenshotError — shared helper combining maybeScreenshot+errorResult. Replaces 21 two-line errShot patterns across elements/waiting/forms/scrolling. Net -10 lines | Phase 5 |
 
 ## Key Lessons
 
