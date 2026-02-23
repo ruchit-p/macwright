@@ -723,6 +723,8 @@ end tell`;
           .describe("AX action to perform"),
         value: z.string().optional()
           .describe("Value to set (only for 'setValue' action on text fields)"),
+        count: z.number().int().min(1).max(100).optional()
+          .describe("Repeat increment/decrement this many times (default 1). Only for increment/decrement actions."),
         role: z.string().optional()
           .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu'"),
         group: z.string().optional()
@@ -739,15 +741,19 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, action, value, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, wait, screenshot }) => {
       const axActionMap: Record<string, string> = {
         press: "AXPress", confirm: "AXConfirm", showMenu: "AXShowMenu",
         increment: "AXIncrement", decrement: "AXDecrement",
       };
       const isSetValue = action === "setValue";
-      const actionLine = isSetValue
+      const singleAction = isSetValue
         ? `set value of targetEl to ${JSON.stringify(value || "")}`
         : `perform action ${JSON.stringify(axActionMap[action] || "")} of targetEl`;
+      const repeatCount = (action === "increment" || action === "decrement") ? (count ?? 1) : 1;
+      const actionLine = repeatCount > 1
+        ? `repeat ${repeatCount} times\n${singleAction}\nend repeat`
+        : singleAction;
 
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
@@ -779,7 +785,20 @@ end tell`;
       const elText = lines[1];
       const axRole = lines[2];
       const elEnabled = lines[3] !== "0";
+      const newVal = lines.length > 4 ? lines[4] : undefined;
       const extra = await afterAction(wait, screenshot);
+      // Build result value based on element type and action
+      const resultValue: Record<string, unknown> = {};
+      if (newVal !== undefined && newVal !== "") {
+        if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle"].includes(axRole)) {
+          resultValue.checked = newVal === "1";
+        } else if (axRole === "AXSlider") {
+          const num = parseFloat(newVal);
+          resultValue.value = isNaN(num) ? newVal : num;
+        } else {
+          resultValue.value = newVal;
+        }
+      }
       return {
         content: [
           {
@@ -789,6 +808,7 @@ end tell`;
               element: elText,
               role: axRole,
               ...(isSetValue ? { value } : {}),
+              ...resultValue,
               ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
             }),
           },

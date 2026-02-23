@@ -166,7 +166,11 @@ return "FOUND" & lb & elText & lb & (cx as string) & lb & (cy as string) & lb & 
     : `set targetEl to el
 ${enabledCheck}
 ${actionLine || ""}
-return "OK" & lb & elText & lb & r & lb & elEnabled`;
+set newVal to ""
+try
+set newVal to (value of el) as string
+end try
+return "OK" & lb & elText & lb & r & lb & elEnabled & lb & newVal`;
   const trackSamples = `set matchCount to matchCount + 1
 if (length of matchTexts) < 500 then
 set matchTexts to matchTexts & r & ": " & elText & lb
