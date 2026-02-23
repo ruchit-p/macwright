@@ -370,11 +370,13 @@ end tell`;
           .describe("Filter by element role"),
         group: z.string().optional()
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc."),
         timeout: z.number().optional().default(5000).describe("Max wait time in ms (default 5000)"),
         gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
       }),
     },
-    async ({ text, app, role, group, timeout: timeoutMs, gone }) => {
+    async ({ text, app, role, group, window: windowIndex, timeout: timeoutMs, gone }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
@@ -393,12 +395,13 @@ set skip to true
 end if`
         : "";
 
+      const winIdx = windowIndex ?? 1;
       const waitScope = group ? `${resolveGroupPath(group)} of w` : "w";
 
       const script = `tell application "System Events"
 ${appTarget}
 tell process targetProc
-set w to window 1
+set w to window ${winIdx}
 set allEls to entire contents of ${waitScope}
 set searchStr to ${JSON.stringify(text)}
 set dlm to ASCII character 9
