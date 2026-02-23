@@ -313,7 +313,7 @@ export async function axRetryLoop(
 export async function resolveRegexToText(opts: {
   pattern: string; processLine: string; roleFilter?: string;
   index?: number; group?: string; window?: number; retryTimeout?: number;
-}): Promise<{ text: string } | { error: string }> {
+}): Promise<{ text: string; sameTextIndex: number } | { error: string }> {
   const { pattern, processLine, roleFilter, index, group, window: winIdx, retryTimeout } = opts;
   let re: RegExp;
   try { re = new RegExp(pattern, "i"); } catch { return { error: `Invalid regex: ${pattern}` }; }
@@ -355,9 +355,12 @@ end tell`;
     if (result.exitCode === 0) {
       const lines = result.stdout.trimEnd().split("\n").filter(l => l);
       let matchIdx = 0;
+      // Track how many times we've seen each text to compute sameTextIndex
+      const textCounts = new Map<string, number>();
       for (const line of lines) {
+        textCounts.set(line, (textCounts.get(line) ?? 0) + 1);
         if (re.test(line)) {
-          if (matchIdx === targetIdx) return { text: line };
+          if (matchIdx === targetIdx) return { text: line, sameTextIndex: textCounts.get(line)! - 1 };
           matchIdx++;
         }
       }

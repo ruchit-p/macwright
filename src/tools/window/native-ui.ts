@@ -104,6 +104,7 @@ export function registerNativeUITools(server: McpServer) {
       // Regex mode: resolve pattern to exact text first
       let searchText = text;
       let useExact = exact;
+      let regexResolvedIdx: number | undefined;
       if (regexMatch) {
         const resolved = await resolveRegexToText({
           pattern: text, processLine: buildAXProcessLine(app),
@@ -112,10 +113,11 @@ export function registerNativeUITools(server: McpServer) {
         if ("error" in resolved) return errorResult(resolved.error);
         searchText = resolved.text;
         useExact = true; // use exact match to target the resolved element
+        regexResolvedIdx = resolved.sameTextIndex;
       }
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
-        text: searchText, roleFilter, index: regexMatch ? 0 : index, mode: "click", group, window: windowIndex, exact: useExact,
+        text: searchText, roleFilter, index: regexMatch ? regexResolvedIdx : index, mode: "click", group, window: windowIndex, exact: useExact,
       });
 
       const r = await axRetryLoop(script, "ax_click", { text, roleFilter, app, retryTimeout });
@@ -308,7 +310,7 @@ export function registerNativeUITools(server: McpServer) {
         if ("error" in resolved) return errorResult(resolved.error);
         searchText = resolved.text;
         useExact = true;
-        resolvedIndex = 0;
+        resolvedIndex = resolved.sameTextIndex;
       }
       // Pick mode: open popup menu and select option by title
       if (action === "pick") {
