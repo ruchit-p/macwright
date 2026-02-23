@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 476
+## Current Iteration: 483
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -333,6 +333,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 473 | system.ts | **FEAT**: open_spotlight `waitTimeout` param for slow-launching apps | Phase 5 |
 | 474 | system.ts | **FEAT**: open_spotlight `noEnter` param to preview search results | Phase 5 |
 | 475 | management.ts | **FEAT**: resize_window `half` param — snap to left/right half of screen | Phase 5 |
+| 476 | progress/MEMORY | **DOCS**: progress update for iterations 468-475 | Phase 5 |
+| 477 | keyboard.ts | **FEAT**: type_text `position` param — move cursor to start/end before typing | Phase 5 |
+| 478 | shell.ts | **FEAT**: run_shell `background` param — start detached process, return PID | Phase 5 |
+| 479 | shell.ts | **FEAT**: run_shell `maxOutput` param — configurable truncation threshold | Phase 5 |
+| 480 | shell.ts | **FEAT**: run_shell `tail` param — return only last N lines of stdout | Phase 5 |
+| 481 | keyboard.ts | **FEAT**: press_key accepts combo notation (`cmd+shift+s`) with auto-extracted modifiers | Phase 5 |
+| 482 | shell.ts | **FEAT**: run_shell `retries` param — retry on non-zero exit with 2s delay | Phase 5 |
 
 ## Key Lessons
 
