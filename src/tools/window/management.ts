@@ -506,13 +506,15 @@ JSON.stringify(result);
           .describe("Close window matching this title (case-insensitive substring). Overrides 'window' param. Use list_windows to see available titles."),
         all: z.boolean().optional()
           .describe("If true, close ALL windows of the app. Ignores window/title params."),
+        save: z.enum(["yes", "no"]).optional()
+          .describe("Handle 'save changes?' sheet after close. 'no' clicks 'Don't Save', 'yes' clicks 'Save'. Without this, unsaved document sheets may leave window open."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after closing."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after closing."),
       }),
     },
-    async ({ app, window: windowIndex, title, all: closeAll, wait, screenshot }) => {
+    async ({ app, window: windowIndex, title, all: closeAll, save, wait, screenshot }) => {
       // Close all windows
       if (closeAll) {
         const allScript = `tell application "System Events"
@@ -582,9 +584,20 @@ end tell`;
           isError: true,
         };
       }
+      // Handle save-changes dialog if requested
+      let saveNote = "";
+      if (save) {
+        const btnName = save === "yes" ? "Save" : "Don't Save";
+        await new Promise(r => setTimeout(r, 300)); // let sheet appear
+        const btnScript = `tell application "System Events"\ntry\ntell process ${JSON.stringify(app)}\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${JSON.stringify(btnName)} then\nclick b\nreturn "clicked"\nend if\nend repeat\nend tell\nend try\nreturn "none"\nend tell`;
+        const br = await execCommand("/usr/bin/osascript", ["-e", btnScript], { timeout: 3000 });
+        if (br.exitCode === 0 && br.stdout.trim() === "clicked") {
+          saveNote = `, saveDialog: clicked ${btnName}`;
+        }
+      }
       const extra = await afterAction(wait, screenshot);
       return {
-        content: [{ type: "text", text: JSON.stringify({ closed: closedTitle || `window ${windowIndex ?? 1}`, app }) }, ...extra],
+        content: [{ type: "text", text: JSON.stringify({ closed: closedTitle || `window ${windowIndex ?? 1}`, app }) + saveNote }, ...extra],
       };
     }
   );
