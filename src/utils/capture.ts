@@ -24,6 +24,11 @@ export async function afterAction(wait?: number, screenshot?: boolean) {
   return [];
 }
 
+/** Conditionally capture a screenshot for error paths. Returns content blocks or empty array. */
+export async function maybeScreenshot(screenshot?: boolean) {
+  return screenshot ? await captureScreenshot() : [];
+}
+
 /** Capture a screenshot and return MCP image content blocks to append to a response. */
 export async function captureScreenshot(): Promise<
   Array<{ type: "image"; data: string; mimeType: string } | { type: "text"; text: string }>

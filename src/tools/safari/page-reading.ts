@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
-import { afterAction, captureScreenshot } from "../../utils/capture.js";
+import { afterAction, maybeScreenshot } from "../../utils/capture.js";
 import { runSafariJS, pollForElement, getCurrentPageUrl, getPageNav, waitForPageReady, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, buildTimeoutDiagJS, runTimeoutDiag, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
 
 export function registerSafariPageReadingTools(server: McpServer) {
@@ -548,7 +548,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
           const diagResult = await runSafariJS(diagCode, 3000);
           const missing = diagResult.exitCode === 0 ? diagResult.stdout.trim() : "unknown";
           const pageUrl = await getCurrentPageUrl();
-          const errShot = screenshot ? await captureScreenshot() : [];
+          const errShot = await maybeScreenshot(screenshot);
           return errorResult(`Timeout (${timeout}ms): fields not found: ${missing}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
@@ -607,13 +607,13 @@ export function registerSafariPageReadingTools(server: McpServer) {
       const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
         const pageUrl = await getCurrentPageUrl();
-        const errShot = screenshot ? await captureScreenshot() : [];
+        const errShot = await maybeScreenshot(screenshot);
         return errorResult(`Fill failed: ${result.stderr}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
       }
       const jsResult = result.stdout.trim();
       if (jsResult.startsWith("error:")) {
         const pageUrl = await getCurrentPageUrl();
-        const errShot = screenshot ? await captureScreenshot() : [];
+        const errShot = await maybeScreenshot(screenshot);
         return errorResult(`Fill error: ${jsResult.slice(6)}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
       }
       // Parse matched element info from JS result

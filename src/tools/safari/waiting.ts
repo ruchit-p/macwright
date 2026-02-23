@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
-import { afterAction, captureScreenshot } from "../../utils/capture.js";
+import { afterAction, maybeScreenshot } from "../../utils/capture.js";
 import { runSafariJS, pollForElement, getCurrentPageUrl, getPageNav, buildFindElJS, buildElementCheckJS, buildFilterDesc, buildTimeoutDiagJS, runTimeoutDiag } from "./helpers.js";
 
 export function registerSafariWaitingTools(server: McpServer) {
@@ -84,7 +84,7 @@ export function registerSafariWaitingTools(server: McpServer) {
             }
           } catch {}
         }
-        const errShot = screenshot ? await captureScreenshot() : [];
+        const errShot = await maybeScreenshot(screenshot);
         return errorResult(`Timeout: element "${selector}"${filterDesc} still present after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
       }
 
@@ -146,7 +146,7 @@ export function registerSafariWaitingTools(server: McpServer) {
           pageUrl = await getCurrentPageUrl();
         }
       }
-      const errShot = screenshot ? await captureScreenshot() : [];
+      const errShot = await maybeScreenshot(screenshot);
       const countInfo = needCount ? ` (wanted >=${minCount})` : "";
       return errorResult(`Timeout: element "${selector}"${filterDesc} not found${visible ? " or not visible" : ""}${countInfo} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
     }
@@ -186,7 +186,7 @@ export function registerSafariWaitingTools(server: McpServer) {
       if (rawResult.exitCode === 0) {
         try { const d = JSON.parse(rawResult.stdout.trim()); lastVal = `. Last value: ${JSON.stringify(d.v)}`; pageUrl = d.u || ""; } catch {}
       }
-      const errShot = screenshot ? await captureScreenshot() : [];
+      const errShot = await maybeScreenshot(screenshot);
       return errorResult(`Timeout: condition not met after ${timeout}ms: ${expression}${lastVal}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
     }
   );
@@ -243,7 +243,7 @@ export function registerSafariWaitingTools(server: McpServer) {
       }
       const titleStr = nav?.title ? ` "${nav.title}"` : "";
       const expected = gone ? (useRegex ? "still matches" : "still contains") : (useRegex ? "did not match" : "did not contain");
-      const errShot = screenshot ? await captureScreenshot() : [];
+      const errShot = await maybeScreenshot(screenshot);
       return errorResult(`Timeout: URL ${expected} "${pattern}" after ${timeout}ms. Current: ${finalUrl}${titleStr}`, ...errShot);
     }
   );
@@ -316,7 +316,7 @@ export function registerSafariWaitingTools(server: McpServer) {
       const timeoutMsg = gone
         ? `Timeout: text "${text}" still present after ${timeout}ms${scopeDiag}${onPage}`
         : `Timeout: text "${text}" not found after ${timeout}ms${scopeDiag}${textPreview}${onPage}`;
-      const errShot = screenshot ? await captureScreenshot() : [];
+      const errShot = await maybeScreenshot(screenshot);
       return errorResult(timeoutMsg, ...errShot);
     }
   );

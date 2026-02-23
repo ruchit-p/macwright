@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
-import { afterAction, captureScreenshot } from "../../utils/capture.js";
+import { afterAction, maybeScreenshot } from "../../utils/capture.js";
 import { isScreenLocked } from "../../utils/screen-lock.js";
 import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, buildTimeoutDiagJS, runTimeoutDiag, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, isSafariNotRunning, SAFARI_NOT_RUNNING_MSG, type ClickData } from "./helpers.js";
 
@@ -203,7 +203,7 @@ export function registerSafariElementTools(server: McpServer) {
         if (!await pollForElement(checkJS, timeout)) {
           const pageUrl = await getCurrentPageUrl();
           const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter, visible);
-          const errShot = screenshot ? await captureScreenshot() : [];
+          const errShot = await maybeScreenshot(screenshot);
           return errorResult(`Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
@@ -219,7 +219,7 @@ export function registerSafariElementTools(server: McpServer) {
         if (jsResult.exitCode !== 0) return errorResult(`JS click failed: ${jsResult.stderr}`);
         let data: { error?: string; tag?: string; text?: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; role?: string; hidden?: boolean; total?: number; matches?: string[]; _u?: string };
         try { data = JSON.parse(jsResult.stdout.trim()); } catch { return errorResult(`Parse error: ${jsResult.stdout}`); }
-        if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(data.error, ...errShot); }
+        if (data.error) { const errShot = await maybeScreenshot(screenshot); return errorResult(data.error, ...errShot); }
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, data._u) : "";
         const extra = await afterAction(wait, screenshot);
         const result = buildClickResultObj(
@@ -232,7 +232,7 @@ export function registerSafariElementTools(server: McpServer) {
 
       const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter, index);
       if ("error" in result) {
-        const errShot = screenshot ? await captureScreenshot() : [];
+        const errShot = await maybeScreenshot(screenshot);
         return errorResult(result.error, ...errShot);
       }
 
@@ -288,7 +288,7 @@ export function registerSafariElementTools(server: McpServer) {
           const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter);
           const pageUrl = await getCurrentPageUrl();
           const filterDesc = buildFilterDesc(textFilter, hrefFilter);
-          const errShot = screenshot ? await captureScreenshot() : [];
+          const errShot = await maybeScreenshot(screenshot);
           return errorResult(`Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
@@ -297,7 +297,7 @@ export function registerSafariElementTools(server: McpServer) {
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
       const output = result.stdout.trim();
-      try { const d = JSON.parse(output); if (d.error) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(d.error, ...errShot); } } catch {}
+      try { const d = JSON.parse(output); if (d.error) { const errShot = await maybeScreenshot(screenshot); return errorResult(d.error, ...errShot); } } catch {}
       const extra = await afterAction(wait, screenshot);
       return textResult(output, ...extra);
     }
@@ -335,7 +335,7 @@ export function registerSafariElementTools(server: McpServer) {
           const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter);
           const pageUrl = await getCurrentPageUrl();
           const filterDesc = buildFilterDesc(textFilter, hrefFilter);
-          const errShot = screenshot ? await captureScreenshot() : [];
+          const errShot = await maybeScreenshot(screenshot);
           return errorResult(`Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
@@ -344,7 +344,7 @@ export function registerSafariElementTools(server: McpServer) {
       const result = await runSafariJS(scrollJS, 5000);
       if (result.exitCode !== 0) return errorResult(`Failed: ${result.stderr}`);
       const output = result.stdout.trim();
-      try { const d = JSON.parse(output); if (d.error) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(d.error, ...errShot); } } catch {}
+      try { const d = JSON.parse(output); if (d.error) { const errShot = await maybeScreenshot(screenshot); return errorResult(d.error, ...errShot); } } catch {}
 
       const defaultWait = smooth ? 500 : undefined;
       const extra = await afterAction(wait ?? defaultWait, screenshot);
@@ -378,14 +378,14 @@ export function registerSafariElementTools(server: McpServer) {
         if (!await pollForElement(buildElementCheckJS(findElJS, visible), timeout)) {
           const pageUrl = await getCurrentPageUrl();
           const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter, visible);
-          const errShot = screenshot ? await captureScreenshot() : [];
+          const errShot = await maybeScreenshot(screenshot);
           return errorResult(`Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
 
       // findElementScreenCoords scrolls into view by default (scroll=true)
       const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter, index);
-      if ("error" in result) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(result.error, ...errShot); }
+      if ("error" in result) { const errShot = await maybeScreenshot(screenshot); return errorResult(result.error, ...errShot); }
 
       const hoverResult = await execCommand("cliclick", [`m:${result.x},${result.y}`]);
       if (hoverResult.exitCode !== 0) return errorResult(`Hover failed: ${hoverResult.stderr}`);
@@ -453,7 +453,7 @@ export function registerSafariElementTools(server: McpServer) {
               else if (d.total > 0 && d.hidden > 0) diag = ` (${d.total} matching, ${d.hidden} hidden)`;
             } catch {}
           }
-          const errShot = screenshot ? await captureScreenshot() : [];
+          const errShot = await maybeScreenshot(screenshot);
           return errorResult(`Timeout: no visible element with text "${text}" after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
@@ -487,7 +487,7 @@ export function registerSafariElementTools(server: McpServer) {
 
       let data: Record<string, unknown> & { error?: string; jsClick?: boolean; total?: number; matches?: string[]; tag?: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; role?: string; x?: number; y?: number; text?: string; hidden?: boolean; obscuredBy?: string; _u?: string };
       try { data = JSON.parse(jsResult.stdout.trim()); } catch { return errorResult(`Parse error: ${jsResult.stdout}`); }
-      if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(data.error, ...errShot); }
+      if (data.error) { const errShot = await maybeScreenshot(screenshot); return errorResult(data.error, ...errShot); }
 
       if (data.jsClick) {
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, data._u) : "";
