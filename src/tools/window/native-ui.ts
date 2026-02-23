@@ -830,13 +830,15 @@ end tell`;
           .describe("Click this many times with 100ms delay between clicks. Useful for stepper/increment buttons. Default: 1."),
         hoverOnly: z.boolean().optional()
           .describe("If true, move mouse to element center without clicking. Useful for hover menus, tooltips. Combine with wait+screenshot to capture hover state."),
+        holdDuration: z.number().int().min(100).max(5000).optional()
+          .describe("Hold mouse button for this many ms before releasing. Triggers long-press/force-click menus. Uses mousedown-wait-mouseup pattern."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, timeout: retryTimeout, wait, screenshot }) => {
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text, roleFilter, index, mode: "click", group, window: windowIndex, exact,
@@ -940,13 +942,16 @@ end tell`;
         };
       }
 
-      const clickCmd = tripleClick ? `tc:${cx},${cy}` : rightClick ? `rc:${cx},${cy}` : doubleClick ? `dc:${cx},${cy}` : `c:${cx},${cy}`;
+      // Build click command (holdDuration uses mousedown-wait-mouseup)
+      const clickCmds = holdDuration
+        ? [`dd:${cx},${cy}`, `w:${holdDuration}`, `du:${cx},${cy}`]
+        : [tripleClick ? `tc:${cx},${cy}` : rightClick ? `rc:${cx},${cy}` : doubleClick ? `dc:${cx},${cy}` : `c:${cx},${cy}`];
       // Build cliclick args with modifier key down/up wrapping
       const clickArgs: string[] = [];
       if (modifiers?.length) {
         for (const mod of modifiers) clickArgs.push(`kd:${mod}`);
       }
-      clickArgs.push(clickCmd);
+      clickArgs.push(...clickCmds);
       if (modifiers?.length) {
         for (const mod of [...modifiers].reverse()) clickArgs.push(`ku:${mod}`);
       }
