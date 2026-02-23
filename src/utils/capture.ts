@@ -24,14 +24,9 @@ export async function afterAction(wait?: number, screenshot?: boolean) {
   return [];
 }
 
-/** Conditionally capture a screenshot for error paths. Returns content blocks or empty array. */
-export async function maybeScreenshot(screenshot?: boolean) {
-  return screenshot ? await captureScreenshot() : [];
-}
-
-/** Return an error result with optional screenshot (combines maybeScreenshot + errorResult). */
+/** Return an error result with optional screenshot. */
 export async function screenshotError(msg: string, screenshot?: boolean) {
-  const extra = await maybeScreenshot(screenshot);
+  const extra = screenshot ? await captureScreenshot() : [];
   return errorResult(msg, ...extra);
 }
 

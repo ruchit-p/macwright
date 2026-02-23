@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 625
+## Current Iteration: 628
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -483,6 +483,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 623 | capture.ts + 4 files | **REFACTOR**: DRY screenshotError — shared helper combining maybeScreenshot+errorResult. Replaces 21 two-line errShot patterns across elements/waiting/forms/scrolling. Net -10 lines | Phase 5 |
 | 624 | system.ts → menu.ts | **REFACTOR**: Extract click_menu_item + 4 helpers to menu.ts (326 lines). system.ts 709→387 (-322 lines) | Phase 5 |
 | 625 | native-ui.ts → dialog.ts | **REFACTOR**: Extract dismiss_sheet + get_selected_text to dialog.ts (273 lines). native-ui.ts 719→453 (-266 lines) | Phase 5 |
+| 626 | page-reading.ts → page-snapshot.ts | **REFACTOR**: Extract get_page_info + page_snapshot to page-snapshot.ts (105 lines). page-reading.ts 586→487 (-99 lines) | Phase 5 |
+| 627 | navigation.ts → tabs.ts | **REFACTOR**: Extract safari_tabs to tabs.ts (167 lines). navigation.ts 529→369 (-160 lines) | Phase 5 |
+| 628 | capture.ts | **CLEANUP**: Remove unused maybeScreenshot export (inlined into screenshotError). capture.ts 82→78 (-4 lines) | Phase 5 |
 
 ## Key Lessons
 
