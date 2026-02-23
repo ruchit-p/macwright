@@ -24,13 +24,15 @@ export function registerSafariPageSnapshotTools(server: McpServer) {
         } catch { /* fall through */ }
       }
 
-      // Fallback: AppleScript for URL and title
-      const urlScript = `tell application "Safari" to get URL of current tab of window 1`;
-      const urlResult = await execCommand("/usr/bin/osascript", ["-e", urlScript], { timeout: 3000 });
-      if (urlResult.exitCode === 0) {
-        const titleScript = `tell application "Safari" to get name of current tab of window 1`;
-        const titleResult = await execCommand("/usr/bin/osascript", ["-e", titleScript], { timeout: 3000 });
-        return textResult(JSON.stringify({ url: urlResult.stdout.trim(), title: titleResult.stdout.trim() || null, readyState: null }));
+      // Fallback: single AppleScript for URL + title (combined to avoid 2 osascript calls)
+      const fallbackScript = `tell application "Safari"\nset u to URL of current tab of window 1\nset t to name of current tab of window 1\nreturn u & (ASCII character 9) & t\nend tell`;
+      const fallbackResult = await execCommand("/usr/bin/osascript", ["-e", fallbackScript], { timeout: 3000 });
+      if (fallbackResult.exitCode === 0) {
+        const dlm = "\t";
+        const idx = fallbackResult.stdout.indexOf(dlm);
+        const url = idx >= 0 ? fallbackResult.stdout.slice(0, idx) : fallbackResult.stdout.trim();
+        const title = idx >= 0 ? fallbackResult.stdout.slice(idx + 1).trim() : null;
+        return textResult(JSON.stringify({ url, title: title || null, readyState: null }));
       }
 
       return errorResult(`Failed to get page info`);

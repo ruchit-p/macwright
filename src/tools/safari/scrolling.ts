@@ -100,24 +100,28 @@ export function registerSafariScrollingTools(server: McpServer) {
       }),
     },
     async ({ startSelector, endSelector, timeout, wait, screenshot }) => {
-      // Auto-wait for both elements if timeout specified
+      // Auto-wait for both elements if timeout specified (parallel — both independent)
       if (timeout) {
-        const startErr = await awaitElement(`document.querySelector(${JSON.stringify(startSelector)})`, timeout, startSelector);
+        const [startErr, endErr] = await Promise.all([
+          awaitElement(`document.querySelector(${JSON.stringify(startSelector)})`, timeout, startSelector),
+          awaitElement(`document.querySelector(${JSON.stringify(endSelector)})`, timeout, endSelector),
+        ]);
         if (startErr) return errorResult(startErr);
-        const endErr = await awaitElement(`document.querySelector(${JSON.stringify(endSelector)})`, timeout, endSelector);
         if (endErr) return errorResult(endErr);
       }
-      // findElementScreenCoords scrolls into view by default
+      // findElementScreenCoords scrolls into view — must be sequential (second scroll may move first element)
       const start = await findElementScreenCoords(startSelector);
       if ("error" in start) return screenshotError(`Start element: ${start.error}`, screenshot);
 
-      const end = await findElementScreenCoords(endSelector);
+      // Parallelize: find end element + check draggable on start element (independent reads)
+      const checkDraggable = `document.querySelector(${JSON.stringify(startSelector)})?.draggable===true`;
+      const [end, draggableResult] = await Promise.all([
+        findElementScreenCoords(endSelector),
+        runSafariJS(checkDraggable, 3000),
+      ]);
       if ("error" in end) return screenshotError(`End element: ${end.error}`, screenshot);
 
-      // Check if source element has draggable="true" — only HTML5 DnD elements use DragEvent API.
-      // jQuery UI, Sortable.js etc. use mouse events and won't respond to synthetic DragEvents.
-      const checkDraggable = `document.querySelector(${JSON.stringify(startSelector)})?.draggable===true`;
-      const draggableResult = await runSafariJS(checkDraggable, 3000);
+      // Only HTML5 DnD elements use DragEvent API — jQuery UI, Sortable.js use mouse events
       const isDraggable = draggableResult.exitCode === 0 && draggableResult.stdout.trim() === "true";
 
       let webDnD = false;
