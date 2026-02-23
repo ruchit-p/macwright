@@ -637,8 +637,9 @@ end tell`;
 
         if (Date.now() >= deadline) {
           const action = gone ? "disappear" : "appear";
+          const timeoutExtra = screenshot ? await afterAction(undefined, true) : [];
           return {
-            content: [{ type: "text", text: `Timed out after ${timeoutMs}ms waiting for "${text}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}` }],
+            content: [{ type: "text", text: `Timed out after ${timeoutMs}ms waiting for "${text}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}` }, ...timeoutExtra],
             isError: true,
           };
         }
