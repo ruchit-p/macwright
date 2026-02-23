@@ -208,6 +208,7 @@ for (var i = 0; i < procs.length; i++) {
         } catch(e) {}
         try { if (wins[j].attributes.byName('AXMinimized').value()) wi.minimized = true; } catch(e) {}
         try { if (wins[j].attributes.byName('AXFullScreen').value()) wi.fullscreen = true; } catch(e) {}
+        try { var sr = wins[j].attributes.byName('AXSubrole').value(); if (sr && sr !== 'AXStandardWindow') wi.subrole = sr; } catch(e) {}
         wi.index = j + 1;
         o.windows.push(wi);
       }
