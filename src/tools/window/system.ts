@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { axRoleMap, buildAXProcessLine, resolveGroupPath } from "./ax-helpers.js";
+import { axRoleMap, axTextExtractAS, buildAXProcessLine, resolveGroupPath } from "./ax-helpers.js";
 
 // Local helpers for menu items
 
@@ -558,8 +558,8 @@ end tell`;
         : `set targetProc to name of first process whose frontmost is true`;
 
       const roleCheck = roleFilter && axRoleMap[roleFilter]
-        ? `set allowedRoles to {${axRoleMap[roleFilter].map(r => `"${r}"`).join(", ")}}
-if allowedRoles does not contain (role of el as string) then
+        ? `set allowedRoles to {${axRoleMap[roleFilter].map(ar => `"${ar}"`).join(", ")}}
+if allowedRoles does not contain r then
 set skip to true
 end if`
         : "";
@@ -592,25 +592,13 @@ set cnt to 0
 repeat with el in allEls
 if cnt > 500 then exit repeat
 try
+set r to role of el as string
 set skip to false
 ${roleCheck}
 if not skip then
 set elText to ""
-try
-set elText to value of el as string
-end try
-if elText is "" or elText is missing value then
-try
-set elText to title of el as string
-end try
-end if
-if elText is "" or elText is missing value then
-try
-set elText to description of el as string
-end try
-end if
+${axTextExtractAS}
 if elText is not "" and elText is not missing value then
-set r to role of el as string
 set posStr to ""
 try
 set p to position of el
@@ -646,23 +634,12 @@ set dlm to ASCII character 9
 set matchIdx to 0
 repeat with el in allEls
 try
+set r to role of el as string
 set skip to false
 ${roleCheck}
 if not skip then
 set elText to ""
-try
-set elText to value of el as string
-end try
-if elText is "" or elText is missing value then
-try
-set elText to title of el as string
-end try
-end if
-if elText is "" or elText is missing value then
-try
-set elText to description of el as string
-end try
-end if
+${axTextExtractAS}
 if elText is not "" and elText is not missing value then
 ignoring case
 if ${matchCondition} then
@@ -674,7 +651,6 @@ end try
 if checkVal is not ${JSON.stringify(expectedValue)} then
 set matchIdx to matchIdx + 1
 else` : ""}
-set r to role of el as string
 set posStr to ""
 try
 set p to position of el
