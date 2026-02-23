@@ -3,8 +3,8 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 266
-## Phase: Native Interaction (Phase 1+2) - active
+## Current Iteration: 267
+## Phase: Native Interaction (Phase 1-3) - active
 
 ## Verified Tools (Phase A - complete)
 All 22 tools verified working:
@@ -1065,6 +1065,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 266 | finding | **INSIGHT**: System Settings Appearance uses unlabeled radio/checkboxes — labels are separate AXStaticText elements. Spatial proximity matching needed for these | Phase 4 area |
 | 266 | workflow | **VERIFIED**: Web form fill via screenshot+click+type ONLY (no safari_js, no fill_form). httpbin pizza form: 3 text fields + radio + checkboxes + submit → all data correct in JSON response | Phase 3 test complete ✓ |
 | 266 | finding | **CRITICAL**: Screen-level click+type requires app frontmost. Clicks hit whatever window is on top. Always focus_window() before native screen interaction | Fundamental pattern |
+| 267 | test | **VERIFIED**: Website navigation using ONLY click_element + scroll_page + type_text (no safari_url after initial load). Browsed Wikipedia: Main Page → First Jewish-Roman War → Bar Kokhba revolt → searched "Claude AI" → Claude (language model) article | Phase 3 test complete ✓ |
+| 267 | finding | **PATTERN**: click_element(selector:'a', text:'partial text') is highly effective for navigating content-rich pages. Combined with scroll_page for discovering links below fold | Reliable navigation pattern |
+| 267 | finding | **PATTERN**: Search via click_element(text:'Search') + type_text("query", submit:true) works for site-internal search. No safari_js needed | Native search pattern ✓ |
 
 ## Session Summary (loops 10-25)
 
