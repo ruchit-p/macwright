@@ -331,6 +331,7 @@ export function registerSystemTools(server: McpServer) {
       description:
         "Wait for a native macOS UI element to appear in an app's AX tree. " +
         "Polls the Accessibility tree every 500ms until an element matching the text (and optional role) is found, or timeout. " +
+        "Returns element coordinates (x, y, width, height) and role — ready for clicking without a follow-up read_ui call. " +
         "Use this after actions that trigger UI changes in native apps (e.g., clicking a button that opens a panel, waiting for a dialog). " +
         "Complements wait_for_element (web) with native app support. " +
         "Use 'group' to scope search to a UI region (faster for complex apps).",
@@ -372,6 +373,7 @@ tell process targetProc
 set w to window 1
 set allEls to entire contents of ${waitScope}
 set searchStr to ${JSON.stringify(text)}
+set dlm to ASCII character 9
 repeat with el in allEls
 try
 set skip to false
@@ -394,7 +396,14 @@ end if
 if elText is not "" and elText is not missing value then
 ignoring case
 if elText contains searchStr then
-return "FOUND:" & elText
+set r to role of el as string
+set posStr to ""
+try
+set p to position of el
+set s to size of el
+set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
+end try
+return "FOUND" & dlm & elText & dlm & r & posStr
 end if
 end ignoring
 end if
@@ -417,11 +426,26 @@ end tell`;
             };
           }
         } else {
-          // Wait for element to appear
-          if (result.exitCode === 0 && output.startsWith("FOUND:")) {
-            const foundText = output.slice(6);
+          // Wait for element to appear — parse tab-delimited: FOUND\ttext\trole[\tx\ty\tw\th]
+          if (result.exitCode === 0 && output.startsWith("FOUND\t")) {
+            const parts = output.split("\t");
+            const foundText = parts[1] || "";
+            const foundRole = parts[2] || "";
+            const info: Record<string, unknown> = { found: foundText, role: foundRole };
+            if (app) info.app = app;
+            if (parts.length >= 7) {
+              const ex = parseInt(parts[3], 10);
+              const ey = parseInt(parts[4], 10);
+              const ew = parseInt(parts[5], 10);
+              const eh = parseInt(parts[6], 10);
+              info.x = ex;
+              info.y = ey;
+              info.width = ew;
+              info.height = eh;
+              info.center = { x: ex + Math.floor(ew / 2), y: ey + Math.floor(eh / 2) };
+            }
             return {
-              content: [{ type: "text", text: `Found: "${foundText}"${app ? ` in ${app}` : ""}${role ? ` (${role})` : ""}` }],
+              content: [{ type: "text", text: JSON.stringify(info) }],
             };
           }
         }
