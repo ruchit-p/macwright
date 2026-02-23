@@ -349,50 +349,30 @@ end tell`;
       }),
     },
     async ({ query, index: resultIndex, delay, waitForApp, waitTimeout, noEnter, wait: waitMs, screenshot }) => {
-      // Cmd+Space to open Spotlight
-      const openResult = await execCommand("/usr/bin/osascript", [
-        "-e", `tell application "System Events" to key code 49 using command down`,
-      ], { timeout: 3000 });
-      if (openResult.exitCode !== 0) {
-        return errorResult(`Failed to open Spotlight: ${openResult.stderr}`);
+      // Single AppleScript: Cmd+Space → type query → wait → optional arrow-down → Enter
+      const delaySeconds = (delay / 1000).toFixed(2);
+      const arrowDowns = (resultIndex && resultIndex > 0)
+        ? Array.from({ length: resultIndex }, () => "key code 125\ndelay 0.05").join("\n")
+        : "";
+      const enterLine = noEnter ? "" : "key code 36";
+      const spotlightScript = `tell application "System Events"
+key code 49 using command down
+delay 0.3
+keystroke ${JSON.stringify(query)}
+delay ${delaySeconds}
+${arrowDowns}
+${enterLine}
+end tell`;
+      const spotResult = await execCommand("/usr/bin/osascript", ["-e", spotlightScript], {
+        timeout: Math.max(5000, delay + 3000),
+      });
+      if (spotResult.exitCode !== 0) {
+        return errorResult(`Spotlight failed: ${spotResult.stderr}`);
       }
-
-      // Wait for Spotlight to appear
-      await new Promise(r => setTimeout(r, 300));
-
-      // Type the search query
-      const typeResult = await execCommand("/usr/bin/osascript", [
-        "-e", `tell application "System Events" to keystroke ${JSON.stringify(query)}`,
-      ], { timeout: 5000 });
-      if (typeResult.exitCode !== 0) {
-        return errorResult(`Failed to type in Spotlight: ${typeResult.stderr}`);
-      }
-
-      // Wait for search results to populate
-      await new Promise(r => setTimeout(r, delay));
 
       if (noEnter) {
-        // Just show results, don't press Enter
         const extra = await afterAction(waitMs, screenshot);
         return textResult(JSON.stringify({ spotlight: query, status: "showing results (noEnter)" }), ...extra);
-      }
-
-      // Navigate to Nth result if index > 0
-      if (resultIndex && resultIndex > 0) {
-        for (let i = 0; i < resultIndex; i++) {
-          await execCommand("/usr/bin/osascript", [
-            "-e", `tell application "System Events" to key code 125`,
-          ], { timeout: 3000 });
-          await new Promise(r => setTimeout(r, 50));
-        }
-      }
-
-      // Press Enter to launch the selected result
-      const enterResult = await execCommand("/usr/bin/osascript", [
-        "-e", `tell application "System Events" to key code 36`,
-      ], { timeout: 3000 });
-      if (enterResult.exitCode !== 0) {
-        return errorResult(`Failed to press Enter in Spotlight: ${enterResult.stderr}`);
       }
 
       // Wait for specific app to become frontmost
