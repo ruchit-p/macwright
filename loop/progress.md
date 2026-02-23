@@ -1061,6 +1061,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 266 | finding | **GOTCHA**: macOS uses non-breaking hyphen (U+2011) in "Wi‑Fi" — searching for "Wi-Fi" (regular hyphen) won't match. Use partial substring like "Wi" instead | Important for AX text search |
 | 266 | workflow | **VERIFIED**: Finder File > New Folder via click_menu_item + type_text("MacWright Test Folder") + Enter → folder created on Desktop, verified with `ls`, cleaned up | Phase 2 test complete ✓ |
 | 266 | workflow | **VERIFIED**: Spotlight launch — Cmd+Space → type "Calculator" → Enter → Calculator opens as frontmost app. Fully native keyboard interaction | Phase 3 test complete ✓ |
+| 266 | window.ts | **FIX**: read_ui buttons fall back to AXDescription when title is empty (icon-only toolbar buttons) | ✓ |
+| 266 | finding | **INSIGHT**: System Settings Appearance uses unlabeled radio/checkboxes — labels are separate AXStaticText elements. Spatial proximity matching needed for these | Phase 4 area |
+| 266 | workflow | **VERIFIED**: Web form fill via screenshot+click+type ONLY (no safari_js, no fill_form). httpbin pizza form: 3 text fields + radio + checkboxes + submit → all data correct in JSON response | Phase 3 test complete ✓ |
+| 266 | finding | **CRITICAL**: Screen-level click+type requires app frontmost. Clicks hit whatever window is on top. Always focus_window() before native screen interaction | Fundamental pattern |
 
 ## Session Summary (loops 10-25)
 
