@@ -676,4 +676,36 @@ JSON.stringify(o);
       };
     }
   );
+
+  server.registerTool(
+    "quit_app",
+    {
+      title: "Quit Application",
+      description:
+        "Gracefully quit a running application. Sends the standard Quit command (equivalent to Cmd+Q). " +
+        "Use 'force' to force-quit unresponsive apps.",
+      inputSchema: z.object({
+        app: z.string().describe("Application name to quit (e.g. 'Safari', 'Finder')"),
+        force: z.boolean().optional()
+          .describe("If true, force-quit the application (kills the process). Use for unresponsive apps."),
+      }),
+    },
+    async ({ app, force }) => {
+      if (force) {
+        const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
+          `var app=Application(${JSON.stringify(app)});app.includeStandardAdditions=true;var se=Application('System Events');var procs=se.processes.whose({name:${JSON.stringify(app)}});if(procs.length>0){var pid=procs[0].unixId();ObjC.import('signal');$.kill(pid,9);'killed'}else{'not running'}`
+        ], { timeout: 5000 });
+        if (result.exitCode !== 0) {
+          return { content: [{ type: "text", text: `Force quit failed: ${result.stderr}` }], isError: true };
+        }
+        return { content: [{ type: "text", text: JSON.stringify({ quit: app, force: true, result: result.stdout.trim() }) }] };
+      }
+      const script = `tell application ${JSON.stringify(app)} to quit`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode !== 0) {
+        return { content: [{ type: "text", text: `Quit failed: ${result.stderr}` }], isError: true };
+      }
+      return { content: [{ type: "text", text: JSON.stringify({ quit: app }) }] };
+    }
+  );
 }
