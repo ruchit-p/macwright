@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
+import { afterAction } from "../utils/capture.js";
 
 export function registerAppleScriptTools(server: McpServer) {
   server.registerTool(
@@ -24,9 +25,11 @@ export function registerAppleScriptTools(server: McpServer) {
           .optional()
           .default(30000)
           .describe("Timeout in milliseconds. Default 30000 (30s). Increase for long-running scripts."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after running the script."),
       }),
     },
-    async ({ script, language, timeout }) => {
+    async ({ script, language, timeout, screenshot }) => {
       const langFlag = language === "JavaScript" ? "JavaScript" : "AppleScript";
       let result: { stdout: string; stderr: string; exitCode: number };
 
@@ -56,8 +59,9 @@ export function registerAppleScriptTools(server: McpServer) {
           isError: true,
         };
       }
+      const extra = await afterAction(undefined, screenshot);
       return {
-        content: [{ type: "text", text: result.stdout.trimEnd() || "(no output)" }],
+        content: [{ type: "text", text: result.stdout.trimEnd() || "(no output)" }, ...extra],
       };
     }
   );
