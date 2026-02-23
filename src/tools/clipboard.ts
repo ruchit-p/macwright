@@ -11,11 +11,16 @@ export function registerClipboardTools(server: McpServer) {
       description:
         "Read the current contents of the system clipboard. Supports plain text (default) and HTML formats.",
       inputSchema: z.object({
-        format: z.enum(["text", "html", "image", "types"]).optional().default("text")
-          .describe("Clipboard format: 'text' (default) for plain text, 'html' for HTML content, 'image' for image data, 'types' to list all available clipboard types (e.g. public.utf8-plain-text, public.html, public.png)."),
+        format: z.enum(["text", "html", "image", "types", "clear"]).optional().default("text")
+          .describe("Clipboard format: 'text' (default) for plain text, 'html' for HTML content, 'image' for image data, 'types' to list all available clipboard types, 'clear' to empty the clipboard."),
       }),
     },
     async ({ format }) => {
+      if (format === "clear") {
+        const script = `ObjC.import('AppKit');$.NSPasteboard.generalPasteboard.clearContents;'cleared'`;
+        await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 3000 });
+        return { content: [{ type: "text", text: "Clipboard cleared" }] };
+      }
       if (format === "types") {
         const script = `ObjC.import('AppKit');var pb=$.NSPasteboard.generalPasteboard;var types=pb.types.js.map(t=>ObjC.unwrap(t));JSON.stringify(types)`;
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
