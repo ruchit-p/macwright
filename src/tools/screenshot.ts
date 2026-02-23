@@ -163,7 +163,10 @@ export function registerScreenshotTools(server: McpServer) {
         "Use OmniParser V2 to detect all UI elements on screen via YOLO + OCR + Florence-2. " +
         "Takes a screenshot, sends it to the local OmniParser server, returns structured elements with labels, types, and screen coordinates ready for clicking. " +
         "Use this for native app automation or anti-bot websites where DOM-based tools can't work. " +
-        "Requires OmniParser server running on port 8650. Elements include text (OCR) and icon (visual) types with center coordinates in screen pixels.",
+        "Requires OmniParser server running on port 8650. " +
+        "Text elements have 'label' (OCR). Icon elements have 'caption' (Florence-2 AI description — often accurate for UI buttons/labels like 'About', 'Storage') and 'nearbyText' (closest OCR text). " +
+        "Use 'app' param to auto-capture a specific app's window (avoids edge-bleed from other windows). " +
+        "Use 'text' filter to search across labels, captions, and nearbyText. Use minTextLength to filter OCR noise.",
       inputSchema: z.object({
         app: z.string().optional().describe("App name to capture (e.g. 'System Settings'). Auto-detects window bounds — no manual x/y/width/height needed. Prevents edge-bleed from other windows."),
         x: z.number().optional().describe("Region capture: X origin (top-left) in screen pixels"),
