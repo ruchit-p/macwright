@@ -149,6 +149,42 @@ end if
 end try
 end if
 end try
+-- Detect dialog (AXDialog subrole — modal windows like permission prompts, alerts)
+set dialogInfo to ""
+try
+set subR to subrole of w as string
+if subR is "AXDialog" then
+set dialogInfo to "dialog"
+try
+set dBtns to ""
+set bList to every button of w
+repeat with b in bList
+set bt to ""
+try
+set bt to title of b
+end try
+if bt is not missing value and bt is not "" then
+set dBtns to dBtns & bt & ", "
+end if
+end repeat
+if (length of dBtns) > 0 then set dialogInfo to dialogInfo & ":" & dBtns
+end try
+try
+set dTexts to ""
+set tList to every static text of w
+repeat with t in tList
+set tv to ""
+try
+set tv to value of t
+end try
+if tv is not missing value and tv is not "" then
+set dTexts to dTexts & tv & " "
+end if
+end repeat
+if (length of dTexts) > 0 then set dialogInfo to dialogInfo & "|" & dTexts
+end try
+end if
+end try
 -- Detect focused element
 set focusInfo to ""
 try
@@ -383,7 +419,7 @@ set output to output & line_ & posStr & enStr & lb
 end if
 end try
 end repeat
-return appName & dlm & wTitle & dlm & (elCount as string) & dlm & sheetInfo & dlm & focusInfo & lb & output
+return appName & dlm & wTitle & dlm & (elCount as string) & dlm & sheetInfo & dlm & focusInfo & dlm & dialogInfo & lb & output
 end tell
 end tell`;
 
@@ -422,6 +458,7 @@ end tell`;
       const totalAXElements = parseInt(headerParts[2] || "0", 10);
       const sheetInfo = headerParts[3] || "";
       const focusInfo = headerParts[4] || "";
+      const dialogInfo = headerParts[5] || "";
       // Parse focused element position from "@x,y,w,h" suffix
       let focusPos: { x: number; y: number; w: number; h: number } | undefined;
       const atIdx = focusInfo.indexOf("@");
@@ -583,6 +620,15 @@ end tell`;
         } else {
           output.focused = { role: cleanFocus };
         }
+      }
+      if (dialogInfo) {
+        // Parse dialog info: "dialog:Button1, Button2, |Message text" or just "dialog"
+        const pipeIdx = dialogInfo.indexOf("|");
+        const buttonPart = pipeIdx > 0 ? dialogInfo.slice(0, pipeIdx) : dialogInfo;
+        const textPart = pipeIdx > 0 ? dialogInfo.slice(pipeIdx + 1).trim() : "";
+        const colonIdx2 = buttonPart.indexOf(":");
+        const dButtons = colonIdx2 > 0 ? buttonPart.slice(colonIdx2 + 1).split(", ").filter(b => b.length > 0) : [];
+        output.dialog = { detected: true, buttons: dButtons, ...(textPart ? { message: textPart } : {}) };
       }
       if (roleFilter || textFilter) output.totalUnfiltered = elements.length;
 
