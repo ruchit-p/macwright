@@ -100,6 +100,17 @@ export function registerNativeUITools(server: McpServer) {
       }),
     },
     async ({ app, text, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, timeout: retryTimeout, wait, screenshot }) => {
+      // Validate mutually exclusive click types
+      const clickTypes = [doubleClick && "doubleClick", rightClick && "rightClick", tripleClick && "tripleClick", holdDuration && "holdDuration", hoverOnly && "hoverOnly"].filter(Boolean);
+      if (clickTypes.length > 1) {
+        return errorResult(`Cannot combine ${clickTypes.join(" and ")} — use only one click type.`);
+      }
+      if (hoverOnly && (modifiers?.length || verify || (clickCount ?? 1) > 1)) {
+        return errorResult("hoverOnly cannot be combined with modifiers, verify, or count — it only moves the mouse without clicking.");
+      }
+      if (exact && regexMatch) {
+        return errorResult("Cannot combine exact and regex — regex already resolves to an exact match internally.");
+      }
       const t0 = Date.now();
       // Regex mode: resolve pattern to exact text first
       let searchText = text;
@@ -297,6 +308,16 @@ export function registerNativeUITools(server: McpServer) {
       }),
     },
     async ({ app, text, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, wait, screenshot }) => {
+      // Validate action-specific params
+      if (value !== undefined && action !== "setValue" && action !== "pick") {
+        return errorResult(`'value' param is only for setValue and pick actions, not '${action}'.`);
+      }
+      if (count !== undefined && action !== "increment" && action !== "decrement") {
+        return errorResult(`'count' param is only for increment/decrement actions, not '${action}'.`);
+      }
+      if (exact && regexMatch) {
+        return errorResult("Cannot combine exact and regex — regex already resolves to an exact match internally.");
+      }
       const t0 = Date.now();
       // Regex mode: resolve pattern to exact text first
       let searchText = text;
