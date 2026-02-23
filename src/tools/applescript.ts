@@ -25,11 +25,13 @@ export function registerAppleScriptTools(server: McpServer) {
           .optional()
           .default(30000)
           .describe("Timeout in milliseconds. Default 30000 (30s). Increase for long-running scripts."),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after the script finishes. Useful for letting UI changes settle before screenshot."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after running the script."),
       }),
     },
-    async ({ script, language, timeout, screenshot }) => {
+    async ({ script, language, timeout, wait, screenshot }) => {
       const langFlag = language === "JavaScript" ? "JavaScript" : "AppleScript";
       let result: { stdout: string; stderr: string; exitCode: number };
 
@@ -59,7 +61,7 @@ export function registerAppleScriptTools(server: McpServer) {
           isError: true,
         };
       }
-      const extra = await afterAction(undefined, screenshot);
+      const extra = await afterAction(wait, screenshot);
       return {
         content: [{ type: "text", text: result.stdout.trimEnd() || "(no output)" }, ...extra],
       };
