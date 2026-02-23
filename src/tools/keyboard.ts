@@ -47,6 +47,16 @@ const CLICLICK_NAMED_KEYS = new Set([
 
 const VALID_MODS = new Set(["cmd", "ctrl", "alt", "shift", "fn"]);
 
+// Build a single AppleScript key action line (e.g. "key code 36 using {command down}")
+function buildASKeyAction(key: string, modifiers?: string[]): string {
+  const modStr = modifiers?.length
+    ? " using {" + modifiers.map(m => MODIFIER_MAP[m]).join(", ") + "}"
+    : "";
+  const keyCode = KEY_CODE_MAP[key];
+  if (keyCode !== undefined) return `key code ${keyCode}${modStr}`;
+  return `keystroke "${key.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"${modStr}`;
+}
+
 // Parse combo notation like "cmd+shift+s" into key + modifiers
 function parseComboKey(combo: string): { key: string; modifiers?: string[] } {
   if (!combo.includes("+")) return { key: combo };
@@ -63,20 +73,7 @@ async function pressKeyAppleScript(
   key: string,
   modifiers?: string[]
 ): Promise<{ success: boolean; error?: string }> {
-  const modStr =
-    modifiers && modifiers.length > 0
-      ? " using {" + modifiers.map((m) => MODIFIER_MAP[m]).join(", ") + "}"
-      : "";
-
-  let script: string;
-  const keyCode = KEY_CODE_MAP[key];
-  if (keyCode !== undefined) {
-    script = `tell application "System Events" to key code ${keyCode}${modStr}`;
-  } else {
-    const escaped = key.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-    script = `tell application "System Events" to keystroke "${escaped}"${modStr}`;
-  }
-
+  const script = `tell application "System Events" to ${buildASKeyAction(key, modifiers)}`;
   const result = await execCommand("/usr/bin/osascript", ["-e", script], {
     timeout: 5000,
   });
@@ -406,15 +403,7 @@ export function registerKeyboardTools(server: McpServer) {
         for (let i = 0; i < sequence.length; i++) {
           if (i > 0) lines.push(`delay ${delaySeconds}`);
           const { key: sk, modifiers: sm } = parseComboKey(sequence[i]);
-          const modStr = sm?.length
-            ? " using {" + sm.map(m => MODIFIER_MAP[m]).join(", ") + "}"
-            : "";
-          const keyCode = KEY_CODE_MAP[sk];
-          if (keyCode !== undefined) {
-            lines.push(`key code ${keyCode}${modStr}`);
-          } else {
-            lines.push(`keystroke "${sk.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"${modStr}`);
-          }
+          lines.push(buildASKeyAction(sk, sm));
           pressed.push(sm?.length ? `${sm.join("+")}+${sk}` : sk);
         }
         const batchScript = `tell application "System Events"\n${lines.join("\n")}\nend tell`;
@@ -459,14 +448,7 @@ export function registerKeyboardTools(server: McpServer) {
 
       if (repeat > 1) {
         // Batch multiple presses into a single AppleScript call for performance
-        const modStr =
-          modifiers && modifiers.length > 0
-            ? " using {" + modifiers.map((m) => MODIFIER_MAP[m]).join(", ") + "}"
-            : "";
-        const keyCode = KEY_CODE_MAP[key];
-        const keyAction = keyCode !== undefined
-          ? `key code ${keyCode}${modStr}`
-          : `keystroke "${key.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"${modStr}`;
+        const keyAction = buildASKeyAction(key, modifiers);
         const delaySeconds = ((keyDelay ?? 30) / 1000).toFixed(3);
         const batchScript = `tell application "System Events"\nrepeat ${repeat} times\n${keyAction}\ndelay ${delaySeconds}\nend repeat\nend tell`;
         const batchResult = await execCommand("/usr/bin/osascript", ["-e", batchScript], {
