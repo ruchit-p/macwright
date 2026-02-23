@@ -13,7 +13,6 @@ function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
   return ` (WARNING: coords outside all displays — main is ${main.width}×${main.height}. If using screenshot coords, convert: screen_x = screenshot_x / scale)`;
 }
 
-
 const modifiersSchema = z.array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"])).optional()
   .describe("Modifier keys to hold while clicking (e.g. ['cmd'] for Cmd-click, ['shift'] for Shift-click)");
 const appSchema = z.string().optional()

@@ -376,28 +376,27 @@ JSON.stringify(result);
         const extra = await afterAction(undefined, screenshot);
         return textResult(JSON.stringify({ fullscreen, app }), ...extra);
       }
-      // Get current bounds if any param is omitted
+      // Get current bounds + display info in parallel (both are independent osascript calls)
+      const needsBounds = x === undefined || y === undefined || width === undefined || height === undefined;
+      const needsScreen = half || third || quarter || maximize || center;
+      const [boundsResult, screenInfo] = await Promise.all([
+        needsBounds
+          ? execCommand("/usr/bin/osascript", ["-e", `tell application ${JSON.stringify(app)} to get bounds of window ${winIdx}`], { timeout: 3000 })
+          : Promise.resolve(null),
+        needsScreen ? getDisplayVisibleArea(display ?? 1) : Promise.resolve(null),
+      ]);
       let cx = x ?? 0, cy = y ?? 0, cw = width ?? 800, ch = height ?? 600;
-      if (x === undefined || y === undefined || width === undefined || height === undefined) {
-        try {
-          const getBounds = `tell application ${JSON.stringify(app)} to get bounds of window ${winIdx}`;
-          const br = await execCommand("/usr/bin/osascript", ["-e", getBounds], { timeout: 3000 });
-          if (br.exitCode === 0) {
-            const [bx, by, bx2, by2] = br.stdout.trim().split(", ").map(Number);
-            if (x === undefined) cx = bx;
-            if (y === undefined) cy = by;
-            if (width === undefined) cw = bx2 - bx;
-            if (height === undefined) ch = by2 - by;
-          }
-        } catch { /* use defaults */ }
+      if (boundsResult?.exitCode === 0) {
+        const [bx, by, bx2, by2] = boundsResult.stdout.trim().split(", ").map(Number);
+        if (x === undefined) cx = bx;
+        if (y === undefined) cy = by;
+        if (width === undefined) cw = bx2 - bx;
+        if (height === undefined) ch = by2 - by;
       }
       if (x !== undefined) cx = x;
       if (y !== undefined) cy = y;
       if (width !== undefined) cw = width;
       if (height !== undefined) ch = height;
-      // Get target display info for snap/center/maximize operations
-      const needsScreen = half || third || quarter || maximize || center;
-      const screenInfo = needsScreen ? await getDisplayVisibleArea(display ?? 1) : null;
       // screenInfo.y is screen Y of visible area top (accounts for menu bar)
       const menuBarH = screenInfo ? Math.round(screenInfo.y) : 0;
       // Snap to half screen if requested
