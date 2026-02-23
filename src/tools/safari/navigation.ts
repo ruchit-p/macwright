@@ -4,6 +4,18 @@ import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { SAFARI_NOT_RUNNING_MSG, SAFARI_JS_BLOCKED_MSG, isSafariNotRunning, runSafariJS, waitForPageReady, getCurrentPageUrl, getPageNav } from "./helpers.js";
 
+// Auto-dismiss blocker (context menu/dialog/sheet) and retry on empty stderr.
+// Many Safari JS operations fail silently when blocked — Escape dismisses the blocker.
+async function retryOnBlocker(script: string): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  let result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+  if (result.exitCode !== 0 && !result.stderr.trim()) {
+    await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 53`], { timeout: 2000 });
+    await new Promise(r => setTimeout(r, 300));
+    result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+  }
+  return result;
+}
+
 export function registerSafariNavigationTools(server: McpServer) {
   server.registerTool(
     "safari_url",
@@ -125,13 +137,13 @@ end tell`;
         if (pu.exitCode === 0) prevUrl = pu.stdout.trim();
       }
       const script = `tell application "Safari"\ndo JavaScript "history.back()" in current tab of window 1\nactivate\nend tell`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      const result = await retryOnBlocker(script);
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         if (isSafariNotRunning(stderr)) {
           return errorResult(SAFARI_NOT_RUNNING_MSG);
         }
-        return errorResult(`Navigate back failed: ${stderr}`);
+        return errorResult(`Navigate back failed: ${stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try dismiss_sheet or press Escape."}`);
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
       // Fetch URL + title + h1 after navigation to confirm where we landed
@@ -160,13 +172,13 @@ end tell`;
         if (pu.exitCode === 0) prevUrl = pu.stdout.trim();
       }
       const script = `tell application "Safari"\ndo JavaScript "history.forward()" in current tab of window 1\nactivate\nend tell`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      const result = await retryOnBlocker(script);
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         if (isSafariNotRunning(stderr)) {
           return errorResult(SAFARI_NOT_RUNNING_MSG);
         }
-        return errorResult(`Navigate forward failed: ${stderr}`);
+        return errorResult(`Navigate forward failed: ${stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try dismiss_sheet or press Escape."}`);
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
       const nav = await getPageNav();
@@ -192,13 +204,13 @@ end tell`;
     },
     async ({ waitUntil, wait, screenshot }) => {
       const script = `tell application "Safari"\ndo JavaScript "location.reload()" in current tab of window 1\nactivate\nend tell`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      const result = await retryOnBlocker(script);
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         if (isSafariNotRunning(stderr)) {
           return errorResult(SAFARI_NOT_RUNNING_MSG);
         }
-        return errorResult(`Reload failed: ${stderr}`);
+        return errorResult(`Reload failed: ${stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try dismiss_sheet or press Escape."}`);
       }
       // 100ms initial delay: after reload, readyState may briefly be 'complete' from old page
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
