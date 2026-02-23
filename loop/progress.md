@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 567
+## Current Iteration: 577
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -425,6 +425,16 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 565 | scroll.ts | **FEAT**: scroll `toLeft`/`toRight` params for horizontal edge scrolling | Phase 5 |
 | 566 | mouse.ts | **FEAT**: click `interval` param for repeated click timing (replaces hardcoded 100ms), `count` max 100 | Phase 5 |
 | 567 | progress/MEMORY | **DOCS**: progress update for iterations 561-566 | Phase 5 |
+| 568 | mouse.ts | **REFACTOR**: extract `simpleClickHandler` (DRY double_click/right_click/triple_click, net -36 lines) | Phase 5 |
+| 569 | native-ui.ts | **FEAT**: read_ui reports elapsed time when >=500ms | Phase 5 |
+| 570 | screenshot.ts | **PERF**: screenshot scale factor uses cached `getLogicalScreenSize` (saves osascript call) | Phase 5 |
+| 571 | capture.ts | **PERF**: `captureScreenshot` single sips call for dimensions (saves ~100ms per screenshot) | Phase 5 |
+| 572 | exec.ts + 7 files | **FEAT**: `activateApp` returns warning when app not running (all callers surface warning) | Phase 4 |
+| 573 | exec.ts + mouse.ts | **REFACTOR**: add `textResult`/`errorResult` helpers, convert mouse.ts (net -56 lines) | Phase 5 |
+| 574 | keyboard.ts + scroll.ts + wait.ts | **REFACTOR**: convert keyboard/scroll/wait to response helpers (net -79 lines) | Phase 5 |
+| 575 | clipboard.ts + 4 files | **REFACTOR**: convert clipboard/screenshot/screen/notification/applescript to helpers (net -103 lines) | Phase 5 |
+| 576 | management.ts + system.ts | **REFACTOR**: convert window tools to response helpers (net -160 lines) | Phase 5 |
+| 577 | progress/MEMORY | **DOCS**: progress update for iterations 568-576 | Phase 5 |
 
 ## Key Lessons
 
