@@ -484,12 +484,14 @@ end tell`;
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
         index: z.number().int().min(0).optional()
           .describe("Wait for at least (index+1) matching elements. Default 0 (wait for first match). Use index:2 to wait for 3+ matches."),
+        value: z.string().optional()
+          .describe("Wait for element to have this specific value. For checkboxes: '1' (checked) or '0' (unchecked). For sliders/popups: the value string."),
         timeout: z.number().optional().default(5000).describe("Max wait time in ms (default 5000)"),
         gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text, app, role, group, window: windowIndex, exact, index: matchIndex, timeout: timeoutMs, gone, screenshot }) => {
+    async ({ text, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, screenshot }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
@@ -543,6 +545,13 @@ if elText is not "" and elText is not missing value then
 ignoring case
 if elText ${exact ? "is" : "contains"} searchStr then
 if matchIdx is ${targetIdx} then
+${expectedValue ? `set checkVal to ""
+try
+set checkVal to value of el as string
+end try
+if checkVal is not ${JSON.stringify(expectedValue)} then
+set matchIdx to matchIdx + 1
+else` : ""}
 set r to role of el as string
 set posStr to ""
 try
@@ -555,6 +564,7 @@ try
 set elVal to value of el as string
 end try
 return "FOUND" & dlm & elText & dlm & r & posStr & dlm & elVal
+${expectedValue ? "end if" : ""}
 end if
 set matchIdx to matchIdx + 1
 end if
