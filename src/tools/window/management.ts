@@ -347,14 +347,39 @@ JSON.stringify(result);
           .describe("If true, center the window on the main display. Keeps current size unless width/height specified."),
         half: z.enum(["left", "right"]).optional()
           .describe("Snap window to fill left or right half of the screen. Overrides x/y/width/height. Like macOS window snapping."),
+        minimize: z.boolean().optional()
+          .describe("If true, minimize the window to the Dock. If false, un-minimize (restore from Dock)."),
+        fullscreen: z.boolean().optional()
+          .describe("If true, enter fullscreen. If false, exit fullscreen. Toggles the window's fullscreen state."),
         screenshot: z
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after resizing."),
       }),
     },
-    async ({ app, window: windowIndex, x, y, width, height, center, half, screenshot }) => {
+    async ({ app, window: windowIndex, x, y, width, height, center, half, minimize, fullscreen, screenshot }) => {
       const winIdx = windowIndex ?? 1;
+      // Minimize/restore
+      if (minimize !== undefined) {
+        const minScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to set value of attribute "AXMinimized" of window ${winIdx} to ${minimize}`;
+        const mr = await execCommand("/usr/bin/osascript", ["-e", minScript], { timeout: 5000 });
+        if (mr.exitCode !== 0) {
+          return { content: [{ type: "text", text: `Failed to ${minimize ? "minimize" : "restore"} ${app}: ${mr.stderr}` }], isError: true };
+        }
+        const extra = await afterAction(undefined, screenshot);
+        return { content: [{ type: "text", text: JSON.stringify({ [minimize ? "minimized" : "restored"]: app }) }, ...extra] };
+      }
+      // Toggle fullscreen
+      if (fullscreen !== undefined) {
+        const fsScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to set value of attribute "AXFullScreen" of window ${winIdx} to ${fullscreen}`;
+        const fr = await execCommand("/usr/bin/osascript", ["-e", fsScript], { timeout: 5000 });
+        if (fr.exitCode !== 0) {
+          return { content: [{ type: "text", text: `Failed to ${fullscreen ? "enter" : "exit"} fullscreen for ${app}: ${fr.stderr}` }], isError: true };
+        }
+        await new Promise(r => setTimeout(r, 500)); // fullscreen animation takes time
+        const extra = await afterAction(undefined, screenshot);
+        return { content: [{ type: "text", text: JSON.stringify({ fullscreen, app }) }, ...extra] };
+      }
       // Get current bounds if any param is omitted
       let cx = x ?? 0, cy = y ?? 0, cw = width ?? 800, ch = height ?? 600;
       if (x === undefined || y === undefined || width === undefined || height === undefined) {
