@@ -359,7 +359,8 @@ export function registerKeyboardTools(server: McpServer) {
         key: z
           .string()
           .describe(
-            "Named key (e.g. 'return', 'tab', 'space', 'f1') or single character (e.g. 'a', 'c', '1')"
+            "Named key (e.g. 'return', 'tab', 'space', 'f1') or single character (e.g. 'a', 'c', '1'). " +
+            "Also accepts combo notation like 'cmd+shift+s' or 'ctrl+c' — modifiers are auto-extracted (overrides 'modifiers' param)."
           ),
         modifiers: z
           .array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"]))
@@ -398,7 +399,21 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, read and return clipboard content after the keypress. Useful after Cmd+C to get copied text in one call."),
       }),
     },
-    async ({ key, modifiers, app, count, delay: keyDelay, wait, screenshot, clipboard }) => {
+    async ({ key: rawKey, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard }) => {
+      // Parse combo notation like "cmd+shift+s"
+      let key = rawKey;
+      let modifiers = rawModifiers;
+      const validMods = new Set(["cmd", "ctrl", "alt", "shift", "fn"]);
+      if (key.includes("+")) {
+        const parts = key.split("+");
+        const mods = parts.slice(0, -1).filter(p => validMods.has(p.toLowerCase()));
+        const lastPart = parts[parts.length - 1];
+        if (mods.length > 0 && lastPart) {
+          key = lastPart;
+          modifiers = mods.map(m => m.toLowerCase()) as typeof modifiers;
+        }
+      }
+
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
