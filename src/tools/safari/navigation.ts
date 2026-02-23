@@ -16,6 +16,30 @@ async function retryOnBlocker(script: string): Promise<{ exitCode: number; stdou
   return result;
 }
 
+// Shared handler for back/forward/reload — all follow the same pattern
+async function safariNavAction(
+  jsCode: string, label: string, failMsg: string,
+  waitUntil: "load" | "domcontentloaded" | undefined, wait: number | undefined, screenshot: boolean | undefined,
+  trackPrevUrl: boolean,
+) {
+  let prevUrl: string | undefined;
+  if (trackPrevUrl && waitUntil) {
+    const pu = await runSafariJS("location.href", 1000);
+    if (pu.exitCode === 0) prevUrl = pu.stdout.trim();
+  }
+  const script = `tell application "Safari"\ndo JavaScript "${jsCode}" in current tab of window 1\nactivate\nend tell`;
+  const result = await retryOnBlocker(script);
+  if (result.exitCode !== 0) {
+    if (isSafariNotRunning(result.stderr)) return errorResult(SAFARI_NOT_RUNNING_MSG);
+    return errorResult(`${failMsg}: ${result.stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try dismiss_sheet or press Escape."}`);
+  }
+  const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
+  const nav = await getPageNav();
+  const urlStr = nav ? ` ${label === "Page reloaded" ? "" : "to "}${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
+  const extra = await afterAction(wait, screenshot);
+  return textResult(`${label}${urlStr}${waitInfo}`, ...extra);
+}
+
 export function registerSafariNavigationTools(server: McpServer) {
   server.registerTool(
     "safari_url",
@@ -117,27 +141,7 @@ end tell`;
       }),
     },
     async ({ waitUntil, wait, screenshot }) => {
-      // Capture URL before navigation for reliable navigation-start detection
-      let prevUrl: string | undefined;
-      if (waitUntil) {
-        const pu = await runSafariJS("location.href", 1000);
-        if (pu.exitCode === 0) prevUrl = pu.stdout.trim();
-      }
-      const script = `tell application "Safari"\ndo JavaScript "history.back()" in current tab of window 1\nactivate\nend tell`;
-      const result = await retryOnBlocker(script);
-      if (result.exitCode !== 0) {
-        const stderr = result.stderr;
-        if (isSafariNotRunning(stderr)) {
-          return errorResult(SAFARI_NOT_RUNNING_MSG);
-        }
-        return errorResult(`Navigate back failed: ${stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try dismiss_sheet or press Escape."}`);
-      }
-      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
-      // Fetch URL + title + h1 after navigation to confirm where we landed
-      const nav = await getPageNav();
-      const urlStr = nav ? ` to ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
-      const extra = await afterAction(wait, screenshot);
-      return textResult(`Navigated back${urlStr}${waitInfo}`, ...extra);
+      return safariNavAction("history.back()", "Navigated back", "Navigate back failed", waitUntil, wait, screenshot, true);
     }
   );
 
@@ -153,25 +157,7 @@ end tell`;
       }),
     },
     async ({ waitUntil, wait, screenshot }) => {
-      let prevUrl: string | undefined;
-      if (waitUntil) {
-        const pu = await runSafariJS("location.href", 1000);
-        if (pu.exitCode === 0) prevUrl = pu.stdout.trim();
-      }
-      const script = `tell application "Safari"\ndo JavaScript "history.forward()" in current tab of window 1\nactivate\nend tell`;
-      const result = await retryOnBlocker(script);
-      if (result.exitCode !== 0) {
-        const stderr = result.stderr;
-        if (isSafariNotRunning(stderr)) {
-          return errorResult(SAFARI_NOT_RUNNING_MSG);
-        }
-        return errorResult(`Navigate forward failed: ${stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try dismiss_sheet or press Escape."}`);
-      }
-      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
-      const nav = await getPageNav();
-      const urlStr = nav ? ` to ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
-      const extra = await afterAction(wait, screenshot);
-      return textResult(`Navigated forward${urlStr}${waitInfo}`, ...extra);
+      return safariNavAction("history.forward()", "Navigated forward", "Navigate forward failed", waitUntil, wait, screenshot, true);
     }
   );
 
@@ -190,21 +176,7 @@ end tell`;
       }),
     },
     async ({ waitUntil, wait, screenshot }) => {
-      const script = `tell application "Safari"\ndo JavaScript "location.reload()" in current tab of window 1\nactivate\nend tell`;
-      const result = await retryOnBlocker(script);
-      if (result.exitCode !== 0) {
-        const stderr = result.stderr;
-        if (isSafariNotRunning(stderr)) {
-          return errorResult(SAFARI_NOT_RUNNING_MSG);
-        }
-        return errorResult(`Reload failed: ${stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try dismiss_sheet or press Escape."}`);
-      }
-      // 100ms initial delay: after reload, readyState may briefly be 'complete' from old page
-      const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
-      const nav = await getPageNav();
-      const urlStr = nav ? ` ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
-      const extra = await afterAction(wait, screenshot);
-      return textResult(`Page reloaded${urlStr}${waitInfo}`, ...extra);
+      return safariNavAction("location.reload()", "Page reloaded", "Reload failed", waitUntil, wait, screenshot, false);
     }
   );
 
