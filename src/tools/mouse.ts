@@ -219,7 +219,7 @@ export function registerMouseTools(server: McpServer) {
           }
         }
       }
-      // Smooth movement: interpolate positions
+      // Smooth movement: batch all interpolated positions into single cliclick call
       if (steps && steps >= 2) {
         // Get current position for interpolation start
         const posResult = await execCommand("cliclick", ["p:"]);
@@ -232,13 +232,15 @@ export function registerMouseTools(server: McpServer) {
           }
         }
         const stepDelay = Math.max(1, Math.floor((duration ?? 300) / steps));
+        const cmds: string[] = [];
         for (let i = 1; i <= steps; i++) {
           const t = i / steps;
           const ix = Math.round(startX + (finalX - startX) * t);
           const iy = Math.round(startY + (finalY - startY) * t);
-          await execCommand("cliclick", [`m:${ix},${iy}`]);
-          if (i < steps) await new Promise(r => setTimeout(r, stepDelay));
+          cmds.push(`m:${ix},${iy}`);
+          if (i < steps) cmds.push(`w:${stepDelay}`);
         }
+        await execCommand("cliclick", cmds, { timeout: Math.max(5000, (duration ?? 300) + 2000) });
       } else {
         const result = await execCommand("cliclick", [`m:${finalX},${finalY}`]);
         if (result.exitCode !== 0) return errorResult(`Move mouse failed: ${result.stderr}`);
