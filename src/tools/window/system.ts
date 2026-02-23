@@ -376,9 +376,10 @@ end tell`;
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
         timeout: z.number().optional().default(5000).describe("Max wait time in ms (default 5000)"),
         gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text, app, role, group, window: windowIndex, exact, timeout: timeoutMs, gone }) => {
+    async ({ text, app, role, group, window: windowIndex, exact, timeout: timeoutMs, gone, screenshot }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
@@ -454,8 +455,9 @@ end tell`;
         if (gone) {
           // Wait for element to disappear
           if (output === "NOTFOUND" || result.exitCode !== 0) {
+            const extra = await afterAction(undefined, screenshot);
             return {
-              content: [{ type: "text", text: `Element "${text}" is gone${app ? ` from ${app}` : ""}` }],
+              content: [{ type: "text", text: `Element "${text}" is gone${app ? ` from ${app}` : ""}` }, ...extra],
             };
           }
         } else {
@@ -477,8 +479,9 @@ end tell`;
               info.height = eh;
               info.center = { x: ex + Math.floor(ew / 2), y: ey + Math.floor(eh / 2) };
             }
+            const extra = await afterAction(undefined, screenshot);
             return {
-              content: [{ type: "text", text: JSON.stringify(info) }],
+              content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
             };
           }
         }
