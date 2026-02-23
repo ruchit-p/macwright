@@ -1011,6 +1011,14 @@ end tell`;
           isError: true,
         };
       }
+      if (lines[0] === "ACTION_ERROR") {
+        const errMsg = lines[1] || "unknown error";
+        const availableActions = lines[2] ? lines[2].replace(/, $/, "") : "";
+        return {
+          content: [{ type: "text", text: `Action "${action}" failed on "${text}": ${errMsg}${availableActions ? `\nAvailable actions: ${availableActions}` : ""}` }],
+          isError: true,
+        };
+      }
       if (lines[0] !== "OK" || lines.length < 4) {
         return {
           content: [{ type: "text", text: `Unexpected response: ${r.output}` }],

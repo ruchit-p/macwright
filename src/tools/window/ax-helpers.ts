@@ -165,7 +165,18 @@ ${enabledCheck}
 return "FOUND" & lb & elText & lb & (cx as string) & lb & (cy as string) & lb & (item 1 of p as string) & lb & (item 2 of p as string) & lb & (item 1 of s as string) & lb & (item 2 of s as string) & lb & r & lb & elEnabled`
     : `set targetEl to el
 ${enabledCheck}
+try
 ${actionLine || ""}
+on error errMsg
+set actNames to ""
+try
+set acts to name of every action of el
+repeat with a in acts
+set actNames to actNames & a & ", "
+end repeat
+end try
+return "ACTION_ERROR" & lb & errMsg & lb & actNames
+end try
 set newVal to ""
 try
 set newVal to (value of el) as string
