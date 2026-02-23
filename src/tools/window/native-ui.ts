@@ -577,13 +577,15 @@ end tell`;
           .describe("Vertical offset from element center in pixels. Positive = down, negative = up."),
         timeout: z.number().optional()
           .describe("Auto-retry timeout in ms. If element not found, retries every 500ms until timeout. Useful for elements that appear after UI transitions."),
+        verify: z.boolean().optional()
+          .describe("If true, re-check the element after clicking and report its new state. Useful for verifying checkbox toggles, button presses."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, verify, timeout: retryTimeout, wait, screenshot }) => {
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text, roleFilter, index, mode: "click", group, window: windowIndex, exact,
@@ -650,6 +652,35 @@ end tell`;
         };
       }
 
+      // Post-click verification: re-query AX element state
+      let verifyInfo: Record<string, unknown> | undefined;
+      if (verify) {
+        await new Promise(r => setTimeout(r, 200)); // let UI settle
+        try {
+          const verifyScript = buildAXFindScript({
+            processLine: buildAXProcessLine(app),
+            text, roleFilter, index, mode: "click", group, window: windowIndex, exact,
+          });
+          const vr = await execCommand("/usr/bin/osascript", ["-e", verifyScript], { timeout: 5000 });
+          if (vr.exitCode === 0) {
+            const vLines = vr.stdout.trimEnd().split("\n");
+            if (vLines[0] === "FOUND") {
+              verifyInfo = { elementFound: true, role: vLines[8] };
+              // For checkboxes/radios/disclosures, also get the value
+              if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle"].includes(vLines[8])) {
+                try {
+                  const valScript = `tell application "System Events"\n${buildAXProcessLine(app)}\nset allEls to entire contents of window ${windowIndex ?? 1}\nset matchIdx to 0\nrepeat with el in allEls\ntry\nset r to role of el\nset elText to ""\n${axTextExtractAS}\nif elText is not "" and elText is not missing value then\nignoring case\nif elText ${exact ? "is" : "contains"} ${JSON.stringify(text)} then\nif matchIdx is ${index ?? 0} then return value of el as string\nset matchIdx to matchIdx + 1\nend if\nend ignoring\nend if\nend try\nend repeat\nend tell\nend tell`;
+                  const valR = await execCommand("/usr/bin/osascript", ["-e", valScript], { timeout: 5000 });
+                  if (valR.exitCode === 0) verifyInfo.checked = valR.stdout.trim() === "1";
+                } catch { /* best-effort */ }
+              }
+            } else {
+              verifyInfo = { elementFound: false, warning: "Element not found after click" };
+            }
+          }
+        } catch { /* best-effort */ }
+      }
+
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
@@ -662,6 +693,7 @@ end tell`;
               bounds: { x: ex, y: ey, width: ew, height: eh },
               ...(modifiers?.length ? { modifiers } : {}),
               ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
+              ...(verifyInfo ? { verify: verifyInfo } : {}),
             }),
           },
           ...extra,
