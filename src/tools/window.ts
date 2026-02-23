@@ -599,19 +599,15 @@ return "FOUND" & lb & elText & lb & (cx as string) & lb & (cy as string) & lb & 
       : `set targetEl to el
 ${actionLine || ""}
 return "OK" & lb & elText & lb & r`;
-    const trackSamples = mode === "click"
-      ? `set matchCount to matchCount + 1
+    const trackSamples = `set matchCount to matchCount + 1
 if (length of matchTexts) < 500 then
 set matchTexts to matchTexts & r & ": " & elText & lb
-end if`
-      : "";
-    const extraVars = mode === "click" ? `set matchCount to 0\nset matchTexts to ""` : "";
-    const notFoundReturn = mode === "click"
-      ? `if matchCount > 0 then
+end if`;
+    const extraVars = `set matchCount to 0\nset matchTexts to ""`;
+    const notFoundReturn = `if matchCount > 0 then
 return "SKIPPED" & lb & (matchCount as string) & lb & matchTexts
 end if
-return "NOTFOUND"`
-      : `return "NOTFOUND"`;
+return "NOTFOUND"`;
 
     return `tell application "System Events"
 ${processLine}
@@ -826,6 +822,17 @@ end tell`;
       if ("error" in r) return r.error;
 
       const lines = r.output.split("\n");
+      if (lines[0] === "SKIPPED") {
+        const count = parseInt(lines[1], 10);
+        const samples = lines.slice(2).join("\n");
+        return {
+          content: [{
+            type: "text",
+            text: `index ${index} out of range — found ${count} matches for "${text}":\n${samples}`,
+          }],
+          isError: true,
+        };
+      }
       if (lines[0] !== "OK" || lines.length < 3) {
         return {
           content: [{ type: "text", text: `Unexpected response: ${r.output}` }],
