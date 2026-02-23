@@ -29,8 +29,14 @@ read_ui()
 # Filtered: just buttons in System Settings
 read_ui(app: 'System Settings', role: 'button')
 
-# Search by text
+# Search by text (matches title, value, or description)
 read_ui(app: 'Finder', text: 'Documents')
+
+# Scoped: just toolbar elements (faster, less noise)
+read_ui(app: 'Finder', group: 'toolbar')
+
+# Discover available groups
+read_ui(app: 'Finder', group: 'list')
 
 # Limit results for performance
 read_ui(app: 'System Settings', maxResults: 20)
@@ -38,7 +44,7 @@ read_ui(app: 'System Settings', maxResults: 20)
 
 ## Clicking Native Elements
 ```
-# By text (preferred — no coordinates needed)
+# By text (preferred — searches title, value, AND description)
 ax_click(text: 'Wi', app: 'System Settings')
 
 # With timeout for loading UI
@@ -46,6 +52,10 @@ ax_click(text: 'Network', timeout: 5000)
 
 # By coordinates (from screenshot or read_ui)
 click(x: 500, y: 300)
+
+# AX action (press, setValue, increment, decrement, showMenu)
+ax_action(text: 'Search', app: 'Finder', action: 'press')
+ax_action(text: '', app: 'Notes', action: 'setValue', value: 'New text')
 ```
 
 ## Keyboard Interaction
@@ -97,8 +107,10 @@ dismiss_sheet(app: 'Safari')
 1. **Non-breaking hyphen**: "Wi‑Fi" uses U+2011. Search "Wi" not "Wi-Fi"
 2. **Finder rename**: Return = rename, Cmd+O = open
 3. **SwiftUI controls**: System Settings toggles not exposed as AXCheckBox
-4. **Always activate app first**: Native clicks hit whatever is frontmost
-5. **Coordinates are logical pixels**: 1728×952, NOT screenshot pixels (1280px)
+4. **System Settings General sub-items**: "About", "Storage", etc. have NO AX labels — use screenshot + click coordinates or screen_parse instead
+5. **Always activate app first**: Native clicks hit whatever is frontmost
+6. **Coordinates are logical pixels**: 1728x952, NOT screenshot pixels (1280px)
+7. **Icon-only buttons**: Many toolbar buttons have no title, only description. ax_click now searches both title AND description automatically
 
 ## Complete Workflow Example
 ```
