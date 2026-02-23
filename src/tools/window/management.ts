@@ -291,7 +291,7 @@ JSON.stringify(result);
     {
       title: "Get Frontmost App",
       description:
-        "Get the name, window title, and bounds of the currently active (frontmost) application. Returns JSON with app name, window title, and bounds {x, y, width, height} when available. Window title shows current document, URL, etc.",
+        "Get the name, bundle ID, PID, window title, and bounds of the currently active (frontmost) application. Returns JSON with app name, bundleId, pid, window title, and bounds {x, y, width, height} when available.",
       inputSchema: z.object({
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the app info."),
@@ -303,6 +303,8 @@ JSON.stringify(result);
 var se = Application('System Events');
 var p = se.applicationProcesses.whose({frontmost: true})[0];
 var o = {app: p.name()};
+try { o.bundleId = p.bundleIdentifier(); } catch(e) {}
+try { o.pid = p.unixId(); } catch(e) {}
 try {
   var wins = p.windows();
   if (wins.length > 0) {
