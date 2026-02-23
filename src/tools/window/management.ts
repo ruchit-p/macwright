@@ -24,6 +24,8 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, open without bringing to foreground (keeps current app focused). Uses 'open -g'."),
         newInstance: z.boolean().optional()
           .describe("If true, open a new instance even if already running. Uses 'open -n'. Useful for opening multiple windows."),
+        waitForWindow: z.number().optional()
+          .describe("Timeout in ms to wait for a window to appear after launch. Polls every 300ms. Useful for apps like System Settings that take time to show their window. More reliable than fixed 'wait'."),
         wait: z
           .number()
           .optional()
@@ -34,7 +36,7 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after opening and include it in the response."),
       }),
     },
-    async ({ name, path, background, newInstance, wait, screenshot }) => {
+    async ({ name, path, background, newInstance, waitForWindow, wait, screenshot }) => {
       const args = ["-a", name];
       if (background) args.push("-g");
       if (newInstance) args.push("-n");
@@ -47,6 +49,15 @@ export function registerWindowManagementTools(server: McpServer) {
           ],
           isError: true,
         };
+      }
+      // Poll for window to appear if waitForWindow specified
+      if (waitForWindow) {
+        const deadline = Date.now() + waitForWindow;
+        while (Date.now() < deadline) {
+          const info = await getWindowInfo(name);
+          if (info.title) break;
+          await new Promise(r => setTimeout(r, 300));
+        }
       }
       const extra = await afterAction(wait, screenshot);
       const winInfo = await getWindowInfo(name);
