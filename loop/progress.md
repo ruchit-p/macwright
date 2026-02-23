@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 674
+## Current Iteration: 688
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -527,6 +527,20 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 672 | keyboard.ts | **PERF**: Batched press_key sequence into single AppleScript call (N keypresses = 1 osascript instead of N) | Phase 5 |
 | 673 | mouse.ts | **PERF**: Batched smooth mouse movement into single cliclick call (N steps = 1 process instead of N) | Phase 5 |
 | 674 | mouse.ts | **PERF**: Batched repeated clicks into single cliclick call (count>1 = 1 process instead of N) | Phase 5 |
+| 675 | keyboard.ts | **DRY**: Used shared buildCliclickArgs helper in pressKeyCliclick — replaced 30-line manual kd:/ku: wrapping (-13 lines) | Phase 5 |
+| 676 | ax-helpers.ts | **DRY**: Precomputed AX role filter strings at module level — axRoleFilters constant avoids .map().join() per call | Phase 5 |
+| 677 | screenshot.ts, window-actions.ts | **DRY**: Cached JSON.stringify(app) in getAppWindowBounds, buildWindowActionScript, buildSaveDialogScript, quit_app | Phase 5 |
+| 678 | keyboard.ts | **DRY**: Extracted buildASKeyAction helper — DRY'd 3 identical key-action building patterns (-18 lines) | Phase 5 |
+| 679 | dialog.ts | **DRY**: Extracted parseDismissOutput helper — DRY'd 2 identical button/text parsing blocks | Phase 5 |
+| 680 | native-ui.ts | **DRY**: Extracted axErrorWithScreenshot + axSkippedResult helpers — DRY'd 4 identical patterns | Phase 5 |
+| 681 | native-ui.ts | **PERF**: Batched ax_click repeated clicks into single cliclick call (same pattern as mouse.ts) | Phase 5 |
+| 682 | system.ts | **DRY**: Hoisted static JXA scripts (jxaFrontmostName, jxaFrontmostInfo) to module level | Phase 5 |
+| 683 | native-ui.ts | **DRY**: Extracted parseFoundCoords helper — DRY'd 3 identical coordinate parsing blocks in ax_click | Phase 5 |
+| 684 | mouse.ts | **DRY**: Extracted readMousePos helper — DRY'd 3 cliclick position reads (-8 lines) | Phase 5 |
+| 685 | native-ui.ts | **DRY**: Extracted coordResult helper — DRY'd center+bounds object building in ax_click/ax_action (3 sites) | Phase 5 |
+| 686 | menu.ts | **DRY**: Extracted wrapTellProcess helper — DRY'd 5 identical tell-block wrappers (-20 lines) | Phase 5 |
+| 687 | exec.ts, keyboard.ts, management.ts | **DRY**: Extracted formatClipboard helper — DRY'd 3 identical clipboard formatting patterns | Phase 5 |
+| 688 | helpers.ts, elements.ts, page-reading.ts | **DRY**: Extracted buildTimeoutError helper — DRY'd 6 identical timeout+diagnostic blocks in safari tools | Phase 5 |
 
 ## Key Lessons
 

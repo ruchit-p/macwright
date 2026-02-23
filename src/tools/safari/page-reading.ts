@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { wakeDisplay } from "../../utils/capture.js";
-import { runSafariJS, runSafariAndReturn, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildTimeoutError, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
+import { runSafariJS, runSafariAndReturn, pollForElement, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildTimeoutError, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
 
 export function registerSafariPageReadingTools(server: McpServer) {
   server.registerTool(
@@ -29,8 +29,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
         const checkSel = selector || "table";
         const checkCode = `(function(){var el=document.querySelector(${JSON.stringify(checkSel)});return el?"found":"not found"})()`;
         if (!await pollForElement(checkCode, timeout)) {
-          const pageUrl = await getCurrentPageUrl();
-          return errorResult(`Timeout: table "${checkSel}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}`);
+          return errorResult(await buildTimeoutError(checkSel, timeout));
         }
       }
       const sel = JSON.stringify(selector || "table");
@@ -166,8 +165,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
       if (timeout && selector) {
         const checkCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});return el?"found":"not found"})()`;
         if (!await pollForElement(checkCode, timeout)) {
-          const pageUrl = await getCurrentPageUrl();
-          return errorResult(`Timeout: element "${selector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}`);
+          return errorResult(await buildTimeoutError(selector, timeout));
         }
       }
 

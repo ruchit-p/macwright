@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, screenshotError } from "../../utils/capture.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, buildElementCheckJS, buildVisibleTextJS, findElementScreenCoords } from "./helpers.js";
+import { runSafariJS, pollForElement, buildElementCheckJS, buildTimeoutError, buildVisibleTextJS, findElementScreenCoords } from "./helpers.js";
 
 export function registerSafariScrollingTools(server: McpServer) {
   server.registerTool(
@@ -104,13 +104,11 @@ export function registerSafariScrollingTools(server: McpServer) {
       if (timeout) {
         const startCheck = buildElementCheckJS(`document.querySelector(${JSON.stringify(startSelector)})`);
         if (!await pollForElement(startCheck, timeout)) {
-          const pageUrl = await getCurrentPageUrl();
-          return errorResult(`Timeout: start element "${startSelector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}`);
+          return errorResult(await buildTimeoutError(startSelector, timeout));
         }
         const endCheck = buildElementCheckJS(`document.querySelector(${JSON.stringify(endSelector)})`);
         if (!await pollForElement(endCheck, timeout)) {
-          const pageUrl = await getCurrentPageUrl();
-          return errorResult(`Timeout: end element "${endSelector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}`);
+          return errorResult(await buildTimeoutError(endSelector, timeout));
         }
       }
       // findElementScreenCoords scrolls into view by default
