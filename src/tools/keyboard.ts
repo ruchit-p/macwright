@@ -124,6 +124,8 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, select all existing text (Cmd+A) before typing — replaces current field content."),
+        app: z.string().optional()
+          .describe("App to send keystrokes to. If provided, activates this app first to ensure it receives the text."),
         wait: z
           .number()
           .optional()
@@ -138,7 +140,14 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, submit, clear, wait, verify, screenshot }) => {
+    async ({ text, slowly, submit, clear, app, wait, verify, screenshot }) => {
+      // Focus target app if specified
+      if (app) {
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+        ], { timeout: 3000 });
+      }
+
       // Optional: select all first to replace existing content
       if (clear) {
         await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to keystroke "a" using command down`], { timeout: 3000 });
@@ -292,6 +301,8 @@ export function registerKeyboardTools(server: McpServer) {
           .describe(
             "Modifier keys to hold while pressing the key (e.g. ['cmd', 'shift'])"
           ),
+        app: z.string().optional()
+          .describe("App to send keypress to. If provided, activates this app first to ensure it receives the keystroke."),
         count: z
           .number()
           .int()
@@ -310,7 +321,14 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after the keypress and include it in the response."),
       }),
     },
-    async ({ key, modifiers, count, wait, screenshot }) => {
+    async ({ key, modifiers, app, count, wait, screenshot }) => {
+      // Focus target app if specified
+      if (app) {
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+        ], { timeout: 3000 });
+      }
+
       const repeat = count ?? 1;
       const desc = modifiers?.length ? `${modifiers.join("+")}+${key}` : key;
 

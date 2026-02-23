@@ -24,6 +24,8 @@ export function registerScrollTools(server: McpServer) {
           .describe(
             "Horizontal scroll amount. Positive = right, negative = left."
           ),
+        app: z.string().optional()
+          .describe("App to scroll in. If provided, activates this app first to ensure it receives the scroll event."),
         wait: z
           .number()
           .optional()
@@ -34,7 +36,14 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, capture a screenshot after scrolling and include it in the response."),
       }),
     },
-    async ({ x, y, amount, horizontalAmount, wait, screenshot }) => {
+    async ({ x, y, amount, horizontalAmount, app, wait, screenshot }) => {
+      // Focus target app if specified
+      if (app) {
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+        ], { timeout: 3000 });
+      }
+
       // Move mouse to position first
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
       if (moveResult.exitCode !== 0) {
