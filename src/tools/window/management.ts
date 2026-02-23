@@ -273,13 +273,15 @@ JSON.stringify(result);
         y: z.number().optional().describe("Top edge Y coordinate in screen pixels. Omit to keep current position."),
         width: z.number().optional().describe("Window width in pixels. Omit to keep current size."),
         height: z.number().optional().describe("Window height in pixels. Omit to keep current size."),
+        center: z.boolean().optional()
+          .describe("If true, center the window on the main display. Keeps current size unless width/height specified."),
         screenshot: z
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after resizing."),
       }),
     },
-    async ({ app, window: windowIndex, x, y, width, height, screenshot }) => {
+    async ({ app, window: windowIndex, x, y, width, height, center, screenshot }) => {
       const winIdx = windowIndex ?? 1;
       // Get current bounds if any param is omitted
       let cx = x ?? 0, cy = y ?? 0, cw = width ?? 800, ch = height ?? 600;
@@ -300,6 +302,19 @@ JSON.stringify(result);
       if (y !== undefined) cy = y;
       if (width !== undefined) cw = width;
       if (height !== undefined) ch = height;
+      // Center on screen if requested
+      if (center) {
+        try {
+          const screenScript = `ObjC.import('AppKit');var s=$.NSScreen.mainScreen.frame;JSON.stringify({w:s.size.width,h:s.size.height,menuBar:$.NSScreen.mainScreen.visibleFrame.origin.y})`;
+          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
+          if (sr.exitCode === 0) {
+            const screen = JSON.parse(sr.stdout.trim());
+            const menuBarHeight = 25; // approximate
+            cx = Math.round((screen.w - cw) / 2);
+            cy = Math.round(menuBarHeight + (screen.h - menuBarHeight - ch) / 2);
+          }
+        } catch { /* use current position */ }
+      }
       const right = cx + cw;
       const bottom = cy + ch;
       const script = `tell application ${JSON.stringify(app)} to set bounds of window ${winIdx} to {${cx}, ${cy}, ${right}, ${bottom}}`;

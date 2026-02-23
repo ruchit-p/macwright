@@ -279,10 +279,11 @@ export function registerScreenshotTools(server: McpServer) {
           .describe("Filter elements: 'text' (OCR only), 'icon' (visual only), 'interactive' (clickable icons), 'all' (default)"),
         text: z.string().optional().describe("Filter elements by label text (case-insensitive substring match). Searches OCR labels, icon captions, and nearby text."),
         minTextLength: z.number().optional().describe("Minimum character length for OCR text elements. Filters short garbage fragments (e.g. minTextLength:3 removes 'ne', 'Sc'). Default: no filter."),
+        screenshot: z.boolean().optional().describe("If true, include the captured screenshot alongside parsed elements for visual context."),
         timeout: z.number().optional().default(60000).describe("Max wait time for OmniParser in ms (default 60s)"),
       }),
     },
-    async ({ app, window: windowIndex, display, x, y, width, height, filter, text: textFilter, minTextLength, timeout }) => {
+    async ({ app, window: windowIndex, display, x, y, width, height, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, timeout }) => {
       const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
       try {
         // Wake display
