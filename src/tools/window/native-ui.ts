@@ -186,17 +186,20 @@ export function registerNativeUITools(server: McpServer) {
       }
 
       // Build click command (holdDuration uses mousedown-wait-mouseup)
-      const clickCmds = holdDuration
+      const clickCmd = holdDuration
         ? [`dd:${cx},${cy}`, `w:${holdDuration}`, `du:${cx},${cy}`]
         : [tripleClick ? `tc:${cx},${cy}` : rightClick ? `rc:${cx},${cy}` : doubleClick ? `dc:${cx},${cy}` : `c:${cx},${cy}`];
-      const clickArgs = buildCliclickArgs(clickCmds, modifiers);
       const totalClicks = clickCount ?? 1;
+      // Batch repeated clicks into single cliclick call with w: delays
+      const batchCmds: string[] = [];
       for (let ci = 0; ci < totalClicks; ci++) {
-        if (ci > 0) await new Promise(r => setTimeout(r, 100));
-        const clickResult = await execCommand("cliclick", clickArgs);
-        if (clickResult.exitCode !== 0) {
-          return errorResult(`Found "${elText}" at (${cx},${cy}) but click ${ci + 1}/${totalClicks} failed: ${clickResult.stderr}`);
-        }
+        if (ci > 0) batchCmds.push("w:100");
+        batchCmds.push(...clickCmd);
+      }
+      const clickArgs = buildCliclickArgs(batchCmds, modifiers);
+      const clickResult = await execCommand("cliclick", clickArgs, { timeout: Math.max(5000, totalClicks * 200) });
+      if (clickResult.exitCode !== 0) {
+        return errorResult(`Found "${elText}" at (${cx},${cy}) but click failed: ${clickResult.stderr}`);
       }
 
       // Parallelize: post-click verify (AX read) + afterAction (both independent reads)
