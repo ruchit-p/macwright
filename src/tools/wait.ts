@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { afterAction } from "../utils/capture.js";
 
 export function registerWaitTools(server: McpServer) {
   server.registerTool(
@@ -14,12 +15,15 @@ export function registerWaitTools(server: McpServer) {
           .min(0)
           .max(30000)
           .describe("Duration to wait in milliseconds (max 30000)"),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after waiting to see the current state."),
       }),
     },
-    async ({ ms }) => {
+    async ({ ms, screenshot }) => {
       await new Promise((resolve) => setTimeout(resolve, ms));
+      const extra = await afterAction(undefined, screenshot);
       return {
-        content: [{ type: "text", text: `Waited ${ms}ms` }],
+        content: [{ type: "text", text: `Waited ${ms}ms` }, ...extra],
       };
     }
   );
