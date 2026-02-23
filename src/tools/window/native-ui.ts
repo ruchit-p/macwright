@@ -64,13 +64,15 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Filter checkboxes/radios/disclosures by checked state. true = only checked, false = only unchecked."),
         enabled: z.boolean().optional()
           .describe("Filter by enabled state. true = only enabled elements, false = only disabled elements. Useful for finding greyed-out controls."),
+        valueFilter: z.string().optional()
+          .describe("Filter elements by their value (case-insensitive substring). For inputs: text content. For popups: selected option. For sliders: current value. For checkboxes: '1' or '0'. Complements 'text' which filters by label/title."),
         focusedOnly: z.boolean().optional()
           .describe("If true, return ONLY the currently focused element. Much faster than full traversal — skips entire contents scan. Returns role, text, value, position, enabled state."),
         windowRelative: z.boolean().optional()
           .describe("If true, report element coordinates as window-relative (0,0 = top-left of window). Use these coords directly with click(windowRelative:true, app:'...')."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, focusedOnly, windowRelative }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -684,6 +686,23 @@ end tell`;
         );
       }
 
+      // Filter by value content
+      if (valueFilter) {
+        const vLower = valueFilter.toLowerCase();
+        filtered = filtered.filter((e) => {
+          // For inputs and popups, text IS the value
+          if (e.type === "input" || e.type === "popup" || e.type === "slider") {
+            return e.text.toLowerCase().includes(vLower);
+          }
+          // For checkboxes/radios/disclosures, match "1"/"0" or "true"/"false"
+          if (e.type === "checkbox" || e.type === "radio" || e.type === "disclosure") {
+            const cStr = e.checked ? "1" : "0";
+            const cBool = e.checked ? "true" : "false";
+            return cStr === vLower || cBool === vLower;
+          }
+          return false;
+        });
+      }
       // Filter by bounding rectangle
       if (boundsFilter) {
         const bx = boundsFilter.x, by = boundsFilter.y;
