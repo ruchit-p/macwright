@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, screenshotError } from "../../utils/capture.js";
-import { runSafariJS, pollForElement, buildElementCheckJS, buildTimeoutError, buildVisibleTextJS, findElementScreenCoords } from "./helpers.js";
+import { runSafariJS, awaitElement, buildVisibleTextJS, findElementScreenCoords } from "./helpers.js";
 
 export function registerSafariScrollingTools(server: McpServer) {
   server.registerTool(
@@ -102,14 +102,10 @@ export function registerSafariScrollingTools(server: McpServer) {
     async ({ startSelector, endSelector, timeout, wait, screenshot }) => {
       // Auto-wait for both elements if timeout specified
       if (timeout) {
-        const startCheck = buildElementCheckJS(`document.querySelector(${JSON.stringify(startSelector)})`);
-        if (!await pollForElement(startCheck, timeout)) {
-          return errorResult(await buildTimeoutError(startSelector, timeout));
-        }
-        const endCheck = buildElementCheckJS(`document.querySelector(${JSON.stringify(endSelector)})`);
-        if (!await pollForElement(endCheck, timeout)) {
-          return errorResult(await buildTimeoutError(endSelector, timeout));
-        }
+        const startErr = await awaitElement(`document.querySelector(${JSON.stringify(startSelector)})`, timeout, startSelector);
+        if (startErr) return errorResult(startErr);
+        const endErr = await awaitElement(`document.querySelector(${JSON.stringify(endSelector)})`, timeout, endSelector);
+        if (endErr) return errorResult(endErr);
       }
       // findElementScreenCoords scrolls into view by default
       const start = await findElementScreenCoords(startSelector);

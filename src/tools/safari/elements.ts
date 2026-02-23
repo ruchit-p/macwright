@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, screenshotError } from "../../utils/capture.js";
 import { isScreenLocked } from "../../utils/screen-lock.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildTimeoutError, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, type ClickData } from "./helpers.js";
+import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildErrDiagJS, awaitElement, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, type ClickData } from "./helpers.js";
 
 export function registerSafariElementTools(server: McpServer) {
   server.registerTool(
@@ -50,11 +50,8 @@ export function registerSafariElementTools(server: McpServer) {
       // If timeout specified, poll until element appears
       if (timeout !== undefined) {
         const findEl = buildFindElJS(selector, text, href, all ? undefined : (index ?? 0));
-        const checkJS = buildElementCheckJS(findEl.expr);
-        const found = await pollForElement(checkJS, timeout);
-        if (!found) {
-          return errorResult(await buildTimeoutError(selector, timeout, { text, href }));
-        }
+        const err = await awaitElement(findEl.expr, timeout, selector, { text, href });
+        if (err) return errorResult(err);
       }
       // JS-only viewport calculation: screenX/Y + (outerWidth/Height - innerWidth/Height)
       // Eliminates the need for AppleScript bounds call (~300ms savings)
@@ -195,10 +192,8 @@ export function registerSafariElementTools(server: McpServer) {
 
       // Auto-wait: if timeout is specified, poll for element to appear (and optionally be visible)
       if (timeout) {
-        const checkJS = buildElementCheckJS(findElJS, visible);
-        if (!await pollForElement(checkJS, timeout)) {
-          return screenshotError(await buildTimeoutError(selector, timeout, { text: textFilter, href: hrefFilter, visible }), screenshot);
-        }
+        const err = await awaitElement(findElJS, timeout, selector, { text: textFilter, href: hrefFilter, visible });
+        if (err) return screenshotError(err, screenshot);
       }
       if (jsClick) {
         // DOM click: dispatch MouseEvent for SPAs (GitHub Turbo, React Router, etc.)
@@ -274,10 +269,8 @@ export function registerSafariElementTools(server: McpServer) {
 
       // Auto-wait for element if timeout specified
       if (timeout) {
-        const checkCode = buildElementCheckJS(findElExpr);
-        if (!await pollForElement(checkCode, timeout)) {
-          return screenshotError(await buildTimeoutError(selector, timeout, { text: textFilter, href: hrefFilter }), screenshot);
-        }
+        const err = await awaitElement(findElExpr, timeout, selector, { text: textFilter, href: hrefFilter });
+        if (err) return screenshotError(err, screenshot);
       }
 
       const jsCode = `(function(){try{${findEl}if(!el){${errDiag}return JSON.stringify({error:"Not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})}el.focus();var o={focused:true,tag:el.tagName.toLowerCase()};if(el.name)o.name=el.name;if(el.id)o.id=el.id;if(el.placeholder)o.placeholder=el.placeholder;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
@@ -317,10 +310,8 @@ export function registerSafariElementTools(server: McpServer) {
 
       // Auto-wait for element if timeout specified
       if (timeout) {
-        const checkCode = buildElementCheckJS(findElExpr);
-        if (!await pollForElement(checkCode, timeout)) {
-          return screenshotError(await buildTimeoutError(selector, timeout, { text: textFilter, href: hrefFilter }), screenshot);
-        }
+        const err = await awaitElement(findElExpr, timeout, selector, { text: textFilter, href: hrefFilter });
+        if (err) return screenshotError(err, screenshot);
       }
 
       const scrollJS = `(function(){try{${findEl}if(!el){${errDiag}return JSON.stringify({error:"Element not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})};el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var _adj=0;if(r.top<200){var _cx=r.left+r.width/2;var _hp=document.elementFromPoint(_cx,r.top+2);if(_hp&&_hp!==el&&!el.contains(_hp)){var _fa=_hp;while(_fa&&_fa!==document.documentElement){var _fs=getComputedStyle(_fa);if(_fs.position==="fixed"||_fs.position==="sticky")break;_fa=_fa.parentElement;}if(_fa&&_fa!==document.documentElement){var _fr=_fa.getBoundingClientRect();_adj=Math.round(_fr.bottom-r.top+12);if(_adj>0){window.scrollBy(0,-_adj);r=el.getBoundingClientRect();}}}}var o={scrolled:true,tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)};if(el.id)o.id=el.id;if(_adj>0)o.adjustedForHeader=_adj;if(_els.length>1)o.total=_els.length;var _sh=document.documentElement.scrollHeight;var _vh=window.innerHeight;var _sy=Math.round(window.scrollY);if(_sh>_vh+10){var _mx=_sh-_vh;o.scroll=_sy<=0?"top":(_sy+_vh>=_sh-1?"bottom":Math.round(_sy/_mx*100)+"%")}${buildVisibleTextJS(400, "_vh")}return JSON.stringify(o);}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
@@ -358,9 +349,8 @@ export function registerSafariElementTools(server: McpServer) {
 
       // Auto-wait: if timeout is specified, poll for element to appear
       if (timeout) {
-        if (!await pollForElement(buildElementCheckJS(findElJS, visible), timeout)) {
-          return screenshotError(await buildTimeoutError(selector, timeout, { text: textFilter, href: hrefFilter, visible }), screenshot);
-        }
+        const err = await awaitElement(findElJS, timeout, selector, { text: textFilter, href: hrefFilter, visible });
+        if (err) return screenshotError(err, screenshot);
       }
 
       // findElementScreenCoords scrolls into view by default (scroll=true)

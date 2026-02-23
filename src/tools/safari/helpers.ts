@@ -197,6 +197,19 @@ export function buildElementCheckJS(findElExpr: string, visible?: boolean): stri
   return `(function(){var el=${findElExpr};return el?"found":"not found"})()`;
 }
 
+// Shared helper: auto-wait for element to appear, returning error message or null on success.
+// Combines buildElementCheckJS + pollForElement + buildTimeoutError into a single call.
+export async function awaitElement(
+  findElExpr: string,
+  timeout: number,
+  selector: string,
+  opts?: { text?: string; href?: string; visible?: boolean },
+): Promise<string | null> {
+  const checkJS = buildElementCheckJS(findElExpr, opts?.visible);
+  if (await pollForElement(checkJS, timeout)) return null;
+  return buildTimeoutError(selector, timeout, opts);
+}
+
 // Shared helper: build JS diagnostic for when a text/href filter matches no elements.
 // Shows what elements the base selector matched to help debug filter issues.
 export function buildErrDiagJS(selectorJson: string, textFilter?: string, hrefFilter?: string): { code: string; ref: string } {

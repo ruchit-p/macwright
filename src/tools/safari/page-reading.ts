@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { wakeDisplay } from "../../utils/capture.js";
-import { runSafariJS, runSafariAndReturn, pollForElement, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildTimeoutError, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
+import { runSafariJS, runSafariAndReturn, buildFindElJS, buildErrDiagJS, awaitElement, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
 
 export function registerSafariPageReadingTools(server: McpServer) {
   server.registerTool(
@@ -27,10 +27,8 @@ export function registerSafariPageReadingTools(server: McpServer) {
       // Auto-wait for table element if timeout specified
       if (timeout) {
         const checkSel = selector || "table";
-        const checkCode = `(function(){var el=document.querySelector(${JSON.stringify(checkSel)});return el?"found":"not found"})()`;
-        if (!await pollForElement(checkCode, timeout)) {
-          return errorResult(await buildTimeoutError(checkSel, timeout));
-        }
+        const err = await awaitElement(`document.querySelector(${JSON.stringify(checkSel)})`, timeout, checkSel);
+        if (err) return errorResult(err);
       }
       const sel = JSON.stringify(selector || "table");
       const limit = maxRows || 100;
@@ -163,10 +161,8 @@ export function registerSafariPageReadingTools(server: McpServer) {
       }
       // Auto-wait for selector element if timeout specified
       if (timeout && selector) {
-        const checkCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});return el?"found":"not found"})()`;
-        if (!await pollForElement(checkCode, timeout)) {
-          return errorResult(await buildTimeoutError(selector, timeout));
-        }
+        const err = await awaitElement(`document.querySelector(${JSON.stringify(selector)})`, timeout, selector);
+        if (err) return errorResult(err);
       }
 
       // Section mode: extract all content from a heading to the next heading of same/higher level
@@ -435,10 +431,8 @@ export function registerSafariPageReadingTools(server: McpServer) {
       // Auto-wait for element if timeout specified
       if (timeout) {
         const { expr: findElExpr } = buildFindElJS(selector, textFilter, hrefFilter, index);
-        const checkCode = buildElementCheckJS(findElExpr);
-        if (!await pollForElement(checkCode, timeout)) {
-          return errorResult(await buildTimeoutError(selector, timeout, { text: textFilter, href: hrefFilter }));
-        }
+        const err = await awaitElement(findElExpr, timeout, selector, { text: textFilter, href: hrefFilter });
+        if (err) return errorResult(err);
       }
       if (waitMs) await new Promise(r => setTimeout(r, waitMs));
       // findElementScreenCoords scrolls into view by default (scroll=true)
