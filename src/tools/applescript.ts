@@ -19,9 +19,14 @@ export function registerAppleScriptTools(server: McpServer) {
           .optional()
           .default("AppleScript")
           .describe("Script language. 'JavaScript' for JXA (JavaScript for Automation)."),
+        timeout: z
+          .number()
+          .optional()
+          .default(30000)
+          .describe("Timeout in milliseconds. Default 30000 (30s). Increase for long-running scripts."),
       }),
     },
-    async ({ script, language }) => {
+    async ({ script, language, timeout }) => {
       const langFlag = language === "JavaScript" ? "JavaScript" : "AppleScript";
       let result: { stdout: string; stderr: string; exitCode: number };
 
@@ -33,7 +38,7 @@ export function registerAppleScriptTools(server: McpServer) {
         );
         try {
           await writeFile(tmpFile, script);
-          result = await execCommand("/usr/bin/osascript", ["-l", langFlag, tmpFile], { timeout: 30000 });
+          result = await execCommand("/usr/bin/osascript", ["-l", langFlag, tmpFile], { timeout });
         } finally {
           await unlink(tmpFile).catch(() => {});
         }
@@ -42,7 +47,7 @@ export function registerAppleScriptTools(server: McpServer) {
         const args = langFlag === "JavaScript"
           ? ["-l", "JavaScript", "-e", script]
           : ["-e", script];
-        result = await execCommand("/usr/bin/osascript", args, { timeout: 30000 });
+        result = await execCommand("/usr/bin/osascript", args, { timeout });
       }
 
       if (result.exitCode !== 0) {
