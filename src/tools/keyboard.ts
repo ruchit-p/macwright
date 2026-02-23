@@ -136,6 +136,8 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, select all existing text (Cmd+A) before typing — replaces current field content."),
+        position: z.enum(["start", "end"]).optional()
+          .describe("Move cursor to 'start' (Cmd+Up) or 'end' (Cmd+Down) of text field before typing. Useful for appending/prepending without selecting."),
         escape: z
           .boolean()
           .optional()
@@ -158,7 +160,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, escape, app, field, wait, verify, screenshot }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, wait, verify, screenshot }) => {
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
@@ -200,6 +202,14 @@ export function registerKeyboardTools(server: McpServer) {
       // Optional: select all first to replace existing content
       if (clear) {
         await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to keystroke "a" using command down`], { timeout: 3000 });
+      }
+
+      // Move cursor to start or end of field
+      if (position && !clear) {
+        const keyCode = position === "start" ? 126 : 125; // arrow-up : arrow-down
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to key code ${keyCode} using command down`
+        ], { timeout: 3000 });
       }
 
       // Check if text contains non-ASCII characters (emoji, CJK, accents, etc.)
