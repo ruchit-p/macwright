@@ -220,14 +220,7 @@ JSON.stringify(result);
     },
     async ({ app, window: windowIndex, role: roleFilter, text: textFilter, maxResults, group: groupScope }) => {
       // Build AX scope reference for group parameter
-      function buildScopeRef(scope: string): string {
-        const s = scope.toLowerCase().trim();
-        if (s === "toolbar") return "toolbar 1";
-        if (s === "sidebar") return "splitter group 1 of scroll area 1 of split group 1";
-        if (s === "content") return "scroll area 1 of split group 1";
-        // Direct AX role reference (e.g. "scroll area", "group 2")
-        return scope;
-      }
+      const buildScopeRef = resolveGroupPath;
 
       // List top-level groups mode
       if (groupScope === "list") {
@@ -542,6 +535,17 @@ end tell`;
   );
 
   // --- Shared AX element-finding helpers ---
+
+  // Resolve group shorthand to AX path fragment (no parent suffix).
+  // Callers append "of window 1" or "of w" as needed.
+  function resolveGroupPath(group: string): string {
+    const g = group.toLowerCase().trim();
+    if (g === "toolbar") return "toolbar 1";
+    if (g === "sidebar") return "splitter group 1 of scroll area 1 of split group 1";
+    if (g === "content") return "scroll area 1 of split group 1";
+    return group; // direct AX role reference
+  }
+
   const axRoleMap: Record<string, string[]> = {
     button: ["AXButton", "AXMenuButton"],
     checkbox: ["AXCheckBox"],
@@ -643,15 +647,7 @@ return "SKIPPED" & lb & (matchCount as string) & lb & matchTexts
 end if
 return "NOTFOUND"`;
 
-    // Build scope reference for group param (reuses read_ui's naming)
-    let scopeRef = "window 1";
-    if (group) {
-      const g = group.toLowerCase().trim();
-      if (g === "toolbar") scopeRef = "toolbar 1 of window 1";
-      else if (g === "sidebar") scopeRef = "splitter group 1 of scroll area 1 of split group 1 of window 1";
-      else if (g === "content") scopeRef = "scroll area 1 of split group 1 of window 1";
-      else scopeRef = `${group} of window 1`;
-    }
+    const scopeRef = group ? `${resolveGroupPath(group)} of window 1` : "window 1";
 
     return `tell application "System Events"
 ${processLine}
@@ -1313,17 +1309,20 @@ JSON.stringify(o);
         "Wait for a native macOS UI element to appear in an app's AX tree. " +
         "Polls the Accessibility tree every 500ms until an element matching the text (and optional role) is found, or timeout. " +
         "Use this after actions that trigger UI changes in native apps (e.g., clicking a button that opens a panel, waiting for a dialog). " +
-        "Complements wait_for_element (web) with native app support.",
+        "Complements wait_for_element (web) with native app support. " +
+        "Use 'group' to scope search to a UI region (faster for complex apps).",
       inputSchema: z.object({
         text: z.string().describe("Text to search for in UI elements (case-insensitive substring match)"),
         app: z.string().optional().describe("App name to search in. Defaults to frontmost app."),
         role: z.enum(["text", "button", "input", "checkbox", "popup", "slider", "radio", "image", "menu"]).optional()
           .describe("Filter by element role"),
+        group: z.string().optional()
+          .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
         timeout: z.number().optional().default(5000).describe("Max wait time in ms (default 5000)"),
         gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
       }),
     },
-    async ({ text, app, role, timeout: timeoutMs, gone }) => {
+    async ({ text, app, role, group, timeout: timeoutMs, gone }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
@@ -1342,11 +1341,13 @@ set skip to true
 end if`
         : "";
 
+      const waitScope = group ? `${resolveGroupPath(group)} of w` : "w";
+
       const script = `tell application "System Events"
 ${appTarget}
 tell process targetProc
 set w to window 1
-set allEls to entire contents of w
+set allEls to entire contents of ${waitScope}
 set searchStr to ${JSON.stringify(text)}
 repeat with el in allEls
 try
