@@ -656,13 +656,15 @@ end tell`;
           .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc."),
         button: z.string().optional()
           .describe("Button text to click (e.g. 'Not Now', 'Cancel'). If omitted, just reports what sheets/buttons are present."),
+        timeout: z.number().optional()
+          .describe("Retry timeout in ms. If no sheet detected yet, retries every 500ms until timeout. Useful when sheets appear after a delay (e.g. Save Password prompt)."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after dismissing."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after dismissing."),
       }),
     },
-    async ({ app, window: windowIndex, button, wait: waitMs, screenshot }) => {
+    async ({ app, window: windowIndex, button, timeout: retryTimeout, wait: waitMs, screenshot }) => {
       const winIdx = windowIndex ?? 1;
       // First detect sheets and their buttons
       const detectScript = `tell application "System Events"
@@ -701,22 +703,30 @@ return "SHEET" & lb & output
 end tell
 end tell`;
 
-      const detectResult = await execCommand("/usr/bin/osascript", ["-e", detectScript], {
-        timeout: 10000,
-      });
-      if (detectResult.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `dismiss_sheet detection failed: ${detectResult.stderr}` }],
-          isError: true,
-        };
+      const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
+      let detectOutput = "";
+      while (true) {
+        const detectResult = await execCommand("/usr/bin/osascript", ["-e", detectScript], {
+          timeout: 10000,
+        });
+        if (detectResult.exitCode !== 0) {
+          if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
+          return {
+            content: [{ type: "text", text: `dismiss_sheet detection failed: ${detectResult.stderr}` }],
+            isError: true,
+          };
+        }
+        detectOutput = detectResult.stdout.trimEnd();
+        if (detectOutput === "NO_SHEET") {
+          if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
+          return {
+            content: [{ type: "text", text: JSON.stringify({ sheet: false, message: `No sheet/dialog found${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}` }) }],
+          };
+        }
+        break;
       }
 
-      const output = detectResult.stdout.trimEnd();
-      if (output === "NO_SHEET") {
-        return {
-          content: [{ type: "text", text: JSON.stringify({ sheet: false, message: "No sheet/dialog found" }) }],
-        };
-      }
+      const output = detectOutput;
 
       const lines = output.split("\n");
       const buttons: string[] = [];
