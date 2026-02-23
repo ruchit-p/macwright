@@ -375,8 +375,8 @@ JSON.stringify(result);
         height: z.number().optional().describe("Window height in pixels. Omit to keep current size."),
         center: z.boolean().optional()
           .describe("If true, center the window on the main display. Keeps current size unless width/height specified."),
-        half: z.enum(["left", "right"]).optional()
-          .describe("Snap window to fill left or right half of the screen. Overrides x/y/width/height. Like macOS window snapping."),
+        half: z.enum(["left", "right", "top", "bottom"]).optional()
+          .describe("Snap window to fill left, right, top, or bottom half of the screen. Overrides x/y/width/height. Like macOS window snapping."),
         third: z.enum(["left", "center", "right"]).optional()
           .describe("Snap window to fill left, center, or right third of the screen. Overrides x/y/width/height and half. Useful for 3-window tiling layouts."),
         quarter: z.enum(["top-left", "top-right", "bottom-left", "bottom-right"]).optional()
@@ -453,12 +453,20 @@ JSON.stringify(result);
       }
       // Snap to half screen if requested
       if (half && screenInfo) {
-        const halfW = Math.floor(screenInfo.w / 2);
         const menuBarH = Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y);
-        cx = half === "left" ? Math.round(screenInfo.x) : Math.round(screenInfo.x + halfW);
-        cy = menuBarH;
-        cw = halfW;
-        ch = Math.round(screenInfo.h);
+        if (half === "top" || half === "bottom") {
+          const halfH = Math.floor(screenInfo.h / 2);
+          cx = Math.round(screenInfo.x);
+          cy = half === "top" ? menuBarH : menuBarH + halfH;
+          cw = Math.round(screenInfo.w);
+          ch = halfH;
+        } else {
+          const halfW = Math.floor(screenInfo.w / 2);
+          cx = half === "left" ? Math.round(screenInfo.x) : Math.round(screenInfo.x + halfW);
+          cy = menuBarH;
+          cw = halfW;
+          ch = Math.round(screenInfo.h);
+        }
       }
       // Snap to third of screen if requested (overrides half)
       if (third && screenInfo) {
