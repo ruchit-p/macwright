@@ -397,9 +397,13 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, read and return clipboard content after the keypress. Useful after Cmd+C to get copied text in one call."),
+        focusedElement: z
+          .boolean()
+          .optional()
+          .describe("If true, report the currently focused AX element after the keypress. Shows role, title, value. Useful after Tab/Shift+Tab to verify focus moved to the right field."),
       }),
     },
-    async ({ key: rawKey, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard }) => {
+    async ({ key: rawKey, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement }) => {
       // Parse combo notation like "cmd+shift+s"
       let key = rawKey;
       let modifiers = rawModifiers;
@@ -478,11 +482,31 @@ export function registerKeyboardTools(server: McpServer) {
         clipboardText = clipResult.stdout;
       }
 
+      // Read focused element if requested
+      let focusStr = "";
+      if (focusedElement) {
+        try {
+          const feScript = `tell application "System Events"\n` +
+            (app ? `tell process ${JSON.stringify(app)}\n` : `set fp to first application process whose frontmost is true\ntell fp\n`) +
+            `set fe to value of attribute "AXFocusedUIElement"\n` +
+            `if fe is not missing value then\nset r to role of fe\nset t to ""\ntry\nset t to name of fe\nend try\nset v to ""\ntry\nset v to value of fe as string\nend try\n` +
+            `return r & "|" & t & "|" & v\nelse\nreturn "NONE"\nend if\nend tell\nend tell`;
+          const feR = await execCommand("/usr/bin/osascript", ["-e", feScript], { timeout: 3000 });
+          if (feR.exitCode === 0 && feR.stdout.trim() !== "NONE") {
+            const parts = feR.stdout.trim().split("|");
+            const fi: Record<string, string> = { role: parts[0] || "" };
+            if (parts[1]) fi.title = parts[1];
+            if (parts[2]) fi.value = parts[2].slice(0, 100);
+            focusStr = `\nFocused: ${JSON.stringify(fi)}`;
+          }
+        } catch { /* ignore */ }
+      }
+
       const extra = await afterAction(wait, screenshot);
       const countStr = repeat > 1 ? ` (×${repeat})` : "";
       const clipStr = clipboard ? `\nClipboard (${clipboardText.length} chars): ${clipboardText.length > 500 ? clipboardText.slice(0, 500) + "..." : clipboardText}` : "";
       return {
-        content: [{ type: "text", text: `Pressed: ${desc}${countStr}${clipStr}` }, ...extra],
+        content: [{ type: "text", text: `Pressed: ${desc}${countStr}${clipStr}${focusStr}` }, ...extra],
       };
     }
   );
