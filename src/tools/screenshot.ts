@@ -67,18 +67,28 @@ export function registerScreenshotTools(server: McpServer) {
           .optional()
           .default(1280)
           .describe("Max width in pixels. Defaults to 1280. Set 0 for full resolution."),
+        app: z.string().optional().describe("App name to capture (e.g. 'Safari'). Auto-detects window bounds — captures just that app's window."),
         x: z.number().optional().describe("Region capture: X origin (top-left)"),
         y: z.number().optional().describe("Region capture: Y origin (top-left)"),
         width: z.number().optional().describe("Region capture: width in pixels"),
         height: z.number().optional().describe("Region capture: height in pixels"),
       }),
     },
-    async ({ format, maxWidth, x, y, width, height }) => {
+    async ({ format, maxWidth, app, x, y, width, height }) => {
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
         // Wake display if sleeping to avoid black screenshot
         await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
+        // If app specified, get window bounds automatically
+        if (app && x === undefined) {
+          const script = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window 1`;
+          const r = await execCommand("osascript", ["-e", script], { timeout: 5000 });
+          const nums = r.stdout.match(/-?\d+/g)?.map(Number);
+          if (nums && nums.length >= 4) {
+            x = nums[0]; y = nums[1]; width = nums[2]; height = nums[3];
+          }
+        }
         const args = ["-x", "-t", ext];
         // Region capture if all 4 params provided
         if (
