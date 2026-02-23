@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp } from "../../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { resolveGroupPath, axRoleMap, buildAXProcessLine, axTextExtractAS, buildAXRoleFilter, buildAXFindScript, axRetryLoop } from "./ax-helpers.js";
 
@@ -125,7 +125,7 @@ end tell
 end tell`;
         const listResult = await execCommand("/usr/bin/osascript", ["-e", listScript], { timeout: 15000 });
         if (listResult.exitCode !== 0) {
-          return { content: [{ type: "text", text: `Failed: ${listResult.stderr}` }], isError: true };
+          return errorResult(`Failed: ${listResult.stderr}`);
         }
         const groups = listResult.stdout.trimEnd().split("\n").filter(l => l.length > 0).map(line => {
           const [role, desc, children, pos, size, sample] = line.split("\t");
@@ -134,9 +134,7 @@ end tell`;
           if (sample) g.sampleText = sample;
           return g;
         });
-        return {
-          content: [{ type: "text", text: JSON.stringify({ groups, total: groups.length, hint: "Use role as 'group' param (e.g. 'toolbar 1', 'split group 1')" }, null, 2) }],
-        };
+        return textResult(JSON.stringify({ groups, total: groups.length, hint: "Use role as 'group' param (e.g. 'toolbar 1', 'split group 1')" }, null, 2));
       }
 
       // Fast path: focused element only
@@ -183,7 +181,7 @@ end tell`;
         const focResult = await execCommand("/usr/bin/osascript", ["-e", focScript], { timeout: 5000 });
         if (focResult.exitCode !== 0 || focResult.stdout.trim() === "NOFOCUS") {
           const extra = await afterAction(undefined, screenshot);
-          return { content: [{ type: "text", text: JSON.stringify({ app: app || "frontmost", focused: null }) }, ...extra] };
+          return textResult(JSON.stringify({ app: app || "frontmost", focused: null }), ...extra);
         }
         const parts = focResult.stdout.trimEnd().split("\t");
         const info: Record<string, unknown> = { app: parts[0], role: parts[1], text: parts[2] };
@@ -196,7 +194,7 @@ end tell`;
         if (parts.length >= 8 && parts[7] === "0") info.enabled = false;
         if (parts.length >= 9 && parts[8]) info.value = parts[8];
         const extra = await afterAction(undefined, screenshot);
-        return { content: [{ type: "text", text: JSON.stringify({ focused: info }) }, ...extra] };
+        return textResult(JSON.stringify({ focused: info }), ...extra);
       }
 
       // Determine which process to target
@@ -522,10 +520,7 @@ end tell`;
         });
         if (result.exitCode !== 0) {
           if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
-          return {
-            content: [{ type: "text", text: `read_ui failed: ${result.stderr}` }],
-            isError: true,
-          };
+          return errorResult(`read_ui failed: ${result.stderr}`);
         }
         lines = result.stdout.trimEnd().split("\n");
         // Retry if no elements found and timeout is set (app still loading)
@@ -536,10 +531,7 @@ end tell`;
         break;
       }
       if (lines.length === 0) {
-        return {
-          content: [{ type: "text", text: "No UI elements found" }],
-          isError: true,
-        };
+        return errorResult("No UI elements found");
       }
 
       const headerParts = lines[0].split("\t");
@@ -658,10 +650,7 @@ end tell`;
               re.test(e.text) || re.test(e.placeholder || "") || re.test(e.label || "")
             );
           } catch {
-            return {
-              content: [{ type: "text", text: `Invalid regex: ${textFilter}` }],
-              isError: true,
-            };
+            return errorResult(`Invalid regex: ${textFilter}`);
           }
         } else {
           const lower = textFilter.toLowerCase();
@@ -777,9 +766,7 @@ end tell`;
           counts[el.type] = (counts[el.type] || 0) + 1;
         }
         const extra = await afterAction(undefined, screenshot);
-        return {
-          content: [{ type: "text", text: JSON.stringify({ app: appName, counts, total: filtered.length }) }, ...extra],
-        };
+        return textResult(JSON.stringify({ app: appName, counts, total: filtered.length }), ...extra);
       }
       // Compact mode: convert elements to short strings
       const outputElements: unknown = compact
@@ -836,9 +823,7 @@ end tell`;
       if (elapsed >= 500) output.elapsed = `${(elapsed / 1000).toFixed(1)}s`;
 
       const extra = await afterAction(undefined, screenshot);
-      return {
-        content: [{ type: "text", text: JSON.stringify(output, null, 2) }, ...extra],
-      };
+      return textResult(JSON.stringify(output, null, 2), ...extra);
     }
   );
 
@@ -921,20 +906,11 @@ end tell`;
       if (lines[0] === "SKIPPED") {
         const count = parseInt(lines[1], 10);
         const samples = lines.slice(2).join("\n");
-        return {
-          content: [{
-            type: "text",
-            text: `index ${index} out of range — found ${count} matches for "${text}":\n${samples}`,
-          }],
-          isError: true,
-        };
+        return errorResult(`index ${index} out of range — found ${count} matches for "${text}":\n${samples}`);
       }
 
       if (lines[0] !== "FOUND" || lines.length < 10) {
-        return {
-          content: [{ type: "text", text: `Unexpected response: ${r.output}` }],
-          isError: true,
-        };
+        return errorResult(`Unexpected response: ${r.output}`);
       }
 
       const elText = lines[1];
@@ -999,27 +975,16 @@ end tell`;
       if (hoverOnly) {
         const moveResult = await execCommand("cliclick", [`m:${cx},${cy}`]);
         if (moveResult.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Found "${elText}" at (${cx},${cy}) but move failed: ${moveResult.stderr}` }],
-            isError: true,
-          };
+          return errorResult(`Found "${elText}" at (${cx},${cy}) but move failed: ${moveResult.stderr}`);
         }
         const extra = await afterAction(wait, screenshot);
-        return {
-          content: [
-            {
-              type: "text",
-              text: JSON.stringify({
-                hovered: elText,
-                role: axRole,
-                center: { x: cx, y: cy },
-                bounds: { x: ex, y: ey, width: ew, height: eh },
-                ...(!elEnabled ? { enabled: false } : {}),
-              }),
-            },
-            ...extra,
-          ],
-        };
+        return textResult(JSON.stringify({
+          hovered: elText,
+          role: axRole,
+          center: { x: cx, y: cy },
+          bounds: { x: ex, y: ey, width: ew, height: eh },
+          ...(!elEnabled ? { enabled: false } : {}),
+        }), ...extra);
       }
 
       // Build click command (holdDuration uses mousedown-wait-mouseup)
@@ -1040,13 +1005,7 @@ end tell`;
         if (ci > 0) await new Promise(r => setTimeout(r, 100));
         const clickResult = await execCommand("cliclick", clickArgs);
         if (clickResult.exitCode !== 0) {
-          return {
-            content: [{
-              type: "text",
-              text: `Found "${elText}" at (${cx},${cy}) but click ${ci + 1}/${totalClicks} failed: ${clickResult.stderr}`,
-            }],
-            isError: true,
-          };
+          return errorResult(`Found "${elText}" at (${cx},${cy}) but click ${ci + 1}/${totalClicks} failed: ${clickResult.stderr}`);
         }
       }
 
@@ -1081,26 +1040,18 @@ end tell`;
 
       const elapsed = Date.now() - t0;
       const extra = await afterAction(wait, screenshot);
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({
-              clicked: elText,
-              role: axRole,
-              center: { x: cx, y: cy },
-              bounds: { x: ex, y: ey, width: ew, height: eh },
-              ...(totalClicks > 1 ? { count: totalClicks } : {}),
-              ...(modifiers?.length ? { modifiers } : {}),
-              ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
-              ...(verifyInfo ? { verify: verifyInfo } : {}),
-              ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
-              ...(appWarn ? { appWarning: appWarn.trim() } : {}),
-            }),
-          },
-          ...extra,
-        ],
-      };
+      return textResult(JSON.stringify({
+        clicked: elText,
+        role: axRole,
+        center: { x: cx, y: cy },
+        bounds: { x: ex, y: ey, width: ew, height: eh },
+        ...(totalClicks > 1 ? { count: totalClicks } : {}),
+        ...(modifiers?.length ? { modifiers } : {}),
+        ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
+        ...(verifyInfo ? { verify: verifyInfo } : {}),
+        ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
+        ...(appWarn ? { appWarning: appWarn.trim() } : {}),
+      }), ...extra);
     }
   );
 
@@ -1150,7 +1101,7 @@ end tell`;
       // Pick mode: open popup menu and select option by title
       if (action === "pick") {
         if (!value) {
-          return { content: [{ type: "text", text: "'pick' action requires 'value' param with the option title to select" }], isError: true };
+          return errorResult("'pick' action requires 'value' param with the option title to select");
         }
         // Step 1: find popup and perform AXShowMenu
         const showMenuAction = `perform action "AXShowMenu" of targetEl`;
@@ -1161,7 +1112,7 @@ end tell`;
         const showR = await axRetryLoop(showScript, "ax_action", { text, roleFilter: roleFilter || "popup", app, retryTimeout });
         if ("error" in showR) return showR.error;
         if (!showR.output.startsWith("OK")) {
-          return { content: [{ type: "text", text: `Failed to open popup menu: ${showR.output}` }], isError: true };
+          return errorResult(`Failed to open popup menu: ${showR.output}`);
         }
         // Step 2: wait briefly for menu to appear, then click the target menu item
         await new Promise(r => setTimeout(r, 200));
@@ -1203,21 +1154,16 @@ end tell
 end tell`;
         const pickR = await execCommand("/usr/bin/osascript", ["-e", pickScript], { timeout: 10000 });
         if (pickR.exitCode !== 0 || pickR.stdout.trimEnd() === "NOTFOUND") {
-          return { content: [{ type: "text", text: `Could not pick "${value}" from popup "${text}": ${pickR.stderr || "menu item not found"}` }], isError: true };
+          return errorResult(`Could not pick "${value}" from popup "${text}": ${pickR.stderr || "menu item not found"}`);
         }
         const pLines = pickR.stdout.trimEnd().split("\n");
         const extra = await afterAction(wait, screenshot);
-        return {
-          content: [{
-            type: "text",
-            text: JSON.stringify({
-              action: "pick",
-              element: pLines[1] || text,
-              picked: pLines[2] || value,
-              ...(pLines[3] ? { newValue: pLines[3] } : {}),
-            }),
-          }, ...extra],
-        };
+        return textResult(JSON.stringify({
+          action: "pick",
+          element: pLines[1] || text,
+          picked: pLines[2] || value,
+          ...(pLines[3] ? { newValue: pLines[3] } : {}),
+        }), ...extra);
       }
 
       const axActionMap: Record<string, string> = {
@@ -1258,27 +1204,15 @@ end tell`;
       if (lines[0] === "SKIPPED") {
         const count = parseInt(lines[1], 10);
         const samples = lines.slice(2).join("\n");
-        return {
-          content: [{
-            type: "text",
-            text: `index ${index} out of range — found ${count} matches for "${text}":\n${samples}`,
-          }],
-          isError: true,
-        };
+        return errorResult(`index ${index} out of range — found ${count} matches for "${text}":\n${samples}`);
       }
       if (lines[0] === "ACTION_ERROR") {
         const errMsg = lines[1] || "unknown error";
         const availableActions = lines[2] ? lines[2].replace(/, $/, "") : "";
-        return {
-          content: [{ type: "text", text: `Action "${action}" failed on "${text}": ${errMsg}${availableActions ? `\nAvailable actions: ${availableActions}` : ""}` }],
-          isError: true,
-        };
+        return errorResult(`Action "${action}" failed on "${text}": ${errMsg}${availableActions ? `\nAvailable actions: ${availableActions}` : ""}`);
       }
       if (lines[0] !== "OK" || lines.length < 4) {
-        return {
-          content: [{ type: "text", text: `Unexpected response: ${r.output}` }],
-          isError: true,
-        };
+        return errorResult(`Unexpected response: ${r.output}`);
       }
 
       const elText = lines[1];
@@ -1301,27 +1235,19 @@ end tell`;
         }
       }
       const elapsed = Date.now() - t0;
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({
-              action,
-              element: elText,
-              role: axRole,
-              ...(isSetValue ? { value } : {}),
-              ...resultValue,
-              ...(hasCoordsLines ? {
-                center: { x: parseInt(lines[5], 10), y: parseInt(lines[6], 10) },
-                bounds: { x: parseInt(lines[7], 10), y: parseInt(lines[8], 10), width: parseInt(lines[9], 10), height: parseInt(lines[10], 10) },
-              } : {}),
-              ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
-              ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
-            }),
-          },
-          ...extra,
-        ],
-      };
+      return textResult(JSON.stringify({
+        action,
+        element: elText,
+        role: axRole,
+        ...(isSetValue ? { value } : {}),
+        ...resultValue,
+        ...(hasCoordsLines ? {
+          center: { x: parseInt(lines[5], 10), y: parseInt(lines[6], 10) },
+          bounds: { x: parseInt(lines[7], 10), y: parseInt(lines[8], 10), width: parseInt(lines[9], 10), height: parseInt(lines[10], 10) },
+        } : {}),
+        ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
+        ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
+      }), ...extra);
     }
   );
 
@@ -1425,17 +1351,12 @@ end tell`;
         });
         if (detectResult.exitCode !== 0) {
           if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
-          return {
-            content: [{ type: "text", text: `dismiss_sheet detection failed: ${detectResult.stderr}` }],
-            isError: true,
-          };
+          return errorResult(`dismiss_sheet detection failed: ${detectResult.stderr}`);
         }
         detectOutput = detectResult.stdout.trimEnd();
         if (detectOutput === "NO_SHEET") {
           if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
-          return {
-            content: [{ type: "text", text: JSON.stringify({ sheet: false, dialog: false, message: `No sheet/dialog found${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}` }) }],
-          };
+          return textResult(JSON.stringify({ sheet: false, dialog: false, message: `No sheet/dialog found${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}` }));
         }
         break;
       }
@@ -1461,26 +1382,16 @@ end tell`;
           `tell application "System Events" to key code 53`
         ], { timeout: 3000 });
         const extra = await afterAction(waitMs, screenshot);
-        return {
-          content: [
-            { type: "text", text: JSON.stringify({ dismissed: true, method: "escape", sheetTexts: texts }) },
-            ...extra,
-          ],
-        };
+        return textResult(JSON.stringify({ dismissed: true, method: "escape", sheetTexts: texts }), ...extra);
       }
 
       // If no button specified, just report
       if (!button) {
-        return {
-          content: [{
-            type: "text",
-            text: JSON.stringify({
-              ...(isDialog ? { dialog: true } : { sheet: true }),
-              buttons, texts,
-              hint: "Provide 'button' param or 'escape' to dismiss",
-            }),
-          }],
-        };
+        return textResult(JSON.stringify({
+          ...(isDialog ? { dialog: true } : { sheet: true }),
+          buttons, texts,
+          hint: "Provide 'button' param or 'escape' to dismiss",
+        }));
       }
 
       // Click the specified button (search sheets first, then dialog buttons)
@@ -1526,30 +1437,16 @@ end tell`;
         timeout: 10000,
       });
       if (clickResult.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `dismiss_sheet click failed: ${clickResult.stderr}` }],
-          isError: true,
-        };
+        return errorResult(`dismiss_sheet click failed: ${clickResult.stderr}`);
       }
 
       const clickOutput = clickResult.stdout.trim();
       if (clickOutput === "BUTTON_NOT_FOUND") {
-        return {
-          content: [{
-            type: "text",
-            text: JSON.stringify({ error: `Button "${button}" not found`, availableButtons: buttons }),
-          }],
-          isError: true,
-        };
+        return errorResult(JSON.stringify({ error: `Button "${button}" not found`, availableButtons: buttons }));
       }
 
       const extra = await afterAction(waitMs, screenshot);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify({ dismissed: true, button, sheetTexts: texts }) },
-          ...extra,
-        ],
-      };
+      return textResult(JSON.stringify({ dismissed: true, button, sheetTexts: texts }), ...extra);
     }
   );
 
@@ -1600,15 +1497,11 @@ end tell`;
         if (output.startsWith("AX:")) {
           const selected = output.slice(3);
           const extra = await afterAction(undefined, screenshot);
-          return {
-            content: [{ type: "text", text: JSON.stringify({ selectedText: selected, source: "AX", length: selected.length }) }, ...extra],
-          };
+          return textResult(JSON.stringify({ selectedText: selected, source: "AX", length: selected.length }), ...extra);
         }
         if (output === "NO_FOCUS") {
           const extra = await afterAction(undefined, screenshot);
-          return {
-            content: [{ type: "text", text: JSON.stringify({ selectedText: "", error: "No focused element found" }) }, ...extra],
-          };
+          return textResult(JSON.stringify({ selectedText: "", error: "No focused element found" }), ...extra);
         }
       }
 
@@ -1620,9 +1513,7 @@ end tell`;
       const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
       const clipboard = clipResult.stdout;
       const extra = await afterAction(undefined, screenshot);
-      return {
-        content: [{ type: "text", text: JSON.stringify({ selectedText: clipboard, source: "clipboard", length: clipboard.length }) }, ...extra],
-      };
+      return textResult(JSON.stringify({ selectedText: clipboard, source: "clipboard", length: clipboard.length }), ...extra);
     }
   );
 }
