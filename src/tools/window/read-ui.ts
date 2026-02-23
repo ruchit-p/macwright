@@ -4,6 +4,13 @@ import { execCommand, textResult, errorResult, getWindowBounds } from "../../uti
 import { afterAction } from "../../utils/capture.js";
 import { resolveGroupPath, buildAXProcessLine } from "./ax-helpers.js";
 
+// Shared AppleScript: fallback from title to description (used 7+ times in read_ui script)
+const asTitleFallback = `if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if`;
+
 export function registerReadUITool(server: McpServer) {
   server.registerTool(
     "read_ui",
@@ -325,21 +332,13 @@ set t to ""
 try
 set t to title of el
 end try
-if t is missing value or (length of (t as string)) is 0 then
-try
-set t to description of el
-end try
-end if
+${asTitleFallback}
 if t is not missing value and (length of (t as string)) > 0 then
 set line_ to "B" & dlm & (t as string)
 end if
 else if r is "AXCheckBox" then
 set t to title of el
-if t is missing value or (length of (t as string)) is 0 then
-try
-set t to description of el
-end try
-end if
+${asTitleFallback}
 if t is not missing value and (length of (t as string)) > 0 then
 set v to value of el
 set line_ to "C" & dlm & (t as string) & dlm & (v as string)
@@ -405,11 +404,7 @@ end if
 end if
 else if r is "AXRadioButton" then
 set t to title of el
-if t is missing value or (length of (t as string)) is 0 then
-try
-set t to description of el
-end try
-end if
+${asTitleFallback}
 if t is not missing value and (length of (t as string)) > 0 then
 set v to value of el
 set line_ to "R" & dlm & (t as string) & dlm & (v as string)
@@ -419,11 +414,7 @@ set t to ""
 try
 set t to title of el
 end try
-if t is missing value or (length of (t as string)) is 0 then
-try
-set t to description of el
-end try
-end if
+${asTitleFallback}
 if t is not missing value and (length of (t as string)) > 0 then
 set line_ to "G" & dlm & (t as string)
 end if
@@ -432,11 +423,7 @@ set t to ""
 try
 set t to title of el
 end try
-if t is missing value or (length of (t as string)) is 0 then
-try
-set t to description of el
-end try
-end if
+${asTitleFallback}
 if t is not missing value and (length of (t as string)) > 0 then
 set line_ to "M" & dlm & (t as string)
 end if
@@ -445,11 +432,7 @@ set t to ""
 try
 set t to title of el
 end try
-if t is missing value or (length of (t as string)) is 0 then
-try
-set t to description of el
-end try
-end if
+${asTitleFallback}
 if t is missing value or (length of (t as string)) is 0 then
 try
 set t to value of el
@@ -478,11 +461,7 @@ set t to ""
 try
 set t to title of el
 end try
-if t is missing value or (length of (t as string)) is 0 then
-try
-set t to description of el
-end try
-end if
+${asTitleFallback}
 if t is not missing value and (length of (t as string)) > 0 then
 set v to value of el
 set line_ to "D" & dlm & (t as string) & dlm & (v as string)
