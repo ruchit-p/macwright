@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { spawn } from "node:child_process";
+import { execCommand } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 function runCommand(
@@ -79,11 +80,13 @@ export function registerShellTools(server: McpServer) {
           .describe("Retry command up to N times if it exits with non-zero code. 2s delay between retries. Useful for flaky network commands."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after command completes. Useful for letting UI settle before screenshot."),
+        notify: z.boolean().optional()
+          .describe("If true, send a macOS notification when the command completes. Shows exit code and elapsed time. Useful for long-running commands."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the command completes."),
       }),
     },
-    async ({ command, cwd, timeout, input, env, background, maxOutput, tail, retries, wait, screenshot }) => {
+    async ({ command, cwd, timeout, input, env, background, maxOutput, tail, retries, wait, notify, screenshot }) => {
       // Background mode: start process detached and return PID immediately
       if (background) {
         const child = spawn("/bin/zsh", ["-c", command], {
@@ -142,6 +145,13 @@ export function registerShellTools(server: McpServer) {
       // Only mark as error for timeouts — non-zero exit codes like grep(1)/diff(1)/test(1) are
       // legitimate results, not tool failures. Caller can check "exit code: N" in the text.
       const isError = result.timedOut;
+
+      // Send notification if requested
+      if (notify) {
+        const status = result.timedOut ? "timed out" : (result.exitCode === 0 ? "completed" : `exit ${result.exitCode}`);
+        const notifScript = `display notification ${JSON.stringify(`${status} (${(elapsed / 1000).toFixed(1)}s)`)} with title "Shell Command" subtitle ${JSON.stringify(command.slice(0, 60))}`;
+        await execCommand("/usr/bin/osascript", ["-e", notifScript], { timeout: 3000 }).catch(() => {});
+      }
 
       const extra = await afterAction(wait, screenshot);
       return {
