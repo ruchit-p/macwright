@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 443
+## Current Iteration: 454
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -301,6 +301,17 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 441 | keyboard.ts | **FEAT**: press_key `delay` param for configurable repeat interval | Phase 5 |
 | 442 | clipboard.ts | **FEAT**: get_clipboard `image` format reads clipboard image as PNG | Phase 5 |
 | 443 | progress/MEMORY | **DOCS**: progress update for iterations 437-443 | Phase 5 |
+| 444 | mouse.ts | **NEW TOOL**: inspect_element — detailed AX info at screen coordinates (role, title, value, enabled, position, size, actions) | Phase 5 |
+| 445 | scroll.ts | **FEAT**: scroll `smooth` param — breaks large scroll into 3-line increments with 30ms delays for reliable scrolling | Phase 4 |
+| 446 | screenshot.ts | **FEAT**: screenshot reports scale factor for coordinate conversion in response text | Phase 5 |
+| 447 | native-ui.ts | **FEAT**: read_ui `focusedOnly` param — fast path reading only AXFocusedUIElement without full traversal | Phase 5 |
+| 448 | native-ui.ts | **FEAT**: ax_click `hoverOnly` param — move mouse to AX element without clicking (tooltips, hover menus) | Phase 5 |
+| 449 | mouse.ts | **FEAT**: inspect_element `parent` param — walk up AX ancestor hierarchy (up to 5 levels) | Phase 5 |
+| 450 | mouse.ts | **FEAT**: inspect_element `children` param — show immediate AX children (up to 20) | Phase 5 |
+| 451 | mouse.ts | **FEAT**: drag `duration` param — timed smooth drags with auto-computed steps and cliclick waits | Phase 5 |
+| 452 | mouse.ts | **FEAT**: inspect_element `app` param — activate target app before inspecting | Phase 5 |
+| 453 | mouse.ts | **FEAT**: click `holdDuration` param — long-press via mousedown-wait-mouseup for force-click menus | Phase 5 |
+| 454 | progress | **DOCS**: progress update for iterations 444-454 | Phase 5 |
 
 ## Key Lessons
 
