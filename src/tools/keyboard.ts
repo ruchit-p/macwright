@@ -327,17 +327,16 @@ export function registerKeyboardTools(server: McpServer) {
         ], { timeout: 3000 });
       }
 
-      // Read focused field value via AX (non-destructive verification)
+      // Parallelize: returnValue (readFocusedElement) + afterAction (both read-only post-typing)
+      const [fe, extra] = await Promise.all([
+        returnValue ? readFocusedElement(app) : Promise.resolve(null),
+        afterAction(wait, screenshot),
+      ]);
       let rvNote = "";
-      if (returnValue) {
-        const fe = await readFocusedElement(app);
-        if (fe?.value !== undefined) {
-          const fv = fe.value;
-          rvNote = ` [fieldValue: "${fv.length > 80 ? fv.slice(0, 80) + "..." : fv}"]`;
-        }
+      if (fe?.value !== undefined) {
+        const fv = fe.value;
+        rvNote = ` [fieldValue: "${fv.length > 80 ? fv.slice(0, 80) + "..." : fv}"]`;
       }
-
-      const extra = await afterAction(wait, screenshot);
       const slowlyNote = (slowly && usePaste) ? " (Note: slowly ignored — used clipboard paste)" : "";
       const pasteNote = (paste && !hasNonAscii) ? " (pasted)" : "";
       const tabNote = tab ? " (tabbed)" : "";
