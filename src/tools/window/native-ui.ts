@@ -761,4 +761,62 @@ end tell`;
       };
     }
   );
+
+  server.registerTool(
+    "get_selected_text",
+    {
+      title: "Get Selected Text",
+      description:
+        "Read the currently selected text in any native macOS app via Accessibility API (AXSelectedText). " +
+        "Works in text fields, text areas, editors, and most native UI elements. " +
+        "Use after double-click (word select), triple-click (line select), or drag select to verify what was selected. " +
+        "Falls back to clipboard (Cmd+C) if AX doesn't expose selected text.",
+      inputSchema: z.object({
+        app: z.string().optional()
+          .describe("App name to read from. If omitted, uses frontmost app."),
+      }),
+    },
+    async ({ app }) => {
+      // Try AXSelectedText first (faster, non-destructive)
+      const script = `tell application "System Events"
+${buildAXProcessLine(app)}
+set focEl to value of attribute "AXFocusedUIElement"
+if focEl is missing value then return "NO_FOCUS"
+try
+set sel to value of attribute "AXSelectedText" of focEl
+if sel is not missing value and (length of (sel as string)) > 0 then
+return "AX:" & sel
+end if
+end try
+return "EMPTY"
+end tell
+end tell`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode === 0) {
+        const output = result.stdout.trimEnd();
+        if (output.startsWith("AX:")) {
+          const selected = output.slice(3);
+          return {
+            content: [{ type: "text", text: JSON.stringify({ selectedText: selected, source: "AX", length: selected.length }) }],
+          };
+        }
+        if (output === "NO_FOCUS") {
+          return {
+            content: [{ type: "text", text: JSON.stringify({ selectedText: "", error: "No focused element found" }) }],
+          };
+        }
+      }
+
+      // Fallback: Cmd+C to clipboard (works for more apps but modifies clipboard)
+      await execCommand("/usr/bin/osascript", ["-e",
+        `tell application "System Events" to keystroke "c" using command down`
+      ], { timeout: 3000 });
+      await new Promise(r => setTimeout(r, 100)); // clipboard needs time
+      const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
+      const clipboard = clipResult.stdout;
+      return {
+        content: [{ type: "text", text: JSON.stringify({ selectedText: clipboard, source: "clipboard", length: clipboard.length }) }],
+      };
+    }
+  );
 }
