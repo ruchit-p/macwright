@@ -489,22 +489,15 @@ export function registerKeyboardTools(server: McpServer) {
         }
       }
 
-      // Read clipboard if requested (e.g. after Cmd+C)
-      let clipboardText = "";
-      if (clipboard) {
-        await new Promise(r => setTimeout(r, 100)); // clipboard needs time to update
-        const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
-        clipboardText = clipResult.stdout;
-      }
-
-      // Read focused element if requested
-      let focusStr = "";
-      if (focusedElement) {
-        const fe = await readFocusedElement(app);
-        if (fe) focusStr = `\nFocused: ${JSON.stringify(fe)}`;
-      }
-
-      const extra = await afterAction(wait, screenshot);
+      // Parallelize: clipboard read, focused element read, and afterAction (all independent post-keypress reads)
+      const clipPromise = clipboard
+        ? new Promise<string>(r => setTimeout(r, 100)).then(() => execCommand("/usr/bin/pbpaste", [], { timeout: 3000 })).then(cr => cr.stdout)
+        : Promise.resolve("");
+      const fePromise = focusedElement
+        ? readFocusedElement(app)
+        : Promise.resolve(null);
+      const [clipboardText, fe, extra] = await Promise.all([clipPromise, fePromise, afterAction(wait, screenshot)]);
+      const focusStr = fe ? `\nFocused: ${JSON.stringify(fe)}` : "";
       const countStr = repeat > 1 ? ` (×${repeat})` : "";
       const clipStr = clipboard ? `\nClipboard (${clipboardText.length} chars): ${clipboardText.length > 500 ? clipboardText.slice(0, 500) + "..." : clipboardText}` : "";
       return textResult(`Pressed: ${desc}${countStr}${clipStr}${focusStr}${appWarn}`, ...extra);
