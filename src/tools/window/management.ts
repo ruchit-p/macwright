@@ -240,6 +240,8 @@ JSON.stringify(result);
         "Resize and/or move a specific application's window using AppleScript bounds. Useful for setting up consistent window positions for automation workflows.",
       inputSchema: z.object({
         app: z.string().describe("Application name (e.g. 'Safari', 'Terminal')"),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based). Defaults to 1 (frontmost). Use list_windows(app:'name') to see all windows."),
         x: z.number().describe("Left edge X coordinate in screen pixels"),
         y: z.number().describe("Top edge Y coordinate in screen pixels"),
         width: z.number().describe("Window width in pixels"),
@@ -250,10 +252,11 @@ JSON.stringify(result);
           .describe("If true, capture a screenshot after resizing."),
       }),
     },
-    async ({ app, x, y, width, height, screenshot }) => {
+    async ({ app, window: windowIndex, x, y, width, height, screenshot }) => {
+      const winIdx = windowIndex ?? 1;
       const right = x + width;
       const bottom = y + height;
-      const script = `tell application ${JSON.stringify(app)} to set bounds of window 1 to {${x}, ${y}, ${right}, ${bottom}}`;
+      const script = `tell application ${JSON.stringify(app)} to set bounds of window ${winIdx} to {${x}, ${y}, ${right}, ${bottom}}`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
         timeout: 5000,
       });
