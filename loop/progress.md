@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 694
+## Current Iteration: 700
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -547,6 +547,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 692 | elements.ts, management.ts | **CLEANUP**: Removed 3 unused variables (selectorJson, right, bottom) found by --noUnusedLocals | Phase 5 |
 | 693 | helpers.ts | **CLEANUP**: Un-exported runTimeoutDiag + buildTimeoutError — now internal to helpers.ts (only used via awaitElement) | Phase 5 |
 | 694 | helpers.ts, elements.ts | **DRY**: Extracted buildErrSuffix + added suffix to buildErrDiagJS return — DRY'd 4 identical filter suffix computations | Phase 5 |
+| 695 | helpers.ts, elements.ts | **DRY**: Extracted viewportOffsetJS constant — DRY'd 4 identical Safari viewport offset computations | Phase 5 |
+| 696 | helpers.ts, elements.ts | **DRY**: Extracted hitTestFnJS constant — DRY'd 2 identical hit-test + obscuredBy blocks (-10 lines) | Phase 5 |
+| 697 | page-reading.ts | **FIX**: get_page_text rejects conflicting viewport+selector params (was silently ignoring selector) | Phase 4 |
+| 698 | forms.ts, read-ui.ts | **FIX**: Reject conflicting params — fill_form waitUntil without submit, read_ui group:'list' with filters | Phase 4 |
+| 699 | management.ts | **FIX**: resize_window rejects conflicting layout modes (half+third+quarter+maximize) and minimize+fullscreen | Phase 4 |
 
 ## Key Lessons
 
