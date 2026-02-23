@@ -63,12 +63,33 @@ return htmlStr`;
     {
       title: "Set Clipboard",
       description:
-        "Set the system clipboard contents to the given text. Useful for pasting text into applications via Cmd+V.",
+        "Set the system clipboard contents. Supports plain text and HTML. When HTML is provided, both HTML and plain text are set so paste works in both rich and plain text editors.",
       inputSchema: z.object({
-        text: z.string().describe("Text to copy to the clipboard"),
+        text: z.string().describe("Text to copy to the clipboard (plain text)"),
+        html: z.string().optional().describe("HTML content to also set on clipboard. When pasting into rich text editors (Mail, Notes, Pages), the HTML formatting is preserved."),
       }),
     },
-    async ({ text }) => {
+    async ({ text, html }) => {
+      if (html) {
+        // Use AppleScript to set both plain text and HTML on clipboard
+        const script = `use framework "AppKit"
+set pb to current application's NSPasteboard's generalPasteboard()
+pb's clearContents()
+pb's setString:${JSON.stringify(text)} forType:(current application's NSPasteboardTypeString)
+set htmlData to (current application's NSString's stringWithString:${JSON.stringify(html)})'s dataUsingEncoding:(current application's NSUTF8StringEncoding)
+pb's setData:htmlData forType:(current application's NSPasteboardTypeHTML)
+return "OK"`;
+        const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+        if (result.exitCode !== 0) {
+          return {
+            content: [{ type: "text", text: `Failed to set HTML clipboard: ${result.stderr}` }],
+            isError: true,
+          };
+        }
+        return {
+          content: [{ type: "text", text: `Clipboard set with HTML (${text.length} text chars, ${html.length} HTML chars)` }],
+        };
+      }
       const result = await pbcopyText(text);
       if (result.exitCode !== 0) {
         return {
