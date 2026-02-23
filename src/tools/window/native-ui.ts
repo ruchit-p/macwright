@@ -239,7 +239,19 @@ end if
 else if r is "AXSlider" then
 set v to value of el
 if v is not missing value then
+set mn to ""
+set mx to ""
+try
+set mn to value of attribute "AXMinValue" of el as string
+end try
+try
+set mx to value of attribute "AXMaxValue" of el as string
+end try
+if mn is not "" and mx is not "" then
+set line_ to "S" & dlm & (v as string) & dlm & mn & dlm & mx
+else
 set line_ to "S" & dlm & (v as string)
+end if
 end if
 else if r is "AXRadioButton" then
 set t to title of el
@@ -386,6 +398,7 @@ end tell`;
       type UIElement = {
         type: string; text: string; checked?: boolean;
         placeholder?: string; label?: string;
+        min?: number; max?: number;
         x?: number; y?: number; width?: number; height?: number;
         enabled?: boolean;
       };
@@ -421,6 +434,15 @@ end tell`;
           if (parts.length > idx && parts[idx].startsWith("L:")) {
             el.label = parts[idx].slice(2);
             extraFields++;
+          }
+        }
+        // Slider min/max: present when >=8 fields (S, value, min, max, x, y, w, h [,D])
+        if (code === "S") {
+          const nonDParts = parts.filter(p => p !== "D").length;
+          if (nonDParts >= 8) {
+            el.min = parseFloat(parts[2]);
+            el.max = parseFloat(parts[3]);
+            extraFields = 2;
           }
         }
         // Coords are next 4 fields: x, y, w, h. Optional "D" flag for disabled after.
