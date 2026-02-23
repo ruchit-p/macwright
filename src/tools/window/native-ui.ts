@@ -400,6 +400,7 @@ end tell`;
         placeholder?: string; label?: string;
         min?: number; max?: number;
         x?: number; y?: number; width?: number; height?: number;
+        cx?: number; cy?: number;
         enabled?: boolean;
       };
       const roleMap: Record<string, string> = {
@@ -452,6 +453,8 @@ end tell`;
           el.y = parseInt(parts[coordStart + 1], 10);
           el.width = parseInt(parts[coordStart + 2], 10);
           el.height = parseInt(parts[coordStart + 3], 10);
+          el.cx = el.x + Math.round(el.width / 2);
+          el.cy = el.y + Math.round(el.height / 2);
         }
         // "D" flag means disabled (only for interactive elements)
         if (parts.includes("D")) el.enabled = false;
