@@ -11,6 +11,10 @@ const jxaScreenBounds = `var _scr=$.NSScreen.screens;var _sc=_scr.count;var _mH=
   `var _sb=[];for(var _si=0;_si<_sc;_si++){var _sf=_scr.objectAtIndex(_si).frame;_sb.push({x:_sf.origin.x,y:_mH-_sf.origin.y-_sf.size.height,w:_sf.size.width,h:_sf.size.height});}` +
   `function _wd(cx,cy){for(var d=0;d<_sb.length;d++){var s=_sb[d];if(cx>=s.x&&cx<s.x+s.w&&cy>=s.y&&cy<s.y+s.h)return d+1;}return 1;}`;
 
+// Shared JXA function: extract window detail object (title, bounds, display, minimized, fullscreen, subrole).
+// Requires jxaScreenBounds in scope. Returns {index, title?, bounds?, display?, minimized?, fullscreen?, subrole?}.
+const jxaWindowDetail = `function _wdet(w,j){var o={index:j+1};try{o.title=w.name();}catch(e){}try{var p=w.position();var s=w.size();o.bounds={x:p[0],y:p[1],width:s[0],height:s[1]};if(_sc>1)o.display=_wd(p[0]+s[0]/2,p[1]+s[1]/2);}catch(e){}try{if(w.attributes.byName('AXMinimized').value())o.minimized=true;}catch(e){}try{if(w.attributes.byName('AXFullScreen').value())o.fullscreen=true;}catch(e){}try{var sr=w.attributes.byName('AXSubrole').value();if(sr&&sr!=='AXStandardWindow')o.subrole=sr;}catch(e){}return o;}`;
+
 export function registerWindowManagementTools(server: McpServer) {
   server.registerTool(
     "open_app",
@@ -254,6 +258,7 @@ end tell`;
 ObjC.import('CoreGraphics');
 ObjC.import('AppKit');
 ${jxaScreenBounds}
+${jxaWindowDetail}
 var se = Application('System Events');
 var filterApp = ${appFilterStr};
 var filterTitle = ${titleFilterStr};
@@ -274,37 +279,20 @@ for (var i = 0; i < procs.length; i++) {
     var wins = p.windows();
     o.windowCount = wins.length;
     if ((filterApp || verbose) && wins.length > 0) {
-      // Show ALL windows with full details when filtering or verbose
       o.windows = [];
       for (var j = 0; j < wins.length; j++) {
-        var wi = {};
-        try { wi.title = wins[j].name(); } catch(e) {}
-        try {
-          var pos = wins[j].position();
-          var sz = wins[j].size();
-          wi.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
-          if (_sc > 1) wi.display = _wd(pos[0] + sz[0] / 2, pos[1] + sz[1] / 2);
-        } catch(e) {}
-        try { if (wins[j].attributes.byName('AXMinimized').value()) wi.minimized = true; } catch(e) {}
-        try { if (wins[j].attributes.byName('AXFullScreen').value()) wi.fullscreen = true; } catch(e) {}
-        try { var sr = wins[j].attributes.byName('AXSubrole').value(); if (sr && sr !== 'AXStandardWindow') wi.subrole = sr; } catch(e) {}
-        wi.index = j + 1;
+        var wi = _wdet(wins[j], j);
         if (!filterTitle || (wi.title && wi.title.toLowerCase().indexOf(filterTitle) >= 0)) {
           o.windows.push(wi);
         }
       }
       if (filterTitle && o.windows.length === 0) { delete o.windows; }
     } else if (wins.length > 0) {
-      var w = wins[0];
-      try { o.title = w.name(); } catch(e) {}
-      try {
-        var pos = w.position();
-        var sz = w.size();
-        o.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
-        if (_sc > 1) o.display = _wd(pos[0] + sz[0] / 2, pos[1] + sz[1] / 2);
-      } catch(e) {}
-      try { if (w.attributes.byName('AXMinimized').value()) o.minimized = true; } catch(e) {}
-      try { if (w.attributes.byName('AXFullScreen').value()) o.fullscreen = true; } catch(e) {}
+      var wi = _wdet(wins[0], 0);
+      if (wi.title) o.title = wi.title;
+      if (wi.bounds) { o.bounds = wi.bounds; if (wi.display) o.display = wi.display; }
+      if (wi.minimized) o.minimized = true;
+      if (wi.fullscreen) o.fullscreen = true;
       if (wins.length > 1) {
         o.otherWindows = [];
         for (var j = 1; j < Math.min(wins.length, 5); j++) {
@@ -503,6 +491,7 @@ JSON.stringify(result);
       const script = `
 ObjC.import('AppKit');
 ${jxaScreenBounds}
+${jxaWindowDetail}
 var se = Application('System Events');
 var p = se.applicationProcesses.whose({frontmost: true})[0];
 var o = {app: p.name()};
@@ -513,26 +502,13 @@ try {
   o.windowCount = wins.length;
   if (${allWindows ? "true" : "false"} && wins.length > 0) {
     o.windows = [];
-    for (var j = 0; j < wins.length; j++) {
-      var wi = {index: j + 1};
-      try { wi.title = wins[j].name(); } catch(e) {}
-      try {
-        var pos = wins[j].position();
-        var sz = wins[j].size();
-        wi.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
-        if (_sc > 1) wi.display = _wd(pos[0]+sz[0]/2, pos[1]+sz[1]/2);
-      } catch(e) {}
-      o.windows.push(wi);
-    }
+    for (var j = 0; j < wins.length; j++) { o.windows.push(_wdet(wins[j], j)); }
   } else if (wins.length > 0) {
-    var w = wins[0];
-    try { o.title = w.name(); } catch(e) {}
-    try {
-      var pos = w.position();
-      var sz = w.size();
-      o.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
-      if (_sc > 1) o.display = _wd(pos[0]+sz[0]/2, pos[1]+sz[1]/2);
-    } catch(e) {}
+    var wi = _wdet(wins[0], 0);
+    if (wi.title) o.title = wi.title;
+    if (wi.bounds) { o.bounds = wi.bounds; if (wi.display) o.display = wi.display; }
+    if (wi.minimized) o.minimized = true;
+    if (wi.fullscreen) o.fullscreen = true;
   }
 } catch(e) {}
 ${menus ? `try {
