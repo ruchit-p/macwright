@@ -431,9 +431,21 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, report the currently focused AX element after the keypress. Shows role, title, value. Useful after Tab/Shift+Tab to verify focus moved to the right field."),
+        at: z.object({
+          x: z.number().describe("X coordinate in screen pixels"),
+          y: z.number().describe("Y coordinate in screen pixels"),
+        }).optional()
+          .describe("Click at these screen coordinates before pressing the key. Useful for focusing a specific element before sending a keypress."),
       }),
     },
-    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement }) => {
+    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, at }) => {
+      // Click at coordinates to focus target before keypress
+      if (at) {
+        await activateApp(app);
+        await execCommand("cliclick", [`c:${at.x},${at.y}`]);
+        await new Promise(r => setTimeout(r, 100));
+      }
+
       // Sequence mode: press multiple key combos in order
       if (sequence && sequence.length > 0) {
         await activateApp(app);
