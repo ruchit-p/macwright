@@ -116,6 +116,13 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("Whether to type one character at a time. Useful for triggering key handlers in the page. By default entire text is filled in at once."),
+        charDelay: z
+          .number()
+          .int()
+          .min(10)
+          .max(1000)
+          .optional()
+          .describe("Delay in ms between characters when slowly=true. Default 50ms. Increase for apps that need more keystroke processing time."),
         submit: z
           .boolean()
           .optional()
@@ -140,7 +147,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, submit, clear, app, wait, verify, screenshot }) => {
+    async ({ text, slowly, charDelay, submit, clear, app, wait, verify, screenshot }) => {
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
@@ -158,17 +165,18 @@ export function registerKeyboardTools(server: McpServer) {
       const hasNonAscii = /[^\x00-\x7F]/.test(text);
 
       if (slowly && !hasNonAscii) {
-        // Character-by-character typing with 50ms delay for triggering autocomplete/keystroke handlers
+        // Character-by-character typing with configurable delay for triggering autocomplete/keystroke handlers
+        const delaySeconds = ((charDelay ?? 50) / 1000).toFixed(3);
         const lines: string[] = [];
         lines.push(`tell application "System Events"`);
         for (const ch of text) {
           if (ch === "\n") {
             lines.push(`  key code 36`); // Return key for newlines
-            lines.push(`  delay 0.05`);
+            lines.push(`  delay ${delaySeconds}`);
           } else {
             const escapedCh = ch.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
             lines.push(`  keystroke "${escapedCh}"`);
-            lines.push(`  delay 0.05`);
+            lines.push(`  delay ${delaySeconds}`);
           }
         }
         lines.push(`end tell`);
