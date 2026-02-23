@@ -1,6 +1,6 @@
 ---
 active: true
-iteration: 2
+iteration: 3
 max_iterations: 15
 completion_promise: null
 started_at: "2026-02-23T09:19:44Z"

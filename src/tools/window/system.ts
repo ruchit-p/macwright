@@ -372,11 +372,13 @@ end tell`;
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc."),
+        exact: z.boolean().optional()
+          .describe("If true, match text exactly (case-insensitive) instead of substring."),
         timeout: z.number().optional().default(5000).describe("Max wait time in ms (default 5000)"),
         gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
       }),
     },
-    async ({ text, app, role, group, window: windowIndex, timeout: timeoutMs, gone }) => {
+    async ({ text, app, role, group, window: windowIndex, exact, timeout: timeoutMs, gone }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
@@ -426,7 +428,7 @@ end try
 end if
 if elText is not "" and elText is not missing value then
 ignoring case
-if elText contains searchStr then
+if elText ${exact ? "is" : "contains"} searchStr then
 set r to role of el as string
 set posStr to ""
 try
