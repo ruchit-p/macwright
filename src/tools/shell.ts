@@ -75,11 +75,13 @@ export function registerShellTools(server: McpServer) {
           .describe("Max bytes per output stream (stdout/stderr) before truncation. Default 51200 (50KB). Increase for commands with large output."),
         tail: z.number().int().min(1).max(1000).optional()
           .describe("Only return the last N lines of stdout. Useful for log files and long output."),
+        retries: z.number().int().min(1).max(10).optional()
+          .describe("Retry command up to N times if it exits with non-zero code. 2s delay between retries. Useful for flaky network commands."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the command completes."),
       }),
     },
-    async ({ command, cwd, timeout, input, env, background, maxOutput, tail, screenshot }) => {
+    async ({ command, cwd, timeout, input, env, background, maxOutput, tail, retries, screenshot }) => {
       // Background mode: start process detached and return PID immediately
       if (background) {
         const child = spawn("/bin/zsh", ["-c", command], {
@@ -95,12 +97,20 @@ export function registerShellTools(server: McpServer) {
       }
 
       const t0 = Date.now();
-      const result = await runCommand(command, {
+      let result = await runCommand(command, {
         cwd,
         timeout: timeout ?? 30000,
         input,
         env,
       });
+      // Retry on non-zero exit if retries specified
+      if (retries && result.exitCode !== 0 && !result.timedOut) {
+        for (let r = 0; r < retries; r++) {
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          result = await runCommand(command, { cwd, timeout: timeout ?? 30000, input, env });
+          if (result.exitCode === 0 || result.timedOut) break;
+        }
+      }
       const elapsed = Date.now() - t0;
 
       // Apply tail: keep only last N lines of stdout
