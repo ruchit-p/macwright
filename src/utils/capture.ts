@@ -39,21 +39,22 @@ export async function captureScreenshot(): Promise<
     if (result.exitCode !== 0) {
       return [{ type: "text", text: `(screenshot failed: ${result.stderr})` }];
     }
-    // Downscale to 1280px width
-    const info = await execCommand("/usr/bin/sips", ["-g", "pixelWidth", tmpFile], { timeout: 5000 });
-    const widthMatch = info.stdout.match(/pixelWidth:\s*(\d+)/);
-    const currentWidth = widthMatch ? parseInt(widthMatch[1], 10) : 0;
-    if (currentWidth > 1280) {
-      await execCommand("/usr/bin/sips", ["--resampleWidth", "1280", tmpFile], { timeout: 10000 });
-    }
-    // Get final dimensions
+    // Get dimensions and downscale to 1280px width if needed
     let dimStr = "";
-    try {
-      const dimInfo = await execCommand("/usr/bin/sips", ["-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 3000 });
-      const wm = dimInfo.stdout.match(/pixelWidth:\s*(\d+)/);
-      const hm = dimInfo.stdout.match(/pixelHeight:\s*(\d+)/);
-      if (wm && hm) dimStr = ` ${wm[1]}×${hm[1]}`;
-    } catch { /* ignore */ }
+    const info = await execCommand("/usr/bin/sips", ["-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 5000 });
+    const wm = info.stdout.match(/pixelWidth:\s*(\d+)/);
+    const hm = info.stdout.match(/pixelHeight:\s*(\d+)/);
+    if (wm && hm) {
+      const origW = parseInt(wm[1], 10);
+      if (origW > 1280) {
+        await execCommand("/usr/bin/sips", ["--resampleWidth", "1280", tmpFile], { timeout: 10000 });
+        // Compute new height proportionally (sips maintains aspect ratio)
+        const newH = Math.round(parseInt(hm[1], 10) * 1280 / origW);
+        dimStr = ` 1280×${newH}`;
+      } else {
+        dimStr = ` ${wm[1]}×${hm[1]}`;
+      }
+    }
     const imageBuffer = await readFile(tmpFile);
     const sizeKB = Math.round(imageBuffer.length / 1024);
     const lockWarning = await isScreenLocked()
