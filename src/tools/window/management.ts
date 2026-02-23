@@ -24,6 +24,8 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, open without bringing to foreground (keeps current app focused). Uses 'open -g'."),
         newInstance: z.boolean().optional()
           .describe("If true, open a new instance even if already running. Uses 'open -n'. Useful for opening multiple windows."),
+        args: z.array(z.string()).optional()
+          .describe("Command-line arguments to pass to the app (via 'open --args ...'). Example: ['--incognito'] for Chrome."),
         waitForWindow: z.number().optional()
           .describe("Timeout in ms to wait for a window to appear after launch. Polls every 300ms. Useful for apps like System Settings that take time to show their window. More reliable than fixed 'wait'."),
         wait: z
@@ -36,11 +38,12 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after opening and include it in the response."),
       }),
     },
-    async ({ name, path, background, newInstance, waitForWindow, wait, screenshot }) => {
+    async ({ name, path, background, newInstance, args: appArgs, waitForWindow, wait, screenshot }) => {
       const args = ["-a", name];
       if (background) args.push("-g");
       if (newInstance) args.push("-n");
       if (path) args.push(path);
+      if (appArgs?.length) { args.push("--args", ...appArgs); }
       const result = await execCommand("/usr/bin/open", args);
       if (result.exitCode !== 0) {
         return {
