@@ -236,9 +236,17 @@ if v is not missing value and (length of v) > 0 then
 set line_ to "T" & dlm & v
 end if
 else if r is "AXButton" then
+set t to ""
+try
 set t to title of el
-if t is not missing value and (length of t) > 0 then
-set line_ to "B" & dlm & t
+end try
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
+set line_ to "B" & dlm & (t as string)
 end if
 else if r is "AXCheckBox" then
 set t to title of el
