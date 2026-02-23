@@ -66,9 +66,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Filter by enabled state. true = only enabled elements, false = only disabled elements. Useful for finding greyed-out controls."),
         focusedOnly: z.boolean().optional()
           .describe("If true, return ONLY the currently focused element. Much faster than full traversal — skips entire contents scan. Returns role, text, value, position, enabled state."),
+        windowRelative: z.boolean().optional()
+          .describe("If true, report element coordinates as window-relative (0,0 = top-left of window). Use these coords directly with click(windowRelative:true, app:'...')."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, focusedOnly }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, focusedOnly, windowRelative }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -727,6 +729,27 @@ end tell`;
         truncated = true;
         filtered = filtered.slice(0, maxResults);
       }
+      // Convert to window-relative coordinates if requested
+      if (windowRelative) {
+        const processName2 = app || "frontmost";
+        const winIdx2 = windowIndex ?? 1;
+        const posScript = `tell application "System Events" to tell process ${JSON.stringify(processName2 === "frontmost" ? "" : processName2)} to get position of window ${winIdx2}`;
+        const actualPosScript = app
+          ? `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window ${winIdx2}`
+          : `tell application "System Events"\nset fp to first application process whose frontmost is true\ntell fp\nreturn position of window ${winIdx2}\nend tell\nend tell`;
+        const wr = await execCommand("/usr/bin/osascript", ["-e", actualPosScript], { timeout: 3000 });
+        if (wr.exitCode === 0) {
+          const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
+          if (nums && nums.length >= 2) {
+            const wx = nums[0], wy = nums[1];
+            for (const el of filtered) {
+              if (el.x !== undefined) { el.x -= wx; el.cx = el.x + Math.round((el.width || 0) / 2); }
+              if (el.y !== undefined) { el.y -= wy; el.cy = el.y + Math.round((el.height || 0) / 2); }
+            }
+          }
+        }
+      }
+
       // Count-only mode: return role counts instead of element list
       if (countOnly) {
         const counts: Record<string, number> = {};
