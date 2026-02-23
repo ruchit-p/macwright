@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 588
+## Current Iteration: 594
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -446,6 +446,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 586 | screen-lock.ts + screenshot.ts | **PERF**: isScreenLocked 2s TTL cache + screenshot resize simplification | Phase 5 |
 | 587 | safari/helpers.ts + elements.ts | **CLEANUP**: remove unused CLICLICK_MOD_MAP export + unused imports | Phase 5 |
 | 588 | system.ts | **FEAT**: wait_for_ui `regex` param — regex text matching via bulk AX retrieval + TypeScript matching | Phase 5 |
+| 589 | system.ts | **REFACTOR**: wait_for_ui uses shared axTextExtractAS for role-specific text extraction (net -24 lines) | Phase 5 |
+| 590 | ax-helpers.ts, native-ui.ts | **FEAT**: ax_click/ax_action `regex` param via resolveRegexToText bulk helper | Phase 5 |
+| 591 | ax-helpers.ts, native-ui.ts | **FIX**: regex mode respects timeout — resolveRegexToText retries within deadline | Phase 4 |
+| 592 | management.ts | **FEAT**: wait/screenshot on minimize_window + quit_app, extract buildSaveDialogScript | Phase 5 |
+| 593 | management.ts | **REFACTOR**: extract buildWindowActionScript — DRY close/minimize/fullscreen (net -60 lines) | Phase 5 |
+| 594 | progress | **DOCS**: progress update for iterations 588-593 | Phase 5 |
 
 ## Key Lessons
 
