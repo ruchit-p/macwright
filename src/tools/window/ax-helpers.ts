@@ -36,6 +36,7 @@ export const axRoleMap: Record<string, string[]> = {
   image: ["AXImage"],
   menu: ["AXMenuButton"],
   link: ["AXLink"],
+  progress: ["AXProgressIndicator"],
 };
 
 export function buildAXProcessLine(app?: string): string {
@@ -103,6 +104,15 @@ end if
 if elText is "" or elText is missing value then
 try
 set elText to value of el
+end try
+end if
+else if r is "AXProgressIndicator" then
+try
+set elText to description of el
+end try
+if elText is "" or elText is missing value then
+try
+set elText to (value of el) as string
 end try
 end if
 end if`;

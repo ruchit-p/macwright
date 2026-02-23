@@ -366,7 +366,7 @@ end tell`;
       inputSchema: z.object({
         text: z.string().describe("Text to search for in UI elements (case-insensitive substring match)"),
         app: z.string().optional().describe("App name to search in. Defaults to frontmost app."),
-        role: z.enum(["text", "button", "input", "checkbox", "popup", "slider", "radio", "image", "menu", "link"]).optional()
+        role: z.enum(["text", "button", "input", "checkbox", "popup", "slider", "radio", "image", "menu", "link", "progress"]).optional()
           .describe("Filter by element role"),
         group: z.string().optional()
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
