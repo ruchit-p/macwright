@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 287
+## Current Iteration: 288
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1095,6 +1095,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 284 | window.ts | **REFACTOR**: extracted shared AX helpers — `axRoleMap`, `buildAXProcessLine`, `axTextExtractAS`, `buildAXRoleFilter`, `buildAXFindScript`, `axRetryLoop`. Deduplicates ax_click/ax_action element-finding code (net -99 lines). AXButton/AXMenuButton now check `description` as fallback when title empty (matches read_ui behavior). Finder back button (description-only) now findable via ax_click | ✓ |
 | 285 | window.ts | **IMPROVE**: AXCheckBox/AXRadioButton description fallback — shared `axTextExtractAS` and read_ui now check description when title is empty. All Finder toolbar buttons (9 total, all description-only) verified findable via ax_click | ✓ |
 | 286 | window.ts | **IMPROVE**: ax_action gains match diagnostics — when index out of range, shows found matches (role: text). Both modes of `buildAXFindScript` now track samples consistently. Eliminates silent NOTFOUND when element exists but wrong index | ✓ |
+| 287 | window.ts | **IMPROVE**: read_ui `group:'list'` now shows position, size, and first sample text per group. Finder: "AXSplitGroup (Recents)" immediately identifies content area. Helps pick correct group without trial-and-error | ✓ |
+| 287 | finding | **CONFIRMED**: System Settings SwiftUI General sub-items (About, Storage, etc.) have NO AX text labels — buttons have generic `description:"button"`. Only visual perception (screenshot/screen_parse) can identify them | Known gap |
 
 ## Session Summary (loops 10-25)
 

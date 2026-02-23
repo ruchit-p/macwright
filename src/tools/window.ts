@@ -240,24 +240,57 @@ ${listProcessLine}
 set w to window ${winIdx}
 set topEls to UI elements of w
 set output to ""
+set dlm to ASCII character 9
+set lb to ASCII character 10
 repeat with el in topEls
 try
 set r to role of el as string
 set d to description of el as string
 set n to count of UI elements of el
-set output to output & r & " (" & d & ") — " & (n as string) & " children" & (ASCII character 10)
+set p to position of el
+set s to size of el
+-- Get first text sample from children
+set sample to ""
+try
+set kids to entire contents of el
+repeat with k in kids
+try
+set kr to role of k
+if kr is "AXStaticText" then
+set kv to value of k
+if kv is not missing value and (length of kv) > 0 then
+if (length of sample) is 0 then
+if (length of kv) > 40 then
+set sample to text 1 thru 40 of kv & "..."
+else
+set sample to kv
+end if
+end if
+end if
+end if
+end try
+if (length of sample) > 0 then exit repeat
+end repeat
+end try
+set output to output & r & dlm & d & dlm & (n as string) & dlm & (item 1 of p as string) & "," & (item 2 of p as string) & dlm & (item 1 of s as string) & "x" & (item 2 of s as string) & dlm & sample & lb
 end try
 end repeat
 return output
 end tell
 end tell`;
-        const listResult = await execCommand("/usr/bin/osascript", ["-e", listScript], { timeout: 10000 });
+        const listResult = await execCommand("/usr/bin/osascript", ["-e", listScript], { timeout: 15000 });
         if (listResult.exitCode !== 0) {
           return { content: [{ type: "text", text: `Failed: ${listResult.stderr}` }], isError: true };
         }
-        const groups = listResult.stdout.trimEnd().split("\n").filter(l => l.length > 0);
+        const groups = listResult.stdout.trimEnd().split("\n").filter(l => l.length > 0).map(line => {
+          const [role, desc, children, pos, size, sample] = line.split("\t");
+          const g: Record<string, string | number> = { role, children: parseInt(children, 10) || 0, position: pos, size };
+          if (desc && desc !== "missing value") g.description = desc;
+          if (sample) g.sampleText = sample;
+          return g;
+        });
         return {
-          content: [{ type: "text", text: JSON.stringify({ groups, total: groups.length, hint: "Use the AX role as the 'group' param value (e.g. 'toolbar 1', 'split group 1')" }, null, 2) }],
+          content: [{ type: "text", text: JSON.stringify({ groups, total: groups.length, hint: "Use role as 'group' param (e.g. 'toolbar 1', 'split group 1')" }, null, 2) }],
         };
       }
 
