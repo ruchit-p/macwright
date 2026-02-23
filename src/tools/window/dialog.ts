@@ -33,14 +33,41 @@ export function registerDialogTools(server: McpServer) {
     },
     async ({ app, window: windowIndex, button, escape: useEscape, timeout: retryTimeout, wait: waitMs, screenshot }) => {
       const winIdx = windowIndex ?? 1;
-      // First detect sheets and their buttons
-      const detectScript = `tell application "System Events"
-${buildAXProcessLine(app)}
+      const processLine = buildAXProcessLine(app);
+
+      // Helper: shared AppleScript blocks for collecting buttons + texts from a button list and text list
+      const collectBtnTextsAS = (btnListRef: string, txtListRef: string) => `set bList to ${btnListRef}
+repeat with b in bList
+set bt to ""
+try
+set bt to title of b
+end try
+if bt is not missing value and bt is not "" then
+set output to output & bt & lb
+end if
+end repeat
+set tList to ${txtListRef}
+repeat with t in tList
+set tv to ""
+try
+set tv to value of t
+end try
+if tv is not missing value and tv is not "" then
+set output to output & "TEXT:" & tv & lb
+end if
+end repeat`;
+
+      // When button is specified, use a single combined detect+click script
+      if (button && !useEscape) {
+        const combinedScript = `tell application "System Events"
+${processLine}
 set w to window ${winIdx}
 set lb to ASCII character 10
+set output to ""
+set clicked to false
+-- Check sheets first: try to click target button + collect info
 set sheetList to every sheet of w
 if (count of sheetList) > 0 then
-set output to ""
 repeat with sh in sheetList
 set bList to every button of sh
 repeat with b in bList
@@ -49,6 +76,12 @@ try
 set bt to title of b
 end try
 if bt is not missing value and bt is not "" then
+ignoring case
+if not clicked and bt is ${JSON.stringify(button)} then
+click b
+set clicked to true
+end if
+end ignoring
 set output to output & bt & lb
 end if
 end repeat
@@ -63,13 +96,13 @@ set output to output & "TEXT:" & tv & lb
 end if
 end repeat
 end repeat
+if clicked then return "CLICKED_SHEET" & lb & output
 return "SHEET" & lb & output
 end if
--- Check if window is a dialog (AXDialog subrole)
+-- Check dialog (AXDialog subrole)
 try
 set subR to subrole of w as string
 if subR is "AXDialog" then
-set output to ""
 set bList to every button of w
 repeat with b in bList
 set bt to ""
@@ -77,6 +110,12 @@ try
 set bt to title of b
 end try
 if bt is not missing value and bt is not "" then
+ignoring case
+if not clicked and bt is ${JSON.stringify(button)} then
+click b
+set clicked to true
+end if
+end ignoring
 set output to output & bt & lb
 end if
 end repeat
@@ -90,6 +129,57 @@ if tv is not missing value and tv is not "" then
 set output to output & "TEXT:" & tv & lb
 end if
 end repeat
+if clicked then return "CLICKED_DIALOG" & lb & output
+return "DIALOG" & lb & output
+end if
+end try
+return "NO_SHEET"
+end tell
+end tell`;
+
+        const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
+        while (true) {
+          const result = await execCommand("/usr/bin/osascript", ["-e", combinedScript], { timeout: 10000 });
+          if (result.exitCode !== 0) {
+            if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
+            return errorResult(`dismiss_sheet failed: ${result.stderr}`);
+          }
+          const output = result.stdout.trimEnd();
+          if (output === "NO_SHEET") {
+            if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
+            return textResult(JSON.stringify({ sheet: false, dialog: false, message: `No sheet/dialog found${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}` }));
+          }
+          const dLines = output.split("\n");
+          const texts: string[] = [];
+          const buttons: string[] = [];
+          for (let i = 1; i < dLines.length; i++) {
+            if (dLines[i].startsWith("TEXT:")) texts.push(dLines[i].slice(5));
+            else if (dLines[i].length > 0) buttons.push(dLines[i]);
+          }
+          if (dLines[0].startsWith("CLICKED")) {
+            const extra = await afterAction(waitMs, screenshot);
+            return textResult(JSON.stringify({ dismissed: true, button, sheetTexts: texts }), ...extra);
+          }
+          // Sheet/dialog found but button not found
+          return errorResult(JSON.stringify({ error: `Button "${button}" not found`, availableButtons: buttons }));
+        }
+      }
+
+      // Detect-only script (for escape or no-button modes)
+      const detectScript = `tell application "System Events"
+${processLine}
+set w to window ${winIdx}
+set lb to ASCII character 10
+set output to ""
+set sheetList to every sheet of w
+if (count of sheetList) > 0 then
+${collectBtnTextsAS("every button of (item 1 of sheetList)", "every static text of (item 1 of sheetList)")}
+return "SHEET" & lb & output
+end if
+try
+set subR to subrole of w as string
+if subR is "AXDialog" then
+${collectBtnTextsAS("every button of w", "every static text of w")}
 return "DIALOG" & lb & output
 end if
 end try
@@ -100,9 +190,7 @@ end tell`;
       const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
       let detectOutput = "";
       while (true) {
-        const detectResult = await execCommand("/usr/bin/osascript", ["-e", detectScript], {
-          timeout: 10000,
-        });
+        const detectResult = await execCommand("/usr/bin/osascript", ["-e", detectScript], { timeout: 10000 });
         if (detectResult.exitCode !== 0) {
           if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
           return errorResult(`dismiss_sheet detection failed: ${detectResult.stderr}`);
@@ -115,18 +203,13 @@ end tell`;
         break;
       }
 
-      const output = detectOutput;
-      const isDialog = output.startsWith("DIALOG");
-
-      const dLines = output.split("\n");
+      const dLines = detectOutput.split("\n");
+      const isDialog = detectOutput.startsWith("DIALOG");
       const buttons: string[] = [];
       const texts: string[] = [];
       for (let i = 1; i < dLines.length; i++) {
-        if (dLines[i].startsWith("TEXT:")) {
-          texts.push(dLines[i].slice(5));
-        } else if (dLines[i].length > 0) {
-          buttons.push(dLines[i]);
-        }
+        if (dLines[i].startsWith("TEXT:")) texts.push(dLines[i].slice(5));
+        else if (dLines[i].length > 0) buttons.push(dLines[i]);
       }
 
       // Escape key dismissal
@@ -139,68 +222,12 @@ end tell`;
         return textResult(JSON.stringify({ dismissed: true, method: "escape", sheetTexts: texts }), ...extra);
       }
 
-      // If no button specified, just report
-      if (!button) {
-        return textResult(JSON.stringify({
-          ...(isDialog ? { dialog: true } : { sheet: true }),
-          buttons, texts,
-          hint: "Provide 'button' param or 'escape' to dismiss",
-        }));
-      }
-
-      // Click the specified button (search sheets first, then dialog buttons)
-      const clickScript = `tell application "System Events"
-${buildAXProcessLine(app)}
-set w to window ${winIdx}
--- Check sheets first
-set sheetList to every sheet of w
-repeat with sh in sheetList
-set bList to every button of sh
-repeat with b in bList
-set bt to ""
-try
-set bt to title of b
-end try
-ignoring case
-if bt is ${JSON.stringify(button)} then
-click b
-return "CLICKED"
-end if
-end ignoring
-end repeat
-end repeat
--- Check dialog buttons (window itself is a dialog)
-set bList to every button of w
-repeat with b in bList
-set bt to ""
-try
-set bt to title of b
-end try
-ignoring case
-if bt is ${JSON.stringify(button)} then
-click b
-return "CLICKED"
-end if
-end ignoring
-end repeat
-return "BUTTON_NOT_FOUND"
-end tell
-end tell`;
-
-      const clickResult = await execCommand("/usr/bin/osascript", ["-e", clickScript], {
-        timeout: 10000,
-      });
-      if (clickResult.exitCode !== 0) {
-        return errorResult(`dismiss_sheet click failed: ${clickResult.stderr}`);
-      }
-
-      const clickOutput = clickResult.stdout.trim();
-      if (clickOutput === "BUTTON_NOT_FOUND") {
-        return errorResult(JSON.stringify({ error: `Button "${button}" not found`, availableButtons: buttons }));
-      }
-
-      const extra = await afterAction(waitMs, screenshot);
-      return textResult(JSON.stringify({ dismissed: true, button, sheetTexts: texts }), ...extra);
+      // No button specified — just report
+      return textResult(JSON.stringify({
+        ...(isDialog ? { dialog: true } : { sheet: true }),
+        buttons, texts,
+        hint: "Provide 'button' param or 'escape' to dismiss",
+      }));
     }
   );
 
