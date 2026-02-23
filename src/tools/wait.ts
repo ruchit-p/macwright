@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { activateApp } from "../utils/exec.js";
+import { activateApp, textResult } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 export function registerWaitTools(server: McpServer) {
@@ -26,9 +26,7 @@ export function registerWaitTools(server: McpServer) {
       const appWarn = await activateApp(app);
       await new Promise((resolve) => setTimeout(resolve, ms));
       const extra = await afterAction(undefined, screenshot);
-      return {
-        content: [{ type: "text", text: `Waited ${ms}ms${appWarn}` }, ...extra],
-      };
+      return textResult(`Waited ${ms}ms${appWarn}`, ...extra);
     }
   );
 }

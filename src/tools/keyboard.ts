@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp } from "../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
 import { buildAXProcessLine, buildAXFindScript, axRetryLoop } from "./window/ax-helpers.js";
@@ -246,32 +246,17 @@ export function registerKeyboardTools(server: McpServer) {
         const result = await execCommand("/usr/bin/osascript", ["-e", script], {
           timeout: Math.max(10000, text.length * 100),
         });
-        if (result.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Slow type failed: ${result.stderr}` }],
-            isError: true,
-          };
-        }
+        if (result.exitCode !== 0) return errorResult(`Slow type failed: ${result.stderr}`);
       } else if (usePaste) {
         // Clipboard-based approach: pbcopy + Cmd+V (works for all Unicode)
         // Must use spawn-based pbcopyText — execFile hangs because pbcopy reads until EOF
         const copyResult = await pbcopyText(text);
-        if (copyResult.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Failed to copy to clipboard: ${copyResult.stderr}` }],
-            isError: true,
-          };
-        }
+        if (copyResult.exitCode !== 0) return errorResult(`Failed to copy to clipboard: ${copyResult.stderr}`);
         const pasteResult = await execCommand("/usr/bin/osascript", [
           "-e",
           `tell application "System Events" to keystroke "v" using command down`,
         ], { timeout: 5000 });
-        if (pasteResult.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Paste failed: ${pasteResult.stderr}` }],
-            isError: true,
-          };
-        }
+        if (pasteResult.exitCode !== 0) return errorResult(`Paste failed: ${pasteResult.stderr}`);
       } else {
         // ASCII path: AppleScript keystroke (preserves key events, works without focus quirks)
         // Split on newlines — keystroke can't type \n, must press Return key instead
@@ -304,17 +289,7 @@ export function registerKeyboardTools(server: McpServer) {
             }
           }
           const fallback = await execCommand("cliclick", cliArgs);
-          if (fallback.exitCode !== 0) {
-            return {
-              content: [
-                {
-                  type: "text",
-                  text: `Type text failed (both AppleScript and cliclick). Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${fallback.stderr}`,
-                },
-              ],
-              isError: true,
-            };
-          }
+          if (fallback.exitCode !== 0) return errorResult(`Type text failed (both AppleScript and cliclick). Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${fallback.stderr}`);
         }
       }
 
@@ -370,9 +345,7 @@ export function registerKeyboardTools(server: McpServer) {
       const slowlyNote = (slowly && usePaste) ? " (Note: slowly ignored — used clipboard paste)" : "";
       const pasteNote = (paste && !hasNonAscii) ? " (pasted)" : "";
       const tabNote = tab ? " (tabbed)" : "";
-      return {
-        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${appWarn}` }, ...extra],
-      };
+      return textResult(`Typed: "${text}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${appWarn}`, ...extra);
     }
   );
 
@@ -470,7 +443,7 @@ export function registerKeyboardTools(server: McpServer) {
           if (!as.success) {
             const cli = await pressKeyCliclick(sk, sm);
             if (!cli.success) {
-              return { content: [{ type: "text", text: `Sequence step ${i + 1} ("${sequence[i]}") failed: ${cli.error}` }], isError: true };
+              return errorResult(`Sequence step ${i + 1} ("${sequence[i]}") failed: ${cli.error}`);
             }
           }
           pressed.push(sm?.length ? `${sm.join("+")}+${sk}` : sk);
@@ -482,11 +455,11 @@ export function registerKeyboardTools(server: McpServer) {
           clipStr = `\nClipboard (${clipResult.stdout.length} chars): ${clipResult.stdout.length > 500 ? clipResult.stdout.slice(0, 500) + "..." : clipResult.stdout}`;
         }
         const extra = await afterAction(wait, screenshot);
-        return { content: [{ type: "text", text: `Pressed sequence: ${pressed.join(" → ")}${clipStr}${appWarn}` }, ...extra] };
+        return textResult(`Pressed sequence: ${pressed.join(" → ")}${clipStr}${appWarn}`, ...extra);
       }
 
       if (!rawKey) {
-        return { content: [{ type: "text", text: "Either 'key' or 'sequence' is required" }], isError: true };
+        return errorResult("Either 'key' or 'sequence' is required");
       }
 
       // Parse combo notation like "cmd+shift+s"
@@ -528,12 +501,7 @@ export function registerKeyboardTools(server: McpServer) {
           // Fallback to cliclick one-by-one
           for (let i = 0; i < repeat; i++) {
             const cli = await pressKeyCliclick(key, modifiers);
-            if (!cli.success) {
-              return {
-                content: [{ type: "text", text: `Press key failed on repeat ${i + 1}/${repeat}. Grant Accessibility access. Error: ${cli.error}` }],
-                isError: true,
-              };
-            }
+            if (!cli.success) return errorResult(`Press key failed on repeat ${i + 1}/${repeat}. Grant Accessibility access. Error: ${cli.error}`);
           }
         }
       } else {
@@ -541,17 +509,7 @@ export function registerKeyboardTools(server: McpServer) {
         const as = await pressKeyAppleScript(key, modifiers);
         if (!as.success) {
           const cli = await pressKeyCliclick(key, modifiers);
-          if (!cli.success) {
-            return {
-              content: [
-                {
-                  type: "text",
-                  text: `Press key failed. Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${cli.error}`,
-                },
-              ],
-              isError: true,
-            };
-          }
+          if (!cli.success) return errorResult(`Press key failed. Grant Accessibility access to the terminal app in System Preferences > Privacy & Security > Accessibility. Error: ${cli.error}`);
         }
       }
 
@@ -586,9 +544,7 @@ export function registerKeyboardTools(server: McpServer) {
       const extra = await afterAction(wait, screenshot);
       const countStr = repeat > 1 ? ` (×${repeat})` : "";
       const clipStr = clipboard ? `\nClipboard (${clipboardText.length} chars): ${clipboardText.length > 500 ? clipboardText.slice(0, 500) + "..." : clipboardText}` : "";
-      return {
-        content: [{ type: "text", text: `Pressed: ${desc}${countStr}${clipStr}${focusStr}${appWarn}` }, ...extra],
-      };
+      return textResult(`Pressed: ${desc}${countStr}${clipStr}${focusStr}${appWarn}`, ...extra);
     }
   );
 }

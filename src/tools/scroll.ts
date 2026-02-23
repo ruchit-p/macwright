@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, resolveWindowRelative } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative, textResult, errorResult } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 export function registerScrollTools(server: McpServer) {
@@ -74,10 +74,7 @@ export function registerScrollTools(server: McpServer) {
           }
         }
         if (x === undefined || y === undefined) {
-          return {
-            content: [{ type: "text", text: "x and y coordinates are required (or provide 'app' to auto-aim at window center)" }],
-            isError: true,
-          };
+          return errorResult("x and y coordinates are required (or provide 'app' to auto-aim at window center)");
         }
       }
 
@@ -88,17 +85,7 @@ export function registerScrollTools(server: McpServer) {
 
       // Move mouse to position first
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
-      if (moveResult.exitCode !== 0) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Failed to move mouse for scroll: ${moveResult.stderr}`,
-            },
-          ],
-          isError: true,
-        };
-      }
+      if (moveResult.exitCode !== 0) return errorResult(`Failed to move mouse for scroll: ${moveResult.stderr}`);
 
       const hAmount = toLeft ? -9999 : toRight ? 9999 : horizontalAmount ?? 0;
       // CGEvent modifier flags: Shift=0x20000, Ctrl=0x40000, Alt/Opt=0x80000, Cmd=0x100000
@@ -121,12 +108,7 @@ export function registerScrollTools(server: McpServer) {
           ["-l", "JavaScript", "-e", smoothScript],
           { timeout: Math.max(5000, steps * 50) }
         );
-        if (scrollResult.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Smooth scroll failed: ${scrollResult.stderr}` }],
-            isError: true,
-          };
-        }
+        if (scrollResult.exitCode !== 0) return errorResult(`Smooth scroll failed: ${scrollResult.stderr}`);
       } else {
         const script = `
 ObjC.import('CoreGraphics');
@@ -139,31 +121,16 @@ $.CGEventPost($.kCGHIDEventTap, event);
           ["-l", "JavaScript", "-e", script],
           { timeout: 5000 }
         );
-        if (scrollResult.exitCode !== 0) {
-          return {
-            content: [
-              { type: "text", text: `Scroll failed: ${scrollResult.stderr}` },
-            ],
-            isError: true,
-          };
-        }
+        if (scrollResult.exitCode !== 0) return errorResult(`Scroll failed: ${scrollResult.stderr}`);
       }
 
       const extra = await afterAction(wait, screenshot);
       const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
-      return {
-        content: [
-          {
-            type: "text",
-            text: [
-              `Scrolled ${amount > 0 ? "down" : "up"} ${Math.abs(amount)} lines`,
-              hAmount !== 0 ? `, ${hAmount > 0 ? "right" : "left"} ${Math.abs(hAmount)} lines` : "",
-              ` at (${x}, ${y})${modStr}${appWarn}`,
-            ].join(""),
-          },
-          ...extra,
-        ],
-      };
+      return textResult([
+        `Scrolled ${amount > 0 ? "down" : "up"} ${Math.abs(amount)} lines`,
+        hAmount !== 0 ? `, ${hAmount > 0 ? "right" : "left"} ${Math.abs(hAmount)} lines` : "",
+        ` at (${x}, ${y})${modStr}${appWarn}`,
+      ].join(""), ...extra);
     }
   );
 }
