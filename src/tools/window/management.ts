@@ -385,6 +385,8 @@ JSON.stringify(result);
           .describe("If true, expand window to fill the entire visible screen area (excluding menu bar and Dock). Not fullscreen — window still has title bar and is tiling-compatible."),
         minimize: z.boolean().optional()
           .describe("If true, minimize the window to the Dock. If false, un-minimize (restore from Dock)."),
+        display: z.number().int().min(1).optional()
+          .describe("Target display for half/third/quarter/maximize/center (1=main, 2=secondary, etc.). Defaults to main display. Use get_screen_size to see available displays."),
         fullscreen: z.boolean().optional()
           .describe("If true, enter fullscreen. If false, exit fullscreen. Toggles the window's fullscreen state."),
         screenshot: z
@@ -393,7 +395,7 @@ JSON.stringify(result);
           .describe("If true, capture a screenshot after resizing."),
       }),
     },
-    async ({ app, window: windowIndex, x, y, width, height, center, half, third, quarter, maximize, minimize, fullscreen, screenshot }) => {
+    async ({ app, window: windowIndex, x, y, width, height, center, half, third, quarter, maximize, minimize, fullscreen, display, screenshot }) => {
       const winIdx = windowIndex ?? 1;
       // Minimize/restore
       if (minimize !== undefined) {
@@ -435,84 +437,63 @@ JSON.stringify(result);
       if (y !== undefined) cy = y;
       if (width !== undefined) cw = width;
       if (height !== undefined) ch = height;
-      // Snap to half screen if requested
-      if (half) {
+      // Get target display info for snap/center/maximize operations
+      const needsScreen = half || third || quarter || maximize || center;
+      let screenInfo: { x: number; y: number; w: number; h: number; totalH: number; fw: number; fh: number } | null = null;
+      if (needsScreen) {
         try {
-          const screenScript = `ObjC.import('AppKit');var v=$.NSScreen.mainScreen.visibleFrame;JSON.stringify({x:v.origin.x,y:v.origin.y,w:v.size.width,h:v.size.height,totalH:$.NSScreen.mainScreen.frame.size.height})`;
+          const dispIdx = display ? display - 1 : 0;
+          const screenScript = `ObjC.import('AppKit');var screens=$.NSScreen.screens;` +
+            `var s=screens.count>${dispIdx}?screens.objectAtIndex(${dispIdx}):$.NSScreen.mainScreen;` +
+            `var v=s.visibleFrame;var f=s.frame;` +
+            `JSON.stringify({x:v.origin.x,y:v.origin.y,w:v.size.width,h:v.size.height,totalH:f.size.height,fw:f.size.width,fh:f.size.height})`;
           const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
-          if (sr.exitCode === 0) {
-            const screen = JSON.parse(sr.stdout.trim());
-            const halfW = Math.floor(screen.w / 2);
-            const menuBarH = Math.round(screen.totalH - screen.h - screen.y);
-            cx = half === "left" ? Math.round(screen.x) : Math.round(screen.x + halfW);
-            cy = menuBarH;
-            cw = halfW;
-            ch = Math.round(screen.h);
-          }
+          if (sr.exitCode === 0) screenInfo = JSON.parse(sr.stdout.trim());
         } catch { /* use defaults */ }
+      }
+      // Snap to half screen if requested
+      if (half && screenInfo) {
+        const halfW = Math.floor(screenInfo.w / 2);
+        const menuBarH = Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y);
+        cx = half === "left" ? Math.round(screenInfo.x) : Math.round(screenInfo.x + halfW);
+        cy = menuBarH;
+        cw = halfW;
+        ch = Math.round(screenInfo.h);
       }
       // Snap to third of screen if requested (overrides half)
-      if (third) {
-        try {
-          const screenScript = `ObjC.import('AppKit');var v=$.NSScreen.mainScreen.visibleFrame;JSON.stringify({x:v.origin.x,y:v.origin.y,w:v.size.width,h:v.size.height,totalH:$.NSScreen.mainScreen.frame.size.height})`;
-          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
-          if (sr.exitCode === 0) {
-            const screen = JSON.parse(sr.stdout.trim());
-            const thirdW = Math.floor(screen.w / 3);
-            const menuBarH = Math.round(screen.totalH - screen.h - screen.y);
-            cx = third === "left" ? Math.round(screen.x) : third === "center" ? Math.round(screen.x + thirdW) : Math.round(screen.x + thirdW * 2);
-            cy = menuBarH;
-            cw = thirdW;
-            ch = Math.round(screen.h);
-          }
-        } catch { /* use defaults */ }
+      if (third && screenInfo) {
+        const thirdW = Math.floor(screenInfo.w / 3);
+        const menuBarH = Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y);
+        cx = third === "left" ? Math.round(screenInfo.x) : third === "center" ? Math.round(screenInfo.x + thirdW) : Math.round(screenInfo.x + thirdW * 2);
+        cy = menuBarH;
+        cw = thirdW;
+        ch = Math.round(screenInfo.h);
       }
       // Snap to quarter of screen if requested (overrides half/third)
-      if (quarter) {
-        try {
-          const screenScript = `ObjC.import('AppKit');var v=$.NSScreen.mainScreen.visibleFrame;JSON.stringify({x:v.origin.x,y:v.origin.y,w:v.size.width,h:v.size.height,totalH:$.NSScreen.mainScreen.frame.size.height})`;
-          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
-          if (sr.exitCode === 0) {
-            const screen = JSON.parse(sr.stdout.trim());
-            const halfW = Math.floor(screen.w / 2);
-            const halfH = Math.floor(screen.h / 2);
-            const menuBarH = Math.round(screen.totalH - screen.h - screen.y);
-            const isRight = quarter === "top-right" || quarter === "bottom-right";
-            const isBottom = quarter === "bottom-left" || quarter === "bottom-right";
-            cx = isRight ? Math.round(screen.x + halfW) : Math.round(screen.x);
-            cy = isBottom ? menuBarH + halfH : menuBarH;
-            cw = halfW;
-            ch = halfH;
-          }
-        } catch { /* use defaults */ }
+      if (quarter && screenInfo) {
+        const halfW = Math.floor(screenInfo.w / 2);
+        const halfH = Math.floor(screenInfo.h / 2);
+        const menuBarH = Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y);
+        const isRight = quarter === "top-right" || quarter === "bottom-right";
+        const isBottom = quarter === "bottom-left" || quarter === "bottom-right";
+        cx = isRight ? Math.round(screenInfo.x + halfW) : Math.round(screenInfo.x);
+        cy = isBottom ? menuBarH + halfH : menuBarH;
+        cw = halfW;
+        ch = halfH;
       }
       // Maximize to fill visible screen area
-      if (maximize) {
-        try {
-          const screenScript = `ObjC.import('AppKit');var v=$.NSScreen.mainScreen.visibleFrame;JSON.stringify({x:v.origin.x,y:v.origin.y,w:v.size.width,h:v.size.height,totalH:$.NSScreen.mainScreen.frame.size.height})`;
-          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
-          if (sr.exitCode === 0) {
-            const screen = JSON.parse(sr.stdout.trim());
-            const menuBarH = Math.round(screen.totalH - screen.h - screen.y);
-            cx = Math.round(screen.x);
-            cy = menuBarH;
-            cw = Math.round(screen.w);
-            ch = Math.round(screen.h);
-          }
-        } catch { /* use defaults */ }
+      if (maximize && screenInfo) {
+        const menuBarH = Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y);
+        cx = Math.round(screenInfo.x);
+        cy = menuBarH;
+        cw = Math.round(screenInfo.w);
+        ch = Math.round(screenInfo.h);
       }
       // Center on screen if requested
-      if (center && !half && !third && !quarter && !maximize) {
-        try {
-          const screenScript = `ObjC.import('AppKit');var s=$.NSScreen.mainScreen.frame;JSON.stringify({w:s.size.width,h:s.size.height,menuBar:$.NSScreen.mainScreen.visibleFrame.origin.y})`;
-          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
-          if (sr.exitCode === 0) {
-            const screen = JSON.parse(sr.stdout.trim());
-            const menuBarHeight = 25; // approximate
-            cx = Math.round((screen.w - cw) / 2);
-            cy = Math.round(menuBarHeight + (screen.h - menuBarHeight - ch) / 2);
-          }
-        } catch { /* use current position */ }
+      if (center && !half && !third && !quarter && !maximize && screenInfo) {
+        const menuBarHeight = 25; // approximate
+        cx = Math.round((screenInfo.fw - cw) / 2) + Math.round(screenInfo.x);
+        cy = Math.round(menuBarHeight + (screenInfo.fh - menuBarHeight - ch) / 2);
       }
       const right = cx + cw;
       const bottom = cy + ch;
