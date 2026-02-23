@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 258
+## Current Iteration: 261
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -1022,6 +1022,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 255 | safari.ts | **PERF**: page_snapshot `_vis()` uses `offsetWidth`/`offsetHeight` instead of `getBoundingClientRect()` — fewer layout computations for the same size check | Committed `f194516` ✓ |
 | 256 | safari.ts | **FIX**: click_text comprehensive visibility checks — `display:none`, `visibility:hidden`, `opacity:0` were not checked (only `offsetParent`). Hidden modals with `position:fixed; display:none` could be clicked. Fixed 4 locations + page_snapshot `_vis()` | Committed `b9d4a13` ✓ |
 | 257 | safari.ts | **FIX**: wait_for_element `minCount` now respects `visible` param — minCount path went directly to counting all DOM matches without visibility filtering. Added getComputedStyle-based visibility filter in minCount branch | Committed `550404b` ✓ |
+| 258 | safari.ts | **REFACTOR**: Standardize opacity checks from `parseFloat(s.opacity)===0` to `s.opacity==="0"` (string comparison). Consistent with click_text/page_snapshot pattern. 7 locations: buildElementCheckJS, wait_for_element (3), is_element_visible (2), hiddenCheck diag | Committed `c87be12` ✓ |
+| 259 | safari.ts | **IMPROVE**: get_element_attr error diagnostics — when text/href filter excludes all elements, shows sample texts/hrefs from base selector (consistent with click_element/find_element/hover_element). Fix all:true returning `{found:true, count:0}` → `{found:false}` with diagnostics. Add try/catch for CSS selector errors (consistent with loop-242). Surface JS errors as isError | Committed `5faa817` ✓ |
+| 259 | workflow | **TESTED**: MDN Array.reduce page_snapshot (textPreview script leak investigated — confirmed stale server issue, not source bug), the-internet dynamic_loading/1 (click_text+wait_for_text 2286ms) | ✓ |
+| 259 | finding | **CONFIRMED**: MDN Array.reduce has NO `<article>` element — _mainEl falls back to `<main#content>` which contains 1 script. Script stripping works correctly in source code (verified via safari_js). textPreview script content in page_snapshot is stale server issue | Documented |
+| 260 | safari.ts | **FIX**: Add try/catch to 11 tool IIFEs missing CSS selector safety — focus_element, scroll_to_element, is_element_visible, click_element jsClick, click_text (commit `d7ccfa2`); scroll_element, get_links, get_table_data, get_form_fields, get_page_text (3 modes) (commit `7b8c233`). Invalid CSS selectors caused silent empty output. Now ALL Safari tools with user CSS selectors have consistent try/catch + error surfacing | Committed ✓ |
+| 260 | workflow | **TESTED**: the-internet challenging_dom (get_table_data worked), dynamic_loading/1 (click_text+wait_for_text), dynamic_loading/2 (wait_for_text gone:true 2613ms), large page scroll_to_element | ✓ |
+| 260 | finding | **AUDIT**: Comprehensive grep for all `(function(){` patterns in safari.ts identified 11 tool IIFEs missing try/catch. `findElementScreenCoords`, `get_element_attr`, and `safari_js` already had try/catch. Poll/check functions don't need it (retried on failure). Remaining tools (get_page_info, page_snapshot, scroll_page) have no user CSS selectors | Documented |
 
 ## Session Summary (loops 10-25)
 
