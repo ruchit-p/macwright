@@ -335,9 +335,14 @@ set line_ to "B" & dlm & (t as string)
 end if
 else if r is "AXCheckBox" then
 set t to title of el
-if t is not missing value then
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
 set v to value of el
-set line_ to "C" & dlm & t & dlm & (v as string)
+set line_ to "C" & dlm & (t as string) & dlm & (v as string)
 end if
 else if r is "AXTextField" or r is "AXTextArea" then
 set v to value of el
@@ -356,9 +361,14 @@ set line_ to "S" & dlm & (v as string)
 end if
 else if r is "AXRadioButton" then
 set t to title of el
-if t is not missing value then
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
 set v to value of el
-set line_ to "R" & dlm & t & dlm & (v as string)
+set line_ to "R" & dlm & (t as string) & dlm & (v as string)
 end if
 else if r is "AXImage" then
 set t to ""
@@ -536,6 +546,11 @@ else if r is "AXCheckBox" or r is "AXRadioButton" then
 try
 set elText to title of el
 end try
+if elText is "" or elText is missing value then
+try
+set elText to description of el
+end try
+end if
 else if r is "AXTextField" or r is "AXTextArea" then
 try
 set elText to value of el

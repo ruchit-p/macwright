@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 285
+## Current Iteration: 286
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1093,6 +1093,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 282 | workflow | **E2E TEST**: Web form via ONLY screenshot+click+type on httpbin.org — filled name/phone/email, selected radio, checked boxes, typed textarea, submitted. All values correct in response JSON | Phase 3 complete ✓ |
 | 283 | window.ts | **FEAT**: read_ui `group` param for scoped AX queries — 'toolbar', 'sidebar', 'content', or direct AX role. Also `group:'list'` to discover available groups. Finder toolbar: 79→14 elements | Phase 5 optimization ✓ |
 | 284 | window.ts | **REFACTOR**: extracted shared AX helpers — `axRoleMap`, `buildAXProcessLine`, `axTextExtractAS`, `buildAXRoleFilter`, `buildAXFindScript`, `axRetryLoop`. Deduplicates ax_click/ax_action element-finding code (net -99 lines). AXButton/AXMenuButton now check `description` as fallback when title empty (matches read_ui behavior). Finder back button (description-only) now findable via ax_click | ✓ |
+| 285 | window.ts | **IMPROVE**: AXCheckBox/AXRadioButton description fallback — shared `axTextExtractAS` and read_ui now check description when title is empty. All Finder toolbar buttons (9 total, all description-only) verified findable via ax_click | ✓ |
 
 ## Session Summary (loops 10-25)
 
