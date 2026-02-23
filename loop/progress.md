@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 340
+## Current Iteration: 346
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -198,6 +198,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 338 | wait.ts | **FEAT**: wait `screenshot` param — capture screenshot after waiting to see UI state | Phase 5 |
 | 339 | applescript.ts | **FEAT**: run_applescript `timeout` param — configurable timeout (default 30s) | Phase 5 |
 | 340 | native-ui.ts, ax-helpers.ts, system.ts | **FEAT**: AXLink support — read_ui, ax_click, ax_action, wait_for_ui all handle links | Phase 5 |
+| 341 | progress/MEMORY | **DOCS**: progress update for iterations 330-340 | Phase 5 |
+| 342 | native-ui.ts, ax-helpers.ts, system.ts | **FEAT**: AXProgressIndicator support — detect loading spinners/progress bars | Phase 4 |
+| 343 | native-ui.ts, ax-helpers.ts, system.ts | **FEAT**: AXDisclosureTriangle support — expand/collapse controls with state tracking | Phase 5 |
+| 344 | system.ts | **FEAT**: wait_for_ui `index` param — wait for Nth matching element | Phase 5 |
+| 345 | management.ts | **FEAT**: get_frontmost_app `bundleId` + `pid` — precise app identification | Phase 5 |
+| 346 | management.ts | **FEAT**: list_windows `bundleId` — per-app bundle identifier | Phase 5 |
 
 ## Key Lessons
 

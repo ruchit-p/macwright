@@ -288,6 +288,53 @@ JSON.stringify(result);
   );
 
   server.registerTool(
+    "close_window",
+    {
+      title: "Close Window",
+      description:
+        "Close a specific window of an application. By default closes the frontmost window. " +
+        "Use 'window' param to close a specific window (1-based index). " +
+        "Equivalent to clicking the red close button or pressing Cmd+W.",
+      inputSchema: z.object({
+        app: z.string().describe("Application name (e.g. 'Safari', 'Finder')"),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based). Defaults to 1 (frontmost). Use list_windows(app:'name') to see all windows."),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after closing."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after closing."),
+      }),
+    },
+    async ({ app, window: windowIndex, wait, screenshot }) => {
+      const winIdx = windowIndex ?? 1;
+      const script = `tell application "System Events"
+tell process ${JSON.stringify(app)}
+set w to window ${winIdx}
+set wName to ""
+try
+set wName to name of w
+end try
+-- Click the close button (first button in window)
+click (first button of w whose subrole is "AXCloseButton")
+return wName
+end tell
+end tell`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+      if (result.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Failed to close window: ${result.stderr}` }],
+          isError: true,
+        };
+      }
+      const extra = await afterAction(wait, screenshot);
+      const closedTitle = result.stdout.trim();
+      return {
+        content: [{ type: "text", text: JSON.stringify({ closed: closedTitle || `window ${winIdx}`, app }) }, ...extra],
+      };
+    }
+  );
+
+  server.registerTool(
     "get_frontmost_app",
     {
       title: "Get Frontmost App",
