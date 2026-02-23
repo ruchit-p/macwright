@@ -812,7 +812,8 @@ end tell`;
       description:
         "Perform an Accessibility action on a native macOS UI element found by text. " +
         "Actions: 'press' (click buttons), 'confirm' (confirm dialogs), 'showMenu' (open popup menus), " +
-        "'increment'/'decrement' (sliders), 'setValue' (set text field value directly via AX API). " +
+        "'increment'/'decrement' (sliders), 'setValue' (set text field value directly via AX API), " +
+        "'scrollToVisible' (scroll parent container to make element visible — useful for off-screen items in long lists). " +
         "For setValue, provide the 'value' param. This is more reliable than type_text for native apps " +
         "because it sets the value directly without keystroke timing issues. " +
         "Use 'group' to scope search to a UI region (faster for complex apps).",
@@ -823,8 +824,8 @@ end tell`;
           .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
-        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue"])
-          .describe("AX action to perform"),
+        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible"])
+          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible (useful for off-screen elements in long lists)."),
         value: z.string().optional()
           .describe("Value to set (only for 'setValue' action on text fields)"),
         count: z.number().int().min(1).max(100).optional()
@@ -849,6 +850,7 @@ end tell`;
       const axActionMap: Record<string, string> = {
         press: "AXPress", confirm: "AXConfirm", showMenu: "AXShowMenu",
         increment: "AXIncrement", decrement: "AXDecrement",
+        scrollToVisible: "AXScrollToVisible",
       };
       const isSetValue = action === "setValue";
       const singleAction = isSetValue
