@@ -510,6 +510,22 @@ end if`
         ? `set searchStr to ${JSON.stringify(searchTexts[0])}`
         : `set searchTexts to {${searchTexts.map(t => JSON.stringify(t)).join(", ")}}`;
 
+      // Shared AppleScript block: extract position, value, and enabled state from `el`
+      const axElPropsAS = `set posStr to ""
+try
+set p to position of el
+set s to size of el
+set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
+end try
+set elVal to ""
+try
+set elVal to value of el as string
+end try
+set elEn to "1"
+try
+if not (enabled of el) then set elEn to "0"
+end try`;
+
       // Regex mode: bulk script returns ALL elements for TypeScript matching
       const bulkScript = regexMatch ? `tell application "System Events"
 ${appTarget}
@@ -530,20 +546,7 @@ if not skip then
 set elText to ""
 ${axTextExtractAS}
 if elText is not "" and elText is not missing value then
-set posStr to ""
-try
-set p to position of el
-set s to size of el
-set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
-end try
-set elVal to ""
-try
-set elVal to value of el as string
-end try
-set elEn to "1"
-try
-if not (enabled of el) then set elEn to "0"
-end try
+${axElPropsAS}
 set res to res & elText & dlm & r & posStr & dlm & elVal & dlm & elEn & lb
 set cnt to cnt + 1
 end if
@@ -582,20 +585,7 @@ end try
 if checkVal is not ${JSON.stringify(expectedValue)} then
 set matchIdx to matchIdx + 1
 else` : ""}
-set posStr to ""
-try
-set p to position of el
-set s to size of el
-set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
-end try
-set elVal to ""
-try
-set elVal to value of el as string
-end try
-set elEn to "1"
-try
-if not (enabled of el) then set elEn to "0"
-end try
+${axElPropsAS}
 return "FOUND" & dlm & elText & dlm & r & posStr & dlm & elVal & dlm & elEn
 ${expectedValue ? "end if" : ""}
 end if
