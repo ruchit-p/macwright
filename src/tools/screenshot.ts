@@ -48,14 +48,10 @@ function ensureOmniParser(): Promise<void> {
   return _omniStarting;
 }
 
-// Cache logical screen dimensions (doesn't change during session)
-let _cachedLogicalScreen: [number, number] | null = null;
+// Get main display logical size from shared display bounds cache (faster than system_profiler)
 async function getLogicalScreenSize(): Promise<[number, number]> {
-  if (_cachedLogicalScreen) return _cachedLogicalScreen;
-  const info = await execCommand("system_profiler", ["SPDisplaysDataType"], { timeout: 5000 });
-  const m = info.stdout.match(/UI Looks like:\s*(\d+)\s*x\s*(\d+)/);
-  _cachedLogicalScreen = m ? [parseInt(m[1], 10), parseInt(m[2], 10)] : [1728, 952];
-  return _cachedLogicalScreen;
+  const displays = await getAllDisplayBounds();
+  return [displays[0].width, displays[0].height];
 }
 
 // Get display bounds by number (1-based) from shared cached helper
