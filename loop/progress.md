@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 417
+## Current Iteration: 422
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -275,6 +275,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 415 | mouse.ts | **FEAT**: drag `steps` param — smooth multi-step drag with intermediate points | Phase 5 |
 | 416 | native-ui.ts | **FEAT**: read_ui `countOnly` mode — return element counts per role type | Phase 5 |
 | 417 | progress/MEMORY | **DOCS**: progress update for iterations 412-417 | Phase 5 |
+| 418 | ax-helpers.ts, native-ui.ts | **FEAT**: ax_action lists available AX actions on failure — better error diagnostics | Phase 4 |
+| 419 | management.ts | **FEAT**: close_window `all` param — close all windows of an app at once | Phase 5 |
+| 420 | management.ts | **FEAT**: resize_window `center` param — center window on main display | Phase 5 |
+| 421 | management.ts | **FEAT**: get_frontmost_app `menus` param — include top-level menu bar names | Phase 5 |
+| 422 | progress/MEMORY | **DOCS**: progress update for iterations 418-422 | Phase 5 |
 
 ## Key Lessons
 
