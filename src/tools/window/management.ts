@@ -51,11 +51,15 @@ export function registerWindowManagementTools(server: McpServer) {
     {
       title: "Focus Window",
       description:
-        "Bring a specific application's window to the front and give it focus. Note: this focuses the app window but does NOT focus a specific text input field. After focus_window, use click() on a text field before type_text() to ensure keystrokes go to the right input.",
+        "Bring a specific application's window to the front and give it focus. " +
+        "Use 'title' param to focus a specific window by title substring match (useful for multi-window apps like Finder, Safari). " +
+        "Note: this focuses the app window but does NOT focus a specific text input field. After focus_window, use click() on a text field before type_text() to ensure keystrokes go to the right input.",
       inputSchema: z.object({
         app: z
           .string()
           .describe("Application name to focus (e.g. 'Safari', 'Finder')"),
+        title: z.string().optional()
+          .describe("Window title substring to match (case-insensitive). If multiple windows match, focuses the first. Use list_windows to see available titles."),
         wait: z
           .number()
           .optional()
@@ -66,17 +70,67 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after focusing and include it in the response."),
       }),
     },
-    async ({ app, wait, screenshot }) => {
-      const script = `tell application ${JSON.stringify(app)} to activate`;
-      const result = await execCommand("/usr/bin/osascript", ["-e", script]);
-      if (result.exitCode !== 0) {
+    async ({ app, title, wait, screenshot }) => {
+      // Activate the app first
+      const activateScript = `tell application ${JSON.stringify(app)} to activate`;
+      const activateResult = await execCommand("/usr/bin/osascript", ["-e", activateScript]);
+      if (activateResult.exitCode !== 0) {
         return {
           content: [
-            { type: "text", text: `Failed to focus ${app}: ${result.stderr}` },
+            { type: "text", text: `Failed to focus ${app}: ${activateResult.stderr}` },
           ],
           isError: true,
         };
       }
+
+      // If title specified, find and raise the matching window
+      if (title) {
+        const raiseScript = `tell application "System Events"
+tell process ${JSON.stringify(app)}
+set searchStr to ${JSON.stringify(title)}
+set allWins to every window
+repeat with w in allWins
+set wName to name of w
+if wName is not missing value then
+ignoring case
+if wName contains searchStr then
+perform action "AXRaise" of w
+return wName
+end if
+end ignoring
+end if
+end repeat
+-- Not found: list available window titles for diagnostics
+set titles to ""
+repeat with w in allWins
+try
+set wn to name of w
+if wn is not missing value then set titles to titles & wn & (ASCII character 10)
+end try
+end repeat
+return "NOTFOUND:" & titles
+end tell
+end tell`;
+        const raiseResult = await execCommand("/usr/bin/osascript", ["-e", raiseScript], { timeout: 5000 });
+        if (raiseResult.exitCode !== 0) {
+          return {
+            content: [{ type: "text", text: `Failed to find window "${title}" in ${app}: ${raiseResult.stderr}` }],
+            isError: true,
+          };
+        }
+        const output = raiseResult.stdout.trimEnd();
+        if (output.startsWith("NOTFOUND:")) {
+          const available = output.slice(9).split("\n").filter(l => l.length > 0);
+          return {
+            content: [{
+              type: "text",
+              text: JSON.stringify({ error: `No window matching "${title}" in ${app}`, availableWindows: available }),
+            }],
+            isError: true,
+          };
+        }
+      }
+
       const extra = await afterAction(wait, screenshot);
       const winInfo = await getWindowInfo(app);
       const info: Record<string, unknown> = { focused: app, ...winInfo };
