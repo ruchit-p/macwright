@@ -816,6 +816,8 @@ end tell`;
       const axRole = lines[2];
       const elEnabled = lines[3] !== "0";
       const newVal = lines.length > 4 ? lines[4] : undefined;
+      // Parse coordinates (lines 5-10: cx, cy, x, y, w, h)
+      const hasCoordsLines = lines.length >= 11;
       const extra = await afterAction(wait, screenshot);
       // Build result value based on element type and action
       const resultValue: Record<string, unknown> = {};
@@ -839,6 +841,10 @@ end tell`;
               role: axRole,
               ...(isSetValue ? { value } : {}),
               ...resultValue,
+              ...(hasCoordsLines ? {
+                center: { x: parseInt(lines[5], 10), y: parseInt(lines[6], 10) },
+                bounds: { x: parseInt(lines[7], 10), y: parseInt(lines[8], 10), width: parseInt(lines[9], 10), height: parseInt(lines[10], 10) },
+              } : {}),
               ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
             }),
           },

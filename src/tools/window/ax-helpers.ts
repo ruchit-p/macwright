@@ -170,7 +170,11 @@ set newVal to ""
 try
 set newVal to (value of el) as string
 end try
-return "OK" & lb & elText & lb & r & lb & elEnabled & lb & newVal`;
+set p to position of el
+set s to size of el
+set cx to (item 1 of p) + ((item 1 of s) div 2)
+set cy to (item 2 of p) + ((item 2 of s) div 2)
+return "OK" & lb & elText & lb & r & lb & elEnabled & lb & newVal & lb & (cx as string) & lb & (cy as string) & lb & (item 1 of p as string) & lb & (item 2 of p as string) & lb & (item 1 of s as string) & lb & (item 2 of s as string)`;
   const trackSamples = `set matchCount to matchCount + 1
 if (length of matchTexts) < 500 then
 set matchTexts to matchTexts & r & ": " & elText & lb
