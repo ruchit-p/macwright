@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 577
+## Current Iteration: 583
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -435,6 +435,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 575 | clipboard.ts + 4 files | **REFACTOR**: convert clipboard/screenshot/screen/notification/applescript to helpers (net -103 lines) | Phase 5 |
 | 576 | management.ts + system.ts | **REFACTOR**: convert window tools to response helpers (net -160 lines) | Phase 5 |
 | 577 | progress/MEMORY | **DOCS**: progress update for iterations 568-576 | Phase 5 |
+| 578 | native-ui.ts | **REFACTOR**: convert 32 response sites to textResult/errorResult helpers (net -109 lines) | Phase 5 |
+| 579 | 7 safari/shell/ax files | **REFACTOR**: complete response helper migration — zero raw content patterns remain (net -81 lines) | Phase 5 |
+| 580 | screenshot/clipboard/safari | **REFACTOR**: final 2 raw content patterns + extract buildFilterDesc (DRY 7 copies) | Phase 5 |
+| 581 | exec.ts + mouse/scroll | **REFACTOR**: extract formatModifiers helper (DRY 4 copies) | Phase 5 |
+| 582 | capture.ts + 4 safari files | **REFACTOR**: extract maybeScreenshot helper (DRY 21 copies) | Phase 5 |
+| 583 | progress/MEMORY | **DOCS**: progress update for iterations 578-582 | Phase 5 |
 
 ## Key Lessons
 
