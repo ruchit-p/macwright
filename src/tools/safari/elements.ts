@@ -248,8 +248,9 @@ export function registerSafariElementTools(server: McpServer) {
         { clicked: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text },
         result, { index }
       );
-      if (await isScreenLocked()) obj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
-      await applyNavInfo(obj, waitUntil);
+      // Parallelize: lock check + nav info (both read-only)
+      const [locked] = await Promise.all([isScreenLocked(), applyNavInfo(obj, waitUntil)]);
+      if (locked) obj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       return textResult(JSON.stringify(obj) + waitInfo, ...extra);
     }
   );
@@ -501,8 +502,9 @@ export function registerSafariElementTools(server: McpServer) {
         { clicked_text: text, at: { x, y }, tag: data.tag, element_text: (data as { text: string }).text },
         data as ClickData
       );
-      if (await isScreenLocked()) resultObj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
-      await applyNavInfo(resultObj, waitUntil);
+      // Parallelize: lock check + nav info (both read-only)
+      const [locked2] = await Promise.all([isScreenLocked(), applyNavInfo(resultObj, waitUntil)]);
+      if (locked2) resultObj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       return textResult(JSON.stringify(resultObj) + waitInfo, ...extra);
     }
   );
