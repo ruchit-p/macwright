@@ -126,9 +126,10 @@ export function registerNativeUITools(server: McpServer) {
         useExact = true; // use exact match to target the resolved element
         regexResolvedIdx = resolved.sameTextIndex;
       }
+      // scrollToVisible is handled in the AX script itself — find + scroll + re-read coords in one walk
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
-        text: searchText, roleFilter, index: regexMatch ? regexResolvedIdx : index, mode: "click", group, window: windowIndex, exact: useExact,
+        text: searchText, roleFilter, index: regexMatch ? regexResolvedIdx : index, mode: "click", group, window: windowIndex, exact: useExact, scrollToVisible,
       });
 
       const r = await axRetryLoop(script, "ax_click", { text, roleFilter, app, retryTimeout });
@@ -159,26 +160,6 @@ export function registerNativeUITools(server: McpServer) {
               ({ cx, cy, ex, ey, ew, eh } = parseFoundCoords(rl, offsetX, offsetY));
               break;
             }
-          }
-        }
-      }
-
-      // Scroll to visible if requested, then re-read coordinates
-      if (scrollToVisible) {
-        const scrollScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: searchText, roleFilter, index: regexMatch ? 0 : index, mode: "action",
-          actionLine: "perform action \"AXScrollToVisible\" of targetEl",
-          group, window: windowIndex, exact: useExact,
-        });
-        await execCommand("/usr/bin/osascript", ["-e", scrollScript], { timeout: 5000 });
-        await new Promise(r => setTimeout(r, 200)); // let UI settle after scroll
-        // Re-query coords after scroll
-        const requery = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
-        if (requery.exitCode === 0) {
-          const rl = requery.stdout.trimEnd().split("\n");
-          if (rl[0] === "FOUND" && rl.length >= 10) {
-            ({ cx, cy, ex, ey, ew, eh } = parseFoundCoords(rl, offsetX, offsetY));
           }
         }
       }

@@ -187,16 +187,22 @@ function buildAXRoleFilter(roleFilter?: string): string {
 export function buildAXFindScript(opts: {
   processLine: string; text: string; roleFilter?: string;
   index?: number; mode: "click" | "action"; actionLine?: string;
-  group?: string; window?: number; exact?: boolean;
+  group?: string; window?: number; exact?: boolean; scrollToVisible?: boolean;
 }): string {
-  const { processLine, text, roleFilter, index, mode, actionLine, group, window: winIdx, exact } = opts;
+  const { processLine, text, roleFilter, index, mode, actionLine, group, window: winIdx, exact, scrollToVisible } = opts;
   const roleCheck = buildAXRoleFilter(roleFilter);
   const enabledCheck = `set elEnabled to "1"
 try
 if not (enabled of el) then set elEnabled to "0"
 end try`;
+  // scrollToVisible in click mode: perform scroll + delay + re-read coords in one AX walk
+  const scrollBlock = mode === "click" && scrollToVisible ? `try
+perform action "AXScrollToVisible" of el
+delay 0.2
+end try
+` : "";
   const onFound = mode === "click"
-    ? `set p to position of el
+    ? `${scrollBlock}set p to position of el
 set s to size of el
 set cx to (item 1 of p) + ((item 1 of s) div 2)
 set cy to (item 2 of p) + ((item 2 of s) div 2)
