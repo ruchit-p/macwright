@@ -8,18 +8,40 @@ export function registerScreenTools(server: McpServer) {
     {
       title: "Get Screen Size",
       description:
-        "Get the screen resolution (width and height in pixels) of the main display. Useful for calculating coordinates.",
+        "Get the screen resolution of all displays. Returns main display info plus any additional displays " +
+        "with their origin coordinates (for multi-monitor coordinate mapping). " +
+        "Origin (0,0) is top-left of main display. Secondary displays have negative/positive origins relative to main.",
       inputSchema: z.object({}),
     },
     async () => {
       const script = `
 ObjC.import('AppKit');
-var screen = $.NSScreen.mainScreen;
-var frame = screen.frame;
-var o = {width: frame.size.width, height: frame.size.height};
-var sf = screen.backingScaleFactor;
-if (sf > 1) o.scaleFactor = sf;
-JSON.stringify(o);
+var screens = $.NSScreen.screens;
+var count = screens.count;
+var result = [];
+for (var i = 0; i < count; i++) {
+  var s = screens.objectAtIndex(i);
+  var f = s.frame;
+  var vf = s.visibleFrame;
+  var sf = s.backingScaleFactor;
+  var d = {
+    width: f.size.width,
+    height: f.size.height,
+    x: f.origin.x,
+    y: f.origin.y,
+  };
+  if (sf > 1) d.scaleFactor = sf;
+  if (i === 0) d.main = true;
+  // visibleFrame excludes menu bar and dock
+  d.visibleArea = {
+    x: vf.origin.x,
+    y: vf.origin.y,
+    width: vf.size.width,
+    height: vf.size.height
+  };
+  result.push(d);
+}
+JSON.stringify(result.length === 1 ? result[0] : {displays: result, count: count});
 `;
       const result = await execCommand(
         "/usr/bin/osascript",
