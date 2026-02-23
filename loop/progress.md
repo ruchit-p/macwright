@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 277
+## Current Iteration: 278
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1085,6 +1085,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 274 | window.ts | **NEW TOOL**: open_spotlight — Cmd+Space → type query → wait → Enter. Works for apps, files, settings, calculations. Tested: Calculator launched successfully | Phase 5 workflow tool ✓ |
 | 275 | window.ts | **NEW TOOL**: wait_for_ui — poll AX tree for native app elements to appear/disappear. Uses `ignoring case` for fast substring matching. Complements wait_for_element (web) | Phase 4 slow UI handling ✓ |
 | 276 | screen.ts | **IMPROVE**: get_screen_size now reports all displays with origin coords for multi-monitor mapping. Includes visibleArea (excludes menu bar/dock). Single=flat, multi={displays,count} | Phase 4 multi-display ✓ |
+| 277 | mouse.ts | **IMPROVE**: All mouse tools (click/double_click/right_click/move_mouse/drag) warn when coords outside main display bounds. Catches screenshot-px vs screen-px mistakes | Phase 4 resilience ✓ |
+| 278 | workflow | **E2E TEST**: Full native workflow — Spotlight→Notes→New Note→Type→Verify via read_ui. Zero AppleScript tell blocks for content. Spotlight+keyboard+AX verification all worked | Phase 3 complete ✓ |
 
 ## Session Summary (loops 10-25)
 
