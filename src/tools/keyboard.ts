@@ -150,6 +150,10 @@ export function registerKeyboardTools(server: McpServer) {
           .number()
           .optional()
           .describe("Milliseconds to wait after typing. Useful for letting UI react."),
+        paste: z
+          .boolean()
+          .optional()
+          .describe("If true, use clipboard-paste (Cmd+V) to enter text instead of simulated keystrokes. Faster for large text. Avoids per-key events that some apps intercept. Note: overwrites current clipboard contents."),
         verify: z
           .boolean()
           .optional()
@@ -160,7 +164,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, wait, verify, screenshot }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, wait, paste, verify, screenshot }) => {
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
@@ -215,8 +219,9 @@ export function registerKeyboardTools(server: McpServer) {
       // Check if text contains non-ASCII characters (emoji, CJK, accents, etc.)
       // AppleScript keystroke only handles ASCII; use clipboard+paste for Unicode
       const hasNonAscii = /[^\x00-\x7F]/.test(text);
+      const usePaste = paste || hasNonAscii;
 
-      if (slowly && !hasNonAscii) {
+      if (slowly && !usePaste) {
         // Character-by-character typing with configurable delay for triggering autocomplete/keystroke handlers
         const delaySeconds = ((charDelay ?? 50) / 1000).toFixed(3);
         const lines: string[] = [];
@@ -242,7 +247,7 @@ export function registerKeyboardTools(server: McpServer) {
             isError: true,
           };
         }
-      } else if (hasNonAscii) {
+      } else if (usePaste) {
         // Clipboard-based approach: pbcopy + Cmd+V (works for all Unicode)
         // Must use spawn-based pbcopyText — execFile hangs because pbcopy reads until EOF
         const copyResult = await pbcopyText(text);
@@ -341,10 +346,11 @@ export function registerKeyboardTools(server: McpServer) {
       }
 
       const extra = await afterAction(wait, screenshot);
-      const slowlyNote = (slowly && hasNonAscii) ? " (Note: slowly ignored for non-ASCII text — used clipboard paste)" : "";
+      const slowlyNote = (slowly && usePaste) ? " (Note: slowly ignored — used clipboard paste)" : "";
+      const pasteNote = (paste && !hasNonAscii) ? " (pasted)" : "";
       const tabNote = tab ? " (tabbed)" : "";
       return {
-        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${tabNote}${slowlyNote}${verifyNote}` }, ...extra],
+        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}` }, ...extra],
       };
     }
   );
