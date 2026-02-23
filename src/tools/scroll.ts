@@ -24,6 +24,8 @@ export function registerScrollTools(server: McpServer) {
           .describe(
             "Horizontal scroll amount. Positive = right, negative = left."
           ),
+        modifiers: z.array(z.enum(["cmd", "ctrl", "alt", "shift"])).optional()
+          .describe("Modifier keys to hold while scrolling (e.g. ['ctrl'] for Ctrl+scroll = zoom in/out, ['shift'] for horizontal scroll in some apps)"),
         app: z.string().optional()
           .describe("App to scroll in. If provided, activates this app first to ensure it receives the scroll event."),
         wait: z
@@ -36,7 +38,7 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, capture a screenshot after scrolling and include it in the response."),
       }),
     },
-    async ({ x, y, amount, horizontalAmount, app, wait, screenshot }) => {
+    async ({ x, y, amount, horizontalAmount, modifiers, app, wait, screenshot }) => {
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
@@ -59,9 +61,14 @@ export function registerScrollTools(server: McpServer) {
       }
 
       const hAmount = horizontalAmount ?? 0;
+      // CGEvent modifier flags: Shift=0x20000, Ctrl=0x40000, Alt/Opt=0x80000, Cmd=0x100000
+      const modFlagMap: Record<string, number> = { shift: 0x20000, ctrl: 0x40000, alt: 0x80000, cmd: 0x100000 };
+      const flags = modifiers?.reduce((f, m) => f | (modFlagMap[m] || 0), 0) || 0;
+      const flagLine = flags ? `$.CGEventSetFlags(event, ${flags});` : "";
       const script = `
 ObjC.import('CoreGraphics');
 var event = $.CGEventCreateScrollWheelEvent(null, 1, 2, ${-amount}, ${-hAmount});
+${flagLine}
 $.CGEventPost($.kCGHIDEventTap, event);
 `;
       const scrollResult = await execCommand(
@@ -79,6 +86,7 @@ $.CGEventPost($.kCGHIDEventTap, event);
       }
 
       const extra = await afterAction(wait, screenshot);
+      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       return {
         content: [
           {
@@ -86,7 +94,7 @@ $.CGEventPost($.kCGHIDEventTap, event);
             text: [
               `Scrolled ${amount > 0 ? "down" : "up"} ${Math.abs(amount)} lines`,
               hAmount !== 0 ? `, ${hAmount > 0 ? "right" : "left"} ${Math.abs(hAmount)} lines` : "",
-              ` at (${x}, ${y})`,
+              ` at (${x}, ${y})${modStr}`,
             ].join(""),
           },
           ...extra,
