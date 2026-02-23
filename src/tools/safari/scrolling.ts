@@ -50,7 +50,7 @@ export function registerSafariScrollingTools(server: McpServer) {
       const pyExpr = pages !== undefined
         ? `Math.round(${pages} * window.innerHeight * 0.9)`
         : String(y ?? 0);
-      const code = `(function(){var _py=${pyExpr};window.${fn}({top:_py,left:${px},behavior:'${behavior}'});var o={x:Math.round(window.scrollX),y:Math.round(window.scrollY),ph:document.documentElement.scrollHeight,vh:window.innerHeight,scrolledY:_py};${buildVisibleTextJS(300, "window.innerHeight")}return JSON.stringify(o)})()`;
+      const code = `(function(){try{var _py=${pyExpr};window.${fn}({top:_py,left:${px},behavior:'${behavior}'});var o={x:Math.round(window.scrollX),y:Math.round(window.scrollY),ph:document.documentElement.scrollHeight,vh:window.innerHeight,scrolledY:_py};${buildVisibleTextJS(300, "window.innerHeight")}return JSON.stringify(o)}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"})}})()`;
       const result = await runSafariJS(code, 5000);
       if (result.exitCode !== 0) return errorResult(`Scroll failed: ${result.stderr}`);
       let scrollX = 0, scrollY = 0, pageHeight = 0, viewportHeight = 0, scrolledY = 0;
@@ -59,6 +59,7 @@ export function registerSafariScrollingTools(server: McpServer) {
       let nextHeading = "";
       try {
         const d = JSON.parse(result.stdout.trim());
+        if (d.error) return errorResult(d.error);
         scrollX = d.x; scrollY = d.y; pageHeight = d.ph; viewportHeight = d.vh; scrolledY = d.scrolledY ?? 0;
         visibleText = d.visibleText || "";
         currentHeading = d.currentHeading || "";

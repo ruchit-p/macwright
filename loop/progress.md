@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 729
+## Current Iteration: 733
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -582,6 +582,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 727 | mouse.ts | **FEAT**: get_mouse_position and click hitTest report elementValue + elementDescription from AX | Phase 5 |
 | 728 | mouse.ts | **FEAT**: inspect_element returns numeric Position/Size objects instead of JXA string format | Phase 5 |
 | 729 | progress | **DOCS**: progress update for iterations 725-728 | Phase 5 |
+| 730 | safari | **PERF**: parallelized drag_element awaitElement + checkDraggable with Promise.all. Combined get_page_info fallback from 2 osascript calls to 1 | Phase 5 |
+| 731 | system.ts | **FIX**: wait_for_ui regexParseBulk value filter was checking enabled field (index 7/3) instead of value (index 6/2) — bulk lines have no FOUND prefix | Phase 4 |
+| 732 | read-ui.ts | **FIX**: read_ui focusedOnly mode missing enabled/value when no coords — was checking parts[7]/[8] unconditionally, now computes index from hasCoords | Phase 4 |
 
 ## Key Lessons
 
