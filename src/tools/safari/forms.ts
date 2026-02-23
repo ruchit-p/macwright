@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, maybeScreenshot } from "../../utils/capture.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, getPageNav, waitForPageReady } from "./helpers.js";
+import { runSafariJS, runSafariAndReturn, pollForElement, getCurrentPageUrl, getPageNav, waitForPageReady } from "./helpers.js";
 
 export function registerSafariFormTools(server: McpServer) {
   server.registerTool(
@@ -56,11 +56,7 @@ export function registerSafariFormTools(server: McpServer) {
   if (_hiddenCount > 0) _out.hiddenFields = _hiddenCount;
   return JSON.stringify(_out);
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
-      const result = await runSafariJS(jsCode);
-      if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
-      const fieldsOutput = result.stdout.trim();
-      try { const d = JSON.parse(fieldsOutput); if (d.error) return errorResult(d.error); } catch {}
-      return textResult(fieldsOutput);
+      return runSafariAndReturn(jsCode);
     }
   );
 

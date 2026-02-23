@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, runTimeoutDiag, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
+import { runSafariJS, runSafariAndReturn, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, runTimeoutDiag, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
 
 export function registerSafariPageReadingTools(server: McpServer) {
   server.registerTool(
@@ -208,16 +208,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
   if(_ti)Object.assign(rObj,_ti);
   return JSON.stringify(rObj);
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
-      const result = await runSafariJS(jsCode);
-      if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
-      const output = result.stdout.trim();
-      try {
-        const data = JSON.parse(output);
-        if (data.error) return errorResult(data.error);
-        return textResult(output);
-      } catch {
-        return textResult(output);
-      }
+      return runSafariAndReturn(jsCode);
     }
   );
 
@@ -424,11 +415,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
   var r={count:links.length,links:links};if(total>links.length+_skip)r.total=total;if(_skip>0)r.offset=_skip;
   return JSON.stringify(r);
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
-      const result = await runSafariJS(jsCode);
-      if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
-      const linksOutput = result.stdout.trim();
-      try { const d = JSON.parse(linksOutput); if (d.error) return errorResult(d.error); } catch {}
-      return textResult(linksOutput);
+      return runSafariAndReturn(jsCode);
     }
   );
 
@@ -473,11 +460,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
   return JSON.stringify({found: true, count: items.length, total: els.length, values: items});
   }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}
 })()`;
-        const result = await runSafariJS(jsCode);
-        if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
-        const output = result.stdout.trim();
-        try { const d = JSON.parse(output); if (d.error) return errorResult(d.error); } catch {}
-        return textResult(output);
+        return runSafariAndReturn(jsCode);
       }
 
       const idx = index ?? 0;
@@ -499,13 +482,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
   return JSON.stringify(o);
   }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}
 })()`;
-      const result = await runSafariJS(jsCode);
-      if (result.exitCode !== 0) {
-        return errorResult(`JS error: ${result.stderr}`);
-      }
-      const output = result.stdout.trim();
-      try { const d = JSON.parse(output); if (d.error) return errorResult(d.error); } catch {}
-      return textResult(output);
+      return runSafariAndReturn(jsCode);
     }
   );
 
@@ -533,11 +510,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
   var inViewport=r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;
   var o={exists:true,visible:visible,inViewport:inViewport,tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}};if(!visible){if(style.display==="none")o.reason="display:none";else if(style.visibility==="hidden")o.reason="visibility:hidden";else if(style.opacity==="0")o.reason="opacity:0";else o.reason="detached (no offsetParent)";}if(r.width===0&&r.height===0)o.zeroSize=true;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
-      const result = await runSafariJS(jsCode, 5000);
-      if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
-      const output = result.stdout.trim();
-      try { const d = JSON.parse(output); if (d.error) return errorResult(d.error); } catch {}
-      return textResult(output);
+      return runSafariAndReturn(jsCode, 5000);
     }
   );
 

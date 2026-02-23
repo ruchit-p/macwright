@@ -1,4 +1,4 @@
-import { execCommand, buildCliclickArgs as buildCliclickArgsBase } from "../../utils/exec.js";
+import { execCommand, textResult, errorResult, buildCliclickArgs as buildCliclickArgsBase } from "../../utils/exec.js";
 
 // Shared helper: detect "Safari not running" errors from AppleScript stderr
 export const SAFARI_NOT_RUNNING_MSG = "Safari is not running or has no open windows. Use safari_url(url: '...') to open Safari and navigate.";
@@ -97,6 +97,16 @@ export async function pollForElement(jsCheckCode: string, timeout: number): Prom
   // One final check after timeout
   const check = await runSafariJS(jsCheckCode, 3000);
   return check.exitCode === 0 && check.stdout.trim() === "found";
+}
+
+// Shared helper: run Safari JS, check exit code, parse JSON error protocol, return textResult.
+// Used by tools that run JS and return the raw JSON output (get_form_fields, get_links, etc.)
+export async function runSafariAndReturn(jsCode: string, timeout?: number) {
+  const result = await runSafariJS(jsCode, timeout);
+  if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
+  const output = result.stdout.trim();
+  try { const d = JSON.parse(output); if (d.error) return errorResult(d.error); } catch {}
+  return textResult(output);
 }
 
 // Shared helper: get current page URL for error messages (best-effort, returns "" on failure)

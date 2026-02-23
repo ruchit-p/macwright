@@ -301,8 +301,7 @@ export function registerSafariWaitingTools(server: McpServer) {
       let scopeDiag = "";
       let pageUrl = "";
       let textPreview = "";
-      const diagRoot = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
-      const diagJS = `(function(){var el=${diagRoot};var o={u:location.href};if(!el){o.s=0;}else{o.s=1;var t=(el.innerText||"").replace(/\\s+/g," ").trim();o.preview=t.slice(0,200);o.len=t.length;}return JSON.stringify(o)})()`;
+      const diagJS = `(function(){var el=${root};var o={u:location.href};if(!el){o.s=0;}else{o.s=1;var t=(el.innerText||"").replace(/\\s+/g," ").trim();o.preview=t.slice(0,200);o.len=t.length;}return JSON.stringify(o)})()`;
       const diagResult = await runSafariJS(diagJS, 2000);
       if (diagResult.exitCode === 0) {
         try {
