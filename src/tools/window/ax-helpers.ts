@@ -374,3 +374,23 @@ end tell`;
     return { error: `AX retrieval failed: ${result.stderr}` };
   }
 }
+
+// Shared helper: read the currently focused AX element's role, title, and value.
+// Used by type_text (returnValue) and press_key (focusedElement).
+export async function readFocusedElement(app?: string): Promise<{ role: string; title?: string; value?: string } | null> {
+  try {
+    const script = `tell application "System Events"\n${buildAXProcessLine(app)}\n` +
+      `set fe to value of attribute "AXFocusedUIElement"\n` +
+      `if fe is not missing value then\nset r to role of fe\nset t to ""\ntry\nset t to name of fe\nend try\nset v to ""\ntry\nset v to value of fe as string\nend try\n` +
+      `return r & "|" & t & "|" & v\nelse\nreturn "NONE"\nend if\nend tell\nend tell`;
+    const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 3000 });
+    if (result.exitCode === 0 && result.stdout.trim() !== "NONE") {
+      const parts = result.stdout.trim().split("|");
+      const info: { role: string; title?: string; value?: string } = { role: parts[0] || "" };
+      if (parts[1]) info.title = parts[1];
+      if (parts[2]) info.value = parts[2].slice(0, 100);
+      return info;
+    }
+  } catch { /* ignore */ }
+  return null;
+}

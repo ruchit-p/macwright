@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
-import { buildAXProcessLine, buildAXFindScript, axRetryLoop } from "./window/ax-helpers.js";
+import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement } from "./window/ax-helpers.js";
 
 // Map named keys to AppleScript key codes
 const KEY_CODE_MAP: Record<string, number> = {
@@ -338,17 +338,11 @@ export function registerKeyboardTools(server: McpServer) {
       // Read focused field value via AX (non-destructive verification)
       let rvNote = "";
       if (returnValue) {
-        try {
-          const rvScript = `tell application "System Events"\n` +
-            (app ? `tell process ${JSON.stringify(app)}\n` : `set fp to first application process whose frontmost is true\ntell fp\n`) +
-            `set fe to value of attribute "AXFocusedUIElement"\nif fe is not missing value then\n` +
-            `set v to ""\ntry\nset v to value of fe as string\nend try\nreturn v\nelse\nreturn "NO_FOCUS"\nend if\nend tell\nend tell`;
-          const rvR = await execCommand("/usr/bin/osascript", ["-e", rvScript], { timeout: 3000 });
-          if (rvR.exitCode === 0 && rvR.stdout.trim() !== "NO_FOCUS") {
-            const fieldValue = rvR.stdout.trimEnd();
-            rvNote = ` [fieldValue: "${fieldValue.length > 80 ? fieldValue.slice(0, 80) + "..." : fieldValue}"]`;
-          }
-        } catch { /* ignore */ }
+        const fe = await readFocusedElement(app);
+        if (fe?.value !== undefined) {
+          const fv = fe.value;
+          rvNote = ` [fieldValue: "${fv.length > 80 ? fv.slice(0, 80) + "..." : fv}"]`;
+        }
       }
 
       const extra = await afterAction(wait, screenshot);
@@ -514,21 +508,8 @@ export function registerKeyboardTools(server: McpServer) {
       // Read focused element if requested
       let focusStr = "";
       if (focusedElement) {
-        try {
-          const feScript = `tell application "System Events"\n` +
-            (app ? `tell process ${JSON.stringify(app)}\n` : `set fp to first application process whose frontmost is true\ntell fp\n`) +
-            `set fe to value of attribute "AXFocusedUIElement"\n` +
-            `if fe is not missing value then\nset r to role of fe\nset t to ""\ntry\nset t to name of fe\nend try\nset v to ""\ntry\nset v to value of fe as string\nend try\n` +
-            `return r & "|" & t & "|" & v\nelse\nreturn "NONE"\nend if\nend tell\nend tell`;
-          const feR = await execCommand("/usr/bin/osascript", ["-e", feScript], { timeout: 3000 });
-          if (feR.exitCode === 0 && feR.stdout.trim() !== "NONE") {
-            const parts = feR.stdout.trim().split("|");
-            const fi: Record<string, string> = { role: parts[0] || "" };
-            if (parts[1]) fi.title = parts[1];
-            if (parts[2]) fi.value = parts[2].slice(0, 100);
-            focusStr = `\nFocused: ${JSON.stringify(fi)}`;
-          }
-        } catch { /* ignore */ }
+        const fe = await readFocusedElement(app);
+        if (fe) focusStr = `\nFocused: ${JSON.stringify(fe)}`;
       }
 
       const extra = await afterAction(wait, screenshot);
