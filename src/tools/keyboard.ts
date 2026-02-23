@@ -136,6 +136,10 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, select all existing text (Cmd+A) before typing — replaces current field content."),
+        escape: z
+          .boolean()
+          .optional()
+          .describe("If true, press Escape before typing. Dismisses autocomplete popups, dropdown menus, or other overlays that might intercept keystrokes."),
         app: z.string().optional()
           .describe("App to send keystrokes to. If provided, activates this app first to ensure it receives the text."),
         field: z.string().optional()
@@ -154,12 +158,20 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, app, field, wait, verify, screenshot }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, escape, app, field, wait, verify, screenshot }) => {
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
         ], { timeout: 3000 });
+      }
+
+      // Press Escape first to dismiss autocomplete/popups
+      if (escape) {
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to key code 53`
+        ], { timeout: 3000 });
+        await new Promise(r => setTimeout(r, 100));
       }
 
       // If field specified, find and click the text field via AX API
