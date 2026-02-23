@@ -838,6 +838,10 @@ end tell`;
     async ({ allWindows, menus, focusedElement, clipboard, screenshot }) => {
       // Single JXA call to get frontmost app name + window info (saves one round trip)
       const script = `
+ObjC.import('AppKit');
+var _scr = $.NSScreen.screens;var _sc = _scr.count;var _mH = _scr.objectAtIndex(0).frame.size.height;
+var _sb = [];for(var _i=0;_i<_sc;_i++){var _f=_scr.objectAtIndex(_i).frame;_sb.push({x:_f.origin.x,y:_mH-_f.origin.y-_f.size.height,w:_f.size.width,h:_f.size.height});}
+function _wd(cx,cy){for(var d=0;d<_sb.length;d++){var s=_sb[d];if(cx>=s.x&&cx<s.x+s.w&&cy>=s.y&&cy<s.y+s.h)return d+1;}return 1;}
 var se = Application('System Events');
 var p = se.applicationProcesses.whose({frontmost: true})[0];
 var o = {app: p.name()};
@@ -855,6 +859,7 @@ try {
         var pos = wins[j].position();
         var sz = wins[j].size();
         wi.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
+        if (_sc > 1) wi.display = _wd(pos[0]+sz[0]/2, pos[1]+sz[1]/2);
       } catch(e) {}
       o.windows.push(wi);
     }
@@ -865,6 +870,7 @@ try {
       var pos = w.position();
       var sz = w.size();
       o.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
+      if (_sc > 1) o.display = _wd(pos[0]+sz[0]/2, pos[1]+sz[1]/2);
     } catch(e) {}
   }
 } catch(e) {}
