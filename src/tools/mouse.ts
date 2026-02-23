@@ -240,16 +240,16 @@ export function registerMouseTools(server: McpServer) {
       const [resolvedX, resolvedY] = await resolveWindowRelative(x ?? 0, y ?? 0, app, windowRelative && x !== undefined);
       let finalX = windowRelative && x !== undefined ? resolvedX : (x ?? 0);
       let finalY = windowRelative && y !== undefined ? resolvedY : (y ?? 0);
-      // Relative movement: get current position and add offsets
+      // Read current position once if needed for dx/dy or smooth movement
+      const needsCurrentPos = (dx !== undefined || dy !== undefined) || (steps && steps >= 2);
+      const currentPos = needsCurrentPos ? await readMousePos() : null;
+      // Relative movement: compute target from current position + offsets
       if (dx !== undefined || dy !== undefined) {
-        const pos = await readMousePos();
-        if (pos) { finalX = pos[0] + (dx ?? 0); finalY = pos[1] + (dy ?? 0); }
+        if (currentPos) { finalX = currentPos[0] + (dx ?? 0); finalY = currentPos[1] + (dy ?? 0); }
       }
       // Smooth movement: batch all interpolated positions into single cliclick call
       if (steps && steps >= 2) {
-        // Get current position for interpolation start
-        const pos = await readMousePos();
-        let startX = pos?.[0] ?? finalX, startY = pos?.[1] ?? finalY;
+        let startX = currentPos?.[0] ?? finalX, startY = currentPos?.[1] ?? finalY;
         const stepDelay = Math.max(1, Math.floor((duration ?? 300) / steps));
         const cmds: string[] = [];
         for (let i = 1; i <= steps; i++) {
@@ -259,7 +259,8 @@ export function registerMouseTools(server: McpServer) {
           cmds.push(`m:${ix},${iy}`);
           if (i < steps) cmds.push(`w:${stepDelay}`);
         }
-        await execCommand("cliclick", cmds, { timeout: Math.max(5000, (duration ?? 300) + 2000) });
+        const smoothResult = await execCommand("cliclick", cmds, { timeout: Math.max(5000, (duration ?? 300) + 2000) });
+        if (smoothResult.exitCode !== 0) return errorResult(`Move mouse failed: ${smoothResult.stderr}`);
       } else {
         const result = await execCommand("cliclick", [`m:${finalX},${finalY}`]);
         if (result.exitCode !== 0) return errorResult(`Move mouse failed: ${result.stderr}`);
