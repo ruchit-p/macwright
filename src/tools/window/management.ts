@@ -264,9 +264,12 @@ JSON.stringify(result);
       title: "Get Frontmost App",
       description:
         "Get the name, window title, and bounds of the currently active (frontmost) application. Returns JSON with app name, window title, and bounds {x, y, width, height} when available. Window title shows current document, URL, etc.",
-      inputSchema: z.object({}),
+      inputSchema: z.object({
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot alongside the app info."),
+      }),
     },
-    async () => {
+    async ({ screenshot }) => {
       // Single JXA call to get frontmost app name + window info (saves one round trip)
       const script = `
 var se = Application('System Events');
@@ -302,8 +305,9 @@ JSON.stringify(o);
           isError: true,
         };
       }
+      const extra = await afterAction(undefined, screenshot);
       return {
-        content: [{ type: "text", text: result.stdout.trim() }],
+        content: [{ type: "text", text: result.stdout.trim() }, ...extra],
       };
     }
   );
