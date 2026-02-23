@@ -257,6 +257,8 @@ for (var i = 0; i < procs.length; i++) {
         var sz = w.size();
         o.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
       } catch(e) {}
+      try { if (w.attributes.byName('AXMinimized').value()) o.minimized = true; } catch(e) {}
+      try { if (w.attributes.byName('AXFullScreen').value()) o.fullscreen = true; } catch(e) {}
       if (wins.length > 1) {
         o.otherWindows = [];
         for (var j = 1; j < Math.min(wins.length, 5); j++) {
