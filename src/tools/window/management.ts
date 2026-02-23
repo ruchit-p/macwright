@@ -113,6 +113,8 @@ export function registerWindowManagementTools(server: McpServer) {
           .number()
           .optional()
           .describe("Milliseconds to wait after focusing. Useful for letting the window animate into place."),
+        hide: z.boolean().optional()
+          .describe("If true, hide this app instead of focusing it. Makes the app invisible without quitting. Use focus_window again to bring it back."),
         hideOthers: z.boolean().optional()
           .describe("If true, hide all other apps after focusing. Creates a clean workspace for automation. Uses System Events 'visible of process' = false."),
         screenshot: z
@@ -121,7 +123,16 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after focusing and include it in the response."),
       }),
     },
-    async ({ app, pid, window: windowIndex, title, bounds, hideOthers, wait, screenshot }) => {
+    async ({ app, pid, window: windowIndex, title, bounds, hide, hideOthers, wait, screenshot }) => {
+      // Hide the app instead of focusing
+      if (hide) {
+        const hideScript = `tell application "System Events" to set visible of process ${JSON.stringify(app)} to false`;
+        const hr = await execCommand("/usr/bin/osascript", ["-e", hideScript], { timeout: 3000 });
+        if (hr.exitCode !== 0) {
+          return { content: [{ type: "text", text: `Failed to hide ${app}: ${hr.stderr}` }], isError: true };
+        }
+        return { content: [{ type: "text", text: JSON.stringify({ hidden: app }) }] };
+      }
       // Activate the app (by PID if provided, otherwise by name)
       let activateScript: string;
       if (pid) {
