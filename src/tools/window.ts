@@ -1286,6 +1286,128 @@ JSON.stringify(o);
       };
     }
   );
+
+  server.registerTool(
+    "wait_for_ui",
+    {
+      title: "Wait for UI Element (Native)",
+      description:
+        "Wait for a native macOS UI element to appear in an app's AX tree. " +
+        "Polls the Accessibility tree every 500ms until an element matching the text (and optional role) is found, or timeout. " +
+        "Use this after actions that trigger UI changes in native apps (e.g., clicking a button that opens a panel, waiting for a dialog). " +
+        "Complements wait_for_element (web) with native app support.",
+      inputSchema: z.object({
+        text: z.string().describe("Text to search for in UI elements (case-insensitive substring match)"),
+        app: z.string().optional().describe("App name to search in. Defaults to frontmost app."),
+        role: z.enum(["text", "button", "input", "checkbox", "popup", "slider", "radio", "image", "menu"]).optional()
+          .describe("Filter by element role"),
+        timeout: z.number().optional().default(5000).describe("Max wait time in ms (default 5000)"),
+        gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
+      }),
+    },
+    async ({ text, app, role, timeout: timeoutMs, gone }) => {
+      const processName = app || "";
+      const deadline = Date.now() + timeoutMs;
+
+      // Build a fast AppleScript that checks for text match in AX tree
+      const roleFilter = role || "";
+      const roleCodes: Record<string, string[]> = {
+        text: ["AXStaticText"],
+        button: ["AXButton"],
+        checkbox: ["AXCheckBox"],
+        input: ["AXTextField", "AXTextArea", "AXComboBox"],
+        popup: ["AXPopUpButton"],
+        slider: ["AXSlider"],
+        radio: ["AXRadioButton"],
+        image: ["AXImage"],
+        menu: ["AXMenuButton"],
+      };
+
+      // Quick search script — returns "FOUND:elementText" or "NOTFOUND"
+      const searchText = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const appTarget = processName
+        ? `set targetProc to ${JSON.stringify(processName)}`
+        : `set targetProc to name of first process whose frontmost is true`;
+
+      const roleCheck = roleFilter && roleCodes[roleFilter]
+        ? `set allowedRoles to {${roleCodes[roleFilter].map(r => `"${r}"`).join(", ")}}
+if allowedRoles does not contain (role of el as string) then
+set skip to true
+end if`
+        : "";
+
+      const script = `tell application "System Events"
+${appTarget}
+tell process targetProc
+set w to window 1
+set allEls to entire contents of w
+set searchStr to "${searchText}"
+repeat with el in allEls
+try
+set skip to false
+${roleCheck}
+if not skip then
+set elText to ""
+try
+set elText to value of el as string
+end try
+if elText is "" or elText is missing value then
+try
+set elText to title of el as string
+end try
+end if
+if elText is "" or elText is missing value then
+try
+set elText to description of el as string
+end try
+end if
+if elText is not "" and elText is not missing value then
+ignoring case
+if elText contains searchStr then
+return "FOUND:" & elText
+end if
+end ignoring
+end if
+end if
+end try
+end repeat
+return "NOTFOUND"
+end tell
+end tell`;
+
+      while (true) {
+        const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 10000 });
+        const output = result.stdout.trimEnd();
+
+        if (gone) {
+          // Wait for element to disappear
+          if (output === "NOTFOUND" || result.exitCode !== 0) {
+            return {
+              content: [{ type: "text", text: `Element "${text}" is gone${app ? ` from ${app}` : ""}` }],
+            };
+          }
+        } else {
+          // Wait for element to appear
+          if (result.exitCode === 0 && output.startsWith("FOUND:")) {
+            const foundText = output.slice(6);
+            return {
+              content: [{ type: "text", text: `Found: "${foundText}"${app ? ` in ${app}` : ""}${role ? ` (${role})` : ""}` }],
+            };
+          }
+        }
+
+        if (Date.now() >= deadline) {
+          const action = gone ? "disappear" : "appear";
+          return {
+            content: [{ type: "text", text: `Timed out after ${timeoutMs}ms waiting for "${text}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}` }],
+            isError: true,
+          };
+        }
+
+        await new Promise(r => setTimeout(r, 500));
+      }
+    }
+  );
 }
 
 function buildListScript(processLine: string, menuPath: string[]): string {
