@@ -216,9 +216,15 @@ return "OK" & lb & elText & lb & r & lb & elEnabled & lb & newVal & lb & (cx as 
 if (length of matchTexts) < 500 then
 set matchTexts to matchTexts & r & ": " & elText & lb
 end if`;
-  const extraVars = `set matchCount to 0\nset matchTexts to ""`;
+  const extraVars = `set matchCount to 0\nset matchTexts to ""\nset nearby to ""`;
+  const trackNearby = `if (length of nearby) < 500 then
+set nearby to nearby & r & ": " & elText & lb
+end if`;
   const notFoundReturn = `if matchCount > 0 then
 return "SKIPPED" & lb & (matchCount as string) & lb & matchTexts
+end if
+if (length of nearby) > 0 then
+return "NOTFOUND_WITH_NEARBY" & lb & nearby
 end if
 return "NOTFOUND"`;
 
@@ -253,6 +259,8 @@ end if
 set matchIdx to matchIdx + 1
 ${trackSamples}
 end if
+else
+${trackNearby}
 end if
 end if
 end try
@@ -276,9 +284,11 @@ export async function axRetryLoop(
       return { error: errorResult(`${toolName} failed: ${result.stderr}`) };
     }
     const output = result.stdout.trimEnd();
-    if (output === "NOTFOUND") {
+    if (output === "NOTFOUND" || output.startsWith("NOTFOUND_WITH_NEARBY\n")) {
       if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
-      return { error: errorResult(`No element found matching text "${text}"${roleFilter ? ` with role "${roleFilter}"` : ""} in ${app || "frontmost app"}${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}`) };
+      const nearby = output.startsWith("NOTFOUND_WITH_NEARBY\n") ? output.slice("NOTFOUND_WITH_NEARBY\n".length).trim() : "";
+      const nearbyHint = nearby ? `\nAvailable elements:\n${nearby}` : "";
+      return { error: errorResult(`No element found matching text "${text}"${roleFilter ? ` with role "${roleFilter}"` : ""} in ${app || "frontmost app"}${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}${nearbyHint}`) };
     }
     return { output };
   }
