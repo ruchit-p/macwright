@@ -480,6 +480,8 @@ end tell`;
         "Use 'group' to scope search to a UI region (faster for complex apps).",
       inputSchema: z.object({
         text: z.string().describe("Text to search for in UI elements (case-insensitive substring match)"),
+        texts: z.array(z.string()).optional()
+          .describe("Alternative to 'text': wait for ANY of these texts to appear. Returns which text was found. Useful when expected state could be one of several options (e.g. ['Success', 'Error', 'Done'])."),
         app: z.string().optional().describe("App name to search in. Defaults to frontmost app."),
         role: z.enum(["text", "button", "input", "checkbox", "popup", "slider", "radio", "image", "menu", "link", "progress", "disclosure"]).optional()
           .describe("Filter by element role"),
@@ -498,7 +500,7 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, screenshot }) => {
+    async ({ text, texts, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, screenshot }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
@@ -520,13 +522,24 @@ end if`
       const winIdx = windowIndex ?? 1;
       const waitScope = group ? `${resolveGroupPath(group)} of w` : "w";
 
+      const searchTexts = texts?.length ? texts : [text];
       const targetIdx = matchIndex ?? 0;
+
+      // Build match condition for single or multiple search texts
+      const matchOp = exact ? "is" : "contains";
+      const matchCondition = searchTexts.length === 1
+        ? `elText ${matchOp} searchStr`
+        : searchTexts.map((_, i) => `elText ${matchOp} item ${i + 1} of searchTexts`).join(" or ");
+      const searchInit = searchTexts.length === 1
+        ? `set searchStr to ${JSON.stringify(searchTexts[0])}`
+        : `set searchTexts to {${searchTexts.map(t => JSON.stringify(t)).join(", ")}}`;
+
       const script = `tell application "System Events"
 ${appTarget}
 tell process targetProc
 set w to window ${winIdx}
 set allEls to entire contents of ${waitScope}
-set searchStr to ${JSON.stringify(text)}
+${searchInit}
 set dlm to ASCII character 9
 set matchIdx to 0
 repeat with el in allEls
@@ -550,7 +563,7 @@ end try
 end if
 if elText is not "" and elText is not missing value then
 ignoring case
-if elText ${exact ? "is" : "contains"} searchStr then
+if ${matchCondition} then
 if matchIdx is ${targetIdx} then
 ${expectedValue ? `set checkVal to ""
 try
