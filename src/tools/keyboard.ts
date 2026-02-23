@@ -158,13 +158,15 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, verify typed text by selecting all (Cmd+A), copying (Cmd+C), and comparing clipboard to input. Works best for single-field inputs. Reports match/mismatch."),
+        returnValue: z.boolean().optional()
+          .describe("If true, read the focused field's AX value after typing. Non-destructive (doesn't change selection). Reports the field contents for verification."),
         screenshot: z
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, wait, paste, verify, screenshot }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, wait, paste, verify, returnValue, screenshot }) => {
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
@@ -345,12 +347,28 @@ export function registerKeyboardTools(server: McpServer) {
         await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 48`], { timeout: 3000 });
       }
 
+      // Read focused field value via AX (non-destructive verification)
+      let rvNote = "";
+      if (returnValue) {
+        try {
+          const rvScript = `tell application "System Events"\n` +
+            (app ? `tell process ${JSON.stringify(app)}\n` : `set fp to first application process whose frontmost is true\ntell fp\n`) +
+            `set fe to value of attribute "AXFocusedUIElement"\nif fe is not missing value then\n` +
+            `set v to ""\ntry\nset v to value of fe as string\nend try\nreturn v\nelse\nreturn "NO_FOCUS"\nend if\nend tell\nend tell`;
+          const rvR = await execCommand("/usr/bin/osascript", ["-e", rvScript], { timeout: 3000 });
+          if (rvR.exitCode === 0 && rvR.stdout.trim() !== "NO_FOCUS") {
+            const fieldValue = rvR.stdout.trimEnd();
+            rvNote = ` [fieldValue: "${fieldValue.length > 80 ? fieldValue.slice(0, 80) + "..." : fieldValue}"]`;
+          }
+        } catch { /* ignore */ }
+      }
+
       const extra = await afterAction(wait, screenshot);
       const slowlyNote = (slowly && usePaste) ? " (Note: slowly ignored — used clipboard paste)" : "";
       const pasteNote = (paste && !hasNonAscii) ? " (pasted)" : "";
       const tabNote = tab ? " (tabbed)" : "";
       return {
-        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}` }, ...extra],
+        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}` }, ...extra],
       };
     }
   );
