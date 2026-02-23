@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 634
+## Current Iteration: 636
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -492,6 +492,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 632 | capture.ts + 2 files | **REFACTOR**: Extract wakeDisplay helper (DRY 4 caffeinate -u -t 1 calls across capture/screenshot/page-reading) | Phase 5 |
 | 633 | exec.ts + 2 files | **REFACTOR**: Consolidate getAllDisplayBounds — shared cached helper (30s TTL) replaces duplicate JXA NSScreen queries in mouse.ts + screenshot.ts | Phase 5 |
 | 634 | screenshot.ts | **PERF**: Replace system_profiler with shared display bounds cache — getLogicalScreenSize now uses getAllDisplayBounds (NSScreen) instead of slow system_profiler call | Phase 5 |
+| 635 | screenshot.ts | **PERF**: Combine activate + delay + bounds into single osascript in getAppWindowBounds (saves ~200ms per app screenshot) | Phase 5 |
 
 ## Key Lessons
 

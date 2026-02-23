@@ -189,14 +189,6 @@ export function registerKeyboardTools(server: McpServer) {
       // Focus target app if specified
       const appWarn = await activateApp(app);
 
-      // Press Escape first to dismiss autocomplete/popups
-      if (escape) {
-        await execCommand("/usr/bin/osascript", ["-e",
-          `tell application "System Events" to key code 53`
-        ], { timeout: 3000 });
-        await new Promise(r => setTimeout(r, 100));
-      }
-
       // If field specified, find and click the text field via AX API
       if (field) {
         const findScript = buildAXFindScript({
@@ -222,16 +214,17 @@ export function registerKeyboardTools(server: McpServer) {
         await new Promise(r => setTimeout(r, 100)); // let focus settle
       }
 
-      // Optional: select all first to replace existing content
-      if (clear) {
-        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to keystroke "a" using command down`], { timeout: 3000 });
-      }
-
-      // Move cursor to start or end of field
+      // Combine escape + clear/position into single osascript call (saves ~100-200ms)
+      const preKeys: string[] = [];
+      if (escape) { preKeys.push("key code 53", "delay 0.1"); }
+      if (clear) { preKeys.push('keystroke "a" using command down'); }
       if (position && !clear) {
         const keyCode = position === "start" ? 126 : 125; // arrow-up : arrow-down
+        preKeys.push(`key code ${keyCode} using command down`);
+      }
+      if (preKeys.length) {
         await execCommand("/usr/bin/osascript", ["-e",
-          `tell application "System Events" to key code ${keyCode} using command down`
+          `tell application "System Events"\n${preKeys.join("\n")}\nend tell`
         ], { timeout: 3000 });
       }
 
