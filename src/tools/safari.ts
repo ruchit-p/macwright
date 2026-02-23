@@ -182,7 +182,7 @@ function buildFindElJS(selector: string, textFilter?: string, hrefFilter?: strin
 // Returns "found", "not found", or "hidden". Used by click_element timeout and wait_for_element.
 function buildElementCheckJS(findElExpr: string, visible?: boolean): string {
   if (visible) {
-    return `(function(){var el=${findElExpr};if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`;
+    return `(function(){var el=${findElExpr};if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||s.opacity==="0")return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found"})()`;
   }
   return `(function(){var el=${findElExpr};return el?"found":"not found"})()`;
 }
@@ -1749,7 +1749,7 @@ end tell`;
         // Diagnostic: show what element is still present + check if hidden + URL in one JS call
         let diag = "";
         let pageUrl = "";
-        const hiddenCheck = !visible ? `var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)o.hidden=true;else if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")o.hidden=true;` : "";
+        const hiddenCheck = !visible ? `var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||s.opacity==="0")o.hidden=true;else if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")o.hidden=true;` : "";
         const diagJS = `(function(){${findElStmt}var o={u:location.href};if(el){o.text=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,60);o.tag=el.tagName.toLowerCase();if(_els.length>1)o.count=_els.length;${hiddenCheck}}return JSON.stringify(o)})()`;
         const diagResult = await runSafariJS(diagJS, 2000);
         if (diagResult.exitCode === 0) {
@@ -1775,10 +1775,10 @@ end tell`;
       const checkAndTextJS = needCount
         // minCount mode: count matching elements (optionally filtered by visibility)
         ? visible
-          ? `(function(){${findElStmt}var _mc=_els.filter(function(e){var s=getComputedStyle(e);return s.display!=="none"&&s.visibility!=="hidden"&&parseFloat(s.opacity)>0&&(e.offsetParent!==null||s.position==="fixed"||s.position==="sticky")}).length;if(_mc<${minCount})return"count:"+_mc;return"found:"+_mc})()`
+          ? `(function(){${findElStmt}var _mc=_els.filter(function(e){var s=getComputedStyle(e);return s.display!=="none"&&s.visibility!=="hidden"&&s.opacity!=="0"&&(e.offsetParent!==null||s.position==="fixed"||s.position==="sticky")}).length;if(_mc<${minCount})return"count:"+_mc;return"found:"+_mc})()`
           : `(function(){${findElStmt}var _mc=_els.length;if(_mc<${minCount})return"count:"+_mc;return"found:"+_mc})()`
         : visible
-        ? `(function(){${findElStmt}if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`
+        ? `(function(){${findElStmt}if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||s.opacity==="0")return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`
         : `(function(){${findElStmt}if(!el)return"not found";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`;
       while (Date.now() - start < timeout) {
         const result = await runSafariJS(checkAndTextJS, 3000);
@@ -1812,7 +1812,7 @@ end tell`;
         // No text/href filter: diagnose whether element exists but is hidden vs truly absent
         const selectorJson = JSON.stringify(selector);
         const diagJS = visible
-          ? `(function(){var el=document.querySelector(${selectorJson});var o={u:location.href};if(el){o.exists=true;var s=getComputedStyle(el);if(s.display==="none")o.reason="display:none";else if(s.visibility==="hidden")o.reason="visibility:hidden";else if(parseFloat(s.opacity)===0)o.reason="opacity:0";else if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")o.reason="detached";o.text=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,60)}else{o.exists=false}return JSON.stringify(o)})()`
+          ? `(function(){var el=document.querySelector(${selectorJson});var o={u:location.href};if(el){o.exists=true;var s=getComputedStyle(el);if(s.display==="none")o.reason="display:none";else if(s.visibility==="hidden")o.reason="visibility:hidden";else if(s.opacity==="0")o.reason="opacity:0";else if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")o.reason="detached";o.text=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,60)}else{o.exists=false}return JSON.stringify(o)})()`
           : `(function(){return JSON.stringify({u:location.href})})()`;
         const diagResult = await runSafariJS(diagJS, 2000);
         if (diagResult.exitCode === 0) {
@@ -2708,10 +2708,10 @@ end tell`;
   ${findEl}
   if(!el)return JSON.stringify({exists:false,visible:false,inViewport:false});
   var style=window.getComputedStyle(el);
-  var visible=style.display!=="none"&&style.visibility!=="hidden"&&parseFloat(style.opacity)>0&&(el.offsetParent!==null||style.position==="fixed"||style.position==="sticky");
+  var visible=style.display!=="none"&&style.visibility!=="hidden"&&style.opacity!=="0"&&(el.offsetParent!==null||style.position==="fixed"||style.position==="sticky");
   var r=el.getBoundingClientRect();
   var inViewport=r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;
-  var o={exists:true,visible:visible,inViewport:inViewport,tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}};if(!visible){if(style.display==="none")o.reason="display:none";else if(style.visibility==="hidden")o.reason="visibility:hidden";else if(parseFloat(style.opacity)===0)o.reason="opacity:0";else o.reason="detached (no offsetParent)";}if(r.width===0&&r.height===0)o.zeroSize=true;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);
+  var o={exists:true,visible:visible,inViewport:inViewport,tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}};if(!visible){if(style.display==="none")o.reason="display:none";else if(style.visibility==="hidden")o.reason="visibility:hidden";else if(style.opacity==="0")o.reason="opacity:0";else o.reason="detached (no offsetParent)";}if(r.width===0&&r.height===0)o.zeroSize=true;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);
 })()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };

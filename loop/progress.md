@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 252
+## Current Iteration: 258
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -1015,7 +1015,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 250 | safari.ts | **FIX**: wait_for_url invalid regex pattern caught before polling loop starts — clear "Invalid regex" error instead of uncaught exception | Committed `971ec06` ✓ |
 | 250 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 | 251 | safari.ts | **FIX**: scroll_page duplicate JSON.parse — parsed result.stdout twice (once for fields, once for nextHeading). Now extracts nextHeading in first parse, nextHeadingNote is const | Committed `d1ca9bb` ✓ |
+| 252 | safari.ts | **REFACTOR**: Extract `buildClickResultObj` + `applyNavInfo` shared helpers — deduplicates result construction across click_element (jsClick+native), click_text (jsClick+native), hover_element (5 locations, -12 net lines) | Committed `18389a1` ✓ |
+| 253 | safari.ts | **FIX**: get_page_text viewport mode skips fixed/sticky positioned elements — Wikipedia sidebar (16 of 21 "in viewport" elements) was noise from fixed sidebar. Added `_isFixed()` check with Map cache | Committed `d56f68c` ✓ |
+| 254 | safari.ts | **FIX**: page_snapshot `_vis()` filters screen-reader-only elements — 1x1px elements with clipPath:inset() (GitHub "Navigation Menu" h2) passed visibility check. Added getBoundingClientRect size check (< 2x2px = not visible) | Committed `a778dd6` ✓ |
 | 251 | testing | **CONFIRMED**: Running MCP server has stale code (safari_js multi-statement, get_page_text h2). Source code is correct — server just needs restart between sessions | Known issue ✓ |
+| 255 | safari.ts | **PERF**: page_snapshot `_vis()` uses `offsetWidth`/`offsetHeight` instead of `getBoundingClientRect()` — fewer layout computations for the same size check | Committed `f194516` ✓ |
+| 256 | safari.ts | **FIX**: click_text comprehensive visibility checks — `display:none`, `visibility:hidden`, `opacity:0` were not checked (only `offsetParent`). Hidden modals with `position:fixed; display:none` could be clicked. Fixed 4 locations + page_snapshot `_vis()` | Committed `b9d4a13` ✓ |
+| 257 | safari.ts | **FIX**: wait_for_element `minCount` now respects `visible` param — minCount path went directly to counting all DOM matches without visibility filtering. Added getComputedStyle-based visibility filter in minCount branch | Committed `550404b` ✓ |
 
 ## Session Summary (loops 10-25)
 
