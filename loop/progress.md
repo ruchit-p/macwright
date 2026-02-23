@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 304
+## Current Iteration: 314
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -162,6 +162,16 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 302 | progress | **DOCS**: final progress update for this session (iterations 288-302) | Phase 5 |
 | 303 | keyboard/scroll | **FEAT**: `app` param on press_key, type_text, scroll — auto-activate target app before input | Phase 5 |
 | 304 | mouse.ts | **FEAT**: `app` + `modifiers` params on click, double_click, right_click, drag, move_mouse, hover_and_wait. Shared `activateApp()`, `buildClickArgs()` helpers. Enables Cmd-click, Shift-click, Opt-drag workflows | Phase 5 |
+| 305 | native-ui.ts | **FEAT**: `modifiers` param on ax_click — Cmd-click, Shift-click, etc. on AX-found elements. Consistent with mouse tools. Uses same kd:/ku: cliclick pattern | Phase 5 |
+| 306 | system.ts | **FEAT**: wait_for_ui returns element coords (x,y,width,height), center, and role — eliminates follow-up read_ui call for clicking. Structured JSON output | Phase 5 |
+| 307 | management.ts | **FEAT**: focus_window `title` param — case-insensitive substring match to raise specific window in multi-window apps. AXRaise + diagnostics on mismatch | Phase 5 |
+| 308 | ax-helpers.ts, native-ui.ts | **FEAT**: `window` param on ax_click and ax_action — target specific windows (1-based). Consistent with read_ui(window:N). Shared buildAXFindScript updated | Phase 5 |
+| 309 | native-ui.ts | **FEAT**: read_ui `screenshot` param — include screenshot alongside AX data for visual context in one call | Phase 5 |
+| 310 | screenshot.ts | **FEAT**: screenshot `display` param (1=main, 2=secondary) — uses screencapture -D for easy multi-monitor capture | Phase 4/5 |
+| 311 | system.ts | **FEAT**: click_menu_item list top-level menus — `list:true` with empty `menuPath:[]` discovers all menu names | Phase 5 |
+| 312 | management.ts | **FEAT**: open_app `path` param — open files/folders with a specific app (`open -a App file`) | Phase 5 |
+| 313 | native-ui.ts | **NEW TOOL**: get_selected_text — read selected text via AXSelectedText, falls back to Cmd+C clipboard. Reports source and length | Phase 5 |
+| 314 | progress/MEMORY | **DOCS**: final progress update for iterations 305-314 session | Phase 5 |
 
 ## Key Lessons
 
