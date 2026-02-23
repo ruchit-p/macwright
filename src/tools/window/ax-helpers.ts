@@ -74,6 +74,16 @@ else if r is "AXTextField" or r is "AXTextArea" then
 try
 set elText to value of el
 end try
+if elText is "" or elText is missing value then
+try
+set elText to value of attribute "AXPlaceholderValue" of el as string
+end try
+end if
+if elText is "" or elText is missing value then
+try
+set elText to description of el
+end try
+end if
 else if r is "AXPopUpButton" or r is "AXComboBox" then
 try
 set v to value of el
