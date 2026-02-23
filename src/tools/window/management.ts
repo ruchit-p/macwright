@@ -10,13 +10,16 @@ export function registerWindowManagementTools(server: McpServer) {
     {
       title: "Open Application",
       description:
-        "Launch or activate a macOS application by name. If already running, it will be brought to the foreground.",
+        "Launch or activate a macOS application by name. If already running, it will be brought to the foreground. " +
+        "Use 'path' to open a specific file with the app (e.g. open_app('TextEdit', path:'~/notes.txt')).",
       inputSchema: z.object({
         name: z
           .string()
           .describe(
             "Application name (e.g. 'Safari', 'Terminal', 'Visual Studio Code')"
           ),
+        path: z.string().optional()
+          .describe("File or folder path to open with the app (e.g. '~/Documents/file.txt'). Shell ~ expansion is supported."),
         wait: z
           .number()
           .optional()
@@ -27,8 +30,10 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after opening and include it in the response."),
       }),
     },
-    async ({ name, wait, screenshot }) => {
-      const result = await execCommand("/usr/bin/open", ["-a", name]);
+    async ({ name, path, wait, screenshot }) => {
+      const args = ["-a", name];
+      if (path) args.push(path);
+      const result = await execCommand("/usr/bin/open", args);
       if (result.exitCode !== 0) {
         return {
           content: [
