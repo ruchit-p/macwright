@@ -397,6 +397,9 @@ export function registerKeyboardTools(server: McpServer) {
       if (sequence && sequence.length > 0 && rawKey) {
         return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
       }
+      if (!rawKey && !(sequence && sequence.length > 0)) {
+        return errorResult("Either 'key' or 'sequence' is required.");
+      }
 
       let appWarn = "";
       // Click at coordinates to focus target before keypress
@@ -444,12 +447,8 @@ export function registerKeyboardTools(server: McpServer) {
         return textResult(`Pressed sequence: ${pressed.join(" → ")}${clipStr}${appWarn}`, ...extra);
       }
 
-      if (!rawKey) {
-        return errorResult("Either 'key' or 'sequence' is required");
-      }
-
       // Parse combo notation like "cmd+shift+s"
-      const parsed = parseComboKey(rawKey);
+      const parsed = parseComboKey(rawKey!);
       const key = parsed.key;
       const modifiers = parsed.modifiers ?? rawModifiers;
 
