@@ -57,29 +57,24 @@ export function registerScrollTools(server: McpServer) {
     },
     async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot }) => {
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
-      // Focus target app if specified
-      const appWarn = await activateApp(app);
-
-      // Auto-detect window center when x/y not provided and app is set
+      const needsBounds = app && (rawX === undefined || rawY === undefined);
+      const needsResolve = windowRelative && rawX !== undefined && rawY !== undefined;
+      // Parallelize: activateApp + getWindowBounds/resolveWindowRelative (independent)
+      const [appWarn, wb, resolved] = await Promise.all([
+        activateApp(app),
+        needsBounds ? getWindowBounds(app) : Promise.resolve(null),
+        needsResolve ? resolveWindowRelative(rawX, rawY, app, windowRelative) : Promise.resolve(null),
+      ]);
       let x = rawX;
       let y = rawY;
+      if (wb) {
+        x = x ?? (wb.x + Math.floor(wb.width / 2));
+        y = y ?? (wb.y + Math.floor(wb.height / 2));
+      }
       if (x === undefined || y === undefined) {
-        if (app) {
-          const wb = await getWindowBounds(app);
-          if (wb) {
-            x = x ?? (wb.x + Math.floor(wb.width / 2));
-            y = y ?? (wb.y + Math.floor(wb.height / 2));
-          }
-        }
-        if (x === undefined || y === undefined) {
-          return errorResult("x and y coordinates are required (or provide 'app' to auto-aim at window center)");
-        }
+        return errorResult("x and y coordinates are required (or provide 'app' to auto-aim at window center)");
       }
-
-      // Convert window-relative coords to screen coords
-      if (windowRelative && rawX !== undefined && rawY !== undefined) {
-        [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
-      }
+      if (resolved) { [x, y] = resolved; }
 
       // Move mouse to position first
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
