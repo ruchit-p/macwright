@@ -452,11 +452,13 @@ end tell`;
       description:
         "Get the name, bundle ID, PID, window title, and bounds of the currently active (frontmost) application. Returns JSON with app name, bundleId, pid, window title, and bounds {x, y, width, height} when available.",
       inputSchema: z.object({
+        allWindows: z.boolean().optional()
+          .describe("If true, include all windows (title + bounds) instead of just the first. Saves a follow-up list_windows call."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the app info."),
       }),
     },
-    async ({ screenshot }) => {
+    async ({ allWindows, screenshot }) => {
       // Single JXA call to get frontmost app name + window info (saves one round trip)
       const script = `
 var se = Application('System Events');
@@ -466,7 +468,20 @@ try { o.bundleId = p.bundleIdentifier(); } catch(e) {}
 try { o.pid = p.unixId(); } catch(e) {}
 try {
   var wins = p.windows();
-  if (wins.length > 0) {
+  o.windowCount = wins.length;
+  if (${allWindows ? "true" : "false"} && wins.length > 0) {
+    o.windows = [];
+    for (var j = 0; j < wins.length; j++) {
+      var wi = {index: j + 1};
+      try { wi.title = wins[j].name(); } catch(e) {}
+      try {
+        var pos = wins[j].position();
+        var sz = wins[j].size();
+        wi.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
+      } catch(e) {}
+      o.windows.push(wi);
+    }
+  } else if (wins.length > 0) {
     var w = wins[0];
     try { o.title = w.name(); } catch(e) {}
     try {
