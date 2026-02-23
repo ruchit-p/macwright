@@ -393,17 +393,17 @@ export function registerKeyboardTools(server: McpServer) {
       }),
     },
     async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, at }) => {
+      // Validate conflicting params before any side effects
+      if (sequence && sequence.length > 0 && rawKey) {
+        return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
+      }
+
       let appWarn = "";
       // Click at coordinates to focus target before keypress
       if (at) {
         appWarn = await activateApp(app);
         await execCommand("cliclick", [`c:${at.x},${at.y}`]);
         await new Promise(r => setTimeout(r, 100));
-      }
-
-      // Validate conflicting params
-      if (sequence && sequence.length > 0 && rawKey) {
-        return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
       }
 
       // Sequence mode: batch all key combos into single AppleScript call
