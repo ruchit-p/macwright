@@ -801,11 +801,13 @@ end tell`;
           .describe("If true, include top-level menu bar names (File, Edit, View, etc.). Discover available operations."),
         focusedElement: z.boolean().optional()
           .describe("If true, report the currently focused UI element (role, title, value). Shows what would receive keystrokes. Useful before type_text to verify correct field has focus."),
+        clipboard: z.boolean().optional()
+          .describe("If true, include current clipboard text in the response. Quick way to check clipboard alongside app state."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the app info."),
       }),
     },
-    async ({ allWindows, menus, focusedElement, screenshot }) => {
+    async ({ allWindows, menus, focusedElement, clipboard, screenshot }) => {
       // Single JXA call to get frontmost app name + window info (saves one round trip)
       const script = `
 var se = Application('System Events');
@@ -874,9 +876,18 @@ JSON.stringify(o);
           isError: true,
         };
       }
+      // Append clipboard text if requested
+      let clipStr = "";
+      if (clipboard) {
+        const clipR = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
+        if (clipR.exitCode === 0) {
+          const ct = clipR.stdout;
+          clipStr = `\nClipboard (${ct.length} chars): ${ct.length > 500 ? ct.slice(0, 500) + "..." : ct}`;
+        }
+      }
       const extra = await afterAction(undefined, screenshot);
       return {
-        content: [{ type: "text", text: result.stdout.trim() }, ...extra],
+        content: [{ type: "text", text: result.stdout.trim() + clipStr }, ...extra],
       };
     }
   );
