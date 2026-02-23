@@ -625,6 +625,8 @@ end tell`;
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name. If omitted, uses frontmost app."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc."),
         button: z.string().optional()
           .describe("Button text to click (e.g. 'Not Now', 'Cancel'). If omitted, just reports what sheets/buttons are present."),
         wait: z.number().optional()
@@ -633,11 +635,12 @@ end tell`;
           .describe("If true, capture a screenshot after dismissing."),
       }),
     },
-    async ({ app, button, wait: waitMs, screenshot }) => {
+    async ({ app, window: windowIndex, button, wait: waitMs, screenshot }) => {
+      const winIdx = windowIndex ?? 1;
       // First detect sheets and their buttons
       const detectScript = `tell application "System Events"
 ${buildAXProcessLine(app)}
-set w to window 1
+set w to window ${winIdx}
 set sheetList to every sheet of w
 if (count of sheetList) is 0 then
 return "NO_SHEET"
@@ -712,7 +715,7 @@ end tell`;
       // Click the specified button
       const clickScript = `tell application "System Events"
 ${buildAXProcessLine(app)}
-set w to window 1
+set w to window ${winIdx}
 set sheetList to every sheet of w
 repeat with sh in sheetList
 set bList to every button of sh
