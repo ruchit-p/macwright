@@ -374,12 +374,14 @@ end tell`;
           .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc."),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
+        index: z.number().int().min(0).optional()
+          .describe("Wait for at least (index+1) matching elements. Default 0 (wait for first match). Use index:2 to wait for 3+ matches."),
         timeout: z.number().optional().default(5000).describe("Max wait time in ms (default 5000)"),
         gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text, app, role, group, window: windowIndex, exact, timeout: timeoutMs, gone, screenshot }) => {
+    async ({ text, app, role, group, window: windowIndex, exact, index: matchIndex, timeout: timeoutMs, gone, screenshot }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
@@ -401,6 +403,7 @@ end if`
       const winIdx = windowIndex ?? 1;
       const waitScope = group ? `${resolveGroupPath(group)} of w` : "w";
 
+      const targetIdx = matchIndex ?? 0;
       const script = `tell application "System Events"
 ${appTarget}
 tell process targetProc
@@ -408,6 +411,7 @@ set w to window ${winIdx}
 set allEls to entire contents of ${waitScope}
 set searchStr to ${JSON.stringify(text)}
 set dlm to ASCII character 9
+set matchIdx to 0
 repeat with el in allEls
 try
 set skip to false
@@ -430,6 +434,7 @@ end if
 if elText is not "" and elText is not missing value then
 ignoring case
 if elText ${exact ? "is" : "contains"} searchStr then
+if matchIdx is ${targetIdx} then
 set r to role of el as string
 set posStr to ""
 try
@@ -438,6 +443,8 @@ set s to size of el
 set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
 end try
 return "FOUND" & dlm & elText & dlm & r & posStr
+end if
+set matchIdx to matchIdx + 1
 end if
 end ignoring
 end if
