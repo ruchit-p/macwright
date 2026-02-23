@@ -237,6 +237,40 @@ function buildVisibleTextJS(limitChars: number, vhExpr: string): string {
   return `var _ct=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var _vels=_ct.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,td,th,pre,blockquote,figcaption,dt,dd");var _vtx=[];var _vlen=0;var _vseen={};var _ch=null;var _allH=_ct.querySelectorAll("h1,h2,h3");for(var _hi=0;_hi<_allH.length;_hi++){var _ht=(_allH[_hi].innerText||"").replace(/\\s+/g," ").trim();if(!_ht)continue;var _hr=_allH[_hi].getBoundingClientRect();if(_hr.bottom<=0){_ch=_ht.slice(0,80)}else if(_hr.top<${vhExpr}&&_hr.height>0){_ch=_ht.slice(0,80);break}else{break}}for(var _vi=0;_vi<_vels.length&&_vlen<${limitChars};_vi++){var _vr=_vels[_vi].getBoundingClientRect();if(_vr.bottom>0&&_vr.top<${vhExpr}&&_vr.height>0){var _vt=(_vels[_vi].innerText||"").replace(/\\s+/g," ").trim();if(_vt.length>10&&!_vseen[_vt]){_vseen[_vt]=1;_vtx.push(_vt);_vlen+=_vt.length}}}if(_vtx.length>0)o.visibleText=_vtx.join(" \\n").slice(0,${limitChars});if(_ch)o.currentHeading=_ch;var _nh=null;for(var _ni=0;_ni<_allH.length;_ni++){var _nht=(_allH[_ni].innerText||"").replace(/\\s+/g," ").trim();if(!_nht)continue;var _nr=_allH[_ni].getBoundingClientRect();if(_nr.top>=${vhExpr}){_nh=_nht.slice(0,80);break}}if(_nh)o.nextHeading=_nh;`;
 }
 
+// Shared helper: build click/hover result object from JS-side data.
+// Deduplicates result construction across click_element (jsClick + native),
+// click_text (jsClick + native), and hover_element.
+interface ClickData {
+  tag?: string; text?: string; id?: string; title?: string;
+  href?: string; target?: string; ariaLabel?: string; role?: string;
+  hidden?: boolean; obscuredBy?: string;
+  total?: number; matches?: string[];
+}
+function buildClickResultObj(
+  base: Record<string, unknown>,
+  data: ClickData,
+  opts?: { index?: number; hiddenWarning?: string }
+): Record<string, unknown> {
+  const obj = { ...base };
+  if (data.id) obj.id = data.id;
+  if (data.title) obj.title = data.title;
+  if (opts?.index) obj.index = opts.index;
+  if (data.href) obj.href = data.href;
+  if (data.target) obj.target = data.target;
+  if (data.ariaLabel) obj.ariaLabel = data.ariaLabel;
+  if (data.role) obj.role = data.role;
+  if (data.total && data.total > 1) { obj.total = data.total; if (data.matches) obj.matches = data.matches; }
+  if (data.hidden) obj.warning = opts?.hiddenWarning || "Element has zero size (likely hidden/display:none) — click may miss";
+  if (data.obscuredBy) obj.obscuredBy = data.obscuredBy;
+  return obj;
+}
+
+async function applyNavInfo(obj: Record<string, unknown>, waitUntil?: string): Promise<void> {
+  if (!waitUntil) return;
+  const nav = await getPageNav();
+  if (nav) { obj.navigatedTo = nav.url; obj.pageTitle = nav.title; if (nav.h1) obj.pageH1 = nav.h1; }
+}
+
 // Shared helper: resolve CSS selector to screen center coordinates in Safari
 // Uses JS-only viewport calculation (screenX/Y + outerWidth/Height - innerWidth/Height)
 // which eliminates the need for an AppleScript bounds call (~300ms savings per operation)
@@ -1300,20 +1334,11 @@ end tell`;
         if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: data.error }, ...errShot], isError: true }; }
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, data._u) : "";
         const extra = await afterAction(wait, screenshot);
-        const result: Record<string, unknown> = { clicked: selector, jsClick: true, tag: data.tag, text: data.text };
-        if (data.id) result.id = data.id;
-        if (data.title) result.title = data.title;
-        if (index) result.index = index;
-        if (data.href) result.href = data.href;
-        if (data.target) result.target = data.target;
-        if (data.ariaLabel) result.ariaLabel = data.ariaLabel;
-        if (data.role) result.role = data.role;
-        if (data.total) { result.total = data.total; if (data.matches) result.matches = data.matches; }
-        if (data.hidden) result.warning = "Element has zero size (likely hidden/display:none) — jsClick dispatched but may not have effect";
-        if (waitUntil) {
-          const nav = await getPageNav();
-          if (nav) { result.navigatedTo = nav.url; result.pageTitle = nav.title; if (nav.h1) result.pageH1 = nav.h1; }
-        }
+        const result = buildClickResultObj(
+          { clicked: selector, jsClick: true, tag: data.tag, text: data.text },
+          data, { index, hiddenWarning: "Element has zero size (likely hidden/display:none) — jsClick dispatched but may not have effect" }
+        );
+        await applyNavInfo(result, waitUntil);
         return { content: [{ type: "text", text: JSON.stringify(result) + waitInfo }, ...extra] };
       }
 
@@ -1336,24 +1361,12 @@ end tell`;
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
       const extra = await afterAction(wait, screenshot);
-      const obj: Record<string, unknown> = { clicked: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text };
-      if (result.id) obj.id = result.id;
-      if (result.title) obj.title = result.title;
-      if (index) obj.index = index;
-      if (result.href) obj.href = result.href;
-      if (result.target) obj.target = result.target;
-      if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
-      if (result.role) obj.role = result.role;
-      if (result.total) { obj.total = result.total; if (result.matches) obj.matches = result.matches; }
-      if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
-      if (result.obscuredBy) obj.obscuredBy = result.obscuredBy;
-      // Detect locked screen — native clicks go to lock screen, not the app
+      const obj = buildClickResultObj(
+        { clicked: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text },
+        result, { index }
+      );
       if (await isScreenLocked()) obj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
-      // After navigation, report the final URL and title (useful for confirming redirect/navigation)
-      if (waitUntil) {
-        const nav = await getPageNav();
-        if (nav) { obj.navigatedTo = nav.url; obj.pageTitle = nav.title; if (nav.h1) obj.pageH1 = nav.h1; }
-      }
+      await applyNavInfo(obj, waitUntil);
       return {
         content: [
           {
@@ -1537,17 +1550,10 @@ end tell`;
       if (hoverResult.exitCode !== 0) return { content: [{ type: "text", text: `Hover failed: ${hoverResult.stderr}` }], isError: true };
 
       const extra = await afterAction(wait, screenshot);
-      const obj: Record<string, unknown> = { hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text };
-      if (result.id) obj.id = result.id;
-      if (result.title) obj.title = result.title;
-      if (result.href) obj.href = result.href;
-      if (result.target) obj.target = result.target;
-      if (result.ariaLabel) obj.ariaLabel = result.ariaLabel;
-      if (result.role) obj.role = result.role;
-      if (index) obj.index = index;
-      if (result.total) { obj.total = result.total; if (result.matches) obj.matches = result.matches; }
-      if (result.hidden) obj.warning = "Element has zero size (likely hidden/display:none) — hover may not trigger CSS :hover";
-      if (result.obscuredBy) obj.obscuredBy = result.obscuredBy;
+      const obj = buildClickResultObj(
+        { hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text },
+        result, { index, hiddenWarning: "Element has zero size (likely hidden/display:none) — hover may not trigger CSS :hover" }
+      );
       return { content: [{ type: "text", text: JSON.stringify(obj) }, ...extra] };
     }
   );
@@ -1645,19 +1651,11 @@ end tell`;
       if (data.jsClick) {
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, data._u) : "";
         const extra = await afterAction(wait, screenshot);
-        const resultObj: Record<string, unknown> = { clicked_text: text, jsClick: true, tag: data.tag, element_text: data.text };
-        if (data.id) resultObj.id = data.id;
-        if (data.title) resultObj.title = data.title;
-        if (data.href) resultObj.href = data.href;
-        if (data.target) resultObj.target = data.target;
-        if (data.ariaLabel) resultObj.ariaLabel = data.ariaLabel;
-        if (data.role) resultObj.role = data.role;
-        if (data.total && data.total > 1) { resultObj.total = data.total; if (data.matches) resultObj.matches = data.matches; }
-        if (data.hidden) resultObj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
-        if (waitUntil) {
-          const nav = await getPageNav();
-          if (nav) { resultObj.navigatedTo = nav.url; resultObj.pageTitle = nav.title; if (nav.h1) resultObj.pageH1 = nav.h1; }
-        }
+        const resultObj = buildClickResultObj(
+          { clicked_text: text, jsClick: true, tag: data.tag, element_text: data.text },
+          data as ClickData
+        );
+        await applyNavInfo(resultObj, waitUntil);
         return { content: [{ type: "text", text: JSON.stringify(resultObj) + waitInfo }, ...extra] };
       }
 
@@ -1671,22 +1669,12 @@ end tell`;
 
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, data._u) : "";
       const extra = await afterAction(wait, screenshot);
-      const resultObj: Record<string, unknown> = { clicked_text: text, at: { x, y }, tag: data.tag, element_text: (data as { text: string }).text };
-      if (data.id) resultObj.id = data.id;
-      if (data.title) resultObj.title = data.title;
-      if (data.href) resultObj.href = data.href;
-      if (data.target) resultObj.target = data.target;
-      if (data.ariaLabel) resultObj.ariaLabel = data.ariaLabel;
-      if (data.role) resultObj.role = data.role;
-      if (data.total && data.total > 1) { resultObj.total = data.total; if (data.matches) resultObj.matches = data.matches; }
-      if (data.hidden) resultObj.warning = "Element has zero size (likely hidden/display:none) — click may miss";
-      if (data.obscuredBy) resultObj.obscuredBy = data.obscuredBy;
-      // Detect locked screen — native clicks go to lock screen, not the app
+      const resultObj = buildClickResultObj(
+        { clicked_text: text, at: { x, y }, tag: data.tag, element_text: (data as { text: string }).text },
+        data as ClickData
+      );
       if (await isScreenLocked()) resultObj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
-      if (waitUntil) {
-        const nav = await getPageNav();
-        if (nav) { resultObj.navigatedTo = nav.url; resultObj.pageTitle = nav.title; if (nav.h1) resultObj.pageH1 = nav.h1; }
-      }
+      await applyNavInfo(resultObj, waitUntil);
       return {
         content: [
           { type: "text", text: JSON.stringify(resultObj) + waitInfo },
