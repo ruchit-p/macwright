@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../utils/exec.js";
 
 export function registerScreenTools(server: McpServer) {
   server.registerTool(
@@ -71,17 +71,7 @@ JSON.stringify(out);
         ["-l", "JavaScript", "-e", script],
         { timeout: 5000 }
       );
-      if (result.exitCode !== 0) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Failed to get screen size: ${result.stderr}`,
-            },
-          ],
-          isError: true,
-        };
-      }
+      if (result.exitCode !== 0) return errorResult(`Failed to get screen size: ${result.stderr}`);
       let outputText = result.stdout.trim();
 
       // If app provided, find which display the app's window is on
@@ -128,9 +118,7 @@ else {
         }
       }
 
-      return {
-        content: [{ type: "text", text: outputText }],
-      };
+      return textResult(outputText);
     }
   );
 }

@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../utils/exec.js";
+import { execCommand, errorResult } from "../utils/exec.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
 
 // OmniParser server config
@@ -190,14 +190,7 @@ export function registerScreenshotTools(server: McpServer) {
         const result = await execCommand("/usr/sbin/screencapture", args, {
           timeout: 15000,
         });
-        if (result.exitCode !== 0) {
-          return {
-            content: [
-              { type: "text", text: `Screenshot failed: ${result.stderr}` },
-            ],
-            isError: true,
-          };
-        }
+        if (result.exitCode !== 0) return errorResult(`Screenshot failed: ${result.stderr}`);
         // Downscale if image is wider than maxWidth (default 1280px, 0 to disable)
         if (maxWidth && maxWidth > 0) {
           // Check current width first to avoid upscaling
@@ -334,7 +327,7 @@ export function registerScreenshotTools(server: McpServer) {
 
         const capResult = await execCommand("/usr/sbin/screencapture", args, { timeout: 15000 });
         if (capResult.exitCode !== 0) {
-          return { content: [{ type: "text" as const, text: `Screenshot failed: ${capResult.stderr}` }], isError: true };
+          return errorResult(`Screenshot failed: ${capResult.stderr}`);
         }
 
         // Get logical screen size (cached) — used for main display
@@ -453,7 +446,7 @@ export function registerScreenshotTools(server: McpServer) {
         return { content };
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        return { content: [{ type: "text" as const, text: msg }], isError: true };
+        return errorResult(msg);
       } finally {
         await unlink(tmpFile).catch(() => {});
       }

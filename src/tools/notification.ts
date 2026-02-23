@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../utils/exec.js";
 
 export function registerNotificationTools(server: McpServer) {
   server.registerTool(
@@ -35,17 +35,8 @@ export function registerNotificationTools(server: McpServer) {
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
         timeout: 5000,
       });
-      if (result.exitCode !== 0) {
-        return {
-          content: [
-            { type: "text", text: `Notification failed: ${result.stderr}` },
-          ],
-          isError: true,
-        };
-      }
-      return {
-        content: [{ type: "text", text: `Notification sent: "${title}"` }],
-      };
+      if (result.exitCode !== 0) return errorResult(`Notification failed: ${result.stderr}`);
+      return textResult(`Notification sent: "${title}"`);
     }
   );
 }

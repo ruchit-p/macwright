@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 export function registerAppleScriptTools(server: McpServer) {
@@ -64,17 +64,10 @@ export function registerAppleScriptTools(server: McpServer) {
         const notifScript = `display notification ${JSON.stringify(`${status} (${(elapsed / 1000).toFixed(1)}s)`)} with title "AppleScript"`;
         await execCommand("/usr/bin/osascript", ["-e", notifScript], { timeout: 3000 }).catch(() => {});
       }
-      if (result.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `AppleScript error: ${result.stderr}` }],
-          isError: true,
-        };
-      }
+      if (result.exitCode !== 0) return errorResult(`AppleScript error: ${result.stderr}`);
       const extra = await afterAction(wait, screenshot);
       const timingStr = elapsed >= 1000 ? ` (${(elapsed / 1000).toFixed(1)}s)` : "";
-      return {
-        content: [{ type: "text", text: (result.stdout.trimEnd() || "(no output)") + timingStr }, ...extra],
-      };
+      return textResult((result.stdout.trimEnd() || "(no output)") + timingStr, ...extra);
     }
   );
 }

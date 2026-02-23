@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../utils/exec.js";
 import { pbcopyText } from "../utils/pbcopy.js";
 
 export function registerClipboardTools(server: McpServer) {
@@ -21,16 +21,14 @@ export function registerClipboardTools(server: McpServer) {
       if (format === "clear") {
         const script = `ObjC.import('AppKit');$.NSPasteboard.generalPasteboard.clearContents;'cleared'`;
         await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 3000 });
-        return { content: [{ type: "text", text: "Clipboard cleared" }] };
+        return textResult("Clipboard cleared");
       }
       if (format === "types") {
         const script = `ObjC.import('AppKit');var pb=$.NSPasteboard.generalPasteboard;var types=pb.types.js.map(t=>ObjC.unwrap(t));JSON.stringify(types)`;
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
-        if (result.exitCode !== 0) {
-          return { content: [{ type: "text", text: `Failed to read clipboard types: ${result.stderr}` }], isError: true };
-        }
+        if (result.exitCode !== 0) return errorResult(`Failed to read clipboard types: ${result.stderr}`);
         const types = JSON.parse(result.stdout.trim());
-        return { content: [{ type: "text", text: JSON.stringify({ types, count: types.length }) }] };
+        return textResult(JSON.stringify({ types, count: types.length }));
       }
       if (format === "image") {
         // Use JXA + AppKit to read image from clipboard and encode as base64
@@ -49,23 +47,14 @@ export function registerClipboardTools(server: McpServer) {
           `var b64=png.base64EncodedStringWithOptions(0);` +
           `JSON.stringify({base64:ObjC.unwrap(b64),size:png.length})}}`;
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 10000 });
-        if (result.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Failed to read image clipboard: ${result.stderr}` }],
-            isError: true,
-          };
-        }
+        if (result.exitCode !== 0) return errorResult(`Failed to read image clipboard: ${result.stderr}`);
         const parsed = JSON.parse(result.stdout.trim());
-        if (parsed.error) {
-          return {
-            content: [{ type: "text", text: `No image on clipboard (${parsed.error})` }],
-          };
-        }
+        if (parsed.error) return textResult(`No image on clipboard (${parsed.error})`);
         const sizeKB = Math.round(parsed.size / 1024);
         return {
           content: [
-            { type: "image", data: parsed.base64, mimeType: "image/png" },
-            { type: "text", text: `Clipboard image (${sizeKB}KB PNG)` },
+            { type: "image" as const, data: parsed.base64, mimeType: "image/png" },
+            { type: "text" as const, text: `Clipboard image (${sizeKB}KB PNG)` },
           ],
         };
       }
@@ -78,44 +67,21 @@ if htmlData is missing value then return "NO_HTML"
 set htmlStr to (current application's NSString's alloc()'s initWithData:htmlData encoding:(current application's NSUTF8StringEncoding)) as text
 return htmlStr`;
         const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
-        if (result.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Failed to read HTML clipboard: ${result.stderr}` }],
-            isError: true,
-          };
-        }
-        if (result.stdout.trim() === "NO_HTML") {
-          return {
-            content: [{ type: "text", text: "No HTML content on clipboard" }],
-          };
-        }
+        if (result.exitCode !== 0) return errorResult(`Failed to read HTML clipboard: ${result.stderr}`);
+        if (result.stdout.trim() === "NO_HTML") return textResult("No HTML content on clipboard");
         let htmlOut = result.stdout;
         if (maxLength && htmlOut.length > maxLength) {
           htmlOut = htmlOut.slice(0, maxLength) + `\n... (truncated, ${result.stdout.length} total chars)`;
         }
-        return {
-          content: [{ type: "text", text: htmlOut }],
-        };
+        return textResult(htmlOut);
       }
       const result = await execCommand("/usr/bin/pbpaste", []);
-      if (result.exitCode !== 0) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Failed to read clipboard: ${result.stderr}`,
-            },
-          ],
-          isError: true,
-        };
-      }
+      if (result.exitCode !== 0) return errorResult(`Failed to read clipboard: ${result.stderr}`);
       let textOut = result.stdout;
       if (maxLength && textOut.length > maxLength) {
         textOut = textOut.slice(0, maxLength) + `\n... (truncated, ${result.stdout.length} total chars)`;
       }
-      return {
-        content: [{ type: "text", text: textOut }],
-      };
+      return textResult(textOut);
     }
   );
 
@@ -147,14 +113,10 @@ return htmlStr`;
           `pb.writeObjectsForPasteboardWriting($.NSArray.arrayWithObject(img));` +
           `var sz=img.size;JSON.stringify({ok:true,width:sz.width,height:sz.height})}}`;
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 10000 });
-        if (result.exitCode !== 0) {
-          return { content: [{ type: "text", text: `Failed to copy image: ${result.stderr}` }], isError: true };
-        }
+        if (result.exitCode !== 0) return errorResult(`Failed to copy image: ${result.stderr}`);
         const parsed = JSON.parse(result.stdout.trim());
-        if (parsed.error) {
-          return { content: [{ type: "text", text: parsed.error }], isError: true };
-        }
-        return { content: [{ type: "text", text: `Image copied to clipboard (${parsed.width}×${parsed.height})` }] };
+        if (parsed.error) return errorResult(parsed.error);
+        return textResult(`Image copied to clipboard (${parsed.width}×${parsed.height})`);
       }
       if (file) {
         // Copy file reference to clipboard so Finder can paste it
@@ -168,18 +130,12 @@ return htmlStr`;
           `pb.writeObjectsForPasteboardWriting($.NSArray.arrayWithObject(url));` +
           `JSON.stringify({ok:true,path:ObjC.unwrap($.NSString.stringWithString(path))})}`;
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
-        if (result.exitCode !== 0) {
-          return { content: [{ type: "text", text: `Failed to copy file: ${result.stderr}` }], isError: true };
-        }
+        if (result.exitCode !== 0) return errorResult(`Failed to copy file: ${result.stderr}`);
         const parsed = JSON.parse(result.stdout.trim());
-        if (parsed.error) {
-          return { content: [{ type: "text", text: parsed.error }], isError: true };
-        }
-        return { content: [{ type: "text", text: `File copied to clipboard: ${parsed.path}` }] };
+        if (parsed.error) return errorResult(parsed.error);
+        return textResult(`File copied to clipboard: ${parsed.path}`);
       }
-      if (!text) {
-        return { content: [{ type: "text", text: "Either 'text', 'file', or 'image' is required" }], isError: true };
-      }
+      if (!text) return errorResult("Either 'text', 'file', or 'image' is required");
       if (html) {
         // Use AppleScript to set both plain text and HTML on clipboard
         const script = `use framework "AppKit"
@@ -190,36 +146,12 @@ set htmlData to (current application's NSString's stringWithString:${JSON.string
 pb's setData:htmlData forType:(current application's NSPasteboardTypeHTML)
 return "OK"`;
         const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
-        if (result.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Failed to set HTML clipboard: ${result.stderr}` }],
-            isError: true,
-          };
-        }
-        return {
-          content: [{ type: "text", text: `Clipboard set with HTML (${text.length} text chars, ${html.length} HTML chars)` }],
-        };
+        if (result.exitCode !== 0) return errorResult(`Failed to set HTML clipboard: ${result.stderr}`);
+        return textResult(`Clipboard set with HTML (${text.length} text chars, ${html.length} HTML chars)`);
       }
       const result = await pbcopyText(text);
-      if (result.exitCode !== 0) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Failed to set clipboard: ${result.stderr}`,
-            },
-          ],
-          isError: true,
-        };
-      }
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Clipboard set (${text.length} characters)`,
-          },
-        ],
-      };
+      if (result.exitCode !== 0) return errorResult(`Failed to set clipboard: ${result.stderr}`);
+      return textResult(`Clipboard set (${text.length} characters)`);
     }
   );
 }
