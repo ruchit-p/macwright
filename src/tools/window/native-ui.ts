@@ -73,6 +73,7 @@ export function registerNativeUITools(server: McpServer) {
       }),
     },
     async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative }) => {
+      const t0 = Date.now();
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -831,6 +832,8 @@ end tell`;
         output.dialog = { detected: true, buttons: dButtons, ...(textPart ? { message: textPart } : {}) };
       }
       if (roleFilter || textFilter) output.totalUnfiltered = elements.length;
+      const elapsed = Date.now() - t0;
+      if (elapsed >= 500) output.elapsed = `${(elapsed / 1000).toFixed(1)}s`;
 
       const extra = await afterAction(undefined, screenshot);
       return {
