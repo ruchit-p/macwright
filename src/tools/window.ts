@@ -620,8 +620,9 @@ end if`;
   function buildAXFindScript(opts: {
     processLine: string; text: string; roleFilter?: string;
     index?: number; mode: "click" | "action"; actionLine?: string;
+    group?: string;
   }): string {
-    const { processLine, text, roleFilter, index, mode, actionLine } = opts;
+    const { processLine, text, roleFilter, index, mode, actionLine, group } = opts;
     const roleCheck = buildAXRoleFilter(roleFilter);
     const onFound = mode === "click"
       ? `set p to position of el
@@ -642,9 +643,19 @@ return "SKIPPED" & lb & (matchCount as string) & lb & matchTexts
 end if
 return "NOTFOUND"`;
 
+    // Build scope reference for group param (reuses read_ui's naming)
+    let scopeRef = "window 1";
+    if (group) {
+      const g = group.toLowerCase().trim();
+      if (g === "toolbar") scopeRef = "toolbar 1 of window 1";
+      else if (g === "sidebar") scopeRef = "splitter group 1 of scroll area 1 of split group 1 of window 1";
+      else if (g === "content") scopeRef = "scroll area 1 of split group 1 of window 1";
+      else scopeRef = `${group} of window 1`;
+    }
+
     return `tell application "System Events"
 ${processLine}
-set allEls to entire contents of window 1
+set allEls to entire contents of ${scopeRef}
 set matchIdx to 0
 set targetIdx to ${index ?? 0}
 ${extraVars}
@@ -710,7 +721,8 @@ end tell`;
         "Searches the Accessibility tree for buttons, text fields, checkboxes, popups, radio buttons, and static text. " +
         "Uses case-insensitive substring matching. If multiple elements match, clicks the first one (or use index param). " +
         "Much faster than screenshot+OCR for native app automation. " +
-        "Optionally filter by role (button, checkbox, input, popup, slider, radio, text, image, menu).",
+        "Optionally filter by role (button, checkbox, input, popup, slider, radio, text, image, menu). " +
+        "Use 'group' to scope search to a UI region (faster for complex apps).",
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
@@ -718,6 +730,8 @@ end tell`;
           .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
         role: z.string().optional()
           .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu'"),
+        group: z.string().optional()
+          .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
         index: z.number().optional()
           .describe("0-based index when multiple elements match (default: 0, first match)"),
         doubleClick: z.boolean().optional()
@@ -730,10 +744,10 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, role: roleFilter, index, doubleClick, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, role: roleFilter, group, index, doubleClick, timeout: retryTimeout, wait, screenshot }) => {
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
-        text, roleFilter, index, mode: "click",
+        text, roleFilter, index, mode: "click", group,
       });
 
       const r = await axRetryLoop(script, "ax_click", { text, roleFilter, app, retryTimeout });
@@ -814,7 +828,8 @@ end tell`;
         "Actions: 'press' (click buttons), 'confirm' (confirm dialogs), 'showMenu' (open popup menus), " +
         "'increment'/'decrement' (sliders), 'setValue' (set text field value directly via AX API). " +
         "For setValue, provide the 'value' param. This is more reliable than type_text for native apps " +
-        "because it sets the value directly without keystroke timing issues.",
+        "because it sets the value directly without keystroke timing issues. " +
+        "Use 'group' to scope search to a UI region (faster for complex apps).",
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name. If omitted, uses frontmost app."),
@@ -826,6 +841,8 @@ end tell`;
           .describe("Value to set (only for 'setValue' action on text fields)"),
         role: z.string().optional()
           .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu'"),
+        group: z.string().optional()
+          .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
         index: z.number().optional()
           .describe("0-based index when multiple elements match (default: 0)"),
         timeout: z.number().optional()
@@ -836,7 +853,7 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, action, value, role: roleFilter, index, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, action, value, role: roleFilter, group, index, timeout: retryTimeout, wait, screenshot }) => {
       const axActionMap: Record<string, string> = {
         press: "AXPress", confirm: "AXConfirm", showMenu: "AXShowMenu",
         increment: "AXIncrement", decrement: "AXDecrement",
@@ -848,7 +865,7 @@ end tell`;
 
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
-        text, roleFilter, index, mode: "action", actionLine,
+        text, roleFilter, index, mode: "action", actionLine, group,
       });
 
       const r = await axRetryLoop(script, "ax_action", { text, roleFilter, app, retryTimeout });
