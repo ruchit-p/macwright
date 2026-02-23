@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 411
+## Current Iteration: 417
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -269,6 +269,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 409 | management.ts | **FEAT**: minimize_window `restore` param — unminimize windows from Dock | Phase 5 |
 | 410 | mouse.ts | **FEAT**: get_mouse_position `screenshot` param — visual context for cursor position | Phase 5 |
 | 411 | progress/MEMORY | **DOCS**: progress update for iterations 403-411 | Phase 5 |
+| 412 | management.ts | **FEAT**: open_app `args` and `url` params — pass CLI args or open URLs in specific apps | Phase 5 |
+| 413 | system.ts | **FIX**: click_menu_item auto-activates app — ensures menu bar accessible before search | Phase 4 |
+| 414 | management.ts | **FEAT**: open_app `url` param — open URLs in specific browsers/apps | Phase 5 |
+| 415 | mouse.ts | **FEAT**: drag `steps` param — smooth multi-step drag with intermediate points | Phase 5 |
+| 416 | native-ui.ts | **FEAT**: read_ui `countOnly` mode — return element counts per role type | Phase 5 |
+| 417 | progress/MEMORY | **DOCS**: progress update for iterations 412-417 | Phase 5 |
 
 ## Key Lessons
 
