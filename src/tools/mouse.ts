@@ -276,13 +276,17 @@ export function registerMouseTools(server: McpServer) {
         y: z.number().optional().describe("Absolute Y coordinate. Omit if using dx/dy."),
         dx: z.number().optional().describe("Relative horizontal movement from current position. Positive = right."),
         dy: z.number().optional().describe("Relative vertical movement from current position. Positive = down."),
+        steps: z.number().int().min(2).max(100).optional()
+          .describe("Number of intermediate positions for smooth movement. Creates a linear path from current to target position. Useful for triggering hover detection in native apps. Each step has a small delay (duration/steps ms)."),
+        duration: z.number().int().min(50).max(5000).optional().default(300)
+          .describe("Total duration in ms for smooth movement when 'steps' is provided. Default 300ms."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, dx, dy, windowRelative, app, wait, screenshot }) => {
+    async ({ x, y, dx, dy, steps, duration, windowRelative, app, wait, screenshot }) => {
       await activateApp(app);
       const displays = await getAllDisplayBounds();
       const [resolvedX, resolvedY] = await resolveWindowRelative(x ?? 0, y ?? 0, app, windowRelative && x !== undefined);
@@ -299,20 +303,43 @@ export function registerMouseTools(server: McpServer) {
           }
         }
       }
-      const result = await execCommand("cliclick", [`m:${finalX},${finalY}`]);
-      if (result.exitCode !== 0) {
-        return {
-          content: [
-            { type: "text", text: `Move mouse failed: ${result.stderr}` },
-          ],
-          isError: true,
-        };
+      // Smooth movement: interpolate positions
+      if (steps && steps >= 2) {
+        // Get current position for interpolation start
+        const posResult = await execCommand("cliclick", ["p:"]);
+        let startX = finalX, startY = finalY;
+        if (posResult.exitCode === 0) {
+          const match = posResult.stdout.match(/(\d+),(\d+)/);
+          if (match) {
+            startX = parseInt(match[1], 10);
+            startY = parseInt(match[2], 10);
+          }
+        }
+        const stepDelay = Math.max(1, Math.floor((duration ?? 300) / steps));
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          const ix = Math.round(startX + (finalX - startX) * t);
+          const iy = Math.round(startY + (finalY - startY) * t);
+          await execCommand("cliclick", [`m:${ix},${iy}`]);
+          if (i < steps) await new Promise(r => setTimeout(r, stepDelay));
+        }
+      } else {
+        const result = await execCommand("cliclick", [`m:${finalX},${finalY}`]);
+        if (result.exitCode !== 0) {
+          return {
+            content: [
+              { type: "text", text: `Move mouse failed: ${result.stderr}` },
+            ],
+            isError: true,
+          };
+        }
       }
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(finalX, finalY, displays);
       const relNote = (dx !== undefined || dy !== undefined) ? ` (relative: dx=${dx ?? 0}, dy=${dy ?? 0})` : "";
+      const smoothNote = steps ? ` (smooth: ${steps} steps)` : "";
       return {
-        content: [{ type: "text", text: `Moved mouse to (${finalX}, ${finalY})${relNote}${warn}` }, ...extra],
+        content: [{ type: "text", text: `Moved mouse to (${finalX}, ${finalY})${relNote}${smoothNote}${warn}` }, ...extra],
       };
     }
   );
