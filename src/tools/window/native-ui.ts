@@ -936,9 +936,11 @@ end tell`;
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name to read from. If omitted, uses frontmost app."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot alongside the selected text."),
       }),
     },
-    async ({ app }) => {
+    async ({ app, screenshot }) => {
       // Try AXSelectedText first (faster, non-destructive)
       const script = `tell application "System Events"
 ${buildAXProcessLine(app)}
@@ -958,13 +960,15 @@ end tell`;
         const output = result.stdout.trimEnd();
         if (output.startsWith("AX:")) {
           const selected = output.slice(3);
+          const extra = await afterAction(undefined, screenshot);
           return {
-            content: [{ type: "text", text: JSON.stringify({ selectedText: selected, source: "AX", length: selected.length }) }],
+            content: [{ type: "text", text: JSON.stringify({ selectedText: selected, source: "AX", length: selected.length }) }, ...extra],
           };
         }
         if (output === "NO_FOCUS") {
+          const extra = await afterAction(undefined, screenshot);
           return {
-            content: [{ type: "text", text: JSON.stringify({ selectedText: "", error: "No focused element found" }) }],
+            content: [{ type: "text", text: JSON.stringify({ selectedText: "", error: "No focused element found" }) }, ...extra],
           };
         }
       }
@@ -976,8 +980,9 @@ end tell`;
       await new Promise(r => setTimeout(r, 100)); // clipboard needs time
       const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
       const clipboard = clipResult.stdout;
+      const extra = await afterAction(undefined, screenshot);
       return {
-        content: [{ type: "text", text: JSON.stringify({ selectedText: clipboard, source: "clipboard", length: clipboard.length }) }],
+        content: [{ type: "text", text: JSON.stringify({ selectedText: clipboard, source: "clipboard", length: clipboard.length }) }, ...extra],
       };
     }
   );
