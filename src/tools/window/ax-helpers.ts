@@ -15,6 +15,32 @@ JSON.stringify(o);`;
   return {};
 }
 
+// Move an app's window to a specific display (1-based), centered
+export async function moveWindowToDisplay(appName: string, display: number): Promise<void> {
+  try {
+    const dispIdx = display - 1;
+    const screenScript = `ObjC.import('AppKit');var screens=$.NSScreen.screens;` +
+      `var s=screens.count>${dispIdx}?screens.objectAtIndex(${dispIdx}):$.NSScreen.mainScreen;` +
+      `var v=s.visibleFrame;var f=s.frame;var mh=screens.objectAtIndex(0).frame.size.height;` +
+      `JSON.stringify({x:v.origin.x,y:mh-v.origin.y-v.size.height,w:v.size.width,h:v.size.height,th:f.size.height})`;
+    const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
+    if (sr.exitCode !== 0) return;
+    const si = JSON.parse(sr.stdout.trim());
+    const br = await execCommand("/usr/bin/osascript", ["-e",
+      `tell application ${JSON.stringify(appName)} to get bounds of window 1`
+    ], { timeout: 3000 });
+    if (br.exitCode !== 0) return;
+    const [bx, by, bx2, by2] = br.stdout.trim().split(", ").map(Number);
+    const ww = bx2 - bx, wh = by2 - by;
+    const menuBarH = Math.round(si.th - si.h - si.y);
+    const nx = Math.round(si.x + (si.w - ww) / 2);
+    const ny = Math.round(menuBarH + (si.h - wh) / 2);
+    await execCommand("/usr/bin/osascript", ["-e",
+      `tell application ${JSON.stringify(appName)} to set bounds of window 1 to {${nx}, ${ny}, ${nx + ww}, ${ny + wh}}`
+    ], { timeout: 3000 });
+  } catch { /* best-effort */ }
+}
+
 // Resolve group shorthand to AX path fragment (no parent suffix).
 // Callers append "of window 1" or "of w" as needed.
 export function resolveGroupPath(group: string): string {

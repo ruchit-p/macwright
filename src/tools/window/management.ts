@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { getWindowInfo } from "./ax-helpers.js";
+import { getWindowInfo, moveWindowToDisplay } from "./ax-helpers.js";
 
 export function registerWindowManagementTools(server: McpServer) {
   server.registerTool(
@@ -68,32 +68,7 @@ export function registerWindowManagementTools(server: McpServer) {
         }
       }
       // Move window to target display if specified
-      if (display) {
-        try {
-          const dispIdx = display - 1;
-          const screenScript = `ObjC.import('AppKit');var screens=$.NSScreen.screens;` +
-            `var s=screens.count>${dispIdx}?screens.objectAtIndex(${dispIdx}):$.NSScreen.mainScreen;` +
-            `var v=s.visibleFrame;var f=s.frame;var mh=screens.objectAtIndex(0).frame.size.height;` +
-            `JSON.stringify({x:v.origin.x,y:mh-v.origin.y-v.size.height,w:v.size.width,h:v.size.height,th:f.size.height})`;
-          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
-          if (sr.exitCode === 0) {
-            const si = JSON.parse(sr.stdout.trim());
-            // Get current window size
-            const getBounds = `tell application ${JSON.stringify(name)} to get bounds of window 1`;
-            const br = await execCommand("/usr/bin/osascript", ["-e", getBounds], { timeout: 3000 });
-            if (br.exitCode === 0) {
-              const [bx, by, bx2, by2] = br.stdout.trim().split(", ").map(Number);
-              const ww = bx2 - bx, wh = by2 - by;
-              const menuBarH = Math.round(si.th - si.h - si.y);
-              const nx = Math.round(si.x + (si.w - ww) / 2);
-              const ny = Math.round(menuBarH + (si.h - wh) / 2);
-              await execCommand("/usr/bin/osascript", ["-e",
-                `tell application ${JSON.stringify(name)} to set bounds of window 1 to {${nx}, ${ny}, ${nx + ww}, ${ny + wh}}`
-              ], { timeout: 3000 });
-            }
-          }
-        } catch { /* best-effort */ }
-      }
+      if (display) await moveWindowToDisplay(name, display);
       const extra = await afterAction(wait, screenshot);
       const winInfo = await getWindowInfo(name);
       const info: Record<string, unknown> = { opened: name, ...winInfo };
@@ -264,31 +239,7 @@ end tell`;
       }
 
       // Move window to target display if specified
-      if (display) {
-        try {
-          const dispIdx = display - 1;
-          const screenScript = `ObjC.import('AppKit');var screens=$.NSScreen.screens;` +
-            `var s=screens.count>${dispIdx}?screens.objectAtIndex(${dispIdx}):$.NSScreen.mainScreen;` +
-            `var v=s.visibleFrame;var f=s.frame;var mh=screens.objectAtIndex(0).frame.size.height;` +
-            `JSON.stringify({x:v.origin.x,y:mh-v.origin.y-v.size.height,w:v.size.width,h:v.size.height,th:f.size.height})`;
-          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
-          if (sr.exitCode === 0) {
-            const si = JSON.parse(sr.stdout.trim());
-            const getBounds = `tell application ${JSON.stringify(app)} to get bounds of window 1`;
-            const br = await execCommand("/usr/bin/osascript", ["-e", getBounds], { timeout: 3000 });
-            if (br.exitCode === 0) {
-              const [bx, by, bx2, by2] = br.stdout.trim().split(", ").map(Number);
-              const ww = bx2 - bx, wh = by2 - by;
-              const menuBarH = Math.round(si.th - si.h - si.y);
-              const nx = Math.round(si.x + (si.w - ww) / 2);
-              const ny = Math.round(menuBarH + (si.h - wh) / 2);
-              await execCommand("/usr/bin/osascript", ["-e",
-                `tell application ${JSON.stringify(app)} to set bounds of window 1 to {${nx}, ${ny}, ${nx + ww}, ${ny + wh}}`
-              ], { timeout: 3000 });
-            }
-          }
-        } catch { /* best-effort */ }
-      }
+      if (display) await moveWindowToDisplay(app, display);
       // Hide all other apps if requested
       if (hideOthers) {
         await execCommand("/usr/bin/osascript", ["-e",
