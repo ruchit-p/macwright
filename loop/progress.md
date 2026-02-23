@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 647
+## Current Iteration: 667
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -493,6 +493,33 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 633 | exec.ts + 2 files | **REFACTOR**: Consolidate getAllDisplayBounds — shared cached helper (30s TTL) replaces duplicate JXA NSScreen queries in mouse.ts + screenshot.ts | Phase 5 |
 | 634 | screenshot.ts | **PERF**: Replace system_profiler with shared display bounds cache — getLogicalScreenSize now uses getAllDisplayBounds (NSScreen) instead of slow system_profiler call | Phase 5 |
 | 635 | screenshot.ts | **PERF**: Combine activate + delay + bounds into single osascript in getAppWindowBounds (saves ~200ms per app screenshot) | Phase 5 |
+| 636-641 | multiple | **PERF**: osascript consolidation + Promise.all parallelization across management.ts, dialog.ts, keyboard.ts, mouse.ts, scroll.ts, native-ui.ts (previous session) | Phase 5 |
+| 642 | management.ts | **PERF**: Combined set-bounds + getWindowInfo in resize_window into single JXA call | Phase 5 |
+| 643 | dialog.ts | **PERF**: Combined dismiss_sheet detect + click into single osascript call | Phase 5 |
+| 644 | dialog.ts | **PERF**: Consolidated dismiss_sheet escape + get_selected_text selectAll osascript calls | Phase 5 |
+| 645 | keyboard.ts | **PERF**: Removed redundant activateApp call in type_text field path | Phase 5 |
+| 646 | mouse.ts | **PERF**: Parallelized activateApp + resolveWindowRelative + getAllDisplayBounds in 7+ mouse handlers | Phase 5 |
+| 647 | scroll.ts | **PERF**: Parallelized activateApp + getWindowBounds in scroll tool | Phase 5 |
+| 648 | native-ui.ts | **PERF**: Consolidated ax_click verify from 2 osascript calls to 1 | Phase 5 |
+| 649 | management.ts | **PERF**: Skipped redundant getWindowInfo in open_app after waitForWindow | Phase 5 |
+| 650 | management.ts | **PERF**: Parallelized afterAction + getWindowInfo in focus_window | Phase 5 |
+| 651 | management.ts | **PERF**: Parallelized afterAction + getWindowInfo in open_app | Phase 5 |
+| 652 | system.ts | **PERF**: Parallelized afterAction + frontmostApp info in open_spotlight | Phase 5 |
+| 653 | keyboard.ts | **PERF**: Parallelized clipboard + focusedElement + afterAction in press_key | Phase 5 |
+| 654 | navigation.ts | **PERF**: Parallelized getPageNav + afterAction in safariNavAction and safari_url | Phase 5 |
+| 655 | keyboard.ts | **PERF**: Parallelized returnValue + afterAction in type_text | Phase 5 |
+| 656 | shell.ts | **PERF**: Parallelized notify + afterAction in run_shell | Phase 5 |
+| 657 | tabs.ts + waiting.ts | **PERF**: Parallelized getPageNav + afterAction in safari_tabs and wait_for_url | Phase 5 |
+| 658 | elements.ts | **PERF**: Parallelized timeout diagnostics (runTimeoutDiag + getCurrentPageUrl) in 5 element tools | Phase 5 |
+| 659 | forms.ts | **PERF**: Parallelized diagnostics + getPageNav + afterAction in fill_form | Phase 5 |
+| 660 | page-reading.ts + elements.ts | **PERF**: Parallelized timeout diagnostics in page-reading and click_text | Phase 5 |
+| 661 | management.ts | **PERF**: Parallelized clipboard + afterAction in get_frontmost_app | Phase 5 |
+| 662 | management.ts | **PERF**: Merged activate+bounds into single osascript in focus_window default path. Reused appJson variable | Phase 5 |
+| 663 | screenshot.ts | **PERF**: Parallelized screenSize + readFile + lockCheck in screenshot tool (high-impact) | Phase 5 |
+| 664 | elements.ts | **PERF**: Parallelized isScreenLocked + applyNavInfo in click_element and click_text | Phase 5 |
+| 665 | capture.ts | **PERF**: Parallelized readFile + isScreenLocked in captureScreenshot (highest-impact — used by all tools via afterAction) | Phase 5 |
+| 666 | applescript.ts | **PERF**: Parallelized notification + afterAction in run_applescript, restructured error check | Phase 5 |
+| 667 | native-ui.ts | **PERF**: Parallelized post-click verify + afterAction in ax_click | Phase 5 |
 
 ## Key Lessons
 
