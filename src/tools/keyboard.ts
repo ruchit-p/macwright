@@ -355,6 +355,13 @@ export function registerKeyboardTools(server: McpServer) {
           .optional()
           .default(1)
           .describe("Number of times to press the key (1-100). Default 1. Useful for repeating arrow keys, delete, etc."),
+        delay: z
+          .number()
+          .int()
+          .min(10)
+          .max(2000)
+          .optional()
+          .describe("Delay in ms between repeated keypresses when count > 1. Default 30ms. Increase for apps that need processing time between keystrokes."),
         wait: z
           .number()
           .optional()
@@ -369,7 +376,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, read and return clipboard content after the keypress. Useful after Cmd+C to get copied text in one call."),
       }),
     },
-    async ({ key, modifiers, app, count, wait, screenshot, clipboard }) => {
+    async ({ key, modifiers, app, count, delay: keyDelay, wait, screenshot, clipboard }) => {
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
@@ -390,7 +397,8 @@ export function registerKeyboardTools(server: McpServer) {
         const keyAction = keyCode !== undefined
           ? `key code ${keyCode}${modStr}`
           : `keystroke "${key.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"${modStr}`;
-        const batchScript = `tell application "System Events"\nrepeat ${repeat} times\n${keyAction}\ndelay 0.03\nend repeat\nend tell`;
+        const delaySeconds = ((keyDelay ?? 30) / 1000).toFixed(3);
+        const batchScript = `tell application "System Events"\nrepeat ${repeat} times\n${keyAction}\ndelay ${delaySeconds}\nend repeat\nend tell`;
         const batchResult = await execCommand("/usr/bin/osascript", ["-e", batchScript], {
           timeout: Math.max(5000, repeat * 100),
         });
