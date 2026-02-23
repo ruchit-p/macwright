@@ -1223,6 +1223,69 @@ JSON.stringify(o);
       };
     }
   );
+
+  server.registerTool(
+    "open_spotlight",
+    {
+      title: "Open via Spotlight",
+      description:
+        "Open an app, file, or anything via Spotlight search. Presses Cmd+Space, types the query, waits for results, then presses Enter. " +
+        "More reliable than open_app for apps with non-obvious bundle names. Also works for files, folders, settings panes, and calculations. " +
+        "Use delay param to control wait before pressing Enter (default 500ms — enough for Spotlight to show first result).",
+      inputSchema: z.object({
+        query: z.string().describe("What to search for in Spotlight (e.g. 'Safari', 'System Settings', 'Wi-Fi')"),
+        delay: z.number().optional().default(500).describe("Milliseconds to wait after typing before pressing Enter. Default 500ms. Increase for slower Macs or complex searches."),
+        wait: z.number().optional().describe("Milliseconds to wait after pressing Enter (for app to launch)."),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot after the app launches."),
+      }),
+    },
+    async ({ query, delay, wait: waitMs, screenshot }) => {
+      // Cmd+Space to open Spotlight
+      const openResult = await execCommand("/usr/bin/osascript", [
+        "-e", `tell application "System Events" to key code 49 using command down`,
+      ], { timeout: 3000 });
+      if (openResult.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Failed to open Spotlight: ${openResult.stderr}` }],
+          isError: true,
+        };
+      }
+
+      // Wait for Spotlight to appear
+      await new Promise(r => setTimeout(r, 300));
+
+      // Type the search query
+      const escaped = query.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const typeResult = await execCommand("/usr/bin/osascript", [
+        "-e", `tell application "System Events" to keystroke "${escaped}"`,
+      ], { timeout: 5000 });
+      if (typeResult.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Failed to type in Spotlight: ${typeResult.stderr}` }],
+          isError: true,
+        };
+      }
+
+      // Wait for search results to populate
+      await new Promise(r => setTimeout(r, delay));
+
+      // Press Enter to launch the top result
+      const enterResult = await execCommand("/usr/bin/osascript", [
+        "-e", `tell application "System Events" to key code 36`,
+      ], { timeout: 3000 });
+      if (enterResult.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Failed to press Enter in Spotlight: ${enterResult.stderr}` }],
+          isError: true,
+        };
+      }
+
+      const extra = await afterAction(waitMs, screenshot);
+      return {
+        content: [{ type: "text", text: `Spotlight: searched "${query}" and pressed Enter` }, ...extra],
+      };
+    }
+  );
 }
 
 function buildListScript(processLine: string, menuPath: string[]): string {
