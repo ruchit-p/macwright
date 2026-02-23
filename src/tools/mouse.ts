@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, resolveWindowRelative } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative, textResult, errorResult } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 
 // Cache all display bounds for coordinate validation (logical pixels)
@@ -91,13 +91,11 @@ async function simpleClickHandler(
   const displays = await getAllDisplayBounds();
   const args = buildClickArgs(`${cmd}:${x},${y}`, modifiers);
   const result = await execCommand("cliclick", args);
-  if (result.exitCode !== 0) {
-    return { content: [{ type: "text" as const, text: `${label} failed: ${result.stderr}${appWarn}` }], isError: true };
-  }
+  if (result.exitCode !== 0) return errorResult(`${label} failed: ${result.stderr}${appWarn}`);
   const extra = await afterAction(wait, screenshot);
   const warn = coordWarning(x, y, displays);
   const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
-  return { content: [{ type: "text" as const, text: `${label} at (${x}, ${y})${modStr}${warn}${appWarn}` }, ...extra] };
+  return textResult(`${label} at (${x}, ${y})${modStr}${warn}${appWarn}`, ...extra);
 }
 
 export function registerMouseTools(server: McpServer) {
@@ -142,12 +140,7 @@ export function registerMouseTools(server: McpServer) {
       for (let ci = 0; ci < totalClicks; ci++) {
         if (ci > 0) await new Promise(r => setTimeout(r, clickInterval));
         const result = await execCommand("cliclick", args);
-        if (result.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Click ${ci + 1}/${totalClicks} failed: ${result.stderr}` }],
-            isError: true,
-          };
-        }
+        if (result.exitCode !== 0) return errorResult(`Click ${ci + 1}/${totalClicks} failed: ${result.stderr}`);
       }
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(x, y, displays);
@@ -157,9 +150,7 @@ export function registerMouseTools(server: McpServer) {
         const info = await axHitTest(x, y);
         if (info) hitInfo = ` — hit: ${info.role}${info.title ? ` "${info.title}"` : ""} in ${info.app}`;
       }
-      return {
-        content: [{ type: "text", text: `Clicked${totalClicks > 1 ? ` ${totalClicks}x` : ""} at (${x}, ${y})${modStr}${hitInfo}${warn}${appWarn}` }, ...extra],
-      };
+      return textResult(`Clicked${totalClicks > 1 ? ` ${totalClicks}x` : ""} at (${x}, ${y})${modStr}${hitInfo}${warn}${appWarn}`, ...extra);
     }
   );
 
@@ -284,22 +275,13 @@ export function registerMouseTools(server: McpServer) {
         }
       } else {
         const result = await execCommand("cliclick", [`m:${finalX},${finalY}`]);
-        if (result.exitCode !== 0) {
-          return {
-            content: [
-              { type: "text", text: `Move mouse failed: ${result.stderr}` },
-            ],
-            isError: true,
-          };
-        }
+        if (result.exitCode !== 0) return errorResult(`Move mouse failed: ${result.stderr}`);
       }
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(finalX, finalY, displays);
       const relNote = (dx !== undefined || dy !== undefined) ? ` (relative: dx=${dx ?? 0}, dy=${dy ?? 0})` : "";
       const smoothNote = steps ? ` (smooth: ${steps} steps)` : "";
-      return {
-        content: [{ type: "text", text: `Moved mouse to (${finalX}, ${finalY})${relNote}${smoothNote}${warn}${appWarn}` }, ...extra],
-      };
+      return textResult(`Moved mouse to (${finalX}, ${finalY})${relNote}${smoothNote}${warn}${appWarn}`, ...extra);
     }
   );
 
@@ -360,24 +342,11 @@ export function registerMouseTools(server: McpServer) {
         for (const mod of [...modifiers].reverse()) args.push(`ku:${CLICLICK_MOD_MAP[mod] || mod}`);
       }
       const result = await execCommand("cliclick", args);
-      if (result.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `Drag failed: ${result.stderr}` }],
-          isError: true,
-        };
-      }
+      if (result.exitCode !== 0) return errorResult(`Drag failed: ${result.stderr}`);
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(startX, startY, displays) || coordWarning(finalEndX, finalEndY, displays);
       const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Dragged from (${startX}, ${startY}) to (${finalEndX}, ${finalEndY})${modStr}${warn}${appWarn}`,
-          },
-          ...extra,
-        ],
-      };
+      return textResult(`Dragged from (${startX}, ${startY}) to (${finalEndX}, ${finalEndY})${modStr}${warn}${appWarn}`, ...extra);
     }
   );
 
@@ -398,15 +367,7 @@ export function registerMouseTools(server: McpServer) {
     async ({ app, screenshot }) => {
       const result = await execCommand("cliclick", ["p:"]);
       if (result.exitCode !== 0) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Failed to get mouse position: ${result.stderr}`,
-            },
-          ],
-          isError: true,
-        };
+        return errorResult(`Failed to get mouse position: ${result.stderr}`);
       }
       const pos = result.stdout.trim();
       const [px, py] = pos.split(",").map(Number);
@@ -442,15 +403,7 @@ export function registerMouseTools(server: McpServer) {
         if (axInfo.title) info.elementTitle = axInfo.title;
       }
       const extra = await afterAction(undefined, screenshot);
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(info),
-          },
-          ...extra,
-        ],
-      };
+      return textResult(JSON.stringify(info), ...extra);
     }
   );
 
@@ -478,12 +431,7 @@ export function registerMouseTools(server: McpServer) {
       const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       const displays = await getAllDisplayBounds();
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
-      if (moveResult.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `Hover failed: ${moveResult.stderr}${appWarn}` }],
-          isError: true,
-        };
-      }
+      if (moveResult.exitCode !== 0) return errorResult(`Hover failed: ${moveResult.stderr}${appWarn}`);
 
       // Wait for tooltip/popover to appear
       await new Promise(r => setTimeout(r, hoverDelay));
@@ -498,9 +446,7 @@ export function registerMouseTools(server: McpServer) {
       // Take screenshot to capture tooltip
       const extra = await afterAction(undefined, true);
       const warn = coordWarning(x, y, displays);
-      return {
-        content: [{ type: "text", text: `Hovered at (${x}, ${y}) and waited ${hoverDelay}ms${warn}${axInfo}${appWarn}` }, ...extra],
-      };
+      return textResult(`Hovered at (${x}, ${y}) and waited ${hoverDelay}ms${warn}${axInfo}${appWarn}`, ...extra);
     }
   );
 
@@ -576,22 +522,11 @@ export function registerMouseTools(server: McpServer) {
           `o.children.push(co)}if(kids.length>20)o.childrenTruncated=kids.length}}catch(e){}` : "") +
         `JSON.stringify(o)}`;
       const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 5000 });
-      if (result.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `Inspect failed: ${result.stderr}` }],
-          isError: true,
-        };
-      }
+      if (result.exitCode !== 0) return errorResult(`Inspect failed: ${result.stderr}`);
       const parsed = JSON.parse(result.stdout.trim());
-      if (parsed.error) {
-        return {
-          content: [{ type: "text", text: `No element at (${x}, ${y})${appWarn}` }],
-        };
-      }
+      if (parsed.error) return textResult(`No element at (${x}, ${y})${appWarn}`);
       const extra = await afterAction(undefined, screenshot);
-      return {
-        content: [{ type: "text", text: `${JSON.stringify(parsed)}${appWarn}` }, ...extra],
-      };
+      return textResult(`${JSON.stringify(parsed)}${appWarn}`, ...extra);
     }
   );
 }

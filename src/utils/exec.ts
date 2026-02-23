@@ -3,6 +3,15 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFileCb);
 
+// MCP response helpers — reduce { content: [{ type: "text", text }] } boilerplate
+type ContentBlock = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
+export function textResult(text: string, ...extra: ContentBlock[]) {
+  return { content: [{ type: "text" as const, text }, ...extra] };
+}
+export function errorResult(text: string) {
+  return { content: [{ type: "text" as const, text }], isError: true as const };
+}
+
 // NOTE: Do NOT add stdin `input` support here. execFile does not close stdin
 // properly for programs that read until EOF (e.g. pbcopy), causing them to hang.
 // For stdin piping, use spawn() with explicit stdin.write() + stdin.end().
