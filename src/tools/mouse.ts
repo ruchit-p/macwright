@@ -555,16 +555,31 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true, dump ALL AX attribute names and values. Much more verbose but useful for debugging unusual elements."),
         app: z.string().optional()
           .describe("App to inspect in. If provided, activates this app first to ensure it's frontmost."),
+        windowRelative: z.boolean().optional()
+          .describe("If true and 'app' is provided, treat x/y as relative to the app window origin (0,0 = top-left of window)."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the element info."),
       }),
     },
-    async ({ x, y, parent, children, allAttributes, app, screenshot }) => {
+    async ({ x: rawX, y: rawY, parent, children, allAttributes, app, windowRelative, screenshot }) => {
       // Activate target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
         ], { timeout: 3000 });
+      }
+      // Convert window-relative coords to screen coords
+      let x = rawX, y = rawY;
+      if (windowRelative && app) {
+        const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
+        const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
+        if (wr.exitCode === 0) {
+          const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
+          if (nums && nums.length >= 2) {
+            x = nums[0] + rawX;
+            y = nums[1] + rawY;
+          }
+        }
       }
       const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
         `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
