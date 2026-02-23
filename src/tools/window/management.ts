@@ -194,14 +194,23 @@ end tell`], { timeout: 5000 });
           return errorResult(`Failed to raise window ${windowIndex} of ${app}: ${raiseResult.stderr}`);
         }
       } else {
-        const activateResult = await execCommand("/usr/bin/osascript", ["-e", `tell application ${appJson} to activate`]);
+        // Combine activate + bounds into one osascript when both needed
+        const posLine = bounds && bounds.x !== undefined && bounds.y !== undefined
+          ? `set position of window 1 to {${bounds.x}, ${bounds.y}}` : "";
+        const sizeLine = bounds && bounds.width !== undefined && bounds.height !== undefined
+          ? `set size of window 1 to {${bounds.width}, ${bounds.height}}` : "";
+        const boundsLines = [posLine, sizeLine].filter(Boolean).join("\n");
+        const script = boundsLines
+          ? `tell application ${appJson} to activate\ntell application "System Events"\ntell process ${appJson}\n${boundsLines}\nend tell\nend tell`
+          : `tell application ${appJson} to activate`;
+        const activateResult = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
         if (activateResult.exitCode !== 0) {
           return errorResult(`Failed to focus ${app}: ${activateResult.stderr}`);
         }
       }
 
-      // Set window bounds if requested
-      if (bounds) {
+      // Set window bounds if requested (only for non-default paths that didn't combine above)
+      if (bounds && (pid || title || windowIndex)) {
         const posLine = (bounds.x !== undefined && bounds.y !== undefined)
           ? `set position of window 1 to {${bounds.x}, ${bounds.y}}`
           : "";
@@ -209,7 +218,7 @@ end tell`], { timeout: 5000 });
           ? `set size of window 1 to {${bounds.width}, ${bounds.height}}`
           : "";
         if (posLine || sizeLine) {
-          const boundsScript = `tell application "System Events"\ntell process ${JSON.stringify(app)}\n${posLine}\n${sizeLine}\nend tell\nend tell`;
+          const boundsScript = `tell application "System Events"\ntell process ${appJson}\n${posLine}\n${sizeLine}\nend tell\nend tell`;
           await execCommand("/usr/bin/osascript", ["-e", boundsScript], { timeout: 3000 });
         }
       }
@@ -219,7 +228,7 @@ end tell`], { timeout: 5000 });
       // Hide all other apps if requested
       if (hideOthers) {
         await execCommand("/usr/bin/osascript", ["-e",
-          `tell application "System Events" to set visible of every process whose name is not ${JSON.stringify(app)} to false`
+          `tell application "System Events" to set visible of every process whose name is not ${appJson} to false`
         ], { timeout: 5000 });
       }
 
