@@ -249,10 +249,10 @@ JSON.stringify(result);
         app: z.string().describe("Application name (e.g. 'Safari', 'Terminal')"),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost). Use list_windows(app:'name') to see all windows."),
-        x: z.number().describe("Left edge X coordinate in screen pixels"),
-        y: z.number().describe("Top edge Y coordinate in screen pixels"),
-        width: z.number().describe("Window width in pixels"),
-        height: z.number().describe("Window height in pixels"),
+        x: z.number().optional().describe("Left edge X coordinate in screen pixels. Omit to keep current position."),
+        y: z.number().optional().describe("Top edge Y coordinate in screen pixels. Omit to keep current position."),
+        width: z.number().optional().describe("Window width in pixels. Omit to keep current size."),
+        height: z.number().optional().describe("Window height in pixels. Omit to keep current size."),
         screenshot: z
           .boolean()
           .optional()
@@ -261,9 +261,28 @@ JSON.stringify(result);
     },
     async ({ app, window: windowIndex, x, y, width, height, screenshot }) => {
       const winIdx = windowIndex ?? 1;
-      const right = x + width;
-      const bottom = y + height;
-      const script = `tell application ${JSON.stringify(app)} to set bounds of window ${winIdx} to {${x}, ${y}, ${right}, ${bottom}}`;
+      // Get current bounds if any param is omitted
+      let cx = x ?? 0, cy = y ?? 0, cw = width ?? 800, ch = height ?? 600;
+      if (x === undefined || y === undefined || width === undefined || height === undefined) {
+        try {
+          const getBounds = `tell application ${JSON.stringify(app)} to get bounds of window ${winIdx}`;
+          const br = await execCommand("/usr/bin/osascript", ["-e", getBounds], { timeout: 3000 });
+          if (br.exitCode === 0) {
+            const [bx, by, bx2, by2] = br.stdout.trim().split(", ").map(Number);
+            if (x === undefined) cx = bx;
+            if (y === undefined) cy = by;
+            if (width === undefined) cw = bx2 - bx;
+            if (height === undefined) ch = by2 - by;
+          }
+        } catch { /* use defaults */ }
+      }
+      if (x !== undefined) cx = x;
+      if (y !== undefined) cy = y;
+      if (width !== undefined) cw = width;
+      if (height !== undefined) ch = height;
+      const right = cx + cw;
+      const bottom = cy + ch;
+      const script = `tell application ${JSON.stringify(app)} to set bounds of window ${winIdx} to {${cx}, ${cy}, ${right}, ${bottom}}`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
         timeout: 5000,
       });
@@ -285,7 +304,7 @@ JSON.stringify(result);
         content: [
           {
             type: "text",
-            text: JSON.stringify({ resized: app, requested: { x, y, width, height }, ...winInfo }),
+            text: JSON.stringify({ resized: app, requested: { x: cx, y: cy, width: cw, height: ch }, ...winInfo }),
           },
           ...extra,
         ],
