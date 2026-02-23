@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 247
+## Current Iteration: 248
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -999,6 +999,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 246 | screenshot.ts | **IMPROVEMENT**: screen_parse adds `filter` ('text'/'icon'/'interactive'/'all'), `text` (label substring search), `screenshot` (include image) params. Cached screen size avoids repeated system_profiler calls | Committed `caddb9b`, `75a89e4` ✓ |
 | 246 | workflow | **TESTED**: Region capture (580×440 area) → 31 elements in 3.3s vs 250+ in 9s full screen. Clicked "Documents" in Finder sidebar via OmniParser coords — navigated correctly | ✓ |
 | 246 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 247 | safari.ts | **IMPROVEMENT**: heading ID detection from anchor elements — GitHub's `.markdown-heading > a.anchor[id="user-content-..."]` pattern now detected. Checks `h.querySelector("a[id]")` and parent's `a[id]` child | Committed `b8375ae` ✓ |
+| 247 | safari.ts | **IMPROVEMENT**: get_form_fields multi-select support — `el.multiple` flag, `selectedOptions` as array, page_snapshot formLabels shows "multi-select" type | Committed `b8375ae` ✓ |
+| 247 | safari.ts | **IMPROVEMENT**: fill_form `_rp` report shows all selected options for multi-select instead of just first | Committed `b8375ae` ✓ |
+| 247 | finding | **CONFIRMED**: page_snapshot nav detection works correctly in isolation (via safari_js) but not through MCP tool — running server has old code, not a bug | Documented |
+| 247 | tests | **VERIFIED**: npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
