@@ -589,10 +589,12 @@ end tell`;
         gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
         pollInterval: z.number().int().min(100).max(5000).optional()
           .describe("Polling interval in ms between AX tree checks. Default 500ms. Use 100-200ms for fast UI transitions, 1000-2000ms for slow operations to reduce CPU."),
+        notify: z.boolean().optional()
+          .describe("If true, send a macOS notification when element is found (or times out). Useful for long waits."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text, texts, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, pollInterval, screenshot }) => {
+    async ({ text, texts, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, pollInterval, notify, screenshot }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
@@ -696,6 +698,11 @@ end tell`;
         if (gone) {
           // Wait for element to disappear
           if (output === "NOTFOUND" || result.exitCode !== 0) {
+            if (notify) {
+              await execCommand("/usr/bin/osascript", ["-e",
+                `display notification "Gone: ${text.replace(/"/g, '\\"')}" with title "wait_for_ui"`
+              ], { timeout: 3000 }).catch(() => {});
+            }
             const extra = await afterAction(undefined, screenshot);
             return {
               content: [{ type: "text", text: `Element "${text}" is gone${app ? ` from ${app}` : ""}` }, ...extra],
@@ -739,6 +746,11 @@ end tell`;
                 info.value = rawVal;
               }
             }
+            if (notify) {
+              await execCommand("/usr/bin/osascript", ["-e",
+                `display notification "Found: ${foundText.replace(/"/g, '\\"')}" with title "wait_for_ui"`
+              ], { timeout: 3000 }).catch(() => {});
+            }
             const extra = await afterAction(undefined, screenshot);
             return {
               content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
@@ -748,6 +760,11 @@ end tell`;
 
         if (Date.now() >= deadline) {
           const action = gone ? "disappear" : "appear";
+          if (notify) {
+            await execCommand("/usr/bin/osascript", ["-e",
+              `display notification "Timed out waiting for: ${text.replace(/"/g, '\\"')}" with title "wait_for_ui"`
+            ], { timeout: 3000 }).catch(() => {});
+          }
           const timeoutExtra = screenshot ? await afterAction(undefined, true) : [];
           return {
             content: [{ type: "text", text: `Timed out after ${timeoutMs}ms waiting for "${text}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}` }, ...timeoutExtra],
