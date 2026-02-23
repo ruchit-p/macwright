@@ -278,6 +278,9 @@ export function registerScreenshotTools(server: McpServer) {
     async ({ app, window: windowIndex, display, x, y, width, height, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout }) => {
       const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
       try {
+        // Start OmniParser health check early (overlaps with screenshot capture)
+        const omniReady = ensureOmniParser();
+
         // Wake display
         await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
 
@@ -304,21 +307,18 @@ export function registerScreenshotTools(server: McpServer) {
           return errorResult(`Screenshot failed: ${capResult.stderr}`);
         }
 
-        // Get logical screen size (cached) — used for main display
-        const [screenW, screenH] = await getLogicalScreenSize();
-
-        // For multi-display, get target display bounds for coordinate mapping
-        let displayBounds: { x: number; y: number; width: number; height: number } | null = null;
-        if (display && !hasRegion && !app) {
-          displayBounds = await getDisplayBounds(display);
-        }
-
-        // Read and base64 encode
-        const imageBuffer = await readFile(tmpFile);
+        // Read file, screen size, display bounds, and wait for OmniParser in parallel
+        const needDisplayBounds = !!(display && !hasRegion && !app);
+        const [screenSize, displayBounds, imageBuffer] = await Promise.all([
+          getLogicalScreenSize(),
+          needDisplayBounds ? getDisplayBounds(display!) : Promise.resolve(null),
+          readFile(tmpFile),
+        ]);
+        const [screenW, screenH] = screenSize;
         const imageBase64 = imageBuffer.toString("base64");
 
-        // Ensure OmniParser is running
-        await ensureOmniParser();
+        // Ensure OmniParser is ready before sending request
+        await omniReady;
 
         // Send to OmniParser
         const result = await omniParserRequest(imageBase64, timeout);
