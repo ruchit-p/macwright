@@ -83,6 +83,9 @@ export function registerWindowActionTools(server: McpServer) {
       }),
     },
     async ({ app, window: windowIndex, title, all: closeAll, save, wait, screenshot }) => {
+      if (closeAll && (title || windowIndex)) {
+        return errorResult("Cannot combine 'all' with 'title' or 'window' — 'all' closes every window.");
+      }
       // Close all windows
       if (closeAll) {
         const allScript = `tell application "System Events"
@@ -198,6 +201,9 @@ end tell`;
       }),
     },
     async ({ app, force, save, wait: waitMs, screenshot }) => {
+      if (force && save) {
+        return errorResult("Cannot combine force and save — force-quit kills the process immediately, no save dialog is possible.");
+      }
       if (force) {
         const appJson = JSON.stringify(app);
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
