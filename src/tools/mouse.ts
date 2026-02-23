@@ -276,15 +276,18 @@ export function registerMouseTools(server: McpServer) {
         y: z.number().optional().describe("Absolute Y coordinate. Omit if using dx/dy."),
         dx: z.number().optional().describe("Relative horizontal movement from current position. Positive = right."),
         dy: z.number().optional().describe("Relative vertical movement from current position. Positive = down."),
+        windowRelative: z.boolean().optional()
+          .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, dx, dy, app, wait, screenshot }) => {
+    async ({ x, y, dx, dy, windowRelative, app, wait, screenshot }) => {
       await activateApp(app);
       const displays = await getAllDisplayBounds();
-      let finalX = x ?? 0;
-      let finalY = y ?? 0;
+      const [resolvedX, resolvedY] = await resolveWindowRelative(x ?? 0, y ?? 0, app, windowRelative && x !== undefined);
+      let finalX = windowRelative && x !== undefined ? resolvedX : (x ?? 0);
+      let finalY = windowRelative && y !== undefined ? resolvedY : (y ?? 0);
       // Relative movement: get current position and add offsets
       if (dx !== undefined || dy !== undefined) {
         const posResult = await execCommand("cliclick", ["p:"]);
@@ -332,17 +335,22 @@ export function registerMouseTools(server: McpServer) {
           .describe("Number of intermediate mouse-move steps during drag. More steps = smoother drag. Useful for sliders, drawing, and drag-sensitive UIs. Default: instant (no intermediate steps)."),
         duration: z.number().int().min(50).max(5000).optional()
           .describe("Total drag duration in ms. Implies steps if not set (1 step per 30ms). Useful for apps that need a slow, realistic drag (e.g. Finder rearrange, slider fine-tuning)."),
+        windowRelative: z.boolean().optional()
+          .describe("If true with 'app', all coordinates are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ startX, startY, endX, endY, dx, dy, steps, duration, modifiers, app, wait, screenshot }) => {
+    async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, steps, duration, windowRelative, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
+      const [startX, startY] = await resolveWindowRelative(rawStartX, rawStartY, app, windowRelative);
       const displays = await getAllDisplayBounds();
       // Resolve end coordinates from absolute or relative
-      const finalEndX = endX ?? (startX + (dx ?? 0));
-      const finalEndY = endY ?? (startY + (dy ?? 0));
+      const winOffsetX = startX - rawStartX; // 0 if not windowRelative
+      const winOffsetY = startY - rawStartY;
+      const finalEndX = rawEndX !== undefined ? (rawEndX + winOffsetX) : (startX + (dx ?? 0));
+      const finalEndY = rawEndY !== undefined ? (rawEndY + winOffsetY) : (startY + (dy ?? 0));
       // Auto-compute steps from duration if duration set but steps not
       const effectiveSteps = steps ?? (duration ? Math.max(2, Math.round(duration / 30)) : undefined);
       // Build drag with modifiers: kd:mod, dd:start, [dm:mid...], du:end, ku:mod
