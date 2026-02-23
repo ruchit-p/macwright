@@ -76,9 +76,13 @@ export function registerWindowManagementTools(server: McpServer) {
       }
       // Move window to target display if specified
       if (display) await moveWindowToDisplay(name, display);
-      const extra = await afterAction(wait, screenshot);
-      // Re-fetch if we didn't poll or if display was changed (bounds may differ)
-      if (!waitForWindow || display) winInfo = await getWindowInfo(name);
+      // Parallelize: screenshot + optional re-fetch (both read-only after modifications)
+      const needRefetch = !waitForWindow || display;
+      const [extra, refetchedInfo] = await Promise.all([
+        afterAction(wait, screenshot),
+        needRefetch ? getWindowInfo(name) : Promise.resolve(null),
+      ]);
+      if (refetchedInfo) winInfo = refetchedInfo;
       const info: Record<string, unknown> = { opened: name, ...winInfo };
       if (display) info.display = display;
       return textResult(JSON.stringify(info), ...extra);
