@@ -109,13 +109,15 @@ export function registerWindowManagementTools(server: McpServer) {
           .number()
           .optional()
           .describe("Milliseconds to wait after focusing. Useful for letting the window animate into place."),
+        hideOthers: z.boolean().optional()
+          .describe("If true, hide all other apps after focusing. Creates a clean workspace for automation. Uses System Events 'visible of process' = false."),
         screenshot: z
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after focusing and include it in the response."),
       }),
     },
-    async ({ app, title, bounds, wait, screenshot }) => {
+    async ({ app, title, bounds, hideOthers, wait, screenshot }) => {
       // Activate the app first
       const activateScript = `tell application ${JSON.stringify(app)} to activate`;
       const activateResult = await execCommand("/usr/bin/osascript", ["-e", activateScript]);
@@ -190,9 +192,16 @@ end tell`;
         }
       }
 
+      // Hide all other apps if requested
+      if (hideOthers) {
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to set visible of every process whose name is not ${JSON.stringify(app)} to false`
+        ], { timeout: 5000 });
+      }
+
       const extra = await afterAction(wait, screenshot);
       const winInfo = await getWindowInfo(app);
-      const info: Record<string, unknown> = { focused: app, ...winInfo };
+      const info: Record<string, unknown> = { focused: app, ...winInfo, ...(hideOthers ? { hidOthers: true } : {}) };
       return {
         content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
       };
