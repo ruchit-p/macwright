@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 600
+## Current Iteration: 603
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -458,6 +458,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 598 | system.ts | **REFACTOR**: extract buildMenuItemRef helper (DRY 2 copies). system.ts 808 → 761 lines | Phase 5 |
 | 599 | navigation.ts | **FEAT**: auto-dismiss blocker (Escape+retry) on navigate_back/forward/reload. Better error messages | Phase 4 |
 | 600 | progress | **DOCS**: progress update for iterations 595-599 | Phase 5 |
+| 601 | safari/page-reading.ts → forms.ts | **REFACTOR**: extract get_form_fields + fill_form to forms.ts — page-reading.ts 829 → 614 lines | Phase 5 |
+| 602 | 8 files | **CLEANUP**: remove unused imports/variables across codebase — tsc --noUnusedLocals clean | Phase 5 |
 
 ## Key Lessons
 

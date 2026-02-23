@@ -182,29 +182,7 @@ set miName to name of mi
 if miName is not missing value then
 ignoring case
 if miName contains searchStr then
-set shortcut to ""
-try
-set accel to value of attribute "AXMenuItemCmdChar" of mi
-if accel is not missing value and accel is not "" then
-set mods to ""
-try
-set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
-if modVal is missing value then set modVal to 0
-if modVal is 0 then
-set mods to "Cmd+"
-else if modVal is 1 then
-set mods to "Shift+Cmd+"
-else if modVal is 2 then
-set mods to "Opt+Cmd+"
-else if modVal is 4 then
-set mods to "Ctrl+Cmd+"
-else
-set mods to "Cmd+"
-end if
-end try
-set shortcut to mods & accel
-end if
-end try
+${axReadShortcutAS}
 click mi
 return menuName & lb & miName & lb & shortcut
 end if
