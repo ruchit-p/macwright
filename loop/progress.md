@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 537
+## Current Iteration: 548
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -395,6 +395,17 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 535 | keyboard.ts | **FEAT**: press_key `sequence` param for multi-step keyboard combos | Phase 5 |
 | 536 | applescript.ts | **FEAT**: run_applescript `notify` param + elapsed time in output | Phase 5 |
 | 537 | progress/MEMORY | **DOCS**: progress update for iterations 528-536 | Phase 5 |
+| 538 | mouse.ts | **FEAT**: move_mouse `steps`/`duration` params for smooth linear interpolation movement | Phase 5 |
+| 539 | keyboard.ts | **FEAT**: type_text `returnValue` reads field value after typing via AX (non-destructive) | Phase 5 |
+| 540 | native-ui.ts | **FEAT**: ax_click/ax_action report elapsed time when >=500ms | Phase 5 |
+| 541 | screen.ts | **FEAT**: get_screen_size `app` param identifies which display app's window is on | Phase 5 |
+| 542 | management.ts | **FEAT**: list_windows shows `display` number per window (multi-monitor) | Phase 4/5 |
+| 543 | management.ts | **FEAT**: get_frontmost_app shows `display` number per window (multi-monitor) | Phase 4/5 |
+| 544 | screenshot.ts | **FEAT**: screen_parse `tag` param for labeling parse results | Phase 5 |
+| 545 | scroll.ts | **FEAT**: scroll `toTop`/`toBottom` params for quick scroll to extremes | Phase 5 |
+| 546 | native-ui.ts | **FEAT**: read_ui `valueFilter` filters elements by value content | Phase 5 |
+| 547 | native-ui.ts | **FEAT**: ax_click `waitEnabled` retries until element becomes enabled | Phase 4 |
+| 548 | progress/MEMORY | **DOCS**: progress update for iterations 538-547 | Phase 5 |
 
 ## Key Lessons
 
