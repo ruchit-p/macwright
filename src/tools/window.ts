@@ -1312,26 +1312,14 @@ JSON.stringify(o);
 
       // Build a fast AppleScript that checks for text match in AX tree
       const roleFilter = role || "";
-      const roleCodes: Record<string, string[]> = {
-        text: ["AXStaticText"],
-        button: ["AXButton"],
-        checkbox: ["AXCheckBox"],
-        input: ["AXTextField", "AXTextArea", "AXComboBox"],
-        popup: ["AXPopUpButton"],
-        slider: ["AXSlider"],
-        radio: ["AXRadioButton"],
-        image: ["AXImage"],
-        menu: ["AXMenuButton"],
-      };
 
       // Quick search script — returns "FOUND:elementText" or "NOTFOUND"
-      const searchText = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const appTarget = processName
         ? `set targetProc to ${JSON.stringify(processName)}`
         : `set targetProc to name of first process whose frontmost is true`;
 
-      const roleCheck = roleFilter && roleCodes[roleFilter]
-        ? `set allowedRoles to {${roleCodes[roleFilter].map(r => `"${r}"`).join(", ")}}
+      const roleCheck = roleFilter && axRoleMap[roleFilter]
+        ? `set allowedRoles to {${axRoleMap[roleFilter].map(r => `"${r}"`).join(", ")}}
 if allowedRoles does not contain (role of el as string) then
 set skip to true
 end if`
@@ -1342,7 +1330,7 @@ ${appTarget}
 tell process targetProc
 set w to window 1
 set allEls to entire contents of w
-set searchStr to "${searchText}"
+set searchStr to ${JSON.stringify(text)}
 repeat with el in allEls
 try
 set skip to false
