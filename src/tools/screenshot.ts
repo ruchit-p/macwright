@@ -143,9 +143,10 @@ export function registerScreenshotTools(server: McpServer) {
         y: z.number().optional().describe("Region capture: Y origin (top-left)"),
         width: z.number().optional().describe("Region capture: width in pixels"),
         height: z.number().optional().describe("Region capture: height in pixels"),
+        delay: z.number().optional().describe("Milliseconds to wait before capturing. Useful for animations/transitions to complete."),
       }),
     },
-    async ({ format, maxWidth, app, display, x, y, width, height }) => {
+    async ({ format, maxWidth, app, display, x, y, width, height, delay }) => {
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
@@ -156,6 +157,10 @@ export function registerScreenshotTools(server: McpServer) {
         if (app && x === undefined) {
           appBounds = await getAppWindowBounds(app);
           if (appBounds) { x = appBounds.x; y = appBounds.y; width = appBounds.width; height = appBounds.height; }
+        }
+        // Optional delay for animations/transitions
+        if (delay && delay > 0) {
+          await new Promise(r => setTimeout(r, delay));
         }
         const args = ["-x", "-t", ext];
         // Display capture (only when no app or region specified)
