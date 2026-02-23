@@ -26,6 +26,8 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Filter by role: 'text' (labels), 'button', 'input' (text fields), 'checkbox', 'popup', 'slider', 'radio', 'image' (file/folder icons)"),
         text: z.string().optional()
           .describe("Filter elements by text (case-insensitive substring match)"),
+        exact: z.boolean().optional()
+          .describe("If true, text filter uses exact match (case-insensitive) instead of substring."),
         maxResults: z.number().int().min(1).optional()
           .describe("Maximum number of elements to return. Useful for performance on complex apps."),
         group: z.string().optional()
@@ -36,7 +38,7 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, include a screenshot alongside the AX data for visual context."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, maxResults, group: groupScope, timeout: retryTimeout, screenshot }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, group: groupScope, timeout: retryTimeout, screenshot }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -363,7 +365,7 @@ end tell`;
       }
       if (textFilter) {
         const lower = textFilter.toLowerCase();
-        filtered = filtered.filter((e) => e.text.toLowerCase().includes(lower));
+        filtered = filtered.filter((e) => exactMatch ? e.text.toLowerCase() === lower : e.text.toLowerCase().includes(lower));
       }
 
       let truncated = false;
