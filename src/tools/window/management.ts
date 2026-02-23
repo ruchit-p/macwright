@@ -65,18 +65,20 @@ export function registerWindowManagementTools(server: McpServer) {
         return errorResult(`Failed to open ${name}: ${result.stderr}`);
       }
       // Poll for window to appear if waitForWindow specified
+      let winInfo: Record<string, unknown> = {};
       if (waitForWindow) {
         const deadline = Date.now() + waitForWindow;
         while (Date.now() < deadline) {
-          const info = await getWindowInfo(name);
-          if (info.title) break;
+          winInfo = await getWindowInfo(name);
+          if (winInfo.title) break;
           await new Promise(r => setTimeout(r, 300));
         }
       }
       // Move window to target display if specified
       if (display) await moveWindowToDisplay(name, display);
       const extra = await afterAction(wait, screenshot);
-      const winInfo = await getWindowInfo(name);
+      // Re-fetch if we didn't poll or if display was changed (bounds may differ)
+      if (!waitForWindow || display) winInfo = await getWindowInfo(name);
       const info: Record<string, unknown> = { opened: name, ...winInfo };
       if (display) info.display = display;
       return textResult(JSON.stringify(info), ...extra);
