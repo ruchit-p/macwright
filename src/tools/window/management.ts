@@ -150,15 +150,23 @@ end tell`;
     {
       title: "List Windows",
       description:
-        "List all visible applications with window titles and bounds where available. Returns JSON array of {app, title?, bounds?}. Titles show current document, URL, etc.",
-      inputSchema: z.object({}),
+        "List all visible applications with window titles and bounds where available. Returns JSON array of {app, title?, bounds?}. Titles show current document, URL, etc. " +
+        "Use 'app' to filter to a specific application (shows all its windows with titles and bounds).",
+      inputSchema: z.object({
+        app: z.string().optional()
+          .describe("Filter to a specific app name (e.g. 'Safari'). Shows all windows for that app with titles and bounds."),
+      }),
     },
-    async () => {
+    async ({ app: appFilter }) => {
       // Single JXA call to get all visible apps with window info (much faster than N+1 AppleScript calls)
+      const appFilterStr = appFilter ? JSON.stringify(appFilter) : "null";
       const script = `
 ObjC.import('CoreGraphics');
 var se = Application('System Events');
-var procs = se.applicationProcesses.whose({visible: true});
+var filterApp = ${appFilterStr};
+var procs = filterApp
+  ? se.applicationProcesses.whose({name: filterApp})
+  : se.applicationProcesses.whose({visible: true});
 var result = [];
 for (var i = 0; i < procs.length; i++) {
   var p = procs[i];
@@ -167,7 +175,21 @@ for (var i = 0; i < procs.length; i++) {
   try {
     var wins = p.windows();
     o.windowCount = wins.length;
-    if (wins.length > 0) {
+    if (filterApp && wins.length > 0) {
+      // When filtering to specific app, show ALL windows with full details
+      o.windows = [];
+      for (var j = 0; j < wins.length; j++) {
+        var wi = {};
+        try { wi.title = wins[j].name(); } catch(e) {}
+        try {
+          var pos = wins[j].position();
+          var sz = wins[j].size();
+          wi.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
+        } catch(e) {}
+        wi.index = j + 1;
+        o.windows.push(wi);
+      }
+    } else if (wins.length > 0) {
       var w = wins[0];
       try { o.title = w.name(); } catch(e) {}
       try {
