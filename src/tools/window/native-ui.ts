@@ -233,7 +233,28 @@ end if
 else if r is "AXPopUpButton" or r is "AXComboBox" then
 set v to value of el
 if v is not missing value and (length of (v as string)) > 0 then
+set opts to ""
+try
+set mItems to every menu item of menu 1 of el
+repeat with mi in mItems
+set mt to ""
+try
+set mt to title of mi as string
+end try
+if mt is not missing value and mt is not "" then
+if opts is "" then
+set opts to mt
+else
+set opts to opts & "|" & mt
+end if
+end if
+end repeat
+end try
+if opts is not "" then
+set line_ to "P" & dlm & (v as string) & dlm & "O:" & opts
+else
 set line_ to "P" & dlm & (v as string)
+end if
 end if
 else if r is "AXSlider" then
 set v to value of el
@@ -397,6 +418,7 @@ end tell`;
       type UIElement = {
         type: string; text: string; checked?: boolean;
         placeholder?: string; label?: string;
+        options?: string[];
         min?: number; max?: number;
         x?: number; y?: number; width?: number; height?: number;
         cx?: number; cy?: number;
@@ -433,6 +455,14 @@ end tell`;
           // Label: L: prefixed field
           if (parts.length > idx && parts[idx].startsWith("L:")) {
             el.label = parts[idx].slice(2);
+            extraFields++;
+          }
+        }
+        // Popup options: O: prefixed field
+        if (code === "P") {
+          const idx = 2;
+          if (parts.length > idx && parts[idx].startsWith("O:")) {
+            el.options = parts[idx].slice(2).split("|");
             extraFields++;
           }
         }
