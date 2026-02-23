@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 export function registerScrollTools(server: McpServer) {
@@ -78,16 +78,8 @@ export function registerScrollTools(server: McpServer) {
       }
 
       // Convert window-relative coords to screen coords
-      if (windowRelative && app && rawX !== undefined && rawY !== undefined) {
-        const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
-        const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
-        if (wr.exitCode === 0) {
-          const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
-          if (nums && nums.length >= 2) {
-            x = nums[0] + rawX;
-            y = nums[1] + rawY;
-          }
-        }
+      if (windowRelative && rawX !== undefined && rawY !== undefined) {
+        [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       }
 
       // Move mouse to position first

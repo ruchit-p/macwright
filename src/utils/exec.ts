@@ -16,6 +16,18 @@ export async function activateApp(app?: string): Promise<void> {
   }
 }
 
+// Resolve window-relative coordinates to absolute screen coords
+export async function resolveWindowRelative(rawX: number, rawY: number, app?: string, windowRelative?: boolean): Promise<[number, number]> {
+  if (!windowRelative || !app) return [rawX, rawY];
+  const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
+  const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
+  if (wr.exitCode === 0) {
+    const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
+    if (nums && nums.length >= 2) return [nums[0] + rawX, nums[1] + rawY];
+  }
+  return [rawX, rawY];
+}
+
 export async function execCommand(
   cmd: string,
   args: string[],

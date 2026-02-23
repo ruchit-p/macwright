@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 
 // Cache all display bounds for coordinate validation (logical pixels)
@@ -56,18 +56,6 @@ const modifiersSchema = z.array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"])).o
   .describe("Modifier keys to hold while clicking (e.g. ['cmd'] for Cmd-click, ['shift'] for Shift-click)");
 const appSchema = z.string().optional()
   .describe("App to click in. If provided, activates this app first to ensure it's frontmost.");
-
-// Resolve window-relative coordinates to absolute screen coords
-async function resolveWindowRelative(rawX: number, rawY: number, app?: string, windowRelative?: boolean): Promise<[number, number]> {
-  if (!windowRelative || !app) return [rawX, rawY];
-  const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
-  const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
-  if (wr.exitCode === 0) {
-    const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
-    if (nums && nums.length >= 2) return [nums[0] + rawX, nums[1] + rawY];
-  }
-  return [rawX, rawY];
-}
 
 export function registerMouseTools(server: McpServer) {
   server.registerTool(
