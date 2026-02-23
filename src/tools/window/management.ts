@@ -379,6 +379,8 @@ JSON.stringify(result);
           .describe("Snap window to fill left or right half of the screen. Overrides x/y/width/height. Like macOS window snapping."),
         third: z.enum(["left", "center", "right"]).optional()
           .describe("Snap window to fill left, center, or right third of the screen. Overrides x/y/width/height and half. Useful for 3-window tiling layouts."),
+        maximize: z.boolean().optional()
+          .describe("If true, expand window to fill the entire visible screen area (excluding menu bar and Dock). Not fullscreen — window still has title bar and is tiling-compatible."),
         minimize: z.boolean().optional()
           .describe("If true, minimize the window to the Dock. If false, un-minimize (restore from Dock)."),
         fullscreen: z.boolean().optional()
@@ -389,7 +391,7 @@ JSON.stringify(result);
           .describe("If true, capture a screenshot after resizing."),
       }),
     },
-    async ({ app, window: windowIndex, x, y, width, height, center, half, third, minimize, fullscreen, screenshot }) => {
+    async ({ app, window: windowIndex, x, y, width, height, center, half, third, maximize, minimize, fullscreen, screenshot }) => {
       const winIdx = windowIndex ?? 1;
       // Minimize/restore
       if (minimize !== undefined) {
@@ -463,8 +465,23 @@ JSON.stringify(result);
           }
         } catch { /* use defaults */ }
       }
+      // Maximize to fill visible screen area
+      if (maximize) {
+        try {
+          const screenScript = `ObjC.import('AppKit');var v=$.NSScreen.mainScreen.visibleFrame;JSON.stringify({x:v.origin.x,y:v.origin.y,w:v.size.width,h:v.size.height,totalH:$.NSScreen.mainScreen.frame.size.height})`;
+          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
+          if (sr.exitCode === 0) {
+            const screen = JSON.parse(sr.stdout.trim());
+            const menuBarH = Math.round(screen.totalH - screen.h - screen.y);
+            cx = Math.round(screen.x);
+            cy = menuBarH;
+            cw = Math.round(screen.w);
+            ch = Math.round(screen.h);
+          }
+        } catch { /* use defaults */ }
+      }
       // Center on screen if requested
-      if (center && !half && !third) {
+      if (center && !half && !third && !maximize) {
         try {
           const screenScript = `ObjC.import('AppKit');var s=$.NSScreen.mainScreen.frame;JSON.stringify({w:s.size.width,h:s.size.height,menuBar:$.NSScreen.mainScreen.visibleFrame.origin.y})`;
           const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
