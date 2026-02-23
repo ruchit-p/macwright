@@ -97,6 +97,7 @@ export function registerSafariWaitingTools(server: McpServer) {
         : visible
         ? `(function(){${findElStmt}if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||s.opacity==="0")return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`
         : `(function(){${findElStmt}if(!el)return"not found";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`;
+      let lastCount = 0;
       while (Date.now() - start < timeout) {
         const result = await runSafariJS(checkAndTextJS, 3000);
         const out = result.exitCode === 0 ? result.stdout.trim() : "";
@@ -110,6 +111,9 @@ export function registerSafariWaitingTools(server: McpServer) {
           }
           const textInfo = elText ? ` — "${elText}"` : "";
           return textResult(`Element "${selector}"${filterDesc} found${visible ? " and visible" : ""} after ${elapsed}ms${textInfo}`, ...extra);
+        }
+        if (needCount && out.startsWith("count:")) {
+          lastCount = parseInt(out.slice(6), 10);
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
@@ -147,7 +151,7 @@ export function registerSafariWaitingTools(server: McpServer) {
           pageUrl = await getCurrentPageUrl();
         }
       }
-      const countInfo = needCount ? ` (wanted >=${minCount})` : "";
+      const countInfo = needCount ? ` (found ${lastCount}, wanted >=${minCount})` : "";
       return screenshotError(`Timeout: element "${selector}"${filterDesc} not found${visible ? " or not visible" : ""}${countInfo} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, screenshot);
     }
   );

@@ -177,13 +177,15 @@ export function registerSafariFormTools(server: McpServer) {
         : `(function(){try{${innerCode};return JSON.stringify(_r)}catch(e){return "error:"+e.message}})()`;
       const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
-        const pageUrl = await getCurrentPageUrl();
-        return screenshotError(`Fill failed: ${result.stderr}${pageUrl ? ` (on ${pageUrl})` : ""}`, screenshot);
+        // Parallelize: URL fetch + screenshot (independent)
+        const [pageUrl, extra] = await Promise.all([getCurrentPageUrl(), afterAction(undefined, screenshot)]);
+        return errorResult(`Fill failed: ${result.stderr}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...extra);
       }
       const jsResult = result.stdout.trim();
       if (jsResult.startsWith("error:")) {
-        const pageUrl = await getCurrentPageUrl();
-        return screenshotError(`Fill error: ${jsResult.slice(6)}${pageUrl ? ` (on ${pageUrl})` : ""}`, screenshot);
+        // Parallelize: URL fetch + screenshot (independent)
+        const [pageUrl, extra] = await Promise.all([getCurrentPageUrl(), afterAction(undefined, screenshot)]);
+        return errorResult(`Fill error: ${jsResult.slice(6)}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...extra);
       }
       // Parse matched element info from JS result
       let matched: string[] = [];
