@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs } from "../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
 import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement } from "./window/ax-helpers.js";
@@ -425,7 +425,7 @@ export function registerKeyboardTools(server: McpServer) {
         if (clipboard) {
           await new Promise(r => setTimeout(r, 100));
           const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
-          clipStr = `\nClipboard (${clipResult.stdout.length} chars): ${clipResult.stdout.length > 500 ? clipResult.stdout.slice(0, 500) + "..." : clipResult.stdout}`;
+          clipStr = formatClipboard(clipResult.stdout);
         }
         const extra = await afterAction(wait, screenshot);
         return textResult(`Pressed sequence: ${pressed.join(" → ")}${clipStr}${appWarn}`, ...extra);
@@ -480,7 +480,7 @@ export function registerKeyboardTools(server: McpServer) {
       const [clipboardText, fe, extra] = await Promise.all([clipPromise, fePromise, afterAction(wait, screenshot)]);
       const focusStr = fe ? `\nFocused: ${JSON.stringify(fe)}` : "";
       const countStr = repeat > 1 ? ` (×${repeat})` : "";
-      const clipStr = clipboard ? `\nClipboard (${clipboardText.length} chars): ${clipboardText.length > 500 ? clipboardText.slice(0, 500) + "..." : clipboardText}` : "";
+      const clipStr = clipboard ? formatClipboard(clipboardText) : "";
       return textResult(`Pressed: ${desc}${countStr}${clipStr}${focusStr}${appWarn}`, ...extra);
     }
   );

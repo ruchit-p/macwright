@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, textResult, errorResult } from "../../utils/exec.js";
+import { execCommand, textResult, errorResult, formatClipboard } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { getWindowInfo, moveWindowToDisplay, getDisplayVisibleArea } from "./ax-helpers.js";
 
@@ -554,7 +554,7 @@ JSON.stringify(o);
           ? execCommand("/usr/bin/pbpaste", [], { timeout: 3000 }).then(clipR => {
               if (clipR.exitCode === 0) {
                 const ct = clipR.stdout;
-                return `\nClipboard (${ct.length} chars): ${ct.length > 500 ? ct.slice(0, 500) + "..." : ct}`;
+                return formatClipboard(ct);
               }
               return "";
             })

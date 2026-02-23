@@ -39,6 +39,11 @@ export async function activateApp(app?: string): Promise<string> {
   return "";
 }
 
+// Format clipboard text with length prefix, truncating if >500 chars
+export function formatClipboard(text: string): string {
+  return `\nClipboard (${text.length} chars): ${text.length > 500 ? text.slice(0, 500) + "..." : text}`;
+}
+
 // Format modifier keys for display (e.g. " [cmd+shift]")
 export function formatModifiers(modifiers?: string[]): string {
   return modifiers?.length ? ` [${modifiers.join("+")}]` : "";
