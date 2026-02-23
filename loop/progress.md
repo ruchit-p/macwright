@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 510
+## Current Iteration: 520
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -368,6 +368,16 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 508 | mouse.ts | **FEAT**: get_mouse_position `app` param returns window-relative coords | Phase 5 |
 | 509 | screen.ts | **FEAT**: get_screen_size reports `darkMode` when system in dark mode | Phase 5 |
 | 510 | progress/MEMORY | **DOCS**: progress update for iterations 503-509 | Phase 5 |
+| 511 | keyboard.ts | **FEAT**: press_key `focusedElement` param reports keyboard focus after keypress | Phase 5 |
+| 512 | native-ui.ts | **FEAT**: ax_action `focus` action sets AX focus without clicking | Phase 5 |
+| 513 | native-ui.ts | **FEAT**: ax_action `getValue` action reads element value without performing action | Phase 5 |
+| 514 | scroll.ts | **FEAT**: scroll `windowRelative` param for window-local coordinates | Phase 5 |
+| 515 | mouse.ts | **FEAT**: inspect_element `windowRelative` param for window-local coordinates | Phase 5 |
+| 516 | applescript.ts | **FEAT**: run_applescript `wait` param for post-execution delay | Phase 5 |
+| 517 | shell.ts | **FEAT**: run_shell `wait` param for post-command delay | Phase 5 |
+| 518 | wait.ts | **FEAT**: wait `app` param activates target app before waiting | Phase 5 |
+| 519 | clipboard.ts | **FEAT**: get_clipboard `maxLength` param truncates large content | Phase 5 |
+| 520 | progress/MEMORY | **DOCS**: progress update for iterations 511-519 | Phase 5 |
 
 ## Key Lessons
 
