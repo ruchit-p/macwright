@@ -4,6 +4,22 @@ import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs } 
 import { afterAction } from "../../utils/capture.js";
 import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, axRetryLoop, resolveRegexToText } from "./ax-helpers.js";
 
+// Handle axRetryLoop error with optional screenshot attachment
+async function axErrorWithScreenshot(r: { error: ReturnType<typeof errorResult> }, screenshot?: boolean) {
+  if (screenshot) {
+    const errExtra = await afterAction(undefined, true);
+    r.error.content.push(...errExtra as typeof r.error.content);
+  }
+  return r.error;
+}
+
+// Handle SKIPPED (index out of range) result from AX find scripts
+function axSkippedResult(lines: string[], index: number | undefined, text: string) {
+  const count = parseInt(lines[1], 10);
+  const samples = lines.slice(2).join("\n");
+  return errorResult(`index ${index} out of range — found ${count} matches for "${text}":\n${samples}`);
+}
+
 export function registerNativeUITools(server: McpServer) {
   server.registerTool(
     "ax_click",
@@ -86,20 +102,10 @@ export function registerNativeUITools(server: McpServer) {
       });
 
       const r = await axRetryLoop(script, "ax_click", { text, roleFilter, app, retryTimeout });
-      if ("error" in r) {
-        if (screenshot) {
-          const errExtra = await afterAction(undefined, true);
-          r.error.content.push(...errExtra as typeof r.error.content);
-        }
-        return r.error;
-      }
+      if ("error" in r) return axErrorWithScreenshot(r, screenshot);
 
       const lines = r.output.split("\n");
-      if (lines[0] === "SKIPPED") {
-        const count = parseInt(lines[1], 10);
-        const samples = lines.slice(2).join("\n");
-        return errorResult(`index ${index} out of range — found ${count} matches for "${text}":\n${samples}`);
-      }
+      if (lines[0] === "SKIPPED") return axSkippedResult(lines, index, text);
 
       if (lines[0] !== "FOUND" || lines.length < 10) {
         return errorResult(`Unexpected response: ${r.output}`);
@@ -393,20 +399,10 @@ end tell`;
       });
 
       const r = await axRetryLoop(script, "ax_action", { text: searchText, roleFilter, app, retryTimeout });
-      if ("error" in r) {
-        if (screenshot) {
-          const errExtra = await afterAction(undefined, true);
-          r.error.content.push(...errExtra as typeof r.error.content);
-        }
-        return r.error;
-      }
+      if ("error" in r) return axErrorWithScreenshot(r, screenshot);
 
       const lines = r.output.split("\n");
-      if (lines[0] === "SKIPPED") {
-        const count = parseInt(lines[1], 10);
-        const samples = lines.slice(2).join("\n");
-        return errorResult(`index ${index} out of range — found ${count} matches for "${text}":\n${samples}`);
-      }
+      if (lines[0] === "SKIPPED") return axSkippedResult(lines, index, text);
       if (lines[0] === "ACTION_ERROR") {
         const errMsg = lines[1] || "unknown error";
         const availableActions = lines[2] ? lines[2].replace(/, $/, "") : "";
