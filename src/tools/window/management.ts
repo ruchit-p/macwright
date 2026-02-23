@@ -209,20 +209,24 @@ end tell`;
       inputSchema: z.object({
         app: z.string().optional()
           .describe("Filter to a specific app name (e.g. 'Safari'). Shows all windows for that app with titles and bounds."),
+        title: z.string().optional()
+          .describe("Filter windows by title substring (case-insensitive) across all apps. Useful for finding a specific document/page. Implies verbose mode. Example: title:'README' finds all windows with 'README' in the title."),
         verbose: z.boolean().optional()
           .describe("If true, show ALL windows with full details (title, bounds, state) for every app, not just the first window. Useful for getting a complete picture of all open windows."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the window listing."),
       }),
     },
-    async ({ app: appFilter, verbose, screenshot }) => {
+    async ({ app: appFilter, title: titleFilter, verbose, screenshot }) => {
       // Single JXA call to get all visible apps with window info (much faster than N+1 AppleScript calls)
       const appFilterStr = appFilter ? JSON.stringify(appFilter) : "null";
-      const verboseStr = verbose ? "true" : "false";
+      const titleFilterStr = titleFilter ? JSON.stringify(titleFilter.toLowerCase()) : "null";
+      const verboseStr = (verbose || titleFilter) ? "true" : "false";
       const script = `
 ObjC.import('CoreGraphics');
 var se = Application('System Events');
 var filterApp = ${appFilterStr};
+var filterTitle = ${titleFilterStr};
 var verbose = ${verboseStr};
 var procs = filterApp
   ? se.applicationProcesses.whose({name: filterApp})
@@ -251,8 +255,11 @@ for (var i = 0; i < procs.length; i++) {
         try { if (wins[j].attributes.byName('AXFullScreen').value()) wi.fullscreen = true; } catch(e) {}
         try { var sr = wins[j].attributes.byName('AXSubrole').value(); if (sr && sr !== 'AXStandardWindow') wi.subrole = sr; } catch(e) {}
         wi.index = j + 1;
-        o.windows.push(wi);
+        if (!filterTitle || (wi.title && wi.title.toLowerCase().indexOf(filterTitle) >= 0)) {
+          o.windows.push(wi);
+        }
       }
+      if (filterTitle && o.windows.length === 0) { delete o.windows; }
     } else if (wins.length > 0) {
       var w = wins[0];
       try { o.title = w.name(); } catch(e) {}
@@ -271,7 +278,9 @@ for (var i = 0; i < procs.length; i++) {
       }
     }
   } catch(e) {}
-  result.push(o);
+  if (!filterTitle || (o.windows && o.windows.length > 0)) {
+    result.push(o);
+  }
 }
 JSON.stringify(result);
 `;
