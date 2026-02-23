@@ -496,7 +496,7 @@ export function registerMouseTools(server: McpServer) {
         `var pid=Ref();$.AXUIElementGetPid(hit,pid);` +
         `var app=$.NSRunningApplication.runningApplicationWithProcessIdentifier(pid[0]);` +
         `var o={app:app.localizedName.js};` +
-        `var attrs=['AXRole','AXTitle','AXValue','AXDescription','AXEnabled','AXPosition','AXSize','AXSubrole','AXRoleDescription','AXPlaceholderValue'];` +
+        `var attrs=['AXRole','AXTitle','AXValue','AXDescription','AXEnabled','AXPosition','AXSize','AXSubrole','AXRoleDescription','AXPlaceholderValue','AXSelectedText','AXNumberOfCharacters'];` +
         `for(var i=0;i<attrs.length;i++){try{var r=Ref();$.AXUIElementCopyAttributeValue(hit,attrs[i],r);` +
         `var v=ObjC.unwrap(r[0]);if(v!==null&&v!==undefined){` +
         `if(attrs[i]==='AXPosition'||attrs[i]==='AXSize'){v={_:ObjC.unwrap($.NSStringFromCGPoint?$.NSStringFromCGPoint(v):$.NSStringFromCGSize?$.NSStringFromCGSize(v):'')}}` +
