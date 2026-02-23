@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 278
+## Current Iteration: 280
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1087,6 +1087,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 276 | screen.ts | **IMPROVE**: get_screen_size now reports all displays with origin coords for multi-monitor mapping. Includes visibleArea (excludes menu bar/dock). Single=flat, multi={displays,count} | Phase 4 multi-display ✓ |
 | 277 | mouse.ts | **IMPROVE**: All mouse tools (click/double_click/right_click/move_mouse/drag) warn when coords outside main display bounds. Catches screenshot-px vs screen-px mistakes | Phase 4 resilience ✓ |
 | 278 | workflow | **E2E TEST**: Full native workflow — Spotlight→Notes→New Note→Type→Verify via read_ui. Zero AppleScript tell blocks for content. Spotlight+keyboard+AX verification all worked | Phase 3 complete ✓ |
+| 279 | docs | **IMPROVE**: Reorganized MEMORY.md to 110 lines (was 309+). Split Safari patterns to safari-patterns.md. Updated tool count to 60. All new tools documented | Phase 5 polish ✓ |
+| 280 | skills | **NEW SKILL**: native-mac-automation.md — decision tree (which tool when), common patterns, complete workflow examples. Persists across sessions | Phase 5 polish ✓ |
 
 ## Session Summary (loops 10-25)
 
