@@ -32,9 +32,9 @@ export async function moveWindowToDisplay(appName: string, display: number): Pro
     if (br.exitCode !== 0) return;
     const [bx, by, bx2, by2] = br.stdout.trim().split(", ").map(Number);
     const ww = bx2 - bx, wh = by2 - by;
-    const menuBarH = Math.round(si.th - si.h - si.y);
+    // si.y is already screen Y of visible area top (menu bar edge)
     const nx = Math.round(si.x + (si.w - ww) / 2);
-    const ny = Math.round(menuBarH + (si.h - wh) / 2);
+    const ny = Math.round(si.y + (si.h - wh) / 2);
     await execCommand("/usr/bin/osascript", ["-e",
       `tell application ${JSON.stringify(appName)} to set bounds of window 1 to {${nx}, ${ny}, ${nx + ww}, ${ny + wh}}`
     ], { timeout: 3000 });
