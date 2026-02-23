@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 295
+## Current Iteration: 299
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1105,6 +1105,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 293 | window.ts | **FEAT**: ax_click/ax_action report `enabled:false` with warning when clicking disabled elements. Prevents confusion from silent no-ops | ✓ |
 | 294 | skills | **DOCS**: updated native-mac-automation skill with group scope examples, enabled state detection, disabled elements gotcha | ✓ |
 | 295 | progress | **DOCS**: progress.md updated with iterations 288-295 summary | ✓ |
+| 296 | window.ts | **FEAT**: read_ui detects and reports focused element (AXFocusedUIElement) — shows {role, text?} in output. Helps verify keyboard focus before type_text | ✓ |
+| 297 | window.ts | **FEAT**: open_app returns JSON with window title and bounds after launch. Extracted `getWindowInfo()` shared helper | ✓ |
+| 298 | window.ts | **FEAT**: focus_window also returns window title+bounds (uses shared getWindowInfo). Net -17 lines from dedup | ✓ |
+| 299 | window.ts | **FEAT**: open_spotlight reports frontmostApp after launching — verifies Spotlight action worked | ✓ |
 
 ## Session Summary (loops 10-25)
 

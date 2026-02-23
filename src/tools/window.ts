@@ -1360,8 +1360,18 @@ JSON.stringify(o);
       }
 
       const extra = await afterAction(waitMs, screenshot);
+      // Report what app is now frontmost (verifies Spotlight launched something)
+      let info: Record<string, unknown> = { spotlight: query };
+      try {
+        const fmScript = `var se=Application('System Events');var p=se.applicationProcesses.whose({frontmost:true})[0];JSON.stringify({app:p.name()})`;
+        const fmResult = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", fmScript], { timeout: 3000 });
+        if (fmResult.exitCode === 0) {
+          const parsed = JSON.parse(fmResult.stdout.trim());
+          if (parsed.app) info.frontmostApp = parsed.app;
+        }
+      } catch { /* best-effort */ }
       return {
-        content: [{ type: "text", text: `Spotlight: searched "${query}" and pressed Enter` }, ...extra],
+        content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
       };
     }
   );
