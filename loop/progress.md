@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 700
+## Current Iteration: 710
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -552,6 +552,16 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 697 | page-reading.ts | **FIX**: get_page_text rejects conflicting viewport+selector params (was silently ignoring selector) | Phase 4 |
 | 698 | forms.ts, read-ui.ts | **FIX**: Reject conflicting params — fill_form waitUntil without submit, read_ui group:'list' with filters | Phase 4 |
 | 699 | management.ts | **FIX**: resize_window rejects conflicting layout modes (half+third+quarter+maximize) and minimize+fullscreen | Phase 4 |
+| 700 | progress | **DOCS**: progress update for iterations 695-699 | Phase 5 |
+| 701 | ax-helpers.ts, native-ui.ts | **FIX**: regex mode uses sameTextIndex for correct AX element selection when multiple share text | Phase 4 |
+| 702 | waiting.ts | **IMPROVE**: wait_for_element timeout shows hidden/visible counts for text/href filter matches | Phase 4 |
+| 703 | forms.ts | **FIX**: fill_form explicit type:'radio' searches group for matching value, errors if not found | Phase 4 |
+| 704 | scroll.ts | **FIX**: scroll rejects conflicting toTop+toBottom and toLeft+toRight params | Phase 4 |
+| 705 | system.ts | **FIX**: open_spotlight rejects conflicting noEnter+waitForApp params | Phase 4 |
+| 706 | menu.ts, keyboard.ts | **FIX**: reject conflicting modes — click_menu_item search/list/shortcutOnly, press_key key+sequence, type_text charDelay/verify+submit | Phase 4 |
+| 707 | mouse.ts, dialog.ts | **FIX**: reject conflicting params — click holdDuration+count, interval without count, dismiss_sheet button+escape | Phase 4 |
+| 708 | mouse.ts | **FIX**: reject conflicting params — move_mouse absolute+relative, duration without steps, drag endXY+dxdy | Phase 4 |
+| 709 | native-ui.ts | **FIX**: reject conflicting params — ax_click click types/hoverOnly/exact+regex, ax_action value/count for wrong actions | Phase 4 |
 
 ## Key Lessons
 
