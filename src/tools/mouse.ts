@@ -476,13 +476,15 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true, also walk up the AX parent hierarchy (up to 5 levels). Shows role+title of each ancestor. Useful for understanding element context."),
         children: z.boolean().optional()
           .describe("If true, show immediate AX children of the element (role, title, value). Useful for exploring container contents at a point."),
+        allAttributes: z.boolean().optional()
+          .describe("If true, dump ALL AX attribute names and values. Much more verbose but useful for debugging unusual elements."),
         app: z.string().optional()
           .describe("App to inspect in. If provided, activates this app first to ensure it's frontmost."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the element info."),
       }),
     },
-    async ({ x, y, parent, children, app, screenshot }) => {
+    async ({ x, y, parent, children, allAttributes, app, screenshot }) => {
       // Activate target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
@@ -501,6 +503,17 @@ export function registerMouseTools(server: McpServer) {
         `var v=ObjC.unwrap(r[0]);if(v!==null&&v!==undefined){` +
         `if(attrs[i]==='AXPosition'||attrs[i]==='AXSize'){v={_:ObjC.unwrap($.NSStringFromCGPoint?$.NSStringFromCGPoint(v):$.NSStringFromCGSize?$.NSStringFromCGSize(v):'')}}` +
         `o[attrs[i].replace('AX','')]=v}}catch(e){}}` +
+        // Dump all attributes if requested
+        (allAttributes ? `try{var allRef=Ref();$.AXUIElementCopyAttributeNames(hit,allRef);` +
+          `var allNames=ObjC.unwrap(allRef[0]);if(allNames){var aa={};` +
+          `for(var ai=0;ai<allNames.length;ai++){var an=ObjC.unwrap(allNames[ai]);` +
+          `if(attrs.indexOf(an)>=0)continue;` +
+          `try{var ar=Ref();$.AXUIElementCopyAttributeValue(hit,an,ar);` +
+          `var av=ObjC.unwrap(ar[0]);if(av!==null&&av!==undefined){` +
+          `if(typeof av==='object'&&av.js)av=av.js;` +
+          `else if(typeof av==='object')try{av=String(av)}catch(e){av='[object]'}` +
+          `aa[an.replace('AX','')]=av}}catch(e){}}` +
+          `if(Object.keys(aa).length)o.allAttributes=aa}}catch(e){}` : "") +
         // Get actions
         `try{var actRef=Ref();$.AXUIElementCopyActionNames(hit,actRef);` +
         `var acts=ObjC.unwrap(actRef[0]);if(acts&&acts.length>0){o.actions=acts.map(a=>ObjC.unwrap(a))}}catch(e){}` +
