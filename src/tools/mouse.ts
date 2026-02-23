@@ -454,11 +454,13 @@ export function registerMouseTools(server: McpServer) {
         y: z.number().describe("Y coordinate in logical screen pixels"),
         parent: z.boolean().optional()
           .describe("If true, also walk up the AX parent hierarchy (up to 5 levels). Shows role+title of each ancestor. Useful for understanding element context."),
+        children: z.boolean().optional()
+          .describe("If true, show immediate AX children of the element (role, title, value). Useful for exploring container contents at a point."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the element info."),
       }),
     },
-    async ({ x, y, parent, screenshot }) => {
+    async ({ x, y, parent, children, screenshot }) => {
       const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
         `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
         `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +
@@ -482,6 +484,14 @@ export function registerMouseTools(server: McpServer) {
           `try{var tr=Ref();$.AXUIElementCopyAttributeValue(cur,'AXTitle',tr);var tv=ObjC.unwrap(tr[0]);if(tv)po.title=tv}catch(e){}` +
           `try{var dr=Ref();$.AXUIElementCopyAttributeValue(cur,'AXSubrole',dr);var dv=ObjC.unwrap(dr[0]);if(dv)po.subrole=dv}catch(e){}` +
           `parents.push(po)}if(parents.length)o.parents=parents}catch(e){}` : "") +
+        // Get children
+        (children ? `try{var cRef=Ref();$.AXUIElementCopyAttributeValue(hit,'AXChildren',cRef);` +
+          `var kids=ObjC.unwrap(cRef[0]);if(kids&&kids.length>0){o.children=[];` +
+          `for(var ci=0;ci<Math.min(kids.length,20);ci++){var co={};var kid=kids[ci];` +
+          `try{var cr=Ref();$.AXUIElementCopyAttributeValue(kid,'AXRole',cr);co.role=ObjC.unwrap(cr[0])}catch(e){}` +
+          `try{var ct=Ref();$.AXUIElementCopyAttributeValue(kid,'AXTitle',ct);var ctv=ObjC.unwrap(ct[0]);if(ctv)co.title=ctv}catch(e){}` +
+          `try{var cv=Ref();$.AXUIElementCopyAttributeValue(kid,'AXValue',cv);var cvv=ObjC.unwrap(cv[0]);if(cvv!==null&&cvv!==undefined)co.value=cvv}catch(e){}` +
+          `o.children.push(co)}if(kids.length>20)o.childrenTruncated=kids.length}}catch(e){}` : "") +
         `JSON.stringify(o)}`;
       const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 5000 });
       if (result.exitCode !== 0) {
