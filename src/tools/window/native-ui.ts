@@ -878,6 +878,7 @@ end tell`;
       }),
     },
     async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, timeout: retryTimeout, wait, screenshot }) => {
+      const t0 = Date.now();
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text, roleFilter, index, mode: "click", group, window: windowIndex, exact,
@@ -1038,6 +1039,7 @@ end tell`;
         } catch { /* best-effort */ }
       }
 
+      const elapsed = Date.now() - t0;
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
@@ -1052,6 +1054,7 @@ end tell`;
               ...(modifiers?.length ? { modifiers } : {}),
               ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
               ...(verifyInfo ? { verify: verifyInfo } : {}),
+              ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
             }),
           },
           ...extra,
@@ -1102,6 +1105,7 @@ end tell`;
       }),
     },
     async ({ app, text, exact, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, wait, screenshot }) => {
+      const t0 = Date.now();
       // Pick mode: open popup menu and select option by title
       if (action === "pick") {
         if (!value) {
@@ -1255,6 +1259,7 @@ end tell`;
           resultValue.value = newVal;
         }
       }
+      const elapsed = Date.now() - t0;
       return {
         content: [
           {
@@ -1270,6 +1275,7 @@ end tell`;
                 bounds: { x: parseInt(lines[7], 10), y: parseInt(lines[8], 10), width: parseInt(lines[9], 10), height: parseInt(lines[10], 10) },
               } : {}),
               ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
+              ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
             }),
           },
           ...extra,
