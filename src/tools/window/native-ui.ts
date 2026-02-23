@@ -11,13 +11,12 @@ export function registerNativeUITools(server: McpServer) {
       title: "Read UI Elements",
       description:
         "Read UI elements from a native macOS app via Accessibility API. Uses 'entire contents' for fast bulk traversal. " +
-        "Returns labels (text), buttons, text fields (input), checkboxes, popups, sliders, radio buttons, and images (file/folder icons) — each with " +
-        "screen coordinates (x, y, width, height) for clicking. Coordinates are logical pixels (same as click tool). " +
-        "Click center of element: click(x + width/2, y + height/2). " +
-        "Great for native app automation without screenshots or OCR. Requires Accessibility permissions. " +
-        "Use 'role' filter to narrow results (e.g. 'button', 'text', 'input', 'checkbox', 'popup', 'slider', 'radio'). " +
-        "Use 'text' filter for case-insensitive substring match on element text. " +
-        "Detects open sheets/dialogs (e.g. Save Password prompt) and reports them in the result.",
+        "Returns labels (text), buttons, text fields (input), checkboxes, popups, sliders, radio buttons, images, links, progress indicators, and disclosure triangles — each with " +
+        "screen coordinates (x, y, width, height) plus center (cx, cy) ready for click(). Coordinates are logical pixels. " +
+        "Input fields include placeholder and label. Sliders include min/max range. Checkboxes/radios/disclosures show checked state. " +
+        "Use 'role' filter to narrow results. Use 'text' filter for case-insensitive match (searches text, placeholder, and label). " +
+        "Use 'sort' to order by visual position. Use 'group' to scope to toolbar/sidebar/content. " +
+        "Detects open sheets/dialogs and focused element. Great for native app automation without screenshots.",
       inputSchema: z.object({
         app: z.string().optional().describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
         window: z.number().int().min(1).optional()
@@ -542,12 +541,12 @@ end tell`;
       title: "Click UI Element by Label",
       description:
         "Find a native macOS UI element by its label text and click its center. " +
-        "Searches the Accessibility tree for buttons, text fields, checkboxes, popups, radio buttons, and static text. " +
-        "Uses case-insensitive substring matching. If multiple elements match, clicks the first one (or use index param). " +
-        "Much faster than screenshot+OCR for native app automation. " +
-        "Use modifiers for Cmd-click (select multiple items), Shift-click (extend selection), etc. " +
-        "Optionally filter by role (button, checkbox, input, popup, slider, radio, text, image, menu). " +
-        "Use 'group' to scope search to a UI region (faster for complex apps).",
+        "Searches the Accessibility tree for buttons, text fields, checkboxes, popups, radio buttons, links, and static text. " +
+        "For empty text fields, also matches placeholder and description. " +
+        "Uses case-insensitive substring matching (use 'exact' for exact match). " +
+        "Use modifiers for Cmd-click, Shift-click, etc. Use offsetX/offsetY to click relative to center. " +
+        "Use 'verify' to re-check element state after clicking (checkbox toggle verification). " +
+        "Use 'group' to scope search to toolbar/sidebar/content (faster for complex apps).",
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
