@@ -695,11 +695,13 @@ end tell`;
           .describe("If true, include all windows (title + bounds) instead of just the first. Saves a follow-up list_windows call."),
         menus: z.boolean().optional()
           .describe("If true, include top-level menu bar names (File, Edit, View, etc.). Discover available operations."),
+        focusedElement: z.boolean().optional()
+          .describe("If true, report the currently focused UI element (role, title, value). Shows what would receive keystrokes. Useful before type_text to verify correct field has focus."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the app info."),
       }),
     },
-    async ({ allWindows, menus, screenshot }) => {
+    async ({ allWindows, menus, focusedElement, screenshot }) => {
       // Single JXA call to get frontmost app name + window info (saves one round trip)
       const script = `
 var se = Application('System Events');
@@ -737,6 +739,17 @@ ${menus ? `try {
   o.menus = [];
   for (var m = 0; m < mbItems.length; m++) {
     try { var mn = mbItems[m].name(); if (mn) o.menus.push(mn); } catch(e) {}
+  }
+} catch(e) {}` : ""}
+${focusedElement ? `try {
+  var fe = p.attributes.byName('AXFocusedUIElement').value();
+  if (fe) {
+    var fi = {};
+    try { fi.role = fe.role(); } catch(e) {}
+    try { var t = fe.name(); if (t) fi.title = t; } catch(e) {}
+    try { var v = fe.value(); if (v !== null && v !== undefined) fi.value = String(v); } catch(e) {}
+    try { var pos = fe.position(); var sz = fe.size(); fi.position = {x:pos[0],y:pos[1],width:sz[0],height:sz[1]}; } catch(e) {}
+    o.focusedElement = fi;
   }
 } catch(e) {}` : ""}
 JSON.stringify(o);
