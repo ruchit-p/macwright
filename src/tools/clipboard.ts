@@ -13,9 +13,11 @@ export function registerClipboardTools(server: McpServer) {
       inputSchema: z.object({
         format: z.enum(["text", "html", "image", "types", "clear"]).optional().default("text")
           .describe("Clipboard format: 'text' (default) for plain text, 'html' for HTML content, 'image' for image data, 'types' to list all available clipboard types, 'clear' to empty the clipboard."),
+        maxLength: z.number().int().min(1).optional()
+          .describe("Truncate text/html output to this many characters. Useful when clipboard may contain very large content. Shows total length and truncation note."),
       }),
     },
-    async ({ format }) => {
+    async ({ format, maxLength }) => {
       if (format === "clear") {
         const script = `ObjC.import('AppKit');$.NSPasteboard.generalPasteboard.clearContents;'cleared'`;
         await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 3000 });
@@ -87,8 +89,12 @@ return htmlStr`;
             content: [{ type: "text", text: "No HTML content on clipboard" }],
           };
         }
+        let htmlOut = result.stdout;
+        if (maxLength && htmlOut.length > maxLength) {
+          htmlOut = htmlOut.slice(0, maxLength) + `\n... (truncated, ${result.stdout.length} total chars)`;
+        }
         return {
-          content: [{ type: "text", text: result.stdout }],
+          content: [{ type: "text", text: htmlOut }],
         };
       }
       const result = await execCommand("/usr/bin/pbpaste", []);
@@ -103,8 +109,12 @@ return htmlStr`;
           isError: true,
         };
       }
+      let textOut = result.stdout;
+      if (maxLength && textOut.length > maxLength) {
+        textOut = textOut.slice(0, maxLength) + `\n... (truncated, ${result.stdout.length} total chars)`;
+      }
       return {
-        content: [{ type: "text", text: result.stdout }],
+        content: [{ type: "text", text: textOut }],
       };
     }
   );
