@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 267
+## Current Iteration: 268
 ## Phase: Native Interaction (Phase 1-3) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1072,7 +1072,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 267 | test | **VERIFIED**: Finder file management — create folder (Cmd+Shift+N), name it, open (Cmd+O), create file, rename (Return → type → Enter). Full native screen interaction | Phase 3 test complete ✓ |
 | 267 | finding | **GOTCHA**: Finder rename selects only base name (no extension). Typing "file.txt" when original has .txt → "file.txt.txt". Use Cmd+A in rename mode to select full name including extension | Important for file rename ✓ |
 | 267 | window.ts | **FEAT**: read_ui now includes AXImage elements (type:"image"). Finder file/folder icons are AXImage with title=filename. Previously invisible to read_ui | Fixes Finder file discovery gap |
-| 267 | finding | **GAP**: Finder icon-view files are AXImage elements, not AXStaticText. ax_click/ax_action search patterns also need AXImage support for Finder files | Tracked for improvement |
+| 267 | finding | **GAP**: Finder icon-view files are AXImage elements, not AXStaticText. ax_click/ax_action search patterns also need AXImage support for Finder files | Fixed — AXImage now in ax_click/ax_action |
+| 268 | window.ts | **FEAT**: read_ui gains `window` param (1-based index) to target specific app windows. Default 1 (frontmost) | Phase 5 scoped query improvement |
+| 268 | window.ts | **FEAT**: read_ui detects open sheets/dialogs (e.g. Safari "Save Password?" prompt). Reports `sheet: {detected, buttons}` in output | Phase 4 dialog detection ✓ |
 
 ## Session Summary (loops 10-25)
 

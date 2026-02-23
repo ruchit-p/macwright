@@ -195,16 +195,19 @@ JSON.stringify(result);
         "Click center of element: click(x + width/2, y + height/2). " +
         "Great for native app automation without screenshots or OCR. Requires Accessibility permissions. " +
         "Use 'role' filter to narrow results (e.g. 'button', 'text', 'input', 'checkbox', 'popup', 'slider', 'radio'). " +
-        "Use 'text' filter for case-insensitive substring match on element text.",
+        "Use 'text' filter for case-insensitive substring match on element text. " +
+        "Detects open sheets/dialogs (e.g. Save Password prompt) and reports them in the result.",
       inputSchema: z.object({
         app: z.string().optional().describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based). Defaults to 1 (frontmost window). Use 2 for second window, etc."),
         role: z.string().optional()
           .describe("Filter by role: 'text' (labels), 'button', 'input' (text fields), 'checkbox', 'popup', 'slider', 'radio', 'image' (file/folder icons)"),
         text: z.string().optional()
           .describe("Filter elements by text (case-insensitive substring match)"),
       }),
     },
-    async ({ app, role: roleFilter, text: textFilter }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter }) => {
       // Determine which process to target
       const processName = app || "";
       const processLine = app
@@ -213,14 +216,42 @@ JSON.stringify(result);
 
       // Use AppleScript with `entire contents` — much faster than JXA per-element IPC
       // Each element gets position (x,y) and size (w,h) appended as tab-delimited fields
+      const winIdx = windowIndex ?? 1;
       const script = `tell application "System Events"
 ${processLine}
 set appName to name
 set wTitle to ""
 try
-set wTitle to name of window 1
+set wTitle to name of window ${winIdx}
 end try
-set allEls to entire contents of window 1
+set w to window ${winIdx}
+-- Detect sheets (e.g. "Save Password?" in Safari)
+set sheetInfo to ""
+try
+set sheetList to every sheet of w
+if (count of sheetList) > 0 then
+set sheetInfo to "sheet"
+try
+set sheetBtns to ""
+repeat with sh in sheetList
+set bList to every button of sh
+repeat with b in bList
+set bt to ""
+try
+set bt to title of b
+end try
+if bt is not missing value and bt is not "" then
+set sheetBtns to sheetBtns & bt & ", "
+end if
+end repeat
+end repeat
+if (length of sheetBtns) > 0 then
+set sheetInfo to sheetInfo & ":" & sheetBtns
+end if
+end try
+end if
+end try
+set allEls to entire contents of w
 set elCount to count of allEls
 set output to ""
 set lb to ASCII character 10
@@ -299,7 +330,7 @@ set output to output & line_ & posStr & lb
 end if
 end try
 end repeat
-return appName & dlm & wTitle & dlm & (elCount as string) & lb & output
+return appName & dlm & wTitle & dlm & (elCount as string) & dlm & sheetInfo & lb & output
 end tell
 end tell`;
 
@@ -326,6 +357,7 @@ end tell`;
       const appName = headerParts[0] || processName;
       const windowTitle = headerParts[1] || "";
       const totalAXElements = parseInt(headerParts[2] || "0", 10);
+      const sheetInfo = headerParts[3] || "";
 
       type UIElement = {
         type: string; text: string; checked?: boolean;
@@ -378,6 +410,12 @@ end tell`;
         total: filtered.length,
         axElements: totalAXElements,
       };
+      if (sheetInfo) {
+        // Parse sheet info: "sheet:Button1, Button2, " or just "sheet"
+        const sheetParts = sheetInfo.split(":");
+        const buttons = sheetParts[1] ? sheetParts[1].split(", ").filter(b => b.length > 0) : [];
+        output.sheet = { detected: true, buttons };
+      }
       if (roleFilter || textFilter) output.totalUnfiltered = elements.length;
 
       return {
