@@ -1598,12 +1598,12 @@ end tell`;
 
       // Auto-wait: if timeout is specified, poll for visible element with matching text
       if (timeout) {
-        const checkJS = `(function(){var els=${queryAllExpr};return els.some(function(el){if(!${matchExpr})return false;var vis=el.offsetParent!==null;if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";}return vis;})?"found":"not found"})()`;
+        const checkJS = `(function(){var els=${queryAllExpr};return els.some(function(el){if(!${matchExpr})return false;var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||s.opacity==="0")return false;return el.offsetParent!==null||s.position==="fixed"||s.position==="sticky";})?"found":"not found"})()`;
         if (!await pollForElement(checkJS, timeout)) {
           const pageUrl = await getCurrentPageUrl();
           // Diagnostic: check if text exists but is hidden
           let diag = "";
-          const diagJS = `(function(){var els=${queryAllExpr};var matches=els.filter(function(el){return ${matchExpr}});return JSON.stringify({total:matches.length,hidden:matches.filter(function(el){return el.offsetParent===null&&getComputedStyle(el).position!=="fixed"&&getComputedStyle(el).position!=="sticky"}).length})})()`;
+          const diagJS = `(function(){var els=${queryAllExpr};var matches=els.filter(function(el){return ${matchExpr}});return JSON.stringify({total:matches.length,hidden:matches.filter(function(el){var s=getComputedStyle(el);return s.display==="none"||s.visibility==="hidden"||s.opacity==="0"||(el.offsetParent===null&&s.position!=="fixed"&&s.position!=="sticky")}).length})})()`;
           const diagResult = await runSafariJS(diagJS, 2000);
           if (diagResult.exitCode === 0) {
             try {
@@ -1620,10 +1620,10 @@ end tell`;
       const jsCode = `(function() {
   var els = ${queryAllExpr};
   // Filter matching visible elements, then pick the one with shortest text (most specific match)
-  var matches = els.filter(function(el) { if(!${matchExpr}) return false; var vis=el.offsetParent!==null; if(!vis){var s=getComputedStyle(el).position;vis=s==="fixed"||s==="sticky";} return vis; });
+  var matches = els.filter(function(el) { if(!${matchExpr}) return false; var s=getComputedStyle(el); if(s.display==="none"||s.visibility==="hidden"||s.opacity==="0") return false; return el.offsetParent!==null||s.position==="fixed"||s.position==="sticky"; });
   var _idx = ${index !== undefined ? index : -1};
   var el = _idx >= 0 ? (matches[_idx] || null) : (matches.length ? matches.reduce(function(a, b) { var al=(a.innerText||a.textContent||"").length,bl=(b.innerText||b.textContent||"").length; if(al<bl)return a; if(bl<al)return b; var ai=/^(A|BUTTON|INPUT)$/.test(a.tagName),bi=/^(A|BUTTON|INPUT)$/.test(b.tagName); if(ai&&!bi)return a; if(bi&&!ai)return b; return b; }) : null);
-  if (!el) {if(_idx>=0&&matches.length>0)return JSON.stringify({error:"Index "+_idx+" out of range: only "+matches.length+" visible element"+(matches.length>1?"s":"")+" with text: "+${textJson}+" (on "+location.href+")"});var _allM=els.filter(function(el){return ${matchExpr}});var _hd=_allM.length;var _sug="";if(!_hd){var _btns=Array.from(document.querySelectorAll("a,button,[role='button'],[role='link'],[role='tab']"));var _vis=_btns.filter(function(e){return e.offsetParent!==null||getComputedStyle(e).position==="fixed"||getComputedStyle(e).position==="sticky"});var _txts=_vis.map(function(e){return(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim()}).filter(function(t){return t.length>0&&t.length<60});var _uniq=_txts.filter(function(t,i){return _txts.indexOf(t)===i}).slice(0,8);if(_uniq.length)_sug=". Visible buttons/links: "+_uniq.map(function(t){return JSON.stringify(t)}).join(", ")}return JSON.stringify({error: "No visible element with text: " + ${textJson} + (_hd>0?" ("+_hd+" matching element"+ (_hd>1?"s":"") +" found but hidden)":"") + _sug + " (on " + location.href + ")"});}
+  if (!el) {if(_idx>=0&&matches.length>0)return JSON.stringify({error:"Index "+_idx+" out of range: only "+matches.length+" visible element"+(matches.length>1?"s":"")+" with text: "+${textJson}+" (on "+location.href+")"});var _allM=els.filter(function(el){return ${matchExpr}});var _hd=_allM.length;var _sug="";if(!_hd){var _btns=Array.from(document.querySelectorAll("a,button,[role='button'],[role='link'],[role='tab']"));var _vis=_btns.filter(function(e){var s=getComputedStyle(e);return s.display!=="none"&&s.visibility!=="hidden"&&s.opacity!=="0"&&(e.offsetParent!==null||s.position==="fixed"||s.position==="sticky")});var _txts=_vis.map(function(e){return(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim()}).filter(function(t){return t.length>0&&t.length<60});var _uniq=_txts.filter(function(t,i){return _txts.indexOf(t)===i}).slice(0,8);if(_uniq.length)_sug=". Visible buttons/links: "+_uniq.map(function(t){return JSON.stringify(t)}).join(", ")}return JSON.stringify({error: "No visible element with text: " + ${textJson} + (_hd>0?" ("+_hd+" matching element"+ (_hd>1?"s":"") +" found but hidden)":"") + _sug + " (on " + location.href + ")"});}
   el.scrollIntoView({block:'center',behavior:'instant'});
   var peers=matches.filter(function(m){return m!==el&&!el.contains(m)&&!m.contains(el)});var _total=peers.length+1;var _matches=peers.length>0?peers.slice(0,5).map(function(m){return m.tagName.toLowerCase()+":"+(m.innerText||m.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)}):undefined;
   ${jsClick ? (() => {
@@ -2044,7 +2044,7 @@ end tell`;
       const tpLen = textPreviewLength ?? 500;
       const jsCode = `(function(){
   var _tpLen=${tpLen};
-  function _vis(el){var s=getComputedStyle(el);if(s.visibility==="hidden"||s.opacity==="0")return false;if(!(el.offsetParent!==null||s.position==="fixed"||s.position==="sticky"))return false;if(el.offsetWidth<2&&el.offsetHeight<2)return false;return true;}
+  function _vis(el){var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||s.opacity==="0")return false;if(!(el.offsetParent!==null||s.position==="fixed"||s.position==="sticky"))return false;if(el.offsetWidth<2&&el.offsetHeight<2)return false;return true;}
   var url=window.location.href;
   var title=document.title;
   var h1s=Array.from(document.querySelectorAll("h1"));var h1el=h1s.find(_vis)||h1s[0]||null;var h1=h1el?(h1el.innerText||h1el.textContent||"").replace(/\\s+/g," ").trim():null;
