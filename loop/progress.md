@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 314
+## Current Iteration: 326
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -172,6 +172,18 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 312 | management.ts | **FEAT**: open_app `path` param — open files/folders with a specific app (`open -a App file`) | Phase 5 |
 | 313 | native-ui.ts | **NEW TOOL**: get_selected_text — read selected text via AXSelectedText, falls back to Cmd+C clipboard. Reports source and length | Phase 5 |
 | 314 | progress/MEMORY | **DOCS**: final progress update for iterations 305-314 session | Phase 5 |
+| 315 | native-ui.ts | **FEAT**: ax_click `rightClick` param — context menu via AX element search. Uses cliclick rc: | Phase 5 |
+| 316 | native-ui.ts | **FEAT**: dismiss_sheet `window` param — target specific window (1-based). Consistent with other AX tools | Phase 5 |
+| 317 | system.ts | **FEAT**: wait_for_ui `window` param — poll specific window. Consistent with read_ui/ax_click | Phase 5 |
+| 318 | native-ui.ts | **FEAT**: ax_click `tripleClick` param — select lines/paragraphs. Uses cliclick tc: | Phase 5 |
+| 319 | screenshot.ts | **FEAT**: screen_parse `display` param — multi-monitor support with NSScreen bounds for absolute coordinate mapping | Phase 4/5 |
+| 320 | mouse.ts | **NEW TOOL**: triple_click — select entire lines/paragraphs. Completes click family (click, double_click, right_click, triple_click) | Phase 5 |
+| 321 | management.ts | **FEAT**: list_windows `frontmost:true` flag on active app — know which app is focused | Phase 5 |
+| 322 | management.ts | **FEAT**: get_frontmost_app `screenshot` param — visual context alongside app info | Phase 5 |
+| 323 | management.ts | **FEAT**: list_windows `app` filter — show ALL windows with full details for a specific app | Phase 5 |
+| 324 | management.ts | **FEAT**: list_windows `screenshot` param — visual context alongside window listing | Phase 5 |
+| 325 | management.ts | **FEAT**: resize_window `window` param — target specific window (1-based). Consistent with other tools | Phase 5 |
+| 326 | progress/MEMORY | **DOCS**: progress update for iterations 315-326 | Phase 5 |
 
 ## Key Lessons
 
