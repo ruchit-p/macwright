@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { spawn } from "node:child_process";
+import { afterAction } from "../utils/capture.js";
 
 function runCommand(
   command: string,
@@ -68,9 +69,11 @@ export function registerShellTools(server: McpServer) {
           .record(z.string())
           .optional()
           .describe("Extra environment variables to set (merged with existing env). Example: {NODE_ENV: 'production', DEBUG: '1'}"),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after the command completes."),
       }),
     },
-    async ({ command, cwd, timeout, input, env }) => {
+    async ({ command, cwd, timeout, input, env, screenshot }) => {
       const t0 = Date.now();
       const result = await runCommand(command, {
         cwd,
@@ -100,8 +103,9 @@ export function registerShellTools(server: McpServer) {
       // legitimate results, not tool failures. Caller can check "exit code: N" in the text.
       const isError = result.timedOut;
 
+      const extra = await afterAction(undefined, screenshot);
       return {
-        content: [{ type: "text", text }],
+        content: [{ type: "text", text }, ...extra],
         isError,
       };
     }
