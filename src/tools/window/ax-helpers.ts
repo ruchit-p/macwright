@@ -296,17 +296,20 @@ export async function axRetryLoop(
 
 // Resolve regex pattern to exact element text via bulk AX retrieval.
 // Returns the matched text string to use with exact-match buildAXFindScript.
+// Supports retryTimeout for elements that appear after UI transitions.
 export async function resolveRegexToText(opts: {
   pattern: string; processLine: string; roleFilter?: string;
-  index?: number; group?: string; window?: number;
+  index?: number; group?: string; window?: number; retryTimeout?: number;
 }): Promise<{ text: string } | { error: string }> {
-  const { pattern, processLine, roleFilter, index, group, window: winIdx } = opts;
+  const { pattern, processLine, roleFilter, index, group, window: winIdx, retryTimeout } = opts;
   let re: RegExp;
   try { re = new RegExp(pattern, "i"); } catch { return { error: `Invalid regex: ${pattern}` }; }
 
   const roleCheck = buildAXRoleFilter(roleFilter);
   const winRef = `window ${winIdx ?? 1}`;
   const scopeRef = group ? `${resolveGroupPath(group)} of ${winRef}` : winRef;
+  const targetIdx = index ?? 0;
+  const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
 
   const script = `tell application "System Events"
 ${processLine}
@@ -334,17 +337,29 @@ return res
 end tell
 end tell`;
 
-  const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
-  if (result.exitCode !== 0) return { error: `AX retrieval failed: ${result.stderr}` };
-
-  const lines = result.stdout.trimEnd().split("\n").filter(l => l);
-  let matchIdx = 0;
-  const targetIdx = index ?? 0;
-  for (const line of lines) {
-    if (re.test(line)) {
-      if (matchIdx === targetIdx) return { text: line };
-      matchIdx++;
+  while (true) {
+    const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+    if (result.exitCode === 0) {
+      const lines = result.stdout.trimEnd().split("\n").filter(l => l);
+      let matchIdx = 0;
+      for (const line of lines) {
+        if (re.test(line)) {
+          if (matchIdx === targetIdx) return { text: line };
+          matchIdx++;
+        }
+      }
+      // No match — retry if within deadline
+      if (deadline && Date.now() < deadline) {
+        await new Promise(r => setTimeout(r, 500));
+        continue;
+      }
+      return { error: `No element matching regex "${pattern}"${roleFilter ? ` with role "${roleFilter}"` : ""}. Available: ${lines.slice(0, 10).join(", ")}` };
     }
+    // Script failed — retry if within deadline
+    if (deadline && Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 500));
+      continue;
+    }
+    return { error: `AX retrieval failed: ${result.stderr}` };
   }
-  return { error: `No element matching regex "${pattern}"${roleFilter ? ` with role "${roleFilter}"` : ""}. Available: ${lines.slice(0, 10).join(", ")}` };
 }

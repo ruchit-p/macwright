@@ -896,7 +896,7 @@ end tell`;
       if (regexMatch) {
         const resolved = await resolveRegexToText({
           pattern: text, processLine: buildAXProcessLine(app),
-          roleFilter, index, group, window: windowIndex,
+          roleFilter, index, group, window: windowIndex, retryTimeout,
         });
         if ("error" in resolved) return errorResult(resolved.error);
         searchText = resolved.text;
@@ -1121,7 +1121,7 @@ end tell`;
       if (regexMatch) {
         const resolved = await resolveRegexToText({
           pattern: text, processLine: buildAXProcessLine(app),
-          roleFilter, index, group, window: windowIndex,
+          roleFilter, index, group, window: windowIndex, retryTimeout,
         });
         if ("error" in resolved) return errorResult(resolved.error);
         searchText = resolved.text;
