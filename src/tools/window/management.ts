@@ -209,17 +209,21 @@ end tell`;
       inputSchema: z.object({
         app: z.string().optional()
           .describe("Filter to a specific app name (e.g. 'Safari'). Shows all windows for that app with titles and bounds."),
+        verbose: z.boolean().optional()
+          .describe("If true, show ALL windows with full details (title, bounds, state) for every app, not just the first window. Useful for getting a complete picture of all open windows."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the window listing."),
       }),
     },
-    async ({ app: appFilter, screenshot }) => {
+    async ({ app: appFilter, verbose, screenshot }) => {
       // Single JXA call to get all visible apps with window info (much faster than N+1 AppleScript calls)
       const appFilterStr = appFilter ? JSON.stringify(appFilter) : "null";
+      const verboseStr = verbose ? "true" : "false";
       const script = `
 ObjC.import('CoreGraphics');
 var se = Application('System Events');
 var filterApp = ${appFilterStr};
+var verbose = ${verboseStr};
 var procs = filterApp
   ? se.applicationProcesses.whose({name: filterApp})
   : se.applicationProcesses.whose({visible: true});
@@ -232,8 +236,8 @@ for (var i = 0; i < procs.length; i++) {
   try {
     var wins = p.windows();
     o.windowCount = wins.length;
-    if (filterApp && wins.length > 0) {
-      // When filtering to specific app, show ALL windows with full details
+    if ((filterApp || verbose) && wins.length > 0) {
+      // Show ALL windows with full details when filtering or verbose
       o.windows = [];
       for (var j = 0; j < wins.length; j++) {
         var wi = {};
