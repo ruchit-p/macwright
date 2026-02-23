@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 629
+## Current Iteration: 634
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -487,6 +487,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 627 | navigation.ts → tabs.ts | **REFACTOR**: Extract safari_tabs to tabs.ts (167 lines). navigation.ts 529→369 (-160 lines) | Phase 5 |
 | 628 | capture.ts | **CLEANUP**: Remove unused maybeScreenshot export (inlined into screenshotError). capture.ts 82→78 (-4 lines) | Phase 5 |
 | 629 | codebase audit | **AUDIT**: Verified codebase health — tsc --noUnusedLocals/Params/noImplicitReturns clean, no TODOs/FIXMEs, all imports used, no dead exports. File sizes now all ≤556 except read-ui.ts (817, single tool). 20 files total | Phase 5 |
+| 630 | screenshot.ts | **PERF**: Consolidate sips calls — read both W+H upfront, compute dims after resize mathematically. Saves 1 sips call (~100ms) per screenshot | Phase 5 |
+| 631 | screenshot.ts | **PERF**: Parallelize screen_parse — start OmniParser health check before screenshot capture, Promise.all for readFile + screen size + display bounds | Phase 5 |
+| 632 | capture.ts + 2 files | **REFACTOR**: Extract wakeDisplay helper (DRY 4 caffeinate -u -t 1 calls across capture/screenshot/page-reading) | Phase 5 |
+| 633 | exec.ts + 2 files | **REFACTOR**: Consolidate getAllDisplayBounds — shared cached helper (30s TTL) replaces duplicate JXA NSScreen queries in mouse.ts + screenshot.ts | Phase 5 |
+| 634 | screenshot.ts | **PERF**: Replace system_profiler with shared display bounds cache — getLogicalScreenSize now uses getAllDisplayBounds (NSScreen) instead of slow system_profiler call | Phase 5 |
 
 ## Key Lessons
 

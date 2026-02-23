@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, textResult, errorResult, getWindowBounds, getAllDisplayBounds } from "../utils/exec.js";
+import { execCommand, textResult, errorResult, getAllDisplayBounds } from "../utils/exec.js";
 import { wakeDisplay } from "../utils/capture.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
 
@@ -60,11 +60,14 @@ async function getDisplayBounds(displayNum: number): Promise<{ x: number; y: num
   return displayNum >= 1 && displayNum <= all.length ? all[displayNum - 1] : null;
 }
 
-// Shared: focus app and get its window bounds
+// Shared: focus app and get its window bounds (single osascript call)
 async function getAppWindowBounds(app: string, winIdx = 1): Promise<{ x: number; y: number; width: number; height: number } | null> {
-  await execCommand("osascript", ["-e", `tell application ${JSON.stringify(app)} to activate`], { timeout: 3000 });
-  await new Promise(r => setTimeout(r, 300)); // let window render
-  return getWindowBounds(app, winIdx);
+  const script = `tell application "System Events"\nset frontmost of process ${JSON.stringify(app)} to true\ndelay 0.3\ntell process ${JSON.stringify(app)}\nget {position, size} of window ${winIdx}\nend tell\nend tell`;
+  const r = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+  if (r.exitCode !== 0) return null;
+  const nums = r.stdout.match(/-?\d+/g)?.map(Number);
+  if (!nums || nums.length < 4) return null;
+  return { x: nums[0], y: nums[1], width: nums[2], height: nums[3] };
 }
 
 function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elements: Array<{ id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean }>; imageSize: number[]; elapsed: number; annotatedImage?: string }> {
