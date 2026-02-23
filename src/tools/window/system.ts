@@ -464,7 +464,11 @@ set p to position of el
 set s to size of el
 set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
 end try
-return "FOUND" & dlm & elText & dlm & r & posStr
+set elVal to ""
+try
+set elVal to value of el as string
+end try
+return "FOUND" & dlm & elText & dlm & r & posStr & dlm & elVal
 end if
 set matchIdx to matchIdx + 1
 end if
@@ -507,6 +511,19 @@ end tell`;
               info.width = ew;
               info.height = eh;
               info.center = { x: ex + Math.floor(ew / 2), y: ey + Math.floor(eh / 2) };
+            }
+            // Value field (after coords)
+            const valIdx = parts.length >= 7 ? 7 : 3;
+            const rawVal = parts[valIdx] || "";
+            if (rawVal !== "") {
+              if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle"].includes(foundRole)) {
+                info.checked = rawVal === "1";
+              } else if (foundRole === "AXSlider") {
+                const num = parseFloat(rawVal);
+                info.value = isNaN(num) ? rawVal : num;
+              } else if (foundRole !== "AXStaticText") {
+                info.value = rawVal;
+              }
             }
             const extra = await afterAction(undefined, screenshot);
             return {
