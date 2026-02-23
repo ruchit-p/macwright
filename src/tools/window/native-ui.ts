@@ -1056,8 +1056,8 @@ end tell`;
           .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
-        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick", "focus"])
-          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element (directs keyboard input without clicking)."),
+        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick", "focus", "getValue"])
+          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element. 'getValue' reads the element's current value without performing any action (useful for verification)."),
         value: z.string().optional()
           .describe("Value to set (for 'setValue' on text fields, or for 'pick' to select a popup option by its title)"),
         count: z.number().int().min(1).max(100).optional()
@@ -1159,10 +1159,13 @@ end tell`;
       };
       const isSetValue = action === "setValue";
       const isFocus = action === "focus";
+      const isGetValue = action === "getValue";
       const singleAction = isSetValue
         ? `set value of targetEl to ${JSON.stringify(value || "")}`
         : isFocus
         ? `set value of attribute "AXFocused" of targetEl to true`
+        : isGetValue
+        ? `log ""` // no-op — value is read by the shared action script output
         : `perform action ${JSON.stringify(axActionMap[action] || "")} of targetEl`;
       const repeatCount = (action === "increment" || action === "decrement") ? (count ?? 1) : 1;
       const actionLine = repeatCount > 1
