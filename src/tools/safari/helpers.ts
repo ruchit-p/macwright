@@ -283,6 +283,10 @@ export function buildVisibleTextJS(limitChars: number, vhExpr: string): string {
   return `var _ct=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var _vels=_ct.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,td,th,pre,blockquote,figcaption,dt,dd");var _vtx=[];var _vlen=0;var _vseen={};var _ch=null;var _allH=_ct.querySelectorAll("h1,h2,h3");for(var _hi=0;_hi<_allH.length;_hi++){var _ht=(_allH[_hi].innerText||"").replace(/\\s+/g," ").trim();if(!_ht)continue;var _hr=_allH[_hi].getBoundingClientRect();if(_hr.bottom<=0){_ch=_ht.slice(0,80)}else if(_hr.top<${vhExpr}&&_hr.height>0){_ch=_ht.slice(0,80);break}else{break}}for(var _vi=0;_vi<_vels.length&&_vlen<${limitChars};_vi++){var _vr=_vels[_vi].getBoundingClientRect();if(_vr.bottom>0&&_vr.top<${vhExpr}&&_vr.height>0){var _vt=(_vels[_vi].innerText||"").replace(/\\s+/g," ").trim();if(_vt.length>10&&!_vseen[_vt]){_vseen[_vt]=1;_vtx.push(_vt);_vlen+=_vt.length}}}if(_vtx.length>0)o.visibleText=_vtx.join(" \\n").slice(0,${limitChars});if(_ch)o.currentHeading=_ch;var _nh=null;for(var _ni=0;_ni<_allH.length;_ni++){var _nht=(_allH[_ni].innerText||"").replace(/\\s+/g," ").trim();if(!_nht)continue;var _nr=_allH[_ni].getBoundingClientRect();if(_nr.top>=${vhExpr}){_nh=_nht.slice(0,80);break}}if(_nh)o.nextHeading=_nh;`;
 }
 
+// Shared JS function: hit-test element center, adjust coords if obscured.
+// Returns {cx, cy, obscured} — cx/cy adjusted to quarter-point if center is blocked.
+export const hitTestFnJS = `function _ht(el,r){var cx=r.left+r.width/2,cy=r.top+r.height/2;var hit=document.elementFromPoint(cx,cy);var obs=null;if(hit&&!el.contains(hit)&&hit!==el){cx=r.left+Math.min(r.width/4,20);cy=r.top+Math.min(r.height/4,10);var h2=document.elementFromPoint(cx,cy);if(h2&&!el.contains(h2)&&h2!==el){obs=hit.tagName.toLowerCase()+(hit.id?"#"+hit.id:hit.className?"."+hit.className.split(" ")[0]:"")}}return{cx:cx,cy:cy,obs:obs}}`;
+
 // Shared JS snippet: compute Safari viewport offset (toolbar chrome).
 // vl/vt convert element getBoundingClientRect() coords to screen coords.
 export const viewportOffsetJS = `var vl=window.screenX+(window.outerWidth-window.innerWidth);var vt=window.screenY+(window.outerHeight-window.innerHeight);`;
@@ -341,18 +345,7 @@ export async function findElementScreenCoords(selector: string, textFilter?: str
   if (!el) {${errDiag}return JSON.stringify({error: "No element found for: " + ${selectorJson}${errSuffix}${errDiagRef} + " (on " + location.href + ")"});}
   ${scrollCode}
   var r = el.getBoundingClientRect();
-  var cx = r.left + r.width/2, cy = r.top + r.height/2;
-  var hit = document.elementFromPoint(cx, cy);
-  var _obscured=null;
-  if (hit && !el.contains(hit) && hit !== el) {
-    cx = r.left + Math.min(r.width/4, 20);
-    cy = r.top + Math.min(r.height/4, 10);
-    var hit2 = document.elementFromPoint(cx, cy);
-    if (hit2 && !el.contains(hit2) && hit2 !== el) {
-      var _ot=hit.tagName.toLowerCase()+(hit.id?"#"+hit.id:hit.className?"."+hit.className.split(" ")[0]:"");
-      _obscured=_ot;
-    }
-  }
+  ${hitTestFnJS}var _h=_ht(el,r);var cx=_h.cx,cy=_h.cy;var _obscured=_h.obs;
   ${viewportOffsetJS}
   var _origin=location.origin;
   var _et=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100);if(!_et){var _img=el.querySelector("img");if(_img&&_img.alt)_et="[img: "+_img.alt.trim().slice(0,60)+"]"}var o={x:Math.round(vl+cx),y:Math.round(vt+cy),left:Math.round(vl+r.left),top:Math.round(vt+r.top),width:Math.round(r.width),height:Math.round(r.height),tag:el.tagName.toLowerCase(),text:_et};if(r.width===0&&r.height===0)o.hidden=true;if(_obscured)o.obscuredBy=_obscured;if(el.id)o.id=el.id;var _ti=el.title;if(_ti&&_ti!==_et)o.title=_ti.slice(0,120);if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;var _rl=el.getAttribute("role");if(_rl)o.role=_rl;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){var _mt=(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30);if(!_mt){var _mi=e.querySelector("img");if(_mi&&_mi.alt)_mt="[img: "+_mi.alt.trim().slice(0,20)+"]"}return e.tagName.toLowerCase()+":"+_mt})}return JSON.stringify(o);
