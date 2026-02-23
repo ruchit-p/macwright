@@ -1,0 +1,250 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { execCommand } from "../../utils/exec.js";
+import { afterAction } from "../../utils/capture.js";
+import { getWindowInfo } from "./ax-helpers.js";
+
+export function registerWindowManagementTools(server: McpServer) {
+  server.registerTool(
+    "open_app",
+    {
+      title: "Open Application",
+      description:
+        "Launch or activate a macOS application by name. If already running, it will be brought to the foreground.",
+      inputSchema: z.object({
+        name: z
+          .string()
+          .describe(
+            "Application name (e.g. 'Safari', 'Terminal', 'Visual Studio Code')"
+          ),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after opening. Useful for letting the app finish launching."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after opening and include it in the response."),
+      }),
+    },
+    async ({ name, wait, screenshot }) => {
+      const result = await execCommand("/usr/bin/open", ["-a", name]);
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            { type: "text", text: `Failed to open ${name}: ${result.stderr}` },
+          ],
+          isError: true,
+        };
+      }
+      const extra = await afterAction(wait, screenshot);
+      const winInfo = await getWindowInfo(name);
+      const info: Record<string, unknown> = { opened: name, ...winInfo };
+      return {
+        content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
+      };
+    }
+  );
+
+  server.registerTool(
+    "focus_window",
+    {
+      title: "Focus Window",
+      description:
+        "Bring a specific application's window to the front and give it focus. Note: this focuses the app window but does NOT focus a specific text input field. After focus_window, use click() on a text field before type_text() to ensure keystrokes go to the right input.",
+      inputSchema: z.object({
+        app: z
+          .string()
+          .describe("Application name to focus (e.g. 'Safari', 'Finder')"),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after focusing. Useful for letting the window animate into place."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after focusing and include it in the response."),
+      }),
+    },
+    async ({ app, wait, screenshot }) => {
+      const script = `tell application ${JSON.stringify(app)} to activate`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script]);
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            { type: "text", text: `Failed to focus ${app}: ${result.stderr}` },
+          ],
+          isError: true,
+        };
+      }
+      const extra = await afterAction(wait, screenshot);
+      const winInfo = await getWindowInfo(app);
+      const info: Record<string, unknown> = { focused: app, ...winInfo };
+      return {
+        content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
+      };
+    }
+  );
+
+  server.registerTool(
+    "list_windows",
+    {
+      title: "List Windows",
+      description:
+        "List all visible applications with window titles and bounds where available. Returns JSON array of {app, title?, bounds?}. Titles show current document, URL, etc.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      // Single JXA call to get all visible apps with window info (much faster than N+1 AppleScript calls)
+      const script = `
+ObjC.import('CoreGraphics');
+var se = Application('System Events');
+var procs = se.applicationProcesses.whose({visible: true});
+var result = [];
+for (var i = 0; i < procs.length; i++) {
+  var p = procs[i];
+  var o = {app: p.name()};
+  try {
+    var wins = p.windows();
+    o.windowCount = wins.length;
+    if (wins.length > 0) {
+      var w = wins[0];
+      try { o.title = w.name(); } catch(e) {}
+      try {
+        var pos = w.position();
+        var sz = w.size();
+        o.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
+      } catch(e) {}
+      if (wins.length > 1) {
+        o.otherWindows = [];
+        for (var j = 1; j < Math.min(wins.length, 5); j++) {
+          try { o.otherWindows.push(wins[j].name()); } catch(e) {}
+        }
+      }
+    }
+  } catch(e) {}
+  result.push(o);
+}
+JSON.stringify(result);
+`;
+      const result = await execCommand(
+        "/usr/bin/osascript",
+        ["-l", "JavaScript", "-e", script],
+        { timeout: 10000 }
+      );
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            { type: "text", text: `Failed to list windows: ${result.stderr}` },
+          ],
+          isError: true,
+        };
+      }
+
+      return {
+        content: [{ type: "text", text: result.stdout.trim() }],
+      };
+    }
+  );
+
+  server.registerTool(
+    "resize_window",
+    {
+      title: "Resize Window",
+      description:
+        "Resize and/or move a specific application's window using AppleScript bounds. Useful for setting up consistent window positions for automation workflows.",
+      inputSchema: z.object({
+        app: z.string().describe("Application name (e.g. 'Safari', 'Terminal')"),
+        x: z.number().describe("Left edge X coordinate in screen pixels"),
+        y: z.number().describe("Top edge Y coordinate in screen pixels"),
+        width: z.number().describe("Window width in pixels"),
+        height: z.number().describe("Window height in pixels"),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after resizing."),
+      }),
+    },
+    async ({ app, x, y, width, height, screenshot }) => {
+      const right = x + width;
+      const bottom = y + height;
+      const script = `tell application ${JSON.stringify(app)} to set bounds of window 1 to {${x}, ${y}, ${right}, ${bottom}}`;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        timeout: 5000,
+      });
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Failed to resize ${app} window: ${result.stderr}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+      const extra = await afterAction(undefined, screenshot);
+      // Verify actual bounds after resize
+      const winInfo = await getWindowInfo(app);
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ resized: app, requested: { x, y, width, height }, ...winInfo }),
+          },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
+    "get_frontmost_app",
+    {
+      title: "Get Frontmost App",
+      description:
+        "Get the name, window title, and bounds of the currently active (frontmost) application. Returns JSON with app name, window title, and bounds {x, y, width, height} when available. Window title shows current document, URL, etc.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      // Single JXA call to get frontmost app name + window info (saves one round trip)
+      const script = `
+var se = Application('System Events');
+var p = se.applicationProcesses.whose({frontmost: true})[0];
+var o = {app: p.name()};
+try {
+  var wins = p.windows();
+  if (wins.length > 0) {
+    var w = wins[0];
+    try { o.title = w.name(); } catch(e) {}
+    try {
+      var pos = w.position();
+      var sz = w.size();
+      o.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
+    } catch(e) {}
+  }
+} catch(e) {}
+JSON.stringify(o);
+`;
+      const result = await execCommand(
+        "/usr/bin/osascript",
+        ["-l", "JavaScript", "-e", script],
+        { timeout: 5000 }
+      );
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Failed to get frontmost app: ${result.stderr}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+      return {
+        content: [{ type: "text", text: result.stdout.trim() }],
+      };
+    }
+  );
+}

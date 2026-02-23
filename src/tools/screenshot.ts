@@ -1,6 +1,8 @@
 import { readFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawn } from "node:child_process";
 import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -9,6 +11,41 @@ import { isScreenLocked } from "../utils/screen-lock.js";
 
 // OmniParser server config
 const OMNIPARSER_URL = "http://127.0.0.1:8650";
+
+// Singleton promise to prevent double-start of OmniParser
+let _omniStarting: Promise<void> | null = null;
+
+function omniHealthCheck(): Promise<boolean> {
+  return new Promise((res) => {
+    const req = http.get(`${OMNIPARSER_URL}/health`, { timeout: 2000 }, (r) => {
+      r.resume();
+      res(r.statusCode === 200);
+    });
+    req.on("error", () => res(false));
+    req.on("timeout", () => { req.destroy(); res(false); });
+  });
+}
+
+function ensureOmniParser(): Promise<void> {
+  if (_omniStarting) return _omniStarting;
+  _omniStarting = (async () => {
+    if (await omniHealthCheck()) return;
+    // Spawn start.sh detached
+    const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+    const script = resolve(projectRoot, "omniparser/start.sh");
+    const child = spawn(script, [], { cwd: resolve(projectRoot, "omniparser"), detached: true, stdio: "ignore" });
+    child.unref();
+    // Poll /health every 2s for up to 120s
+    const deadline = Date.now() + 120_000;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 2000));
+      if (await omniHealthCheck()) return;
+    }
+    _omniStarting = null;
+    throw new Error("OmniParser failed to start within 120s");
+  })();
+  return _omniStarting;
+}
 
 // Cache logical screen dimensions (doesn't change during session)
 let _cachedLogicalScreen: [number, number] | null = null;
@@ -231,6 +268,9 @@ export function registerScreenshotTools(server: McpServer) {
         // Read and base64 encode
         const imageBuffer = await readFile(tmpFile);
         const imageBase64 = imageBuffer.toString("base64");
+
+        // Ensure OmniParser is running
+        await ensureOmniParser();
 
         // Send to OmniParser
         const result = await omniParserRequest(imageBase64, timeout);

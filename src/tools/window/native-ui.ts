@@ -1,0 +1,744 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { execCommand } from "../../utils/exec.js";
+import { afterAction } from "../../utils/capture.js";
+import { resolveGroupPath, axRoleMap, buildAXProcessLine, axTextExtractAS, buildAXRoleFilter, buildAXFindScript, axRetryLoop } from "./ax-helpers.js";
+
+export function registerNativeUITools(server: McpServer) {
+  server.registerTool(
+    "read_ui",
+    {
+      title: "Read UI Elements",
+      description:
+        "Read UI elements from a native macOS app via Accessibility API. Uses 'entire contents' for fast bulk traversal. " +
+        "Returns labels (text), buttons, text fields (input), checkboxes, popups, sliders, radio buttons, and images (file/folder icons) — each with " +
+        "screen coordinates (x, y, width, height) for clicking. Coordinates are logical pixels (same as click tool). " +
+        "Click center of element: click(x + width/2, y + height/2). " +
+        "Great for native app automation without screenshots or OCR. Requires Accessibility permissions. " +
+        "Use 'role' filter to narrow results (e.g. 'button', 'text', 'input', 'checkbox', 'popup', 'slider', 'radio'). " +
+        "Use 'text' filter for case-insensitive substring match on element text. " +
+        "Detects open sheets/dialogs (e.g. Save Password prompt) and reports them in the result.",
+      inputSchema: z.object({
+        app: z.string().optional().describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based). Defaults to 1 (frontmost window). Use 2 for second window, etc."),
+        role: z.string().optional()
+          .describe("Filter by role: 'text' (labels), 'button', 'input' (text fields), 'checkbox', 'popup', 'slider', 'radio', 'image' (file/folder icons)"),
+        text: z.string().optional()
+          .describe("Filter elements by text (case-insensitive substring match)"),
+        maxResults: z.number().int().min(1).optional()
+          .describe("Maximum number of elements to return. Useful for performance on complex apps."),
+        group: z.string().optional()
+          .describe("Scope to a specific top-level UI group: 'toolbar', 'sidebar' (split group 1), 'content' (split group 2), or an AX role like 'scroll area'. Use 'list' to see available top-level groups. Reduces query time and output noise."),
+      }),
+    },
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, maxResults, group: groupScope }) => {
+      // Build AX scope reference for group parameter
+      const buildScopeRef = resolveGroupPath;
+
+      // List top-level groups mode
+      if (groupScope === "list") {
+        const winIdx = windowIndex ?? 1;
+        const listScript = `tell application "System Events"
+${buildAXProcessLine(app)}
+set w to window ${winIdx}
+set topEls to UI elements of w
+set output to ""
+set dlm to ASCII character 9
+set lb to ASCII character 10
+repeat with el in topEls
+try
+set r to role of el as string
+set d to description of el as string
+set n to count of UI elements of el
+set p to position of el
+set s to size of el
+-- Get first text sample from children
+set sample to ""
+try
+set kids to entire contents of el
+repeat with k in kids
+try
+set kr to role of k
+if kr is "AXStaticText" then
+set kv to value of k
+if kv is not missing value and (length of kv) > 0 then
+if (length of sample) is 0 then
+if (length of kv) > 40 then
+set sample to text 1 thru 40 of kv & "..."
+else
+set sample to kv
+end if
+end if
+end if
+end if
+end try
+if (length of sample) > 0 then exit repeat
+end repeat
+end try
+set output to output & r & dlm & d & dlm & (n as string) & dlm & (item 1 of p as string) & "," & (item 2 of p as string) & dlm & (item 1 of s as string) & "x" & (item 2 of s as string) & dlm & sample & lb
+end try
+end repeat
+return output
+end tell
+end tell`;
+        const listResult = await execCommand("/usr/bin/osascript", ["-e", listScript], { timeout: 15000 });
+        if (listResult.exitCode !== 0) {
+          return { content: [{ type: "text", text: `Failed: ${listResult.stderr}` }], isError: true };
+        }
+        const groups = listResult.stdout.trimEnd().split("\n").filter(l => l.length > 0).map(line => {
+          const [role, desc, children, pos, size, sample] = line.split("\t");
+          const g: Record<string, string | number> = { role, children: parseInt(children, 10) || 0, position: pos, size };
+          if (desc && desc !== "missing value") g.description = desc;
+          if (sample) g.sampleText = sample;
+          return g;
+        });
+        return {
+          content: [{ type: "text", text: JSON.stringify({ groups, total: groups.length, hint: "Use role as 'group' param (e.g. 'toolbar 1', 'split group 1')" }, null, 2) }],
+        };
+      }
+
+      // Determine which process to target
+      const processName = app || "";
+
+      // Use AppleScript with `entire contents` — much faster than JXA per-element IPC
+      // Each element gets position (x,y) and size (w,h) appended as tab-delimited fields
+      const winIdx = windowIndex ?? 1;
+      const script = `tell application "System Events"
+${buildAXProcessLine(app)}
+set appName to name
+set wTitle to ""
+try
+set wTitle to name of window ${winIdx}
+end try
+set w to window ${winIdx}
+-- Detect sheets (e.g. "Save Password?" in Safari)
+set sheetInfo to ""
+try
+set sheetList to every sheet of w
+if (count of sheetList) > 0 then
+set sheetInfo to "sheet"
+try
+set sheetBtns to ""
+repeat with sh in sheetList
+set bList to every button of sh
+repeat with b in bList
+set bt to ""
+try
+set bt to title of b
+end try
+if bt is not missing value and bt is not "" then
+set sheetBtns to sheetBtns & bt & ", "
+end if
+end repeat
+end repeat
+if (length of sheetBtns) > 0 then
+set sheetInfo to sheetInfo & ":" & sheetBtns
+end if
+end try
+end if
+end try
+-- Detect focused element
+set focusInfo to ""
+try
+set focEl to value of attribute "AXFocusedUIElement"
+if focEl is not missing value then
+set focR to role of focEl as string
+set focT to ""
+try
+set focT to title of focEl as string
+end try
+if focT is "" or focT is missing value then
+try
+set focT to value of focEl as string
+end try
+end if
+if focT is "" or focT is missing value then
+try
+set focT to description of focEl as string
+end try
+end if
+if focT is not missing value and (length of (focT as string)) > 0 then
+set focInfo to focR & ":" & focT
+else
+set focInfo to focR
+end if
+end if
+end try
+${groupScope ? `set scopeTarget to ${buildScopeRef(groupScope)} of w
+set allEls to entire contents of scopeTarget` : "set allEls to entire contents of w"}
+set elCount to count of allEls
+set output to ""
+set lb to ASCII character 10
+set dlm to ASCII character 9
+repeat with el in allEls
+try
+set r to role of el
+set posStr to ""
+set line_ to ""
+if r is "AXStaticText" then
+set v to value of el
+if v is not missing value and (length of v) > 0 then
+set line_ to "T" & dlm & v
+end if
+else if r is "AXButton" then
+set t to ""
+try
+set t to title of el
+end try
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
+set line_ to "B" & dlm & (t as string)
+end if
+else if r is "AXCheckBox" then
+set t to title of el
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
+set v to value of el
+set line_ to "C" & dlm & (t as string) & dlm & (v as string)
+end if
+else if r is "AXTextField" or r is "AXTextArea" then
+set v to value of el
+if v is not missing value then
+set line_ to "I" & dlm & v
+end if
+else if r is "AXPopUpButton" or r is "AXComboBox" then
+set v to value of el
+if v is not missing value and (length of (v as string)) > 0 then
+set line_ to "P" & dlm & (v as string)
+end if
+else if r is "AXSlider" then
+set v to value of el
+if v is not missing value then
+set line_ to "S" & dlm & (v as string)
+end if
+else if r is "AXRadioButton" then
+set t to title of el
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
+set v to value of el
+set line_ to "R" & dlm & (t as string) & dlm & (v as string)
+end if
+else if r is "AXImage" then
+set t to ""
+try
+set t to title of el
+end try
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
+set line_ to "G" & dlm & (t as string)
+end if
+else if r is "AXMenuButton" then
+set t to ""
+try
+set t to title of el
+end try
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
+set line_ to "M" & dlm & (t as string)
+end if
+end if
+if (length of line_) > 0 then
+-- Check enabled state for interactive elements (not text/image)
+set enStr to ""
+if r is not "AXStaticText" and r is not "AXImage" then
+try
+if not (enabled of el) then set enStr to dlm & "D"
+end try
+end if
+try
+set p to position of el
+set s to size of el
+set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
+end try
+set output to output & line_ & posStr & enStr & lb
+end if
+end try
+end repeat
+return appName & dlm & wTitle & dlm & (elCount as string) & dlm & sheetInfo & dlm & focusInfo & lb & output
+end tell
+end tell`;
+
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        timeout: 15000,
+      });
+      if (result.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `read_ui failed: ${result.stderr}` }],
+          isError: true,
+        };
+      }
+
+      // Parse the tab-delimited output
+      const lines = result.stdout.trimEnd().split("\n");
+      if (lines.length === 0) {
+        return {
+          content: [{ type: "text", text: "No UI elements found" }],
+          isError: true,
+        };
+      }
+
+      const headerParts = lines[0].split("\t");
+      const appName = headerParts[0] || processName;
+      const windowTitle = headerParts[1] || "";
+      const totalAXElements = parseInt(headerParts[2] || "0", 10);
+      const sheetInfo = headerParts[3] || "";
+      const focusInfo = headerParts[4] || "";
+
+      type UIElement = {
+        type: string; text: string; checked?: boolean;
+        x?: number; y?: number; width?: number; height?: number;
+        enabled?: boolean;
+      };
+      const roleMap: Record<string, string> = {
+        T: "text", B: "button", C: "checkbox", I: "input",
+        P: "popup", S: "slider", R: "radio", G: "image", M: "menu",
+      };
+
+      const elements: UIElement[] = [];
+      for (let i = 1; i < lines.length; i++) {
+        const parts = lines[i].split("\t");
+        if (parts.length < 2) continue;
+        const code = parts[0];
+        const type = roleMap[code] || code;
+        const text = parts[1];
+        const el: UIElement = { type, text };
+        // Checked value for checkboxes/radios (3rd field)
+        const hasChecked = code === "C" || code === "R";
+        if (hasChecked && parts.length >= 3) {
+          el.checked = parts[2] === "1";
+        }
+        // Coords are next 4 fields: x, y, w, h. Optional "D" flag for disabled after.
+        const coordStart = hasChecked ? 3 : 2;
+        if (parts.length >= coordStart + 4) {
+          el.x = parseInt(parts[coordStart], 10);
+          el.y = parseInt(parts[coordStart + 1], 10);
+          el.width = parseInt(parts[coordStart + 2], 10);
+          el.height = parseInt(parts[coordStart + 3], 10);
+        }
+        // "D" flag means disabled (only for interactive elements)
+        if (parts.includes("D")) el.enabled = false;
+        elements.push(el);
+      }
+
+      // Apply filters
+      let filtered = elements;
+      if (roleFilter) {
+        const r = roleFilter.toLowerCase();
+        filtered = filtered.filter((e) => e.type === r);
+      }
+      if (textFilter) {
+        const lower = textFilter.toLowerCase();
+        filtered = filtered.filter((e) => e.text.toLowerCase().includes(lower));
+      }
+
+      let truncated = false;
+      if (maxResults && filtered.length > maxResults) {
+        truncated = true;
+        filtered = filtered.slice(0, maxResults);
+      }
+      const totalFiltered = truncated ? filtered.length : filtered.length;
+      const output: Record<string, unknown> = {
+        app: appName,
+        window: windowTitle || undefined,
+        elements: filtered,
+        total: totalFiltered,
+        axElements: totalAXElements,
+      };
+      if (truncated) output.truncated = true;
+      if (sheetInfo) {
+        // Parse sheet info: "sheet:Button1, Button2, " or just "sheet"
+        const sheetParts = sheetInfo.split(":");
+        const buttons = sheetParts[1] ? sheetParts[1].split(", ").filter(b => b.length > 0) : [];
+        output.sheet = { detected: true, buttons };
+      }
+      if (focusInfo) {
+        // focusInfo format: "AXRole:text" or just "AXRole"
+        const colonIdx = focusInfo.indexOf(":");
+        if (colonIdx > 0) {
+          output.focused = { role: focusInfo.slice(0, colonIdx), text: focusInfo.slice(colonIdx + 1) };
+        } else {
+          output.focused = { role: focusInfo };
+        }
+      }
+      if (roleFilter || textFilter) output.totalUnfiltered = elements.length;
+
+      return {
+        content: [{ type: "text", text: JSON.stringify(output, null, 2) }],
+      };
+    }
+  );
+
+  server.registerTool(
+    "ax_click",
+    {
+      title: "Click UI Element by Label",
+      description:
+        "Find a native macOS UI element by its label text and click its center. " +
+        "Searches the Accessibility tree for buttons, text fields, checkboxes, popups, radio buttons, and static text. " +
+        "Uses case-insensitive substring matching. If multiple elements match, clicks the first one (or use index param). " +
+        "Much faster than screenshot+OCR for native app automation. " +
+        "Optionally filter by role (button, checkbox, input, popup, slider, radio, text, image, menu). " +
+        "Use 'group' to scope search to a UI region (faster for complex apps).",
+      inputSchema: z.object({
+        app: z.string().optional()
+          .describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
+        text: z.string()
+          .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
+        role: z.string().optional()
+          .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu'"),
+        group: z.string().optional()
+          .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
+        index: z.number().optional()
+          .describe("0-based index when multiple elements match (default: 0, first match)"),
+        doubleClick: z.boolean().optional()
+          .describe("If true, double-click instead of single click"),
+        timeout: z.number().optional()
+          .describe("Auto-retry timeout in ms. If element not found, retries every 500ms until timeout. Useful for elements that appear after UI transitions."),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after clicking."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after the action."),
+      }),
+    },
+    async ({ app, text, role: roleFilter, group, index, doubleClick, timeout: retryTimeout, wait, screenshot }) => {
+      const script = buildAXFindScript({
+        processLine: buildAXProcessLine(app),
+        text, roleFilter, index, mode: "click", group,
+      });
+
+      const r = await axRetryLoop(script, "ax_click", { text, roleFilter, app, retryTimeout });
+      if ("error" in r) return r.error;
+
+      const lines = r.output.split("\n");
+      if (lines[0] === "SKIPPED") {
+        const count = parseInt(lines[1], 10);
+        const samples = lines.slice(2).join("\n");
+        return {
+          content: [{
+            type: "text",
+            text: `index ${index} out of range — found ${count} matches for "${text}":\n${samples}`,
+          }],
+          isError: true,
+        };
+      }
+
+      if (lines[0] !== "FOUND" || lines.length < 10) {
+        return {
+          content: [{ type: "text", text: `Unexpected response: ${r.output}` }],
+          isError: true,
+        };
+      }
+
+      const elText = lines[1];
+      const cx = parseInt(lines[2], 10);
+      const cy = parseInt(lines[3], 10);
+      const ex = parseInt(lines[4], 10);
+      const ey = parseInt(lines[5], 10);
+      const ew = parseInt(lines[6], 10);
+      const eh = parseInt(lines[7], 10);
+      const axRole = lines[8];
+      const elEnabled = lines[9] !== "0";
+
+      // Ensure the app is frontmost before clicking
+      if (app) {
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+        ], { timeout: 3000 });
+      }
+
+      const clickCmd = doubleClick ? `dc:${cx},${cy}` : `c:${cx},${cy}`;
+      const clickResult = await execCommand("cliclick", [clickCmd]);
+      if (clickResult.exitCode !== 0) {
+        return {
+          content: [{
+            type: "text",
+            text: `Found "${elText}" at (${cx},${cy}) but click failed: ${clickResult.stderr}`,
+          }],
+          isError: true,
+        };
+      }
+
+      const extra = await afterAction(wait, screenshot);
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              clicked: elText,
+              role: axRole,
+              center: { x: cx, y: cy },
+              bounds: { x: ex, y: ey, width: ew, height: eh },
+              ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
+            }),
+          },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
+    "ax_action",
+    {
+      title: "Perform AX Action on UI Element",
+      description:
+        "Perform an Accessibility action on a native macOS UI element found by text. " +
+        "Actions: 'press' (click buttons), 'confirm' (confirm dialogs), 'showMenu' (open popup menus), " +
+        "'increment'/'decrement' (sliders), 'setValue' (set text field value directly via AX API). " +
+        "For setValue, provide the 'value' param. This is more reliable than type_text for native apps " +
+        "because it sets the value directly without keystroke timing issues. " +
+        "Use 'group' to scope search to a UI region (faster for complex apps).",
+      inputSchema: z.object({
+        app: z.string().optional()
+          .describe("App name. If omitted, uses frontmost app."),
+        text: z.string()
+          .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
+        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue"])
+          .describe("AX action to perform"),
+        value: z.string().optional()
+          .describe("Value to set (only for 'setValue' action on text fields)"),
+        role: z.string().optional()
+          .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu'"),
+        group: z.string().optional()
+          .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
+        index: z.number().optional()
+          .describe("0-based index when multiple elements match (default: 0)"),
+        timeout: z.number().optional()
+          .describe("Auto-retry timeout in ms. If element not found, retries every 500ms until timeout."),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after action."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after the action."),
+      }),
+    },
+    async ({ app, text, action, value, role: roleFilter, group, index, timeout: retryTimeout, wait, screenshot }) => {
+      const axActionMap: Record<string, string> = {
+        press: "AXPress", confirm: "AXConfirm", showMenu: "AXShowMenu",
+        increment: "AXIncrement", decrement: "AXDecrement",
+      };
+      const isSetValue = action === "setValue";
+      const actionLine = isSetValue
+        ? `set value of targetEl to ${JSON.stringify(value || "")}`
+        : `perform action ${JSON.stringify(axActionMap[action] || "")} of targetEl`;
+
+      const script = buildAXFindScript({
+        processLine: buildAXProcessLine(app),
+        text, roleFilter, index, mode: "action", actionLine, group,
+      });
+
+      const r = await axRetryLoop(script, "ax_action", { text, roleFilter, app, retryTimeout });
+      if ("error" in r) return r.error;
+
+      const lines = r.output.split("\n");
+      if (lines[0] === "SKIPPED") {
+        const count = parseInt(lines[1], 10);
+        const samples = lines.slice(2).join("\n");
+        return {
+          content: [{
+            type: "text",
+            text: `index ${index} out of range — found ${count} matches for "${text}":\n${samples}`,
+          }],
+          isError: true,
+        };
+      }
+      if (lines[0] !== "OK" || lines.length < 4) {
+        return {
+          content: [{ type: "text", text: `Unexpected response: ${r.output}` }],
+          isError: true,
+        };
+      }
+
+      const elText = lines[1];
+      const axRole = lines[2];
+      const elEnabled = lines[3] !== "0";
+      const extra = await afterAction(wait, screenshot);
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              action,
+              element: elText,
+              role: axRole,
+              ...(isSetValue ? { value } : {}),
+              ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
+            }),
+          },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
+    "dismiss_sheet",
+    {
+      title: "Dismiss Sheet/Dialog",
+      description:
+        "Detect and dismiss a sheet or dialog in a native macOS app (e.g. Safari's 'Save Password?' prompt). " +
+        "Checks for open sheets on the app's window, lists available buttons, and clicks the specified one. " +
+        "If no button name given, returns the sheet info so you can choose which button to click. " +
+        "Common buttons: 'Not Now', 'Cancel', 'Don\\'t Save', 'Save', 'OK'.",
+      inputSchema: z.object({
+        app: z.string().optional()
+          .describe("App name. If omitted, uses frontmost app."),
+        button: z.string().optional()
+          .describe("Button text to click (e.g. 'Not Now', 'Cancel'). If omitted, just reports what sheets/buttons are present."),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after dismissing."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after dismissing."),
+      }),
+    },
+    async ({ app, button, wait: waitMs, screenshot }) => {
+      // First detect sheets and their buttons
+      const detectScript = `tell application "System Events"
+${buildAXProcessLine(app)}
+set w to window 1
+set sheetList to every sheet of w
+if (count of sheetList) is 0 then
+return "NO_SHEET"
+end if
+set lb to ASCII character 10
+set output to ""
+repeat with sh in sheetList
+set bList to every button of sh
+repeat with b in bList
+set bt to ""
+try
+set bt to title of b
+end try
+if bt is not missing value and bt is not "" then
+set output to output & bt & lb
+end if
+end repeat
+-- Also check for static text (sheet message)
+set tList to every static text of sh
+repeat with t in tList
+set tv to ""
+try
+set tv to value of t
+end try
+if tv is not missing value and tv is not "" then
+set output to output & "TEXT:" & tv & lb
+end if
+end repeat
+end repeat
+return "SHEET" & lb & output
+end tell
+end tell`;
+
+      const detectResult = await execCommand("/usr/bin/osascript", ["-e", detectScript], {
+        timeout: 10000,
+      });
+      if (detectResult.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `dismiss_sheet detection failed: ${detectResult.stderr}` }],
+          isError: true,
+        };
+      }
+
+      const output = detectResult.stdout.trimEnd();
+      if (output === "NO_SHEET") {
+        return {
+          content: [{ type: "text", text: JSON.stringify({ sheet: false, message: "No sheet/dialog found" }) }],
+        };
+      }
+
+      const lines = output.split("\n");
+      const buttons: string[] = [];
+      const texts: string[] = [];
+      for (let i = 1; i < lines.length; i++) {
+        if (lines[i].startsWith("TEXT:")) {
+          texts.push(lines[i].slice(5));
+        } else if (lines[i].length > 0) {
+          buttons.push(lines[i]);
+        }
+      }
+
+      // If no button specified, just report
+      if (!button) {
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({ sheet: true, buttons, texts, hint: "Provide 'button' param to dismiss" }),
+          }],
+        };
+      }
+
+      // Click the specified button
+      const clickScript = `tell application "System Events"
+${buildAXProcessLine(app)}
+set w to window 1
+set sheetList to every sheet of w
+repeat with sh in sheetList
+set bList to every button of sh
+repeat with b in bList
+set bt to ""
+try
+set bt to title of b
+end try
+ignoring case
+if bt is ${JSON.stringify(button)} then
+click b
+return "CLICKED"
+end if
+end ignoring
+end repeat
+end repeat
+return "BUTTON_NOT_FOUND"
+end tell
+end tell`;
+
+      const clickResult = await execCommand("/usr/bin/osascript", ["-e", clickScript], {
+        timeout: 10000,
+      });
+      if (clickResult.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `dismiss_sheet click failed: ${clickResult.stderr}` }],
+          isError: true,
+        };
+      }
+
+      const clickOutput = clickResult.stdout.trim();
+      if (clickOutput === "BUTTON_NOT_FOUND") {
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({ error: `Button "${button}" not found`, availableButtons: buttons }),
+          }],
+          isError: true,
+        };
+      }
+
+      const extra = await afterAction(waitMs, screenshot);
+      return {
+        content: [
+          { type: "text", text: JSON.stringify({ dismissed: true, button, sheetTexts: texts }) },
+          ...extra,
+        ],
+      };
+    }
+  );
+}

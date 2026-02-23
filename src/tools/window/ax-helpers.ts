@@ -1,0 +1,194 @@
+import { execCommand } from "../../utils/exec.js";
+
+// Module-level helper: get window title + bounds for an app (best-effort, returns partial info)
+export async function getWindowInfo(appName: string): Promise<Record<string, unknown>> {
+  try {
+    const script = `
+var se = Application('System Events');
+var p = se.processes[${JSON.stringify(appName)}];
+var o = {};
+try { var w = p.windows[0]; o.title = w.name(); var pos = w.position(); var sz = w.size(); o.bounds = {x:pos[0], y:pos[1], width:sz[0], height:sz[1]}; } catch(e) {}
+JSON.stringify(o);`;
+    const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 3000 });
+    if (r.exitCode === 0) return JSON.parse(r.stdout.trim());
+  } catch { /* best-effort */ }
+  return {};
+}
+
+// Resolve group shorthand to AX path fragment (no parent suffix).
+// Callers append "of window 1" or "of w" as needed.
+export function resolveGroupPath(group: string): string {
+  const g = group.toLowerCase().trim();
+  if (g === "toolbar") return "toolbar 1";
+  if (g === "sidebar") return "splitter group 1 of scroll area 1 of split group 1";
+  if (g === "content") return "scroll area 1 of split group 1";
+  return group; // direct AX role reference
+}
+
+export const axRoleMap: Record<string, string[]> = {
+  button: ["AXButton", "AXMenuButton"],
+  checkbox: ["AXCheckBox"],
+  input: ["AXTextField", "AXTextArea"],
+  popup: ["AXPopUpButton", "AXComboBox"],
+  slider: ["AXSlider"],
+  radio: ["AXRadioButton"],
+  text: ["AXStaticText"],
+  image: ["AXImage"],
+  menu: ["AXMenuButton"],
+};
+
+export function buildAXProcessLine(app?: string): string {
+  return app
+    ? `tell process ${JSON.stringify(app)}`
+    : `set fp to name of first application process whose frontmost is true\ntell process fp`;
+}
+
+// Shared AppleScript block for extracting element text from AX roles.
+// AXButton and AXMenuButton also check description as fallback (icon-only buttons).
+export const axTextExtractAS = `if r is "AXStaticText" then
+try
+set elText to value of el
+end try
+else if r is "AXButton" or r is "AXMenuButton" then
+try
+set elText to title of el
+end try
+if elText is "" or elText is missing value then
+try
+set elText to description of el
+end try
+end if
+else if r is "AXCheckBox" or r is "AXRadioButton" then
+try
+set elText to title of el
+end try
+if elText is "" or elText is missing value then
+try
+set elText to description of el
+end try
+end if
+else if r is "AXTextField" or r is "AXTextArea" then
+try
+set elText to value of el
+end try
+else if r is "AXPopUpButton" or r is "AXComboBox" then
+try
+set v to value of el
+set elText to (v as string)
+end try
+else if r is "AXSlider" then
+try
+set v to value of el
+set elText to (v as string)
+end try
+else if r is "AXImage" then
+try
+set elText to title of el
+end try
+if elText is "" or elText is missing value then
+try
+set elText to description of el
+end try
+end if
+end if`;
+
+export function buildAXRoleFilter(roleFilter?: string): string {
+  const key = roleFilter?.toLowerCase() || "";
+  if (!key || !axRoleMap[key]) return "";
+  return `if ${axRoleMap[key].map(r => `r is not "${r}"`).join(" and ")} then set roleOk to false`;
+}
+
+// Shared AppleScript for finding an AX element by text.
+// mode: "click" returns FOUND with coords, "action" returns FOUND_EL to perform action on.
+export function buildAXFindScript(opts: {
+  processLine: string; text: string; roleFilter?: string;
+  index?: number; mode: "click" | "action"; actionLine?: string;
+  group?: string;
+}): string {
+  const { processLine, text, roleFilter, index, mode, actionLine, group } = opts;
+  const roleCheck = buildAXRoleFilter(roleFilter);
+  const enabledCheck = `set elEnabled to "1"
+try
+if not (enabled of el) then set elEnabled to "0"
+end try`;
+  const onFound = mode === "click"
+    ? `set p to position of el
+set s to size of el
+set cx to (item 1 of p) + ((item 1 of s) div 2)
+set cy to (item 2 of p) + ((item 2 of s) div 2)
+${enabledCheck}
+return "FOUND" & lb & elText & lb & (cx as string) & lb & (cy as string) & lb & (item 1 of p as string) & lb & (item 2 of p as string) & lb & (item 1 of s as string) & lb & (item 2 of s as string) & lb & r & lb & elEnabled`
+    : `set targetEl to el
+${enabledCheck}
+${actionLine || ""}
+return "OK" & lb & elText & lb & r & lb & elEnabled`;
+  const trackSamples = `set matchCount to matchCount + 1
+if (length of matchTexts) < 500 then
+set matchTexts to matchTexts & r & ": " & elText & lb
+end if`;
+  const extraVars = `set matchCount to 0\nset matchTexts to ""`;
+  const notFoundReturn = `if matchCount > 0 then
+return "SKIPPED" & lb & (matchCount as string) & lb & matchTexts
+end if
+return "NOTFOUND"`;
+
+  const scopeRef = group ? `${resolveGroupPath(group)} of window 1` : "window 1";
+
+  return `tell application "System Events"
+${processLine}
+set allEls to entire contents of ${scopeRef}
+set matchIdx to 0
+set targetIdx to ${index ?? 0}
+${extraVars}
+set lb to ASCII character 10
+repeat with el in allEls
+try
+set r to role of el
+set elText to ""
+${axTextExtractAS}
+if elText is not "" and elText is not missing value then
+set searchStr to ${JSON.stringify(text)}
+set matched to false
+ignoring case
+if elText contains searchStr then set matched to true
+end ignoring
+if matched then
+set roleOk to true
+${roleCheck}
+if roleOk then
+if matchIdx is targetIdx then
+${onFound}
+end if
+set matchIdx to matchIdx + 1
+${trackSamples}
+end if
+end if
+end if
+end try
+end repeat
+${notFoundReturn}
+end tell
+end tell`;
+}
+
+// Shared retry loop for ax_click / ax_action
+export async function axRetryLoop(
+  script: string, toolName: string,
+  opts: { text: string; roleFilter?: string; app?: string; retryTimeout?: number }
+): Promise<{ output: string } | { error: { content: { type: "text"; text: string }[]; isError: true } }> {
+  const { text, roleFilter, app, retryTimeout } = opts;
+  const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
+  while (true) {
+    const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+    if (result.exitCode !== 0) {
+      if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
+      return { error: { content: [{ type: "text" as const, text: `${toolName} failed: ${result.stderr}` }], isError: true } };
+    }
+    const output = result.stdout.trimEnd();
+    if (output === "NOTFOUND") {
+      if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
+      return { error: { content: [{ type: "text" as const, text: `No element found matching text "${text}"${roleFilter ? ` with role "${roleFilter}"` : ""} in ${app || "frontmost app"}${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}` }], isError: true } };
+    }
+    return { output };
+  }
+}

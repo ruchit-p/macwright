@@ -4,13 +4,13 @@ import { registerScreenshotTools } from "./tools/screenshot.js";
 import { registerMouseTools } from "./tools/mouse.js";
 import { registerKeyboardTools } from "./tools/keyboard.js";
 import { registerScrollTools } from "./tools/scroll.js";
-import { registerWindowTools } from "./tools/window.js";
+import { registerWindowTools } from "./tools/window/index.js";
 import { registerScreenTools } from "./tools/screen.js";
 import { registerClipboardTools } from "./tools/clipboard.js";
 import { registerAppleScriptTools } from "./tools/applescript.js";
 import { registerWaitTools } from "./tools/wait.js";
 import { registerNotificationTools } from "./tools/notification.js";
-import { registerSafariTools } from "./tools/safari.js";
+import { registerSafariTools } from "./tools/safari/index.js";
 import { registerShellTools } from "./tools/shell.js";
 
 const server = new McpServer({

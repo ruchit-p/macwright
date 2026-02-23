@@ -1,0 +1,441 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { execCommand } from "../../utils/exec.js";
+import { afterAction } from "../../utils/capture.js";
+import { axRoleMap, buildAXProcessLine, resolveGroupPath } from "./ax-helpers.js";
+
+// Local helpers for menu items
+
+function buildListScript(processLine: string, menuPath: string[]): string {
+  const topMenu = JSON.stringify(menuPath[0]);
+  // Build the submenu navigation chain
+  let menuRef = `menu ${topMenu} of menu bar 1`;
+  for (let i = 1; i < menuPath.length; i++) {
+    const name = JSON.stringify(menuPath[i]);
+    menuRef = `menu ${name} of menu item ${name} of ${menuRef}`;
+  }
+
+  return `tell application "System Events"
+${processLine}
+tell process targetProc
+set allItems to every menu item of ${menuRef}
+set output to ""
+set lb to ASCII character 10
+repeat with mi in allItems
+try
+set miName to name of mi
+if miName is missing value then
+set output to output & "---" & lb
+else
+set miEnabled to enabled of mi
+set hasSub to false
+try
+set subCount to count of (menu items of menu miName of mi)
+if subCount > 0 then set hasSub to true
+end try
+set shortcut to ""
+try
+set accel to value of attribute "AXMenuItemCmdChar" of mi
+if accel is not missing value and accel is not "" then
+set mods to ""
+try
+set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
+if modVal is missing value then set modVal to 0
+-- Bit flags: 0=Cmd, 1=Shift+Cmd, 2=Opt+Cmd, 4=Ctrl+Cmd
+if modVal is 0 then
+set mods to "Cmd+"
+else if modVal is 1 then
+set mods to "Shift+Cmd+"
+else if modVal is 2 then
+set mods to "Opt+Cmd+"
+else if modVal is 4 then
+set mods to "Ctrl+Cmd+"
+else if modVal is 3 then
+set mods to "Shift+Opt+Cmd+"
+else if modVal is 5 then
+set mods to "Shift+Ctrl+Cmd+"
+else
+set mods to "Cmd+"
+end if
+end try
+set shortcut to " [" & mods & accel & "]"
+end if
+end try
+set line_ to miName
+if not miEnabled then set line_ to line_ & " (disabled)"
+if hasSub then set line_ to line_ & " ▸"
+set output to output & line_ & shortcut & lb
+end if
+end try
+end repeat
+return output
+end tell
+end tell`;
+}
+
+function buildClickScript(processLine: string, menuPath: string[]): string {
+  const topMenu = JSON.stringify(menuPath[0]);
+  // Build reference to the final menu item
+  // menuPath[0] = top-level menu name (e.g. "File")
+  // menuPath[1] = menu item in that menu (e.g. "Save")
+  // menuPath[2+] = submenu items
+  let ref = `menu item ${JSON.stringify(menuPath[menuPath.length - 1])}`;
+  // Build from the deepest submenu back up
+  for (let i = menuPath.length - 2; i >= 1; i--) {
+    const name = JSON.stringify(menuPath[i]);
+    ref = `${ref} of menu ${name} of menu item ${name}`;
+  }
+  ref = `${ref} of menu ${topMenu} of menu bar 1`;
+
+  return `tell application "System Events"
+${processLine}
+tell process targetProc
+set mi to ${ref}
+-- Read shortcut before clicking
+set shortcut to ""
+try
+set accel to value of attribute "AXMenuItemCmdChar" of mi
+if accel is not missing value and accel is not "" then
+set mods to ""
+try
+set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
+if modVal is missing value then set modVal to 0
+if modVal is 0 then
+set mods to "Cmd+"
+else if modVal is 1 then
+set mods to "Shift+Cmd+"
+else if modVal is 2 then
+set mods to "Opt+Cmd+"
+else if modVal is 4 then
+set mods to "Ctrl+Cmd+"
+else
+set mods to "Cmd+"
+end if
+end try
+set shortcut to mods & accel
+end if
+end try
+click mi
+return shortcut
+end tell
+end tell`;
+}
+
+export function registerSystemTools(server: McpServer) {
+  server.registerTool(
+    "click_menu_item",
+    {
+      title: "Click Menu Item",
+      description:
+        "Click a native macOS menu bar item by path, or list available menu items. " +
+        "Use menuPath like ['File', 'Save'] to click, or ['File'] with list:true to see available items. " +
+        "Supports submenus: ['File', 'Open Recent', 'filename']. " +
+        "Works with any native macOS app's menu bar via System Events Accessibility API.",
+      inputSchema: z.object({
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Application name (e.g. 'Finder', 'Safari'). If omitted, uses frontmost app."
+          ),
+        menuPath: z
+          .array(z.string())
+          .min(1)
+          .describe(
+            "Menu path to click. First element is the top-level menu (e.g. 'File'), subsequent elements navigate submenus. Example: ['File', 'Save'] or ['Edit', 'Find', 'Find…']"
+          ),
+        list: z
+          .boolean()
+          .optional()
+          .describe(
+            "If true, list available items at this menu level instead of clicking. Returns item names, enabled state, and whether they have submenus."
+          ),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after clicking."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after the action."),
+      }),
+    },
+    async ({ app, menuPath, list: listMode, wait, screenshot }) => {
+      const processLine = app
+        ? `set targetProc to ${JSON.stringify(app)}`
+        : `set targetProc to name of first application process whose frontmost is true`;
+
+      if (listMode) {
+        // List mode: return items at the specified menu level
+        const script = buildListScript(processLine, menuPath);
+        const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+          timeout: 10000,
+        });
+        if (result.exitCode !== 0) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Failed to list menu items: ${result.stderr}`,
+              },
+            ],
+            isError: true,
+          };
+        }
+        return {
+          content: [{ type: "text", text: result.stdout.trimEnd() }],
+        };
+      }
+
+      // Click mode: navigate and click the final item
+      if (menuPath.length < 2) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: "menuPath needs at least 2 elements to click (e.g. ['File', 'Save']). Use list:true with 1 element to see available items.",
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      const script = buildClickScript(processLine, menuPath);
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        timeout: 10000,
+      });
+      if (result.exitCode !== 0) {
+        // Error diagnostics: list available items at the parent menu level
+        let diagnostic = "";
+        try {
+          const parentPath = menuPath.slice(0, -1);
+          const diagScript = buildListScript(processLine, parentPath);
+          const diagResult = await execCommand(
+            "/usr/bin/osascript",
+            ["-e", diagScript],
+            { timeout: 10000 }
+          );
+          if (diagResult.exitCode === 0 && diagResult.stdout.trim()) {
+            const items = diagResult.stdout
+              .trim()
+              .split("\n")
+              .filter((l: string) => l && l !== "---");
+            diagnostic = `\n\nAvailable items in [${parentPath.join(" > ")}]:\n${items.join("\n")}`;
+          }
+        } catch {
+          // Diagnostic failed — just show original error
+        }
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}${diagnostic}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      const extra = await afterAction(wait, screenshot);
+      const shortcut = result.stdout.trim();
+      const info: Record<string, string> = { clicked: menuPath.join(" > ") };
+      if (shortcut) info.shortcut = shortcut;
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(info),
+          },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
+    "open_spotlight",
+    {
+      title: "Open via Spotlight",
+      description:
+        "Open an app, file, or anything via Spotlight search. Presses Cmd+Space, types the query, waits for results, then presses Enter. " +
+        "More reliable than open_app for apps with non-obvious bundle names. Also works for files, folders, settings panes, and calculations. " +
+        "Use delay param to control wait before pressing Enter (default 500ms — enough for Spotlight to show first result).",
+      inputSchema: z.object({
+        query: z.string().describe("What to search for in Spotlight (e.g. 'Safari', 'System Settings', 'Wi-Fi')"),
+        delay: z.number().optional().default(500).describe("Milliseconds to wait after typing before pressing Enter. Default 500ms. Increase for slower Macs or complex searches."),
+        wait: z.number().optional().describe("Milliseconds to wait after pressing Enter (for app to launch)."),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot after the app launches."),
+      }),
+    },
+    async ({ query, delay, wait: waitMs, screenshot }) => {
+      // Cmd+Space to open Spotlight
+      const openResult = await execCommand("/usr/bin/osascript", [
+        "-e", `tell application "System Events" to key code 49 using command down`,
+      ], { timeout: 3000 });
+      if (openResult.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Failed to open Spotlight: ${openResult.stderr}` }],
+          isError: true,
+        };
+      }
+
+      // Wait for Spotlight to appear
+      await new Promise(r => setTimeout(r, 300));
+
+      // Type the search query
+      const typeResult = await execCommand("/usr/bin/osascript", [
+        "-e", `tell application "System Events" to keystroke ${JSON.stringify(query)}`,
+      ], { timeout: 5000 });
+      if (typeResult.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Failed to type in Spotlight: ${typeResult.stderr}` }],
+          isError: true,
+        };
+      }
+
+      // Wait for search results to populate
+      await new Promise(r => setTimeout(r, delay));
+
+      // Press Enter to launch the top result
+      const enterResult = await execCommand("/usr/bin/osascript", [
+        "-e", `tell application "System Events" to key code 36`,
+      ], { timeout: 3000 });
+      if (enterResult.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Failed to press Enter in Spotlight: ${enterResult.stderr}` }],
+          isError: true,
+        };
+      }
+
+      const extra = await afterAction(waitMs, screenshot);
+      // Report what app is now frontmost (verifies Spotlight launched something)
+      let info: Record<string, unknown> = { spotlight: query };
+      try {
+        const fmScript = `var se=Application('System Events');var p=se.applicationProcesses.whose({frontmost:true})[0];JSON.stringify({app:p.name()})`;
+        const fmResult = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", fmScript], { timeout: 3000 });
+        if (fmResult.exitCode === 0) {
+          const parsed = JSON.parse(fmResult.stdout.trim());
+          if (parsed.app) info.frontmostApp = parsed.app;
+        }
+      } catch { /* best-effort */ }
+      return {
+        content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
+      };
+    }
+  );
+
+  server.registerTool(
+    "wait_for_ui",
+    {
+      title: "Wait for UI Element (Native)",
+      description:
+        "Wait for a native macOS UI element to appear in an app's AX tree. " +
+        "Polls the Accessibility tree every 500ms until an element matching the text (and optional role) is found, or timeout. " +
+        "Use this after actions that trigger UI changes in native apps (e.g., clicking a button that opens a panel, waiting for a dialog). " +
+        "Complements wait_for_element (web) with native app support. " +
+        "Use 'group' to scope search to a UI region (faster for complex apps).",
+      inputSchema: z.object({
+        text: z.string().describe("Text to search for in UI elements (case-insensitive substring match)"),
+        app: z.string().optional().describe("App name to search in. Defaults to frontmost app."),
+        role: z.enum(["text", "button", "input", "checkbox", "popup", "slider", "radio", "image", "menu"]).optional()
+          .describe("Filter by element role"),
+        group: z.string().optional()
+          .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
+        timeout: z.number().optional().default(5000).describe("Max wait time in ms (default 5000)"),
+        gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
+      }),
+    },
+    async ({ text, app, role, group, timeout: timeoutMs, gone }) => {
+      const processName = app || "";
+      const deadline = Date.now() + timeoutMs;
+
+      // Build a fast AppleScript that checks for text match in AX tree
+      const roleFilter = role || "";
+
+      // Quick search script — returns "FOUND:elementText" or "NOTFOUND"
+      const appTarget = processName
+        ? `set targetProc to ${JSON.stringify(processName)}`
+        : `set targetProc to name of first process whose frontmost is true`;
+
+      const roleCheck = roleFilter && axRoleMap[roleFilter]
+        ? `set allowedRoles to {${axRoleMap[roleFilter].map(r => `"${r}"`).join(", ")}}
+if allowedRoles does not contain (role of el as string) then
+set skip to true
+end if`
+        : "";
+
+      const waitScope = group ? `${resolveGroupPath(group)} of w` : "w";
+
+      const script = `tell application "System Events"
+${appTarget}
+tell process targetProc
+set w to window 1
+set allEls to entire contents of ${waitScope}
+set searchStr to ${JSON.stringify(text)}
+repeat with el in allEls
+try
+set skip to false
+${roleCheck}
+if not skip then
+set elText to ""
+try
+set elText to value of el as string
+end try
+if elText is "" or elText is missing value then
+try
+set elText to title of el as string
+end try
+end if
+if elText is "" or elText is missing value then
+try
+set elText to description of el as string
+end try
+end if
+if elText is not "" and elText is not missing value then
+ignoring case
+if elText contains searchStr then
+return "FOUND:" & elText
+end if
+end ignoring
+end if
+end if
+end try
+end repeat
+return "NOTFOUND"
+end tell
+end tell`;
+
+      while (true) {
+        const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 10000 });
+        const output = result.stdout.trimEnd();
+
+        if (gone) {
+          // Wait for element to disappear
+          if (output === "NOTFOUND" || result.exitCode !== 0) {
+            return {
+              content: [{ type: "text", text: `Element "${text}" is gone${app ? ` from ${app}` : ""}` }],
+            };
+          }
+        } else {
+          // Wait for element to appear
+          if (result.exitCode === 0 && output.startsWith("FOUND:")) {
+            const foundText = output.slice(6);
+            return {
+              content: [{ type: "text", text: `Found: "${foundText}"${app ? ` in ${app}` : ""}${role ? ` (${role})` : ""}` }],
+            };
+          }
+        }
+
+        if (Date.now() >= deadline) {
+          const action = gone ? "disappear" : "appear";
+          return {
+            content: [{ type: "text", text: `Timed out after ${timeoutMs}ms waiting for "${text}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}` }],
+            isError: true,
+          };
+        }
+
+        await new Promise(r => setTimeout(r, 500));
+      }
+    }
+  );
+}
