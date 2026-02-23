@@ -1071,7 +1071,7 @@ end tell`;
         url: z
           .string()
           .optional()
-          .describe("URL for new tab (action=new). Also used to select a tab by URL substring match (action=select, when index is omitted)."),
+          .describe("URL for new tab (action=new). Also used to select a tab by URL or title substring match (action=select, when index is omitted). E.g. url:'github' matches tabs with 'github' in URL or title."),
         waitUntil: z
           .enum(["load", "domcontentloaded"])
           .optional()
@@ -1157,13 +1157,13 @@ end tell`;
     set tabCount to count tabs
     repeat with i from 1 to tabCount
       set t to tab i
-      if (URL of t) contains "${urlPattern}" then
+      if (URL of t) contains "${urlPattern}" or (name of t) contains "${urlPattern}" then
         set current tab to t
         return "Switched to tab " & (i as string) & ": " & (URL of t) & " " & (name of t)
       end if
     end repeat
   end tell
-  return "error:No tab found with URL containing: ${urlPattern}"
+  return "error:No tab found matching: ${urlPattern} (checked both URL and title)"
 end tell`;
         } else {
           return { content: [{ type: "text", text: "index or url is required for select action" }], isError: true };
@@ -2634,17 +2634,19 @@ end tell`;
           .string()
           .describe("Attribute or property name (e.g. 'value', 'checked', 'disabled', 'href', 'src', 'textContent', 'innerHTML', 'type', 'placeholder'). Prefix with 'style.' for computed CSS properties (e.g. 'style.display', 'style.color'). Prefix with 'dataset.' for data-* attributes (e.g. 'dataset.userId' reads data-user-id). Also works with raw HTML attributes like 'data-id', 'aria-expanded'."),
         text: z.string().optional().describe("Filter elements by text content (substring match). Get attribute from element matching both selector and text."),
+        href: z.string().optional().describe("Filter elements by href attribute (substring match). Get attribute from a specific link, e.g. selector='a', href='/settings'."),
         index: z.number().optional().describe("Get attribute from the Nth matching element (0-based). Default: first match."),
         all: z.boolean().optional().describe("If true, return the attribute from ALL matching elements as a JSON array. Default false (first match only)."),
       }),
     },
-    async ({ selector, attribute, text: textFilter, index, all }) => {
+    async ({ selector, attribute, text: textFilter, href: hrefFilter, index, all }) => {
       const textFilterJS = textFilter ? `${buildTextMatchJS(textFilter)}els=Array.from(els).filter(_tm);` : "";
+      const hrefFilterJS = hrefFilter ? `els=Array.from(els).filter(function(el){return el.href&&el.href.includes(${JSON.stringify(hrefFilter)})});` : "";
       if (all) {
         const jsCode = `(function() {
   var els = document.querySelectorAll(${JSON.stringify(selector)});
   if (!els.length) return JSON.stringify({found: false, count: 0, selector: ${JSON.stringify(selector)}, url: location.href});
-  ${textFilterJS}
+  ${textFilterJS}${hrefFilterJS}
   var attr = ${JSON.stringify(attribute)};
   var items = Array.from(els).slice(0, 100).map(function(el) {
     var val;
@@ -2665,8 +2667,8 @@ end tell`;
       const jsCode = `(function() {
   var els = document.querySelectorAll(${JSON.stringify(selector)});
   if (!els.length) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, url: location.href});
-  ${textFilterJS}
-  if (!els.length) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "no match after text filter", url: location.href});
+  ${textFilterJS}${hrefFilterJS}
+  if (!els.length) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "no match after filter", url: location.href});
   var el = els[${idx}];
   if (!el) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "index ${idx} out of range ("+els.length+" matches)", url: location.href});
   var attr = ${JSON.stringify(attribute)};

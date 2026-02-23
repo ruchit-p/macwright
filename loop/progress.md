@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 248
+## Current Iteration: 249
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -1004,6 +1004,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 247 | safari.ts | **IMPROVEMENT**: fill_form `_rp` report shows all selected options for multi-select instead of just first | Committed `b8375ae` ✓ |
 | 247 | finding | **CONFIRMED**: page_snapshot nav detection works correctly in isolation (via safari_js) but not through MCP tool — running server has old code, not a bug | Documented |
 | 247 | tests | **VERIFIED**: npm run build clean | ✓ |
+| 248 | safari.ts | **IMPROVEMENT**: findElementScreenCoords image alt text fallback — elements with no text but `<img alt="...">` now show `[img: Alt Text]` in click_element/hover_element/scroll_to_element results. Matches find_element behavior. Also added to `matches` array | Committed `5a64d7f` ✓ |
+| 248 | safari.ts | **FIX**: page_snapshot table row count excludes `<thead>` rows — subtracts `thead tr` count from total. Previously counted header rows as data rows | Committed `5a64d7f` ✓ |
+| 248 | safari.ts | **FIX**: get_page_info formFields count now excludes submit/button/reset/image input types — matches page_snapshot and get_form_fields exclusion patterns | Committed `5a64d7f` ✓ |
+| 248 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 
