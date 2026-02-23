@@ -524,11 +524,11 @@ JSON.stringify(result);
         cw = Math.round(screenInfo.w);
         ch = Math.round(screenInfo.h);
       }
-      // Center on screen if requested
+      // Center on screen if requested (use visible frame like snap operations)
       if (center && !half && !third && !quarter && !maximize && screenInfo) {
-        const menuBarHeight = 25; // approximate
-        cx = Math.round((screenInfo.fw - cw) / 2) + Math.round(screenInfo.x);
-        cy = Math.round(menuBarHeight + (screenInfo.fh - menuBarHeight - ch) / 2);
+        const menuBarH = Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y);
+        cx = Math.round(screenInfo.x + (screenInfo.w - cw) / 2);
+        cy = Math.round(menuBarH + (screenInfo.h - ch) / 2);
       }
       const right = cx + cw;
       const bottom = cy + ch;

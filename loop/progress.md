@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 548
+## Current Iteration: 554
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -406,6 +406,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 546 | native-ui.ts | **FEAT**: read_ui `valueFilter` filters elements by value content | Phase 5 |
 | 547 | native-ui.ts | **FEAT**: ax_click `waitEnabled` retries until element becomes enabled | Phase 4 |
 | 548 | progress/MEMORY | **DOCS**: progress update for iterations 538-547 | Phase 5 |
+| 549 | system.ts | **FEAT**: wait_for_ui `enabled` param — wait for element enabled/disabled state | Phase 4 |
+| 550 | shell.ts | **FEAT**: run_shell `shell` param — specify shell binary (bash, fish, etc.) | Phase 5 |
+| 551 | management.ts | **FEAT**: open_app `display` param — move window to target display after launch | Phase 4/5 |
+| 552 | management.ts | **FEAT**: focus_window `display` param — move window to target display | Phase 4/5 |
+| 553 | ax-helpers.ts | **REFACTOR**: extract `moveWindowToDisplay` shared helper (DRY open_app + focus_window) | Phase 5 |
 
 ## Key Lessons
 
