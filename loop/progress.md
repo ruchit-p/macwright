@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 293
+## Current Iteration: 295
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1102,6 +1102,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 290 | window.ts | **REFACTOR**: extracted `resolveGroupPath()` shared helper — replaces 3 duplicate toolbar/sidebar/content mappings. wait_for_ui also gains `group` param | ✓ |
 | 291 | window.ts | **REFACTOR**: read_ui and dismiss_sheet now use shared `buildAXProcessLine()`. open_spotlight uses `JSON.stringify` for query escaping. Net -11 lines | ✓ |
 | 292 | window.ts | **FEAT**: read_ui reports `enabled:false` for disabled interactive controls (buttons, checkboxes, inputs, popups, sliders, radios, menus). Helps detect non-clickable controls | ✓ |
+| 293 | window.ts | **FEAT**: ax_click/ax_action report `enabled:false` with warning when clicking disabled elements. Prevents confusion from silent no-ops | ✓ |
+| 294 | skills | **DOCS**: updated native-mac-automation skill with group scope examples, enabled state detection, disabled elements gotcha | ✓ |
+| 295 | progress | **DOCS**: progress.md updated with iterations 288-295 summary | ✓ |
 
 ## Session Summary (loops 10-25)
 
