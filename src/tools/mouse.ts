@@ -510,6 +510,15 @@ export function registerMouseTools(server: McpServer) {
       if (result.exitCode !== 0) return errorResult(`Inspect failed: ${result.stderr}`);
       const parsed = JSON.parse(result.stdout.trim());
       if (parsed.error) return textResult(`No element at (${x}, ${y})${appWarn}`);
+      // Post-process Position/Size from JXA string format "{x, y}" to numeric objects
+      if (parsed.Position?._) {
+        const nums = String(parsed.Position._).match(/[-\d.]+/g);
+        if (nums && nums.length >= 2) parsed.Position = { x: +nums[0], y: +nums[1] };
+      }
+      if (parsed.Size?._) {
+        const nums = String(parsed.Size._).match(/[-\d.]+/g);
+        if (nums && nums.length >= 2) parsed.Size = { width: +nums[0], height: +nums[1] };
+      }
       const extra = await afterAction(undefined, screenshot);
       return textResult(`${JSON.stringify(parsed)}${appWarn}`, ...extra);
     }
