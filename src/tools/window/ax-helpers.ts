@@ -293,3 +293,58 @@ export async function axRetryLoop(
     return { output };
   }
 }
+
+// Resolve regex pattern to exact element text via bulk AX retrieval.
+// Returns the matched text string to use with exact-match buildAXFindScript.
+export async function resolveRegexToText(opts: {
+  pattern: string; processLine: string; roleFilter?: string;
+  index?: number; group?: string; window?: number;
+}): Promise<{ text: string } | { error: string }> {
+  const { pattern, processLine, roleFilter, index, group, window: winIdx } = opts;
+  let re: RegExp;
+  try { re = new RegExp(pattern, "i"); } catch { return { error: `Invalid regex: ${pattern}` }; }
+
+  const roleCheck = buildAXRoleFilter(roleFilter);
+  const winRef = `window ${winIdx ?? 1}`;
+  const scopeRef = group ? `${resolveGroupPath(group)} of ${winRef}` : winRef;
+
+  const script = `tell application "System Events"
+${processLine}
+set allEls to entire contents of ${scopeRef}
+set lb to ASCII character 10
+set res to ""
+set cnt to 0
+repeat with el in allEls
+if cnt > 500 then exit repeat
+try
+set r to role of el
+set elText to ""
+${axTextExtractAS}
+if elText is not "" and elText is not missing value then
+set roleOk to true
+${roleCheck}
+if roleOk then
+set res to res & elText & lb
+set cnt to cnt + 1
+end if
+end if
+end try
+end repeat
+return res
+end tell
+end tell`;
+
+  const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+  if (result.exitCode !== 0) return { error: `AX retrieval failed: ${result.stderr}` };
+
+  const lines = result.stdout.trimEnd().split("\n").filter(l => l);
+  let matchIdx = 0;
+  const targetIdx = index ?? 0;
+  for (const line of lines) {
+    if (re.test(line)) {
+      if (matchIdx === targetIdx) return { text: line };
+      matchIdx++;
+    }
+  }
+  return { error: `No element matching regex "${pattern}"${roleFilter ? ` with role "${roleFilter}"` : ""}. Available: ${lines.slice(0, 10).join(", ")}` };
+}

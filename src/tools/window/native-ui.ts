@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { resolveGroupPath, axRoleMap, buildAXProcessLine, axTextExtractAS, buildAXRoleFilter, buildAXFindScript, axRetryLoop } from "./ax-helpers.js";
+import { resolveGroupPath, axRoleMap, buildAXProcessLine, axTextExtractAS, buildAXRoleFilter, buildAXFindScript, axRetryLoop, resolveRegexToText } from "./ax-helpers.js";
 
 export function registerNativeUITools(server: McpServer) {
   server.registerTool(
@@ -846,6 +846,8 @@ end tell`;
           .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring. Avoids matching 'Save As' when searching for 'Save'."),
+        regex: z.boolean().optional()
+          .describe("If true, text is treated as a regex pattern (case-insensitive). Overrides 'exact'. Use for complex matching like 'Save.*As' or '\\\\d+ items'."),
         role: z.string().optional()
           .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu'"),
         group: z.string().optional()
@@ -886,11 +888,23 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, timeout: retryTimeout, wait, screenshot }) => {
       const t0 = Date.now();
+      // Regex mode: resolve pattern to exact text first
+      let searchText = text;
+      let useExact = exact;
+      if (regexMatch) {
+        const resolved = await resolveRegexToText({
+          pattern: text, processLine: buildAXProcessLine(app),
+          roleFilter, index, group, window: windowIndex,
+        });
+        if ("error" in resolved) return errorResult(resolved.error);
+        searchText = resolved.text;
+        useExact = true; // use exact match to target the resolved element
+      }
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
-        text, roleFilter, index, mode: "click", group, window: windowIndex, exact,
+        text: searchText, roleFilter, index: regexMatch ? 0 : index, mode: "click", group, window: windowIndex, exact: useExact,
       });
 
       const r = await axRetryLoop(script, "ax_click", { text, roleFilter, app, retryTimeout });
@@ -947,9 +961,9 @@ end tell`;
       if (scrollToVisible) {
         const scrollScript = buildAXFindScript({
           processLine: buildAXProcessLine(app),
-          text, roleFilter, index, mode: "action",
+          text: searchText, roleFilter, index: regexMatch ? 0 : index, mode: "action",
           actionLine: "perform action \"AXScrollToVisible\" of targetEl",
-          group, window: windowIndex, exact,
+          group, window: windowIndex, exact: useExact,
         });
         await execCommand("/usr/bin/osascript", ["-e", scrollScript], { timeout: 5000 });
         await new Promise(r => setTimeout(r, 200)); // let UI settle after scroll
@@ -1016,7 +1030,7 @@ end tell`;
         try {
           const verifyScript = buildAXFindScript({
             processLine: buildAXProcessLine(app),
-            text, roleFilter, index, mode: "click", group, window: windowIndex, exact,
+            text: searchText, roleFilter, index: regexMatch ? 0 : index, mode: "click", group, window: windowIndex, exact: useExact,
           });
           const vr = await execCommand("/usr/bin/osascript", ["-e", verifyScript], { timeout: 5000 });
           if (vr.exitCode === 0) {
@@ -1074,6 +1088,8 @@ end tell`;
           .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
+        regex: z.boolean().optional()
+          .describe("If true, text is treated as a regex pattern (case-insensitive). Overrides 'exact'. Use for complex matching like 'Save.*As' or '\\\\d+ items'."),
         action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick", "focus", "getValue"])
           .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element. 'getValue' reads the element's current value without performing any action (useful for verification)."),
         value: z.string().optional()
@@ -1096,8 +1112,22 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, wait, screenshot }) => {
       const t0 = Date.now();
+      // Regex mode: resolve pattern to exact text first
+      let searchText = text;
+      let useExact = exact;
+      let resolvedIndex = index;
+      if (regexMatch) {
+        const resolved = await resolveRegexToText({
+          pattern: text, processLine: buildAXProcessLine(app),
+          roleFilter, index, group, window: windowIndex,
+        });
+        if ("error" in resolved) return errorResult(resolved.error);
+        searchText = resolved.text;
+        useExact = true;
+        resolvedIndex = 0;
+      }
       // Pick mode: open popup menu and select option by title
       if (action === "pick") {
         if (!value) {
@@ -1107,7 +1137,7 @@ end tell`;
         const showMenuAction = `perform action "AXShowMenu" of targetEl`;
         const showScript = buildAXFindScript({
           processLine: buildAXProcessLine(app),
-          text, roleFilter: roleFilter || "popup", index, mode: "action", actionLine: showMenuAction, group, window: windowIndex, exact,
+          text: searchText, roleFilter: roleFilter || "popup", index: resolvedIndex, mode: "action", actionLine: showMenuAction, group, window: windowIndex, exact: useExact,
         });
         const showR = await axRetryLoop(showScript, "ax_action", { text, roleFilter: roleFilter || "popup", app, retryTimeout });
         if ("error" in showR) return showR.error;
@@ -1188,10 +1218,10 @@ end tell`;
 
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
-        text, roleFilter, index, mode: "action", actionLine, group, window: windowIndex, exact,
+        text: searchText, roleFilter, index: resolvedIndex, mode: "action", actionLine, group, window: windowIndex, exact: useExact,
       });
 
-      const r = await axRetryLoop(script, "ax_action", { text, roleFilter, app, retryTimeout });
+      const r = await axRetryLoop(script, "ax_action", { text: searchText, roleFilter, app, retryTimeout });
       if ("error" in r) {
         if (screenshot) {
           const errExtra = await afterAction(undefined, true);
