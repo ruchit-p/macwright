@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 496
+## Current Iteration: 503
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -353,6 +353,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 493 | screenshot.ts | **FEAT**: screenshot `tag` param labels screenshots for identification | Phase 5 |
 | 494 | system.ts | **FEAT**: open_spotlight returns richer info (pid, windowTitle, bounds) after launch | Phase 5 |
 | 495 | clipboard.ts | **FEAT**: get_clipboard `clear` format empties the clipboard | Phase 5 |
+| 496 | progress/MEMORY | **DOCS**: progress update for iterations 490-495 | Phase 5 |
+| 497 | native-ui.ts | **FEAT**: dismiss_sheet `escape` param — press Escape to dismiss dialogs | Phase 5 |
+| 498 | management.ts | **FEAT**: list_windows includes `pid` for each app process | Phase 5 |
+| 499 | management.ts | **FEAT**: resize_window `minimize` and `fullscreen` params for window state | Phase 5 |
+| 500 | management.ts | **FEAT**: focus_window `window` param raises specific window by index | Phase 5 |
+| 501 | management.ts | **FEAT**: focus_window `hide` param makes app invisible without quitting | Phase 5 |
+| 502 | management.ts | **FEAT**: list_windows `allApps` param includes hidden/background apps | Phase 5 |
+| 503 | progress/MEMORY | **DOCS**: progress update for iterations 496-502 | Phase 5 |
 
 ## Key Lessons
 
