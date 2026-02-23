@@ -2,7 +2,7 @@
 # Start the MacWright native-interaction improvement loop using Ralph Loop
 # Usage: ./loop/start_loop.sh [max_iterations]
 
-MAX_ITERATIONS=${1:-25}
+MAX_ITERATIONS=${1:-100}
 
 echo "Starting MacWright Native Interaction Loop (max $MAX_ITERATIONS iterations)"
 echo "State file: loop/progress.md"
@@ -75,4 +75,4 @@ EXECUTION RULES:
 
 Update loop/progress.md with iteration number, task, approach (native vs scripting), result, and insights.
 
-You must keep recursively improving and iterating until max iterations is reached.\" --max-iterations \$MAX_ITERATIONS"
+You must keep recursively improving and iterating until max iterations is reached.\" --max-iterations $MAX_ITERATIONS"
