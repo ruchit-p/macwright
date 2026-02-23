@@ -421,6 +421,8 @@ end tell`;
           .describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
         text: z.string()
           .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
+        exact: z.boolean().optional()
+          .describe("If true, match text exactly (case-insensitive) instead of substring. Avoids matching 'Save As' when searching for 'Save'."),
         role: z.string().optional()
           .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu'"),
         group: z.string().optional()
@@ -445,10 +447,10 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, timeout: retryTimeout, wait, screenshot }) => {
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
-        text, roleFilter, index, mode: "click", group, window: windowIndex,
+        text, roleFilter, index, mode: "click", group, window: windowIndex, exact,
       });
 
       const r = await axRetryLoop(script, "ax_click", { text, roleFilter, app, retryTimeout });
@@ -548,6 +550,8 @@ end tell`;
           .describe("App name. If omitted, uses frontmost app."),
         text: z.string()
           .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
+        exact: z.boolean().optional()
+          .describe("If true, match text exactly (case-insensitive) instead of substring."),
         action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue"])
           .describe("AX action to perform"),
         value: z.string().optional()
@@ -568,7 +572,7 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, action, value, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, action, value, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, wait, screenshot }) => {
       const axActionMap: Record<string, string> = {
         press: "AXPress", confirm: "AXConfirm", showMenu: "AXShowMenu",
         increment: "AXIncrement", decrement: "AXDecrement",
@@ -580,7 +584,7 @@ end tell`;
 
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
-        text, roleFilter, index, mode: "action", actionLine, group, window: windowIndex,
+        text, roleFilter, index, mode: "action", actionLine, group, window: windowIndex, exact,
       });
 
       const r = await axRetryLoop(script, "ax_action", { text, roleFilter, app, retryTimeout });

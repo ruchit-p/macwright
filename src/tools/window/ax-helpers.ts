@@ -103,9 +103,9 @@ export function buildAXRoleFilter(roleFilter?: string): string {
 export function buildAXFindScript(opts: {
   processLine: string; text: string; roleFilter?: string;
   index?: number; mode: "click" | "action"; actionLine?: string;
-  group?: string; window?: number;
+  group?: string; window?: number; exact?: boolean;
 }): string {
-  const { processLine, text, roleFilter, index, mode, actionLine, group, window: winIdx } = opts;
+  const { processLine, text, roleFilter, index, mode, actionLine, group, window: winIdx, exact } = opts;
   const roleCheck = buildAXRoleFilter(roleFilter);
   const enabledCheck = `set elEnabled to "1"
 try
@@ -151,7 +151,7 @@ if elText is not "" and elText is not missing value then
 set searchStr to ${JSON.stringify(text)}
 set matched to false
 ignoring case
-if elText contains searchStr then set matched to true
+if elText ${exact ? "is" : "contains"} searchStr then set matched to true
 end ignoring
 if matched then
 set roleOk to true
