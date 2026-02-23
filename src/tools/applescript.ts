@@ -27,12 +27,15 @@ export function registerAppleScriptTools(server: McpServer) {
           .describe("Timeout in milliseconds. Default 30000 (30s). Increase for long-running scripts."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after the script finishes. Useful for letting UI changes settle before screenshot."),
+        notify: z.boolean().optional()
+          .describe("If true, send a macOS notification when the script completes. Shows success/error and elapsed time. Useful for long-running scripts."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after running the script."),
       }),
     },
-    async ({ script, language, timeout, wait, screenshot }) => {
+    async ({ script, language, timeout, wait, notify, screenshot }) => {
       const langFlag = language === "JavaScript" ? "JavaScript" : "AppleScript";
+      const t0 = Date.now();
       let result: { stdout: string; stderr: string; exitCode: number };
 
       if (script.includes("\n")) {
@@ -55,6 +58,12 @@ export function registerAppleScriptTools(server: McpServer) {
         result = await execCommand("/usr/bin/osascript", args, { timeout });
       }
 
+      const elapsed = Date.now() - t0;
+      if (notify) {
+        const status = result.exitCode === 0 ? "completed" : `error (exit ${result.exitCode})`;
+        const notifScript = `display notification ${JSON.stringify(`${status} (${(elapsed / 1000).toFixed(1)}s)`)} with title "AppleScript"`;
+        await execCommand("/usr/bin/osascript", ["-e", notifScript], { timeout: 3000 }).catch(() => {});
+      }
       if (result.exitCode !== 0) {
         return {
           content: [{ type: "text", text: `AppleScript error: ${result.stderr}` }],
@@ -62,8 +71,9 @@ export function registerAppleScriptTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
+      const timingStr = elapsed >= 1000 ? ` (${(elapsed / 1000).toFixed(1)}s)` : "";
       return {
-        content: [{ type: "text", text: result.stdout.trimEnd() || "(no output)" }, ...extra],
+        content: [{ type: "text", text: (result.stdout.trimEnd() || "(no output)") + timingStr }, ...extra],
       };
     }
   );
