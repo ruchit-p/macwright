@@ -32,6 +32,11 @@ export async function activateApp(app?: string): Promise<string> {
   return "";
 }
 
+// Format modifier keys for display (e.g. " [cmd+shift]")
+export function formatModifiers(modifiers?: string[]): string {
+  return modifiers?.length ? ` [${modifiers.join("+")}]` : "";
+}
+
 // Resolve window-relative coordinates to absolute screen coords
 export async function resolveWindowRelative(rawX: number, rawY: number, app?: string, windowRelative?: boolean): Promise<[number, number]> {
   if (!windowRelative || !app) return [rawX, rawY];

@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, resolveWindowRelative, textResult, errorResult } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 
 // Cache all display bounds for coordinate validation (logical pixels)
@@ -94,7 +94,7 @@ async function simpleClickHandler(
   if (result.exitCode !== 0) return errorResult(`${label} failed: ${result.stderr}${appWarn}`);
   const extra = await afterAction(wait, screenshot);
   const warn = coordWarning(x, y, displays);
-  const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
+  const modStr = formatModifiers(modifiers);
   return textResult(`${label} at (${x}, ${y})${modStr}${warn}${appWarn}`, ...extra);
 }
 
@@ -144,7 +144,7 @@ export function registerMouseTools(server: McpServer) {
       }
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(x, y, displays);
-      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
+      const modStr = formatModifiers(modifiers);
       let hitInfo = "";
       if (hitTest) {
         const info = await axHitTest(x, y);
@@ -345,7 +345,7 @@ export function registerMouseTools(server: McpServer) {
       if (result.exitCode !== 0) return errorResult(`Drag failed: ${result.stderr}`);
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(startX, startY, displays) || coordWarning(finalEndX, finalEndY, displays);
-      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
+      const modStr = formatModifiers(modifiers);
       return textResult(`Dragged from (${startX}, ${startY}) to (${finalEndX}, ${finalEndY})${modStr}${warn}${appWarn}`, ...extra);
     }
   );

@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, resolveWindowRelative, textResult, errorResult } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 export function registerScrollTools(server: McpServer) {
@@ -125,7 +125,7 @@ $.CGEventPost($.kCGHIDEventTap, event);
       }
 
       const extra = await afterAction(wait, screenshot);
-      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
+      const modStr = formatModifiers(modifiers);
       return textResult([
         `Scrolled ${amount > 0 ? "down" : "up"} ${Math.abs(amount)} lines`,
         hAmount !== 0 ? `, ${hAmount > 0 ? "right" : "left"} ${Math.abs(hAmount)} lines` : "",
