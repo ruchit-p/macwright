@@ -15,9 +15,14 @@ export function registerScrollTools(server: McpServer) {
         y: z.number().describe("Y coordinate to scroll at"),
         amount: z
           .number()
+          .optional()
           .describe(
-            "Vertical scroll amount in lines. Positive = down, negative = up."
+            "Vertical scroll amount in lines. Positive = down, negative = up. Omit if using 'pages'."
           ),
+        pages: z
+          .number()
+          .optional()
+          .describe("Scroll by full pages (1 page ≈ 20 lines). Positive = down, negative = up. Alternative to 'amount'."),
         horizontalAmount: z
           .number()
           .optional()
@@ -38,7 +43,8 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, capture a screenshot after scrolling and include it in the response."),
       }),
     },
-    async ({ x, y, amount, horizontalAmount, modifiers, app, wait, screenshot }) => {
+    async ({ x, y, amount: rawAmount, pages, horizontalAmount, modifiers, app, wait, screenshot }) => {
+      const amount = rawAmount ?? (pages ? pages * 20 : 0);
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
