@@ -11,8 +11,8 @@ export function registerScrollTools(server: McpServer) {
       description:
         "Scroll at the specified screen coordinates. Positive amount scrolls down, negative scrolls up. Optionally scroll horizontally. Moves the mouse to the target position first, then performs the scroll. NOTE: The target app must be frontmost for scroll events to reach it — use focus_window or click first if needed. CGEvents scroll whatever element is under the cursor — use this to scroll custom overflow containers in web pages by aiming coordinates inside the scrollable div. For page-level (window) scrolling in Safari, prefer scroll_page. horizontalAmount may not move web scrollX since browsers intercept horizontal wheel events differently.",
       inputSchema: z.object({
-        x: z.number().describe("X coordinate to scroll at"),
-        y: z.number().describe("Y coordinate to scroll at"),
+        x: z.number().optional().describe("X coordinate to scroll at. Optional when 'app' is provided (auto-aims at window center)."),
+        y: z.number().optional().describe("Y coordinate to scroll at. Optional when 'app' is provided (auto-aims at window center)."),
         amount: z
           .number()
           .optional()
@@ -45,13 +45,34 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, capture a screenshot after scrolling and include it in the response."),
       }),
     },
-    async ({ x, y, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, app, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, app, wait, screenshot }) => {
       const amount = rawAmount ?? (pages ? pages * 20 : 0);
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
         ], { timeout: 3000 });
+      }
+
+      // Auto-detect window center when x/y not provided and app is set
+      let x = rawX;
+      let y = rawY;
+      if (x === undefined || y === undefined) {
+        if (app) {
+          const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window 1`;
+          const winR = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 5000 });
+          const nums = winR.stdout.match(/-?\d+/g)?.map(Number);
+          if (nums && nums.length >= 4) {
+            x = x ?? (nums[0] + Math.floor(nums[2] / 2));
+            y = y ?? (nums[1] + Math.floor(nums[3] / 2));
+          }
+        }
+        if (x === undefined || y === undefined) {
+          return {
+            content: [{ type: "text", text: "x and y coordinates are required (or provide 'app' to auto-aim at window center)" }],
+            isError: true,
+          };
+        }
       }
 
       // Move mouse to position first
