@@ -45,9 +45,16 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, return elements as compact strings instead of objects. Format: 'type:text@x,y,w,h' (e.g. 'button:Save@100,200,50,30'). Much smaller output for large UIs."),
         countOnly: z.boolean().optional()
           .describe("If true, return only element counts per role type instead of full element list. Much faster for checking app state or choosing which role to filter by."),
+        bounds: z.object({
+          x: z.number(),
+          y: z.number(),
+          width: z.number(),
+          height: z.number(),
+        }).optional()
+          .describe("Filter to elements within this bounding rectangle (logical screen pixels). Only elements whose center falls inside bounds are returned. Useful for spatial queries like 'what elements are in this area'."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -573,6 +580,16 @@ end tell`;
           return exactMatch
             ? (t === lower || p === lower || l === lower)
             : (t.includes(lower) || p.includes(lower) || l.includes(lower));
+        });
+      }
+
+      // Filter by bounding rectangle
+      if (boundsFilter) {
+        const bx = boundsFilter.x, by = boundsFilter.y;
+        const bx2 = bx + boundsFilter.width, by2 = by + boundsFilter.height;
+        filtered = filtered.filter((e) => {
+          if (e.cx === undefined || e.cy === undefined) return false;
+          return e.cx >= bx && e.cx <= bx2 && e.cy >= by && e.cy <= by2;
         });
       }
 
