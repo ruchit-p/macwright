@@ -128,6 +128,10 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("Whether to submit entered text (press Enter after)"),
+        tab: z
+          .boolean()
+          .optional()
+          .describe("If true, press Tab after typing to advance to the next field. Common for form-filling workflows."),
         clear: z
           .boolean()
           .optional()
@@ -150,7 +154,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, clear, app, field, wait, verify, screenshot }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, app, field, wait, verify, screenshot }) => {
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
@@ -309,10 +313,16 @@ export function registerKeyboardTools(server: McpServer) {
         await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 36`], { timeout: 3000 });
       }
 
+      // Tab to next field if requested
+      if (tab) {
+        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 48`], { timeout: 3000 });
+      }
+
       const extra = await afterAction(wait, screenshot);
       const slowlyNote = (slowly && hasNonAscii) ? " (Note: slowly ignored for non-ASCII text — used clipboard paste)" : "";
+      const tabNote = tab ? " (tabbed)" : "";
       return {
-        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${slowlyNote}${verifyNote}` }, ...extra],
+        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${tabNote}${slowlyNote}${verifyNote}` }, ...extra],
       };
     }
   );
