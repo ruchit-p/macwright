@@ -23,7 +23,7 @@ export function registerNativeUITools(server: McpServer) {
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost window). Use 2 for second window, etc."),
         role: z.string().optional()
-          .describe("Filter by role: 'text' (labels), 'button', 'input' (text fields), 'checkbox', 'popup', 'slider', 'radio', 'image', 'link', 'progress' (spinners/bars)"),
+          .describe("Filter by role: 'text', 'button', 'input', 'checkbox', 'popup', 'slider', 'radio', 'image', 'link', 'progress', 'disclosure' (expand/collapse triangles)"),
         text: z.string().optional()
           .describe("Filter elements by text (case-insensitive substring match)"),
         exact: z.boolean().optional()
@@ -298,6 +298,20 @@ if t is "" and v is not missing value then set t to "progress:" & v
 if t is not "" then
 set line_ to "W" & dlm & t
 end if
+else if r is "AXDisclosureTriangle" then
+set t to ""
+try
+set t to title of el
+end try
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
+set v to value of el
+set line_ to "D" & dlm & (t as string) & dlm & (v as string)
+end if
 end if
 if (length of line_) > 0 then
 -- Check enabled state for interactive elements (not text/image)
@@ -363,7 +377,7 @@ end tell`;
       };
       const roleMap: Record<string, string> = {
         T: "text", B: "button", C: "checkbox", I: "input",
-        P: "popup", S: "slider", R: "radio", G: "image", M: "menu", L: "link", W: "progress",
+        P: "popup", S: "slider", R: "radio", G: "image", M: "menu", L: "link", W: "progress", D: "disclosure",
       };
 
       const elements: UIElement[] = [];
@@ -375,7 +389,7 @@ end tell`;
         const text = parts[1];
         const el: UIElement = { type, text };
         // Checked value for checkboxes/radios (3rd field)
-        const hasChecked = code === "C" || code === "R";
+        const hasChecked = code === "C" || code === "R" || code === "D";
         if (hasChecked && parts.length >= 3) {
           el.checked = parts[2] === "1";
         }
