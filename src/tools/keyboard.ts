@@ -146,6 +146,11 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("App to send keystrokes to. If provided, activates this app first to ensure it receives the text."),
         field: z.string().optional()
           .describe("AX text field label/placeholder to focus before typing. Finds the input field via Accessibility API and clicks it. Combines ax_click + type_text in one call. Example: field:'Search' types into the Search field."),
+        at: z.object({
+          x: z.number().describe("X coordinate in screen pixels"),
+          y: z.number().describe("Y coordinate in screen pixels"),
+        }).optional()
+          .describe("Click at these screen coordinates before typing to focus the target field. Simpler than field param when you already know coordinates (e.g. from read_ui). Ignored if field is also provided."),
         wait: z
           .number()
           .optional()
@@ -166,7 +171,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, wait, paste, verify, returnValue, screenshot }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, at, wait, paste, verify, returnValue, screenshot }) => {
       // Focus target app if specified
       await activateApp(app);
 
@@ -195,6 +200,12 @@ export function registerKeyboardTools(server: McpServer) {
           await execCommand("cliclick", [`c:${cx},${cy}`]);
           await new Promise(r => setTimeout(r, 100)); // let focus settle
         }
+      }
+
+      // Click at coordinates to focus target field (if field param not used)
+      if (at && !field) {
+        await execCommand("cliclick", [`c:${at.x},${at.y}`]);
+        await new Promise(r => setTimeout(r, 100)); // let focus settle
       }
 
       // Optional: select all first to replace existing content
