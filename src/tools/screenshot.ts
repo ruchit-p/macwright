@@ -228,6 +228,7 @@ export function registerScreenshotTools(server: McpServer) {
 
         // Get final dimensions for reporting
         let dimStr = "";
+        let imgWidth = 0;
         try {
           const dimInfo = await execCommand(
             "/usr/bin/sips",
@@ -236,8 +237,28 @@ export function registerScreenshotTools(server: McpServer) {
           );
           const wm = dimInfo.stdout.match(/pixelWidth:\s*(\d+)/);
           const hm = dimInfo.stdout.match(/pixelHeight:\s*(\d+)/);
-          if (wm && hm) dimStr = ` ${wm[1]}×${hm[1]}`;
+          if (wm && hm) {
+            imgWidth = parseInt(wm[1], 10);
+            dimStr = ` ${wm[1]}×${hm[1]}`;
+          }
         } catch { /* ignore */ }
+
+        // Compute scale factor for coordinate conversion
+        let scaleNote = "";
+        if (!appBounds && imgWidth > 0) {
+          try {
+            const screenR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
+              `ObjC.import('AppKit');$.NSScreen.mainScreen.frame.size.width`
+            ], { timeout: 2000 });
+            if (screenR.exitCode === 0) {
+              const screenW = parseFloat(screenR.stdout.trim());
+              if (screenW > 0 && imgWidth !== screenW) {
+                const scale = (screenW / imgWidth).toFixed(3);
+                scaleNote = `. To click: screen_x = screenshot_x × ${scale}, screen_y = screenshot_y × ${scale}`;
+              }
+            }
+          } catch { /* ignore */ }
+        }
 
         const imageBuffer = await readFile(tmpFile);
         const base64String = imageBuffer.toString("base64");
@@ -250,7 +271,7 @@ export function registerScreenshotTools(server: McpServer) {
         return {
           content: [
             { type: "image", data: base64String, mimeType },
-            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext}${dimStr})${display && !appBounds && x === undefined ? ` — display ${display}` : ""}${appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appBounds.width}/image_width, screen_y = ${appBounds.y} + screenshot_y × ${appBounds.height}/image_height` : ""}${lockWarning}` },
+            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext}${dimStr})${display && !appBounds && x === undefined ? ` — display ${display}` : ""}${appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appBounds.width}/image_width, screen_y = ${appBounds.y} + screenshot_y × ${appBounds.height}/image_height` : scaleNote}${lockWarning}` },
           ],
         };
       } finally {
