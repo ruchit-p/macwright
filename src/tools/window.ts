@@ -366,6 +366,389 @@ end tell`;
   );
 
   server.registerTool(
+    "ax_click",
+    {
+      title: "Click UI Element by Label",
+      description:
+        "Find a native macOS UI element by its label text and click its center. " +
+        "Searches the Accessibility tree for buttons, text fields, checkboxes, popups, radio buttons, and static text. " +
+        "Uses case-insensitive substring matching. If multiple elements match, clicks the first one (or use index param). " +
+        "Much faster than screenshot+OCR for native app automation. " +
+        "Optionally filter by role (button, checkbox, input, popup, slider, radio, text).",
+      inputSchema: z.object({
+        app: z.string().optional()
+          .describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
+        text: z.string()
+          .describe("Text to search for (case-insensitive substring match on element label/value)"),
+        role: z.string().optional()
+          .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text'"),
+        index: z.number().optional()
+          .describe("0-based index when multiple elements match (default: 0, first match)"),
+        doubleClick: z.boolean().optional()
+          .describe("If true, double-click instead of single click"),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after clicking."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after the action."),
+      }),
+    },
+    async ({ app, text, role: roleFilter, index, doubleClick, wait, screenshot }) => {
+      const processLine = app
+        ? `tell process ${JSON.stringify(app)}`
+        : `set fp to name of first application process whose frontmost is true\ntell process fp`;
+
+      // AppleScript to find element by text and return its center coordinates
+      const roleFilterAS = roleFilter ? roleFilter.toLowerCase() : "";
+
+      // Build the role filter conditions for AppleScript
+      const roleMap: Record<string, string[]> = {
+        button: ["AXButton"],
+        checkbox: ["AXCheckBox"],
+        input: ["AXTextField", "AXTextArea"],
+        popup: ["AXPopUpButton", "AXComboBox"],
+        slider: ["AXSlider"],
+        radio: ["AXRadioButton"],
+        text: ["AXStaticText"],
+      };
+
+      const script = `tell application "System Events"
+${processLine}
+set allEls to entire contents of window 1
+set matchIdx to 0
+set targetIdx to ${index ?? 0}
+set matchCount to 0
+set matchTexts to ""
+set lb to ASCII character 10
+repeat with el in allEls
+try
+set r to role of el
+set elText to ""
+if r is "AXStaticText" then
+try
+set elText to value of el
+end try
+else if r is "AXButton" then
+try
+set elText to title of el
+end try
+else if r is "AXCheckBox" or r is "AXRadioButton" then
+try
+set elText to title of el
+end try
+else if r is "AXTextField" or r is "AXTextArea" then
+try
+set elText to value of el
+end try
+else if r is "AXPopUpButton" or r is "AXComboBox" then
+try
+set v to value of el
+set elText to (v as string)
+end try
+else if r is "AXSlider" then
+try
+set v to value of el
+set elText to (v as string)
+end try
+end if
+if elText is not "" and elText is not missing value then
+-- Case-insensitive text match using ignoring case (fast, no shell out)
+set searchStr to ${JSON.stringify(text)}
+set matched to false
+ignoring case
+if elText contains searchStr then set matched to true
+end ignoring
+if matched then
+-- Role filter check
+set roleOk to true
+${roleFilterAS && roleMap[roleFilterAS] ? `if ${roleMap[roleFilterAS].map(r => `r is not "${r}"`).join(" and ")} then set roleOk to false` : ""}
+if roleOk then
+if matchIdx is targetIdx then
+set p to position of el
+set s to size of el
+set cx to (item 1 of p) + ((item 1 of s) div 2)
+set cy to (item 2 of p) + ((item 2 of s) div 2)
+return "FOUND" & lb & elText & lb & (cx as string) & lb & (cy as string) & lb & (item 1 of p as string) & lb & (item 2 of p as string) & lb & (item 1 of s as string) & lb & (item 2 of s as string) & lb & r
+end if
+set matchIdx to matchIdx + 1
+set matchCount to matchCount + 1
+if (length of matchTexts) < 500 then
+set matchTexts to matchTexts & r & ": " & elText & lb
+end if
+end if
+end if
+end if
+end try
+end repeat
+if matchCount > 0 then
+return "SKIPPED" & lb & (matchCount as string) & lb & matchTexts
+end if
+return "NOTFOUND"
+end tell
+end tell`;
+
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        timeout: 15000,
+      });
+      if (result.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `ax_click failed: ${result.stderr}` }],
+          isError: true,
+        };
+      }
+
+      const output = result.stdout.trimEnd();
+      if (output === "NOTFOUND") {
+        return {
+          content: [{
+            type: "text",
+            text: `No element found matching text "${text}"${roleFilter ? ` with role "${roleFilter}"` : ""} in ${app || "frontmost app"}`,
+          }],
+          isError: true,
+        };
+      }
+
+      const lines = output.split("\n");
+      if (lines[0] === "SKIPPED") {
+        const count = parseInt(lines[1], 10);
+        const samples = lines.slice(2).join("\n");
+        return {
+          content: [{
+            type: "text",
+            text: `index ${index} out of range — found ${count} matches for "${text}":\n${samples}`,
+          }],
+          isError: true,
+        };
+      }
+
+      if (lines[0] !== "FOUND" || lines.length < 9) {
+        return {
+          content: [{ type: "text", text: `Unexpected response: ${output}` }],
+          isError: true,
+        };
+      }
+
+      const elText = lines[1];
+      const cx = parseInt(lines[2], 10);
+      const cy = parseInt(lines[3], 10);
+      const ex = parseInt(lines[4], 10);
+      const ey = parseInt(lines[5], 10);
+      const ew = parseInt(lines[6], 10);
+      const eh = parseInt(lines[7], 10);
+      const axRole = lines[8];
+
+      // Ensure the app is frontmost before clicking (coordinates are screen-absolute,
+      // so clicking would hit whatever window is on top otherwise)
+      const activateScript = app
+        ? `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+        : "";
+      if (activateScript) {
+        await execCommand("/usr/bin/osascript", ["-e", activateScript], { timeout: 3000 });
+      }
+
+      // Click the element center using cliclick
+      const clickCmd = doubleClick ? `dc:${cx},${cy}` : `c:${cx},${cy}`;
+      const clickResult = await execCommand("cliclick", [clickCmd]);
+      if (clickResult.exitCode !== 0) {
+        return {
+          content: [{
+            type: "text",
+            text: `Found "${elText}" at (${cx},${cy}) but click failed: ${clickResult.stderr}`,
+          }],
+          isError: true,
+        };
+      }
+
+      const extra = await afterAction(wait, screenshot);
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              clicked: elText,
+              role: axRole,
+              center: { x: cx, y: cy },
+              bounds: { x: ex, y: ey, width: ew, height: eh },
+            }),
+          },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
+    "ax_action",
+    {
+      title: "Perform AX Action on UI Element",
+      description:
+        "Perform an Accessibility action on a native macOS UI element found by text. " +
+        "Actions: 'press' (click buttons), 'confirm' (confirm dialogs), 'showMenu' (open popup menus), " +
+        "'increment'/'decrement' (sliders), 'setValue' (set text field value directly via AX API). " +
+        "For setValue, provide the 'value' param. This is more reliable than type_text for native apps " +
+        "because it sets the value directly without keystroke timing issues.",
+      inputSchema: z.object({
+        app: z.string().optional()
+          .describe("App name. If omitted, uses frontmost app."),
+        text: z.string()
+          .describe("Text to search for (case-insensitive substring match on element label/value)"),
+        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue"])
+          .describe("AX action to perform"),
+        value: z.string().optional()
+          .describe("Value to set (only for 'setValue' action on text fields)"),
+        role: z.string().optional()
+          .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text'"),
+        index: z.number().optional()
+          .describe("0-based index when multiple elements match (default: 0)"),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after action."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after the action."),
+      }),
+    },
+    async ({ app, text, action, value, role: roleFilter, index, wait, screenshot }) => {
+      const processLine = app
+        ? `tell process ${JSON.stringify(app)}`
+        : `set fp to name of first application process whose frontmost is true\ntell process fp`;
+
+      const roleFilterAS = roleFilter ? roleFilter.toLowerCase() : "";
+      const roleMap: Record<string, string[]> = {
+        button: ["AXButton"],
+        checkbox: ["AXCheckBox"],
+        input: ["AXTextField", "AXTextArea"],
+        popup: ["AXPopUpButton", "AXComboBox"],
+        slider: ["AXSlider"],
+        radio: ["AXRadioButton"],
+        text: ["AXStaticText"],
+      };
+
+      // Map action names to AX action names
+      const axActionMap: Record<string, string> = {
+        press: "AXPress",
+        confirm: "AXConfirm",
+        showMenu: "AXShowMenu",
+        increment: "AXIncrement",
+        decrement: "AXDecrement",
+      };
+
+      const isSetValue = action === "setValue";
+      const axAction = axActionMap[action] || "";
+
+      const actionLine = isSetValue
+        ? `set value of targetEl to ${JSON.stringify(value || "")}`
+        : `perform action ${JSON.stringify(axAction)} of targetEl`;
+
+      const script = `tell application "System Events"
+${processLine}
+set allEls to entire contents of window 1
+set matchIdx to 0
+set targetIdx to ${index ?? 0}
+set lb to ASCII character 10
+repeat with el in allEls
+try
+set r to role of el
+set elText to ""
+if r is "AXStaticText" then
+try
+set elText to value of el
+end try
+else if r is "AXButton" then
+try
+set elText to title of el
+end try
+else if r is "AXCheckBox" or r is "AXRadioButton" then
+try
+set elText to title of el
+end try
+else if r is "AXTextField" or r is "AXTextArea" then
+try
+set elText to value of el
+end try
+else if r is "AXPopUpButton" or r is "AXComboBox" then
+try
+set v to value of el
+set elText to (v as string)
+end try
+else if r is "AXSlider" then
+try
+set v to value of el
+set elText to (v as string)
+end try
+end if
+if elText is not "" and elText is not missing value then
+set searchStr to ${JSON.stringify(text)}
+set matched to false
+ignoring case
+if elText contains searchStr then set matched to true
+end ignoring
+if matched then
+set roleOk to true
+${roleFilterAS && roleMap[roleFilterAS] ? `if ${roleMap[roleFilterAS].map(r => `r is not "${r}"`).join(" and ")} then set roleOk to false` : ""}
+if roleOk then
+if matchIdx is targetIdx then
+set targetEl to el
+${actionLine}
+return "OK" & lb & elText & lb & r
+end if
+set matchIdx to matchIdx + 1
+end if
+end if
+end if
+end try
+end repeat
+return "NOTFOUND"
+end tell
+end tell`;
+
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        timeout: 15000,
+      });
+      if (result.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `ax_action failed: ${result.stderr}` }],
+          isError: true,
+        };
+      }
+
+      const output = result.stdout.trimEnd();
+      if (output === "NOTFOUND") {
+        return {
+          content: [{
+            type: "text",
+            text: `No element found matching text "${text}"${roleFilter ? ` with role "${roleFilter}"` : ""} in ${app || "frontmost app"}`,
+          }],
+          isError: true,
+        };
+      }
+
+      const lines = output.split("\n");
+      if (lines[0] !== "OK" || lines.length < 3) {
+        return {
+          content: [{ type: "text", text: `Unexpected response: ${output}` }],
+          isError: true,
+        };
+      }
+
+      const elText = lines[1];
+      const axRole = lines[2];
+      const extra = await afterAction(wait, screenshot);
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              action,
+              element: elText,
+              role: axRole,
+              ...(isSetValue ? { value } : {}),
+            }),
+          },
+          ...extra,
+        ],
+      };
+    }
+  );
+
+  server.registerTool(
     "get_frontmost_app",
     {
       title: "Get Frontmost App",
