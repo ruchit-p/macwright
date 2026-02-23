@@ -98,6 +98,8 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("Application name to focus (e.g. 'Safari', 'Finder'). Use 'pid' param for multiple instances of the same app."),
         pid: z.number().int().optional()
           .describe("Process ID to focus. Overrides 'app' for disambiguation when multiple instances of the same app are running. Get PIDs from open_app or list_windows."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based) to raise. Raises the Nth window of the app. Use list_windows to see indices."),
         title: z.string().optional()
           .describe("Window title substring to match (case-insensitive). If multiple windows match, focuses the first. Use list_windows to see available titles."),
         bounds: z.object({
@@ -119,7 +121,7 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after focusing and include it in the response."),
       }),
     },
-    async ({ app, pid, title, bounds, hideOthers, wait, screenshot }) => {
+    async ({ app, pid, window: windowIndex, title, bounds, hideOthers, wait, screenshot }) => {
       // Activate the app (by PID if provided, otherwise by name)
       let activateScript: string;
       if (pid) {
@@ -139,6 +141,18 @@ export function registerWindowManagementTools(server: McpServer) {
             content: [
               { type: "text", text: `Failed to focus ${app}: ${activateResult.stderr}` },
             ],
+            isError: true,
+          };
+        }
+      }
+
+      // If window index specified, raise that window
+      if (windowIndex && !title) {
+        const raiseIdxScript = `tell application "System Events"\ntell process ${JSON.stringify(app)}\nset w to window ${windowIndex}\nperform action "AXRaise" of w\nreturn name of w\nend tell\nend tell`;
+        const raiseIdxResult = await execCommand("/usr/bin/osascript", ["-e", raiseIdxScript], { timeout: 5000 });
+        if (raiseIdxResult.exitCode !== 0) {
+          return {
+            content: [{ type: "text", text: `Failed to raise window ${windowIndex} of ${app}: ${raiseIdxResult.stderr}` }],
             isError: true,
           };
         }
