@@ -934,7 +934,7 @@ end tell`;
     async ({ selector, y = 0, x = 0, absolute, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
       const fn = absolute ? "scrollTo" : "scrollBy";
-      const jsCode = `(function(){var el=document.querySelector(${selectorJson});if(!el){var _sc=[];document.querySelectorAll("*").forEach(function(e){var s=getComputedStyle(e);if((s.overflow==="auto"||s.overflow==="scroll"||s.overflowY==="auto"||s.overflowY==="scroll")&&e.scrollHeight>e.clientHeight+10){var id=e.id?"#"+e.id:e.className?"."+e.className.split(" ")[0]:e.tagName.toLowerCase();_sc.push(id)}});var diag=_sc.length>0?". Scrollable containers: "+_sc.slice(0,5).join(", "):"";return JSON.stringify({error:"Not found: "+${selectorJson}+diag+" (on "+location.href+")"})}el.${fn}({top:${y},left:${x},behavior:"instant"});var st=Math.round(el.scrollTop),sl=Math.round(el.scrollLeft),sh=el.scrollHeight,ch=el.clientHeight;var o={scrollTop:st,scrollLeft:sl};if(sh>ch){var atB=st+ch>=sh-1;if(st===0)o.position="top";else if(atB)o.position="bottom";else o.position=Math.round(st/(sh-ch)*100)+"%";}return JSON.stringify(o);})()`;
+      const jsCode = `(function(){try{var el=document.querySelector(${selectorJson});if(!el){var _sc=[];document.querySelectorAll("*").forEach(function(e){var s=getComputedStyle(e);if((s.overflow==="auto"||s.overflow==="scroll"||s.overflowY==="auto"||s.overflowY==="scroll")&&e.scrollHeight>e.clientHeight+10){var id=e.id?"#"+e.id:e.className?"."+e.className.split(" ")[0]:e.tagName.toLowerCase();_sc.push(id)}});var diag=_sc.length>0?". Scrollable containers: "+_sc.slice(0,5).join(", "):"";return JSON.stringify({error:"Not found: "+${selectorJson}+diag+" (on "+location.href+")"})}el.${fn}({top:${y},left:${x},behavior:"instant"});var st=Math.round(el.scrollTop),sl=Math.round(el.scrollLeft),sh=el.scrollHeight,ch=el.clientHeight;var o={scrollTop:st,scrollLeft:sl};if(sh>ch){var atB=st+ch>=sh-1;if(st===0)o.position="top";else if(atB)o.position="bottom";else o.position=Math.round(st/(sh-ch)*100)+"%";}return JSON.stringify(o);}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode, 5000);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
       const output = result.stdout.trim();
@@ -1488,7 +1488,7 @@ end tell`;
     },
     async ({ selector, filter, text: textFilter, maxResults = 50, offset: linkOffset }) => {
       const selJson = JSON.stringify(selector || "");
-      const jsCode = `(function(){
+      const jsCode = `(function(){try{
   var roots=${selector ? `Array.from(document.querySelectorAll(${JSON.stringify(selector)}))` : `[document]`};
   if(!roots.length)return JSON.stringify({error:"Scope not found: "+${selJson}+" (on "+location.href+")"});
   var links=[];
@@ -1502,7 +1502,7 @@ end tell`;
   links=links.slice(_skip,_skip+${maxResults});
   var r={count:links.length,links:links};if(total>links.length+_skip)r.total=total;if(_skip>0)r.offset=_skip;
   return JSON.stringify(r);
-})()`;
+}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       const linksOutput = result.stdout.trim();
@@ -1952,7 +1952,7 @@ end tell`;
     },
     async ({ selector }) => {
       const scope = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document`;
-      const jsCode = `(function() {
+      const jsCode = `(function() {try{
   var root = ${scope};
   if (!root) return JSON.stringify({error: "Scope not found: " + ${JSON.stringify(selector || "document")} + " (on " + location.href + ")"});
   var _allF = Array.from(root.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select"));
@@ -1990,7 +1990,7 @@ end tell`;
   var _out = {count: fields.length, fields: fields};
   if (_hiddenCount > 0) _out.hiddenFields = _hiddenCount;
   return JSON.stringify(_out);
-})()`;
+}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       const fieldsOutput = result.stdout.trim();
@@ -2127,7 +2127,7 @@ end tell`;
       const skip = rowOffset || 0;
       const colLimit = maxColumns || 20;
       const idx = tableIndex ?? 0;
-      const jsCode = `(function(){
+      const jsCode = `(function(){try{
   var _maxCols=${colLimit};
   var _allTbls=document.querySelectorAll(${sel});
   var tbl=_allTbls[${idx}]||null;
@@ -2198,7 +2198,7 @@ end tell`;
   if(_totalCols>_maxCols)rObj.totalColumns=_totalCols;
   if(_ti)Object.assign(rObj,_ti);
   return JSON.stringify(rObj);
-})()`;
+}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       const output = result.stdout.trim();
@@ -2352,7 +2352,7 @@ end tell`;
   if(!el)return JSON.stringify({error:"No element found for: "+${JSON.stringify(selector)}+" with text: "+${JSON.stringify(textFilter)}+" (on "+location.href+")"});`
           : `var el=document.querySelector(${JSON.stringify(selector)});
   if(!el)return JSON.stringify({error:"No element found for: "+${JSON.stringify(selector)}+" (on "+location.href+")"});`;
-        const jsCode = `(function() {
+        const jsCode = `(function() {try{
   ${textFilterJS}
   var tag = el.tagName;
   if (!/^H[1-6]$/.test(tag)) {
@@ -2390,7 +2390,7 @@ end tell`;
   }
   var text = texts.join("\\n\\n").slice(0, ${maxLength});
   return JSON.stringify({text: text, heading: tag.toLowerCase(), sections: texts.length - 1});
-})()`;
+}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
         const result = await runSafariJS(jsCode, 15000);
         if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
         let parsed: { text?: string; heading?: string; sections?: number; error?: string };
@@ -2406,7 +2406,7 @@ end tell`;
       if (all && selector) {
         // Return text from all matching elements
         const textFilterAllJS = textFilter ? `var _tf=${JSON.stringify(textFilter)};arr=arr.filter(function(el){return(el.innerText||el.textContent||"").includes(_tf)});` : "";
-        const jsCode = `(function() {
+        const jsCode = `(function() {try{
   var arr = Array.from(document.querySelectorAll(${JSON.stringify(selector)}));
   if (!arr.length) return JSON.stringify({error: "No elements found for: " + ${JSON.stringify(selector)} + " (on " + location.href + ")"});
   var total = arr.length;
@@ -2417,7 +2417,7 @@ end tell`;
   var r = {count: texts.length, total: total, texts: texts};
   ${textFilter ? `r.filter = ${JSON.stringify(textFilter)};r.matched = arr.length;` : ""}
   return JSON.stringify(r);
-})()`;
+}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
         const result = await runSafariJS(jsCode, 15000);
         if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
         let parsed: { error?: string; count?: number; total?: number; texts?: string[] };
@@ -2439,13 +2439,13 @@ end tell`;
           ? `var _candidates=document.querySelectorAll(${JSON.stringify(selector)});var _tf=${JSON.stringify(textFilter)};var el=null;for(var _i=0;_i<_candidates.length;_i++){if((_candidates[_i].innerText||_candidates[_i].textContent||"").includes(_tf)){el=_candidates[_i];break;}}if(!el)el=null;`
           : `var _candidates=document.querySelectorAll(${JSON.stringify(selector)});var el=null;for(var _i=0;_i<_candidates.length;_i++){if((_candidates[_i].innerText||"").trim()){el=_candidates[_i];break;}}if(!el)el=_candidates[0]||null;`
         : `var el=document.body;`;
-      const jsCode = `(function() {
+      const jsCode = `(function() {try{
   ${findTarget}
   if (!el) return JSON.stringify({error: ${errMsg}});
   var _ss=[];el.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var text = (el.innerText || "").replace(/[ \\t]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim().slice(0, ${maxLength});_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});
   var o={text:text};if(!text){var tc=(el.textContent||"").trim();if(tc.length>0){var cs=getComputedStyle(el);o.hiddenReason=cs.visibility==="hidden"?"visibility:hidden":cs.display==="none"?"display:none":"CSS-hidden";o.textContentLen=tc.length;}}
   return JSON.stringify(o);
-})()`;
+}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
         return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
