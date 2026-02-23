@@ -282,6 +282,8 @@ end tell
 end tell`;
 
       // Parse bulk output for regex mode — match elements in TypeScript
+      // Bulk lines have NO "FOUND" prefix: text\trole[\tx\ty\tw\th]\tvalue\tenabled
+      // With coords: 8 parts (value at 6), without: 4 parts (value at 2)
       function regexParseBulk(bulkOutput: string): string {
         const lines = bulkOutput.trimEnd().split("\n").filter(l => l);
         let matchIdx = 0;
@@ -289,9 +291,9 @@ end tell`;
           const parts = line.split("\t");
           const elText = parts[0] || "";
           if (!re!.test(elText)) continue;
-          // Check value filter
+          // Check value filter (value is one before last field, enabled is last)
           if (expectedValue) {
-            const valIdx = parts.length >= 7 ? 7 : 3;
+            const valIdx = parts.length >= 7 ? 6 : 2;
             if ((parts[valIdx] || "") !== expectedValue) continue;
           }
           if (matchIdx === targetIdx) {
