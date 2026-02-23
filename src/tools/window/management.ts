@@ -4,6 +4,13 @@ import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { getWindowInfo, moveWindowToDisplay } from "./ax-helpers.js";
 
+// Shared JXA preamble: compute screen bounds array (_sb) and whichDisplay helper (_wd).
+// Converts Cocoa bottom-left origin to screen top-left origin for all displays.
+// Requires: ObjC.import('AppKit') before use.
+const jxaScreenBounds = `var _scr=$.NSScreen.screens;var _sc=_scr.count;var _mH=_scr.objectAtIndex(0).frame.size.height;` +
+  `var _sb=[];for(var _si=0;_si<_sc;_si++){var _sf=_scr.objectAtIndex(_si).frame;_sb.push({x:_sf.origin.x,y:_mH-_sf.origin.y-_sf.size.height,w:_sf.size.width,h:_sf.size.height});}` +
+  `function _wd(cx,cy){for(var d=0;d<_sb.length;d++){var s=_sb[d];if(cx>=s.x&&cx<s.x+s.w&&cy>=s.y&&cy<s.y+s.h)return d+1;}return 1;}`;
+
 export function registerWindowManagementTools(server: McpServer) {
   server.registerTool(
     "open_app",
@@ -256,21 +263,7 @@ end tell`;
       const script = `
 ObjC.import('CoreGraphics');
 ObjC.import('AppKit');
-var screens = $.NSScreen.screens;
-var screenCount = screens.count;
-var mainH = screens.objectAtIndex(0).frame.size.height;
-var screenBounds = [];
-for (var si = 0; si < screenCount; si++) {
-  var sf = screens.objectAtIndex(si).frame;
-  screenBounds.push({x: sf.origin.x, y: mainH - sf.origin.y - sf.size.height, w: sf.size.width, h: sf.size.height});
-}
-function whichDisplay(cx, cy) {
-  for (var di = 0; di < screenBounds.length; di++) {
-    var sb = screenBounds[di];
-    if (cx >= sb.x && cx < sb.x + sb.w && cy >= sb.y && cy < sb.y + sb.h) return di + 1;
-  }
-  return 1;
-}
+${jxaScreenBounds}
 var se = Application('System Events');
 var filterApp = ${appFilterStr};
 var filterTitle = ${titleFilterStr};
@@ -300,7 +293,7 @@ for (var i = 0; i < procs.length; i++) {
           var pos = wins[j].position();
           var sz = wins[j].size();
           wi.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
-          if (screenCount > 1) wi.display = whichDisplay(pos[0] + sz[0] / 2, pos[1] + sz[1] / 2);
+          if (_sc > 1) wi.display = _wd(pos[0] + sz[0] / 2, pos[1] + sz[1] / 2);
         } catch(e) {}
         try { if (wins[j].attributes.byName('AXMinimized').value()) wi.minimized = true; } catch(e) {}
         try { if (wins[j].attributes.byName('AXFullScreen').value()) wi.fullscreen = true; } catch(e) {}
@@ -318,7 +311,7 @@ for (var i = 0; i < procs.length; i++) {
         var pos = w.position();
         var sz = w.size();
         o.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
-        if (screenCount > 1) o.display = whichDisplay(pos[0] + sz[0] / 2, pos[1] + sz[1] / 2);
+        if (_sc > 1) o.display = _wd(pos[0] + sz[0] / 2, pos[1] + sz[1] / 2);
       } catch(e) {}
       try { if (w.attributes.byName('AXMinimized').value()) o.minimized = true; } catch(e) {}
       try { if (w.attributes.byName('AXFullScreen').value()) o.fullscreen = true; } catch(e) {}
@@ -530,9 +523,7 @@ JSON.stringify(result);
       // Single JXA call to get frontmost app name + window info (saves one round trip)
       const script = `
 ObjC.import('AppKit');
-var _scr = $.NSScreen.screens;var _sc = _scr.count;var _mH = _scr.objectAtIndex(0).frame.size.height;
-var _sb = [];for(var _i=0;_i<_sc;_i++){var _f=_scr.objectAtIndex(_i).frame;_sb.push({x:_f.origin.x,y:_mH-_f.origin.y-_f.size.height,w:_f.size.width,h:_f.size.height});}
-function _wd(cx,cy){for(var d=0;d<_sb.length;d++){var s=_sb[d];if(cx>=s.x&&cx<s.x+s.w&&cy>=s.y&&cy<s.y+s.h)return d+1;}return 1;}
+${jxaScreenBounds}
 var se = Application('System Events');
 var p = se.applicationProcesses.whose({frontmost: true})[0];
 var o = {app: p.name()};
