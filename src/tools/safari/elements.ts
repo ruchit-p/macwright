@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, screenshotError } from "../../utils/capture.js";
 import { isScreenLocked } from "../../utils/screen-lock.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, runTimeoutDiag, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, type ClickData } from "./helpers.js";
+import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildTimeoutError, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, type ClickData } from "./helpers.js";
 
 export function registerSafariElementTools(server: McpServer) {
   server.registerTool(
@@ -53,10 +53,7 @@ export function registerSafariElementTools(server: McpServer) {
         const checkJS = buildElementCheckJS(findEl.expr);
         const found = await pollForElement(checkJS, timeout);
         if (!found) {
-          const selectorJson2 = JSON.stringify(selector);
-          const [diag, url] = await Promise.all([runTimeoutDiag(selectorJson2, text, href), getCurrentPageUrl()]);
-          const filterDesc = `${text ? ` with text "${text}"` : ""}${href ? ` with href "${href}"` : ""}`;
-          return errorResult(`Timed out after ${timeout}ms waiting for element: ${selector}${filterDesc}${diag}${url ? ` (on ${url})` : ""}`);
+          return errorResult(await buildTimeoutError(selector, timeout, { text, href }));
         }
       }
       // JS-only viewport calculation: screenX/Y + (outerWidth/Height - innerWidth/Height)
@@ -200,9 +197,7 @@ export function registerSafariElementTools(server: McpServer) {
       if (timeout) {
         const checkJS = buildElementCheckJS(findElJS, visible);
         if (!await pollForElement(checkJS, timeout)) {
-          // Parallelize: getCurrentPageUrl + runTimeoutDiag (both independent diagnostic reads)
-          const [pageUrl, diag] = await Promise.all([getCurrentPageUrl(), runTimeoutDiag(selectorJson, textFilter, hrefFilter, visible)]);
-          return screenshotError(`Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, screenshot);
+          return screenshotError(await buildTimeoutError(selector, timeout, { text: textFilter, href: hrefFilter, visible }), screenshot);
         }
       }
       if (jsClick) {
@@ -281,9 +276,7 @@ export function registerSafariElementTools(server: McpServer) {
       if (timeout) {
         const checkCode = buildElementCheckJS(findElExpr);
         if (!await pollForElement(checkCode, timeout)) {
-          const [diag, pageUrl] = await Promise.all([runTimeoutDiag(selectorJson, textFilter, hrefFilter), getCurrentPageUrl()]);
-          const filterDesc = buildFilterDesc(textFilter, hrefFilter);
-          return screenshotError(`Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, screenshot);
+          return screenshotError(await buildTimeoutError(selector, timeout, { text: textFilter, href: hrefFilter }), screenshot);
         }
       }
 
@@ -326,9 +319,7 @@ export function registerSafariElementTools(server: McpServer) {
       if (timeout) {
         const checkCode = buildElementCheckJS(findElExpr);
         if (!await pollForElement(checkCode, timeout)) {
-          const [diag, pageUrl] = await Promise.all([runTimeoutDiag(selectorJson, textFilter, hrefFilter), getCurrentPageUrl()]);
-          const filterDesc = buildFilterDesc(textFilter, hrefFilter);
-          return screenshotError(`Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, screenshot);
+          return screenshotError(await buildTimeoutError(selector, timeout, { text: textFilter, href: hrefFilter }), screenshot);
         }
       }
 
@@ -368,8 +359,7 @@ export function registerSafariElementTools(server: McpServer) {
       // Auto-wait: if timeout is specified, poll for element to appear
       if (timeout) {
         if (!await pollForElement(buildElementCheckJS(findElJS, visible), timeout)) {
-          const [pageUrl, diag] = await Promise.all([getCurrentPageUrl(), runTimeoutDiag(selectorJson, textFilter, hrefFilter, visible)]);
-          return screenshotError(`Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, screenshot);
+          return screenshotError(await buildTimeoutError(selector, timeout, { text: textFilter, href: hrefFilter, visible }), screenshot);
         }
       }
 

@@ -239,6 +239,22 @@ export async function runTimeoutDiag(selectorJson: string, textFilter?: string, 
   return "";
 }
 
+// Build a timeout error message with diagnostic info and page URL.
+// Combines runTimeoutDiag + getCurrentPageUrl + message formatting.
+export async function buildTimeoutError(
+  selector: string,
+  timeout: number,
+  opts?: { text?: string; href?: string; visible?: boolean },
+): Promise<string> {
+  const selectorJson = JSON.stringify(selector);
+  const filterDesc = buildFilterDesc(opts?.text, opts?.href);
+  const [diag, pageUrl] = await Promise.all([
+    runTimeoutDiag(selectorJson, opts?.text, opts?.href, opts?.visible),
+    getCurrentPageUrl(),
+  ]);
+  return `Timeout: element "${selector}"${filterDesc}${opts?.visible ? " not found or not visible" : " not found"} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`;
+}
+
 // Shared helper: generate JS snippet for extracting visible text from viewport.
 // Used by scroll_page and scroll_to_element to preview content after scrolling.
 // Writes results into an `o.visibleText` field on the existing `o` output object.

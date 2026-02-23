@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { wakeDisplay } from "../../utils/capture.js";
-import { runSafariJS, runSafariAndReturn, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, runTimeoutDiag, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
+import { runSafariJS, runSafariAndReturn, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildTimeoutError, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
 
 export function registerSafariPageReadingTools(server: McpServer) {
   server.registerTool(
@@ -439,10 +439,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
         const { expr: findElExpr } = buildFindElJS(selector, textFilter, hrefFilter, index);
         const checkCode = buildElementCheckJS(findElExpr);
         if (!await pollForElement(checkCode, timeout)) {
-          const selectorJson = JSON.stringify(selector);
-          const filterDesc = buildFilterDesc(textFilter, hrefFilter);
-          const [diag, pageUrl] = await Promise.all([runTimeoutDiag(selectorJson, textFilter, hrefFilter), getCurrentPageUrl()]);
-          return errorResult(`Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`);
+          return errorResult(await buildTimeoutError(selector, timeout, { text: textFilter, href: hrefFilter }));
         }
       }
       if (waitMs) await new Promise(r => setTimeout(r, waitMs));
