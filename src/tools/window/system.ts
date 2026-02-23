@@ -156,6 +156,10 @@ export function registerSystemTools(server: McpServer) {
           .describe(
             "If true, read the keyboard shortcut for the menu item WITHOUT clicking it. Returns the shortcut (e.g. 'Cmd+S') so you can use press_key instead."
           ),
+        search: z
+          .string()
+          .optional()
+          .describe("Search for a menu item by name across ALL menus (case-insensitive substring). Returns the full path and clicks it. Overrides menuPath. Example: search:'Zoom' finds 'Window > Zoom' without knowing the menu."),
         timeout: z
           .number()
           .optional()
@@ -170,7 +174,7 @@ export function registerSystemTools(server: McpServer) {
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, menuPath, list: listMode, shortcutOnly, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot }) => {
       // Activate target app to ensure menu bar is accessible
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
@@ -181,6 +185,52 @@ export function registerSystemTools(server: McpServer) {
       const processLine = app
         ? `set targetProc to ${JSON.stringify(app)}`
         : `set targetProc to name of first application process whose frontmost is true`;
+
+      // Search mode: find menu item by text across all menus
+      if (search) {
+        const searchScript = `tell application "System Events"
+${processLine}
+tell process targetProc
+set searchStr to ${JSON.stringify(search)}
+set allMenuBarItems to every menu bar item of menu bar 1
+set lb to ASCII character 10
+repeat with mbi in allMenuBarItems
+try
+set menuName to name of mbi
+set menuItems to every menu item of menu menuName of mbi
+repeat with mi in menuItems
+try
+set miName to name of mi
+if miName is not missing value then
+ignoring case
+if miName contains searchStr then
+click mi
+return menuName & lb & miName
+end if
+end ignoring
+end if
+end try
+end repeat
+end try
+end repeat
+return "NOT_FOUND"
+end tell
+end tell`;
+        const searchResult = await execCommand("/usr/bin/osascript", ["-e", searchScript], { timeout: 10000 });
+        if (searchResult.exitCode !== 0) {
+          return { content: [{ type: "text", text: `Menu search failed: ${searchResult.stderr}` }], isError: true };
+        }
+        const output = searchResult.stdout.trimEnd();
+        if (output === "NOT_FOUND") {
+          const extra = await afterAction(undefined, screenshot);
+          return { content: [{ type: "text", text: `No menu item matching "${search}" found` }, ...extra], isError: true };
+        }
+        const [foundMenu, foundItem] = output.split("\n");
+        const extra = await afterAction(wait, screenshot);
+        return {
+          content: [{ type: "text", text: JSON.stringify({ clicked: foundItem, menu: foundMenu, path: [foundMenu, foundItem] }) }, ...extra],
+        };
+      }
 
       if (listMode) {
         // List top-level menus if menuPath is empty
