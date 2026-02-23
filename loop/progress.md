@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 717
+## Current Iteration: 724
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -569,6 +569,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 714 | shell.ts | **FIX**: run_shell background mode rejects conflicting params (input, retries, tail, maxOutput, notify, wait, screenshot) | Phase 4 |
 | 715 | screenshot.ts | **FIX**: screenshot/screen_parse reject partial region params and app+display conflict | Phase 4 |
 | 716 | window-actions.ts | **FIX**: reject conflicting params — close_window all+title/window, quit_app force+save | Phase 4 |
+| 717 | progress | **DOCS**: progress update for iterations 710-716 | Phase 5 |
+| 718 | management.ts | **FIX**: reject conflicting params — open_app url+path/background+display, focus_window hide+other, list_windows allApps+app | Phase 4 |
+| 719 | menu.ts | **FEAT**: click_menu_item search now checks one level of submenus — finds items like Edit > Find > Find Next | Phase 2 |
+| 720 | clipboard.ts | **FIX**: set_clipboard rejects conflicting text+file+image params and html without text | Phase 4 |
+| 721 | mouse.ts | **FIX**: move_mouse eliminates redundant readMousePos() call (dx/dy+steps) and adds missing error check for smooth movement | Phase 4 |
+| 722 | system.ts | **FIX**: wait_for_ui clickAfter activates app before clicking (prevents click hitting wrong window) | Phase 4 |
+| 723 | keyboard.ts | **FIX**: press_key validates conflicting params (key+sequence) before side effects (at click) | Phase 4 |
+| 724 | keyboard.ts | **FIX**: press_key moves key/sequence required check before side effects (at click, app activation) | Phase 4 |
 
 ## Key Lessons
 
