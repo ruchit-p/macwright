@@ -79,6 +79,27 @@ async function axHitTest(x: number, y: number): Promise<AXHitInfo | null> {
   return null;
 }
 
+// Shared handler for simple click variants (double_click, right_click, triple_click)
+async function simpleClickHandler(
+  cmd: string, label: string,
+  rawX: number, rawY: number, windowRelative: boolean | undefined,
+  modifiers: string[] | undefined, app: string | undefined,
+  wait: number | undefined, screenshot: boolean | undefined,
+) {
+  await activateApp(app);
+  const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
+  const displays = await getAllDisplayBounds();
+  const args = buildClickArgs(`${cmd}:${x},${y}`, modifiers);
+  const result = await execCommand("cliclick", args);
+  if (result.exitCode !== 0) {
+    return { content: [{ type: "text" as const, text: `${label} failed: ${result.stderr}` }], isError: true };
+  }
+  const extra = await afterAction(wait, screenshot);
+  const warn = coordWarning(x, y, displays);
+  const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
+  return { content: [{ type: "text" as const, text: `${label} at (${x}, ${y})${modStr}${warn}` }, ...extra] };
+}
+
 export function registerMouseTools(server: McpServer) {
   server.registerTool(
     "click",
@@ -158,27 +179,8 @@ export function registerMouseTools(server: McpServer) {
         ...afterActionSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, windowRelative, modifiers, app, wait, screenshot }) => {
-      await activateApp(app);
-      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
-      const displays = await getAllDisplayBounds();
-      const args = buildClickArgs(`dc:${x},${y}`, modifiers);
-      const result = await execCommand("cliclick", args);
-      if (result.exitCode !== 0) {
-        return {
-          content: [
-            { type: "text", text: `Double click failed: ${result.stderr}` },
-          ],
-          isError: true,
-        };
-      }
-      const extra = await afterAction(wait, screenshot);
-      const warn = coordWarning(x, y, displays);
-      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
-      return {
-        content: [{ type: "text", text: `Double-clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
-      };
-    }
+    async ({ x, y, windowRelative, modifiers, app, wait, screenshot }) =>
+      simpleClickHandler("dc", "Double-clicked", x, y, windowRelative, modifiers, app, wait, screenshot)
   );
 
   server.registerTool(
@@ -197,27 +199,8 @@ export function registerMouseTools(server: McpServer) {
         ...afterActionSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, windowRelative, modifiers, app, wait, screenshot }) => {
-      await activateApp(app);
-      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
-      const displays = await getAllDisplayBounds();
-      const args = buildClickArgs(`rc:${x},${y}`, modifiers);
-      const result = await execCommand("cliclick", args);
-      if (result.exitCode !== 0) {
-        return {
-          content: [
-            { type: "text", text: `Right click failed: ${result.stderr}` },
-          ],
-          isError: true,
-        };
-      }
-      const extra = await afterAction(wait, screenshot);
-      const warn = coordWarning(x, y, displays);
-      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
-      return {
-        content: [{ type: "text", text: `Right-clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
-      };
-    }
+    async ({ x, y, windowRelative, modifiers, app, wait, screenshot }) =>
+      simpleClickHandler("rc", "Right-clicked", x, y, windowRelative, modifiers, app, wait, screenshot)
   );
 
   server.registerTool(
@@ -236,27 +219,8 @@ export function registerMouseTools(server: McpServer) {
         ...afterActionSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, windowRelative, modifiers, app, wait, screenshot }) => {
-      await activateApp(app);
-      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
-      const displays = await getAllDisplayBounds();
-      const args = buildClickArgs(`tc:${x},${y}`, modifiers);
-      const result = await execCommand("cliclick", args);
-      if (result.exitCode !== 0) {
-        return {
-          content: [
-            { type: "text", text: `Triple click failed: ${result.stderr}` },
-          ],
-          isError: true,
-        };
-      }
-      const extra = await afterAction(wait, screenshot);
-      const warn = coordWarning(x, y, displays);
-      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
-      return {
-        content: [{ type: "text", text: `Triple-clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
-      };
-    }
+    async ({ x, y, windowRelative, modifiers, app, wait, screenshot }) =>
+      simpleClickHandler("tc", "Triple-clicked", x, y, windowRelative, modifiers, app, wait, screenshot)
   );
 
   server.registerTool(
