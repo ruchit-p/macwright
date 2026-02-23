@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 520
+## Current Iteration: 527
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -378,6 +378,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 518 | wait.ts | **FEAT**: wait `app` param activates target app before waiting | Phase 5 |
 | 519 | clipboard.ts | **FEAT**: get_clipboard `maxLength` param truncates large content | Phase 5 |
 | 520 | progress/MEMORY | **DOCS**: progress update for iterations 511-519 | Phase 5 |
+| 521 | keyboard.ts | **FEAT**: type_text `paste` param forces clipboard-paste method for faster input | Phase 5 |
+| 522 | management.ts | **FEAT**: quit_app `save` param handles save-changes dialogs automatically | Phase 4 |
+| 523 | management.ts | **FEAT**: close_window `save` param handles save-changes dialogs | Phase 4 |
+| 524 | native-ui.ts | **FEAT**: read_ui `windowRelative` reports coords relative to window origin | Phase 5 |
+| 525 | shell.ts | **FEAT**: run_shell `notify` param sends macOS notification on completion | Phase 5 |
+| 526 | management.ts | **FEAT**: resize_window `third` param snaps window to screen thirds | Phase 5 |
+| 527 | progress/MEMORY | **DOCS**: progress update for iterations 520-526 | Phase 5 |
 
 ## Key Lessons
 
