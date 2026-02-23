@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 269
+## Current Iteration: 272
 ## Phase: Native Interaction (Phase 1-3) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1079,6 +1079,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 270 | test | **VERIFIED**: System Settings Wi-Fi navigation using screenshot + click (no raw AppleScript). Navigated sidebar → Wi-Fi panel, read network list. Toggle is custom SwiftUI, no standard AX role | Phase 3 test ✓ |
 | 270 | finding | **GAP**: System Settings SwiftUI toggles don't expose as AXCheckBox. read_ui can't find them. Must use screenshot coordinates to click. Custom SwiftUI controls are a persistent AX gap | Phase 4 area |
 | 271 | window.ts | **FEAT**: read_ui adds AXMenuButton support (type:"menu") for toolbar popup menus. Adds `maxResults` param for performance on complex apps | Phase 5 optimization |
+| 272 | window.ts | **IMPROVE**: list_windows now includes windowCount per app + otherWindows titles (up to 5) for multi-window apps | Better app discovery |
+| 272 | screenshot.ts | **IMPROVE**: screenshot(app:'X') now includes coordinate conversion formula in output: screen_x = origin + screenshot_x × window_width/image_width | Eliminates manual math |
 
 ## Session Summary (loops 10-25)
 

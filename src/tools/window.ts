@@ -101,6 +101,7 @@ for (var i = 0; i < procs.length; i++) {
   var o = {app: p.name()};
   try {
     var wins = p.windows();
+    o.windowCount = wins.length;
     if (wins.length > 0) {
       var w = wins[0];
       try { o.title = w.name(); } catch(e) {}
@@ -109,6 +110,12 @@ for (var i = 0; i < procs.length; i++) {
         var sz = w.size();
         o.bounds = {x: pos[0], y: pos[1], width: sz[0], height: sz[1]};
       } catch(e) {}
+      if (wins.length > 1) {
+        o.otherWindows = [];
+        for (var j = 1; j < Math.min(wins.length, 5); j++) {
+          try { o.otherWindows.push(wins[j].name()); } catch(e) {}
+        }
+      }
     }
   } catch(e) {}
   result.push(o);

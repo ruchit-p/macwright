@@ -94,9 +94,10 @@ export function registerScreenshotTools(server: McpServer) {
         // Wake display if sleeping to avoid black screenshot
         await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
         // If app specified, focus it and get window bounds automatically
+        let appBounds: { x: number; y: number; width: number; height: number } | null = null;
         if (app && x === undefined) {
-          const bounds = await getAppWindowBounds(app);
-          if (bounds) { x = bounds.x; y = bounds.y; width = bounds.width; height = bounds.height; }
+          appBounds = await getAppWindowBounds(app);
+          if (appBounds) { x = appBounds.x; y = appBounds.y; width = appBounds.width; height = appBounds.height; }
         }
         const args = ["-x", "-t", ext];
         // Region capture if all 4 params provided
@@ -164,7 +165,7 @@ export function registerScreenshotTools(server: McpServer) {
         return {
           content: [
             { type: "image", data: base64String, mimeType },
-            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext}${dimStr})${lockWarning}` },
+            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext}${dimStr})${appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appBounds.width}/image_width, screen_y = ${appBounds.y} + screenshot_y × ${appBounds.height}/image_height` : ""}${lockWarning}` },
           ],
         };
       } finally {
