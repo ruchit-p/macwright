@@ -20,9 +20,7 @@ export function registerNotificationTools(server: McpServer) {
       }),
     },
     async ({ title, message, sound }) => {
-      const escaped = (s: string) =>
-        s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      let script = `display notification "${escaped(message)}" with title "${escaped(title)}"`;
+      let script = `display notification ${JSON.stringify(message)} with title ${JSON.stringify(title)}`;
       if (sound) {
         script += ' sound name "default"';
       }

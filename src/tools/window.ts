@@ -64,8 +64,7 @@ export function registerWindowTools(server: McpServer) {
       }),
     },
     async ({ app, wait, screenshot }) => {
-      const escapedApp = app.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "${escapedApp}" to activate`;
+      const script = `tell application ${JSON.stringify(app)} to activate`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script]);
       if (result.exitCode !== 0) {
         return {
@@ -157,8 +156,7 @@ JSON.stringify(result);
     async ({ app, x, y, width, height, screenshot }) => {
       const right = x + width;
       const bottom = y + height;
-      const escapedApp = app.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      const script = `tell application "${escapedApp}" to set bounds of window 1 to {${x}, ${y}, ${right}, ${bottom}}`;
+      const script = `tell application ${JSON.stringify(app)} to set bounds of window 1 to {${x}, ${y}, ${right}, ${bottom}}`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
         timeout: 5000,
       });

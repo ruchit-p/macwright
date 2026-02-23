@@ -210,8 +210,17 @@ export function registerKeyboardTools(server: McpServer) {
         });
 
         if (result.exitCode !== 0) {
-          // Fallback to cliclick
-          const fallback = await execCommand("cliclick", [`t:${text}`]);
+          // Fallback to cliclick — split on newlines and use kp:return between segments
+          const cliArgs: string[] = [];
+          for (let i = 0; i < lines.length; i++) {
+            if (lines[i].length > 0) {
+              cliArgs.push(`t:${lines[i]}`);
+            }
+            if (i < lines.length - 1) {
+              cliArgs.push("kp:return");
+            }
+          }
+          const fallback = await execCommand("cliclick", cliArgs);
           if (fallback.exitCode !== 0) {
             return {
               content: [
