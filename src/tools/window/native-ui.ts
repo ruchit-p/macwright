@@ -38,9 +38,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Retry timeout in ms. If no elements found (app still loading), retries every 500ms until timeout. Useful after open_app or focus_window."),
         screenshot: z.boolean().optional()
           .describe("If true, include a screenshot alongside the AX data for visual context."),
+        sort: z.enum(["position", "position-x"]).optional()
+          .describe("Sort elements by position: 'position' = top-to-bottom then left-to-right (row order), 'position-x' = left-to-right then top-to-bottom (column order). Default: AX tree order."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, sort }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -415,6 +417,20 @@ end tell`;
       if (textFilter) {
         const lower = textFilter.toLowerCase();
         filtered = filtered.filter((e) => exactMatch ? e.text.toLowerCase() === lower : e.text.toLowerCase().includes(lower));
+      }
+
+      // Sort by visual position if requested
+      if (sort) {
+        filtered.sort((a, b) => {
+          const ay = a.y ?? 0, by = b.y ?? 0;
+          const ax = a.x ?? 0, bx = b.x ?? 0;
+          if (sort === "position") {
+            // Top-to-bottom, then left-to-right (row order)
+            return ay !== by ? ay - by : ax - bx;
+          }
+          // position-x: left-to-right, then top-to-bottom (column order)
+          return ax !== bx ? ax - bx : ay - by;
+        });
       }
 
       const totalBeforePaging = filtered.length;
