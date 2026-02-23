@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 710
+## Current Iteration: 717
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -562,6 +562,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 707 | mouse.ts, dialog.ts | **FIX**: reject conflicting params — click holdDuration+count, interval without count, dismiss_sheet button+escape | Phase 4 |
 | 708 | mouse.ts | **FIX**: reject conflicting params — move_mouse absolute+relative, duration without steps, drag endXY+dxdy | Phase 4 |
 | 709 | native-ui.ts | **FIX**: reject conflicting params — ax_click click types/hoverOnly/exact+regex, ax_action value/count for wrong actions | Phase 4 |
+| 710 | progress | **DOCS**: progress update for iterations 700-709 | Phase 5 |
+| 711 | elements.ts | **FIX**: reject conflicting params — find_element all+index/offset without all, click_element/hover_element visible without timeout | Phase 4 |
+| 712 | system.ts | **FIX**: reject conflicting params — wait_for_ui exact+regex, gone+clickAfter/value/enabled, texts+regex | Phase 4 |
+| 713 | read-ui.ts | **FIX**: reject conflicting params — read_ui exact+regex, focusedOnly+filters, countOnly+sort/offset/compact | Phase 4 |
+| 714 | shell.ts | **FIX**: run_shell background mode rejects conflicting params (input, retries, tail, maxOutput, notify, wait, screenshot) | Phase 4 |
+| 715 | screenshot.ts | **FIX**: screenshot/screen_parse reject partial region params and app+display conflict | Phase 4 |
+| 716 | window-actions.ts | **FIX**: reject conflicting params — close_window all+title/window, quit_app force+save | Phase 4 |
 
 ## Key Lessons
 
