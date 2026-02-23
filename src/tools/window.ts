@@ -189,10 +189,12 @@ JSON.stringify(result);
     {
       title: "Read UI Elements",
       description:
-        "Read text content from a native macOS app's UI via Accessibility API. Uses 'entire contents' for fast bulk traversal. " +
-        "Returns labels (T), buttons (B), text fields (I), checkboxes (C), popups (P), and sliders (S) with their text/value. " +
-        "Great for reading native app state without screenshots or slow OCR. Requires Accessibility permissions. " +
-        "Use 'role' filter to narrow results (e.g. 'button', 'text', 'input', 'checkbox', 'popup'). " +
+        "Read UI elements from a native macOS app via Accessibility API. Uses 'entire contents' for fast bulk traversal. " +
+        "Returns labels (text), buttons, text fields (input), checkboxes, popups, sliders, and radio buttons — each with " +
+        "screen coordinates (x, y, width, height) for clicking. Coordinates are logical pixels (same as click tool). " +
+        "Click center of element: click(x + width/2, y + height/2). " +
+        "Great for native app automation without screenshots or OCR. Requires Accessibility permissions. " +
+        "Use 'role' filter to narrow results (e.g. 'button', 'text', 'input', 'checkbox', 'popup', 'slider', 'radio'). " +
         "Use 'text' filter for case-insensitive substring match on element text.",
       inputSchema: z.object({
         app: z.string().optional().describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
@@ -210,6 +212,7 @@ JSON.stringify(result);
         : `set fp to name of first application process whose frontmost is true\ntell process fp`;
 
       // Use AppleScript with `entire contents` — much faster than JXA per-element IPC
+      // Each element gets position (x,y) and size (w,h) appended as tab-delimited fields
       const script = `tell application "System Events"
 ${processLine}
 set appName to name
@@ -225,43 +228,53 @@ set dlm to ASCII character 9
 repeat with el in allEls
 try
 set r to role of el
+set posStr to ""
+set line_ to ""
 if r is "AXStaticText" then
 set v to value of el
 if v is not missing value and (length of v) > 0 then
-set output to output & "T" & dlm & v & lb
+set line_ to "T" & dlm & v
 end if
 else if r is "AXButton" then
 set t to title of el
 if t is not missing value and (length of t) > 0 then
-set output to output & "B" & dlm & t & lb
+set line_ to "B" & dlm & t
 end if
 else if r is "AXCheckBox" then
 set t to title of el
 if t is not missing value then
 set v to value of el
-set output to output & "C" & dlm & t & dlm & (v as string) & lb
+set line_ to "C" & dlm & t & dlm & (v as string)
 end if
 else if r is "AXTextField" or r is "AXTextArea" then
 set v to value of el
 if v is not missing value then
-set output to output & "I" & dlm & v & lb
+set line_ to "I" & dlm & v
 end if
 else if r is "AXPopUpButton" or r is "AXComboBox" then
 set v to value of el
 if v is not missing value and (length of (v as string)) > 0 then
-set output to output & "P" & dlm & (v as string) & lb
+set line_ to "P" & dlm & (v as string)
 end if
 else if r is "AXSlider" then
 set v to value of el
 if v is not missing value then
-set output to output & "S" & dlm & (v as string) & lb
+set line_ to "S" & dlm & (v as string)
 end if
 else if r is "AXRadioButton" then
 set t to title of el
 if t is not missing value then
 set v to value of el
-set output to output & "R" & dlm & t & dlm & (v as string) & lb
+set line_ to "R" & dlm & t & dlm & (v as string)
 end if
+end if
+if (length of line_) > 0 then
+try
+set p to position of el
+set s to size of el
+set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
+end try
+set output to output & line_ & posStr & lb
 end if
 end try
 end repeat
@@ -293,7 +306,10 @@ end tell`;
       const windowTitle = headerParts[1] || "";
       const totalAXElements = parseInt(headerParts[2] || "0", 10);
 
-      type UIElement = { type: string; text: string; checked?: boolean };
+      type UIElement = {
+        type: string; text: string; checked?: boolean;
+        x?: number; y?: number; width?: number; height?: number;
+      };
       const roleMap: Record<string, string> = {
         T: "text", B: "button", C: "checkbox", I: "input",
         P: "popup", S: "slider", R: "radio",
@@ -303,11 +319,22 @@ end tell`;
       for (let i = 1; i < lines.length; i++) {
         const parts = lines[i].split("\t");
         if (parts.length < 2) continue;
-        const type = roleMap[parts[0]] || parts[0];
+        const code = parts[0];
+        const type = roleMap[code] || code;
         const text = parts[1];
         const el: UIElement = { type, text };
-        if ((parts[0] === "C" || parts[0] === "R") && parts.length >= 3) {
+        // Checked value for checkboxes/radios (3rd field)
+        const hasChecked = code === "C" || code === "R";
+        if (hasChecked && parts.length >= 3) {
           el.checked = parts[2] === "1";
+        }
+        // Coords are last 4 fields: x, y, w, h
+        const coordStart = hasChecked ? 3 : 2;
+        if (parts.length >= coordStart + 4) {
+          el.x = parseInt(parts[coordStart], 10);
+          el.y = parseInt(parts[coordStart + 1], 10);
+          el.width = parseInt(parts[coordStart + 2], 10);
+          el.height = parseInt(parts[coordStart + 3], 10);
         }
         elements.push(el);
       }
@@ -471,11 +498,31 @@ JSON.stringify(o);
         timeout: 10000,
       });
       if (result.exitCode !== 0) {
+        // Error diagnostics: list available items at the parent menu level
+        let diagnostic = "";
+        try {
+          const parentPath = menuPath.slice(0, -1);
+          const diagScript = buildListScript(processLine, parentPath);
+          const diagResult = await execCommand(
+            "/usr/bin/osascript",
+            ["-e", diagScript],
+            { timeout: 10000 }
+          );
+          if (diagResult.exitCode === 0 && diagResult.stdout.trim()) {
+            const items = diagResult.stdout
+              .trim()
+              .split("\n")
+              .filter((l: string) => l && l !== "---");
+            diagnostic = `\n\nAvailable items in [${parentPath.join(" > ")}]:\n${items.join("\n")}`;
+          }
+        } catch {
+          // Diagnostic failed — just show original error
+        }
         return {
           content: [
             {
               type: "text",
-              text: `Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}`,
+              text: `Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}${diagnostic}`,
             },
           ],
           isError: true,
@@ -523,10 +570,38 @@ try
 set subCount to count of (menu items of menu miName of mi)
 if subCount > 0 then set hasSub to true
 end try
+set shortcut to ""
+try
+set accel to value of attribute "AXMenuItemCmdChar" of mi
+if accel is not missing value and accel is not "" then
+set mods to ""
+try
+set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
+if modVal is missing value then set modVal to 0
+-- Bit flags: 0=Cmd, 1=Shift+Cmd, 2=Opt+Cmd, 4=Ctrl+Cmd
+if modVal is 0 then
+set mods to "Cmd+"
+else if modVal is 1 then
+set mods to "Shift+Cmd+"
+else if modVal is 2 then
+set mods to "Opt+Cmd+"
+else if modVal is 4 then
+set mods to "Ctrl+Cmd+"
+else if modVal is 3 then
+set mods to "Shift+Opt+Cmd+"
+else if modVal is 5 then
+set mods to "Shift+Ctrl+Cmd+"
+else
+set mods to "Cmd+"
+end if
+end try
+set shortcut to " [" & mods & accel & "]"
+end if
+end try
 set line_ to miName
 if not miEnabled then set line_ to line_ & " (disabled)"
 if hasSub then set line_ to line_ & " ▸"
-set output to output & line_ & lb
+set output to output & line_ & shortcut & lb
 end if
 end try
 end repeat
