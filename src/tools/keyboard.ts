@@ -149,9 +149,14 @@ export function registerKeyboardTools(server: McpServer) {
         const lines: string[] = [];
         lines.push(`tell application "System Events"`);
         for (const ch of text) {
-          const escapedCh = ch.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-          lines.push(`  keystroke "${escapedCh}"`);
-          lines.push(`  delay 0.05`);
+          if (ch === "\n") {
+            lines.push(`  key code 36`); // Return key for newlines
+            lines.push(`  delay 0.05`);
+          } else {
+            const escapedCh = ch.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+            lines.push(`  keystroke "${escapedCh}"`);
+            lines.push(`  delay 0.05`);
+          }
         }
         lines.push(`end tell`);
         const script = lines.join("\n");
@@ -186,8 +191,20 @@ export function registerKeyboardTools(server: McpServer) {
         }
       } else {
         // ASCII path: AppleScript keystroke (preserves key events, works without focus quirks)
-        const escaped = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-        const script = `tell application "System Events" to keystroke "${escaped}"`;
+        // Split on newlines — keystroke can't type \n, must press Return key instead
+        const lines = text.split("\n");
+        const scriptLines: string[] = [`tell application "System Events"`];
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i].length > 0) {
+            const escaped = lines[i].replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+            scriptLines.push(`  keystroke "${escaped}"`);
+          }
+          if (i < lines.length - 1) {
+            scriptLines.push(`  key code 36`); // Return key
+          }
+        }
+        scriptLines.push(`end tell`);
+        const script = scriptLines.join("\n");
         const result = await execCommand("/usr/bin/osascript", ["-e", script], {
           timeout: 10000,
         });
