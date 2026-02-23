@@ -47,6 +47,12 @@ export function registerSafariElementTools(server: McpServer) {
       }),
     },
     async ({ selector, text, href, all, index, maxResults, offset: elemOffset, timeout }) => {
+      if (all && index !== undefined) {
+        return errorResult("Cannot combine all:true with index. Use offset+maxResults to paginate, or drop all:true to get a single element by index.");
+      }
+      if (!all && (elemOffset !== undefined || maxResults !== undefined)) {
+        return errorResult("offset and maxResults require all:true — they control pagination of multi-element results.");
+      }
       // If timeout specified, poll until element appears
       if (timeout !== undefined) {
         const findEl = buildFindElJS(selector, text, href, all ? undefined : (index ?? 0));
@@ -185,6 +191,9 @@ export function registerSafariElementTools(server: McpServer) {
       }),
     },
     async ({ selector, text: textFilter, href: hrefFilter, index, timeout, visible, doubleClick, jsClick, modifiers, waitUntil, wait, screenshot }) => {
+      if (visible && !timeout) {
+        return errorResult("visible requires timeout — it waits for the element to become visible within the timeout period.");
+      }
       const selectorJson = JSON.stringify(selector);
       const { stmt: findElStmt, expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter, index);
 
@@ -340,6 +349,9 @@ export function registerSafariElementTools(server: McpServer) {
       }),
     },
     async ({ selector, text: textFilter, href: hrefFilter, index, timeout, visible, wait, screenshot }) => {
+      if (visible && !timeout) {
+        return errorResult("visible requires timeout — it waits for the element to become visible within the timeout period.");
+      }
       const { expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter, index);
 
       // Auto-wait: if timeout is specified, poll for element to appear
