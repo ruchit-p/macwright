@@ -172,10 +172,14 @@ end try
 end if
 end if`;
 
+// Precomputed AppleScript role filter strings (avoids .map().join() on every call)
+const axRoleFilters: Record<string, string> = {};
+for (const [key, roles] of Object.entries(axRoleMap)) {
+  axRoleFilters[key] = `if ${roles.map(r => `r is not "${r}"`).join(" and ")} then set roleOk to false`;
+}
+
 function buildAXRoleFilter(roleFilter?: string): string {
-  const key = roleFilter?.toLowerCase() || "";
-  if (!key || !axRoleMap[key]) return "";
-  return `if ${axRoleMap[key].map(r => `r is not "${r}"`).join(" and ")} then set roleOk to false`;
+  return axRoleFilters[roleFilter?.toLowerCase() || ""] || "";
 }
 
 // Shared AppleScript for finding an AX element by text.
