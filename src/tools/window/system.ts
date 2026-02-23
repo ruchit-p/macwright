@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp } from "../../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { axRoleMap, buildAXProcessLine, resolveGroupPath } from "./ax-helpers.js";
 
@@ -237,12 +237,12 @@ end tell
 end tell`;
         const searchResult = await execCommand("/usr/bin/osascript", ["-e", searchScript], { timeout: 10000 });
         if (searchResult.exitCode !== 0) {
-          return { content: [{ type: "text", text: `Menu search failed: ${searchResult.stderr}${appWarn}` }], isError: true };
+          return errorResult(`Menu search failed: ${searchResult.stderr}${appWarn}`);
         }
         const output = searchResult.stdout.trimEnd();
         if (output === "NOT_FOUND") {
           const extra = await afterAction(undefined, screenshot);
-          return { content: [{ type: "text", text: `No menu item matching "${search}" found` }, ...extra], isError: true };
+          return errorResult(`No menu item matching "${search}" found`, ...extra);
         }
         const parts = output.split("\n");
         const foundMenu = parts[0];
@@ -251,9 +251,7 @@ end tell`;
         const extra = await afterAction(wait, screenshot);
         const info: Record<string, unknown> = { clicked: foundItem, menu: foundMenu, path: [foundMenu, foundItem] };
         if (foundShortcut) info.shortcut = foundShortcut;
-        return {
-          content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
-        };
+        return textResult(JSON.stringify(info), ...extra);
       }
 
       if (listMode) {
@@ -276,14 +274,9 @@ end tell
 end tell`;
           const topResult = await execCommand("/usr/bin/osascript", ["-e", topScript], { timeout: 10000 });
           if (topResult.exitCode !== 0) {
-            return {
-              content: [{ type: "text", text: `Failed to list top-level menus: ${topResult.stderr}` }],
-              isError: true,
-            };
+            return errorResult(`Failed to list top-level menus: ${topResult.stderr}`);
           }
-          return {
-            content: [{ type: "text", text: topResult.stdout.trimEnd() }],
-          };
+          return textResult(topResult.stdout.trimEnd());
         }
         // List mode: return items at the specified menu level
         const script = buildListScript(processLine, menuPath);
@@ -291,28 +284,15 @@ end tell`;
           timeout: 10000,
         });
         if (result.exitCode !== 0) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: `Failed to list menu items: ${result.stderr}`,
-              },
-            ],
-            isError: true,
-          };
+          return errorResult(`Failed to list menu items: ${result.stderr}`);
         }
-        return {
-          content: [{ type: "text", text: result.stdout.trimEnd() }],
-        };
+        return textResult(result.stdout.trimEnd());
       }
 
       // Shortcut-only mode: read shortcut without clicking
       if (shortcutOnly) {
         if (menuPath.length < 2) {
-          return {
-            content: [{ type: "text", text: "menuPath needs at least 2 elements for shortcutOnly (e.g. ['File', 'Save'])." }],
-            isError: true,
-          };
+          return errorResult("menuPath needs at least 2 elements for shortcutOnly (e.g. ['File', 'Save']).");
         }
         // Build a script that reads the shortcut without clicking
         const topMenu = JSON.stringify(menuPath[0]);
@@ -358,32 +338,19 @@ end tell
 end tell`;
         const scResult = await execCommand("/usr/bin/osascript", ["-e", shortcutScript], { timeout: 10000 });
         if (scResult.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Failed to read shortcut for [${menuPath.join(" > ")}]: ${scResult.stderr}` }],
-            isError: true,
-          };
+          return errorResult(`Failed to read shortcut for [${menuPath.join(" > ")}]: ${scResult.stderr}`);
         }
         const [sc, en] = scResult.stdout.trim().split("|");
         const info: Record<string, unknown> = { menuItem: menuPath.join(" > ") };
         if (sc) info.shortcut = sc;
         else info.shortcut = null;
         if (en === "false") info.enabled = false;
-        return {
-          content: [{ type: "text", text: JSON.stringify(info) }],
-        };
+        return textResult(JSON.stringify(info));
       }
 
       // Click mode: navigate and click the final item
       if (menuPath.length < 2) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: "menuPath needs at least 2 elements to click (e.g. ['File', 'Save']). Use list:true with 1 element to see available items.",
-            },
-          ],
-          isError: true,
-        };
+        return errorResult("menuPath needs at least 2 elements to click (e.g. ['File', 'Save']). Use list:true with 1 element to see available items.");
       }
 
       const script = buildClickScript(processLine, menuPath);
@@ -418,30 +385,14 @@ end tell`;
         } catch {
           // Diagnostic failed — just show original error
         }
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}${diagnostic}${appWarn}`,
-            },
-          ],
-          isError: true,
-        };
+        return errorResult(`Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}${diagnostic}${appWarn}`);
       }
 
       const extra = await afterAction(wait, screenshot);
       const shortcut = result.stdout.trim();
       const info: Record<string, string> = { clicked: menuPath.join(" > ") };
       if (shortcut) info.shortcut = shortcut;
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(info),
-          },
-          ...extra,
-        ],
-      };
+      return textResult(JSON.stringify(info), ...extra);
     }
   );
 
@@ -472,10 +423,7 @@ end tell`;
         "-e", `tell application "System Events" to key code 49 using command down`,
       ], { timeout: 3000 });
       if (openResult.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `Failed to open Spotlight: ${openResult.stderr}` }],
-          isError: true,
-        };
+        return errorResult(`Failed to open Spotlight: ${openResult.stderr}`);
       }
 
       // Wait for Spotlight to appear
@@ -486,10 +434,7 @@ end tell`;
         "-e", `tell application "System Events" to keystroke ${JSON.stringify(query)}`,
       ], { timeout: 5000 });
       if (typeResult.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `Failed to type in Spotlight: ${typeResult.stderr}` }],
-          isError: true,
-        };
+        return errorResult(`Failed to type in Spotlight: ${typeResult.stderr}`);
       }
 
       // Wait for search results to populate
@@ -498,9 +443,7 @@ end tell`;
       if (noEnter) {
         // Just show results, don't press Enter
         const extra = await afterAction(waitMs, screenshot);
-        return {
-          content: [{ type: "text", text: JSON.stringify({ spotlight: query, status: "showing results (noEnter)" }) }, ...extra],
-        };
+        return textResult(JSON.stringify({ spotlight: query, status: "showing results (noEnter)" }), ...extra);
       }
 
       // Navigate to Nth result if index > 0
@@ -518,10 +461,7 @@ end tell`;
         "-e", `tell application "System Events" to key code 36`,
       ], { timeout: 3000 });
       if (enterResult.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `Failed to press Enter in Spotlight: ${enterResult.stderr}` }],
-          isError: true,
-        };
+        return errorResult(`Failed to press Enter in Spotlight: ${enterResult.stderr}`);
       }
 
       // Wait for specific app to become frontmost
@@ -553,9 +493,7 @@ end tell`;
           if (parsed.bounds) info.bounds = parsed.bounds;
         }
       } catch { /* best-effort */ }
-      return {
-        content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
-      };
+      return textResult(JSON.stringify(info), ...extra);
     }
   );
 
@@ -714,9 +652,7 @@ end tell`;
               ], { timeout: 3000 }).catch(() => {});
             }
             const extra = await afterAction(undefined, screenshot);
-            return {
-              content: [{ type: "text", text: `Element "${text}" is gone${app ? ` from ${app}` : ""}` }, ...extra],
-            };
+            return textResult(`Element "${text}" is gone${app ? ` from ${app}` : ""}`, ...extra);
           }
         } else {
           // Wait for element to appear — parse tab-delimited: FOUND\ttext\trole[\tx\ty\tw\th]
@@ -731,10 +667,7 @@ end tell`;
               // Element found but enabled state doesn't match — keep waiting
               if (Date.now() >= deadline) {
                 const extra2 = screenshot ? await afterAction(undefined, true) : [];
-                return {
-                  content: [{ type: "text", text: `Found "${text}" but it is ${isEnabled ? "enabled" : "disabled"} (wanted ${enabledFilter ? "enabled" : "disabled"}). Timed out after ${timeoutMs}ms.` }, ...extra2],
-                  isError: true,
-                };
+                return errorResult(`Found "${text}" but it is ${isEnabled ? "enabled" : "disabled"} (wanted ${enabledFilter ? "enabled" : "disabled"}). Timed out after ${timeoutMs}ms.`, ...extra2);
               }
               await new Promise(r => setTimeout(r, pollInterval ?? 500));
               continue;
@@ -784,9 +717,7 @@ end tell`;
               ], { timeout: 3000 }).catch(() => {});
             }
             const extra = await afterAction(undefined, screenshot);
-            return {
-              content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
-            };
+            return textResult(JSON.stringify(info), ...extra);
           }
         }
 
@@ -798,10 +729,7 @@ end tell`;
             ], { timeout: 3000 }).catch(() => {});
           }
           const timeoutExtra = screenshot ? await afterAction(undefined, true) : [];
-          return {
-            content: [{ type: "text", text: `Timed out after ${timeoutMs}ms waiting for "${text}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}` }, ...timeoutExtra],
-            isError: true,
-          };
+          return errorResult(`Timed out after ${timeoutMs}ms waiting for "${text}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}`, ...timeoutExtra);
         }
 
         await new Promise(r => setTimeout(r, pollInterval ?? 500));

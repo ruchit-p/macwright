@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { getWindowInfo, moveWindowToDisplay } from "./ax-helpers.js";
 
@@ -51,12 +51,7 @@ export function registerWindowManagementTools(server: McpServer) {
       if (appArgs?.length) { args.push("--args", ...appArgs); }
       const result = await execCommand("/usr/bin/open", args);
       if (result.exitCode !== 0) {
-        return {
-          content: [
-            { type: "text", text: `Failed to open ${name}: ${result.stderr}` },
-          ],
-          isError: true,
-        };
+        return errorResult(`Failed to open ${name}: ${result.stderr}`);
       }
       // Poll for window to appear if waitForWindow specified
       if (waitForWindow) {
@@ -83,9 +78,7 @@ export function registerWindowManagementTools(server: McpServer) {
           if (pidInfo.bundleId) info.bundleId = pidInfo.bundleId;
         }
       } catch { /* best-effort */ }
-      return {
-        content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
-      };
+      return textResult(JSON.stringify(info), ...extra);
     }
   );
 
@@ -136,9 +129,9 @@ export function registerWindowManagementTools(server: McpServer) {
         const hideScript = `tell application "System Events" to set visible of process ${JSON.stringify(app)} to false`;
         const hr = await execCommand("/usr/bin/osascript", ["-e", hideScript], { timeout: 3000 });
         if (hr.exitCode !== 0) {
-          return { content: [{ type: "text", text: `Failed to hide ${app}: ${hr.stderr}` }], isError: true };
+          return errorResult(`Failed to hide ${app}: ${hr.stderr}`);
         }
-        return { content: [{ type: "text", text: JSON.stringify({ hidden: app }) }] };
+        return textResult(JSON.stringify({ hidden: app }));
       }
       // Activate the app (by PID if provided, otherwise by name)
       let activateScript: string;
@@ -146,21 +139,13 @@ export function registerWindowManagementTools(server: McpServer) {
         activateScript = `ObjC.import('AppKit');var a=$.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid});a.activateWithOptions($.NSApplicationActivateAllWindows|$.NSApplicationActivateIgnoringOtherApps)`;
         const activateResult = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", activateScript], { timeout: 3000 });
         if (activateResult.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Failed to focus PID ${pid}: ${activateResult.stderr}` }],
-            isError: true,
-          };
+          return errorResult(`Failed to focus PID ${pid}: ${activateResult.stderr}`);
         }
       } else {
         activateScript = `tell application ${JSON.stringify(app)} to activate`;
         const activateResult = await execCommand("/usr/bin/osascript", ["-e", activateScript]);
         if (activateResult.exitCode !== 0) {
-          return {
-            content: [
-              { type: "text", text: `Failed to focus ${app}: ${activateResult.stderr}` },
-            ],
-            isError: true,
-          };
+          return errorResult(`Failed to focus ${app}: ${activateResult.stderr}`);
         }
       }
 
@@ -169,10 +154,7 @@ export function registerWindowManagementTools(server: McpServer) {
         const raiseIdxScript = `tell application "System Events"\ntell process ${JSON.stringify(app)}\nset w to window ${windowIndex}\nperform action "AXRaise" of w\nreturn name of w\nend tell\nend tell`;
         const raiseIdxResult = await execCommand("/usr/bin/osascript", ["-e", raiseIdxScript], { timeout: 5000 });
         if (raiseIdxResult.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Failed to raise window ${windowIndex} of ${app}: ${raiseIdxResult.stderr}` }],
-            isError: true,
-          };
+          return errorResult(`Failed to raise window ${windowIndex} of ${app}: ${raiseIdxResult.stderr}`);
         }
       }
 
@@ -206,21 +188,12 @@ end tell
 end tell`;
         const raiseResult = await execCommand("/usr/bin/osascript", ["-e", raiseScript], { timeout: 5000 });
         if (raiseResult.exitCode !== 0) {
-          return {
-            content: [{ type: "text", text: `Failed to find window "${title}" in ${app}: ${raiseResult.stderr}` }],
-            isError: true,
-          };
+          return errorResult(`Failed to find window "${title}" in ${app}: ${raiseResult.stderr}`);
         }
         const output = raiseResult.stdout.trimEnd();
         if (output.startsWith("NOTFOUND:")) {
           const available = output.slice(9).split("\n").filter(l => l.length > 0);
-          return {
-            content: [{
-              type: "text",
-              text: JSON.stringify({ error: `No window matching "${title}" in ${app}`, availableWindows: available }),
-            }],
-            isError: true,
-          };
+          return errorResult(JSON.stringify({ error: `No window matching "${title}" in ${app}`, availableWindows: available }));
         }
       }
 
@@ -250,9 +223,7 @@ end tell`;
       const extra = await afterAction(wait, screenshot);
       const winInfo = await getWindowInfo(app);
       const info: Record<string, unknown> = { focused: app, ...winInfo, ...(hideOthers ? { hidOthers: true } : {}) };
-      return {
-        content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
-      };
+      return textResult(JSON.stringify(info), ...extra);
     }
   );
 
@@ -371,18 +342,11 @@ JSON.stringify(result);
         { timeout: 10000 }
       );
       if (result.exitCode !== 0) {
-        return {
-          content: [
-            { type: "text", text: `Failed to list windows: ${result.stderr}` },
-          ],
-          isError: true,
-        };
+        return errorResult(`Failed to list windows: ${result.stderr}`);
       }
 
       const extra = await afterAction(undefined, screenshot);
-      return {
-        content: [{ type: "text", text: result.stdout.trim() }, ...extra],
-      };
+      return textResult(result.stdout.trim(), ...extra);
     }
   );
 
@@ -429,21 +393,21 @@ JSON.stringify(result);
         const minScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to set value of attribute "AXMinimized" of window ${winIdx} to ${minimize}`;
         const mr = await execCommand("/usr/bin/osascript", ["-e", minScript], { timeout: 5000 });
         if (mr.exitCode !== 0) {
-          return { content: [{ type: "text", text: `Failed to ${minimize ? "minimize" : "restore"} ${app}: ${mr.stderr}` }], isError: true };
+          return errorResult(`Failed to ${minimize ? "minimize" : "restore"} ${app}: ${mr.stderr}`);
         }
         const extra = await afterAction(undefined, screenshot);
-        return { content: [{ type: "text", text: JSON.stringify({ [minimize ? "minimized" : "restored"]: app }) }, ...extra] };
+        return textResult(JSON.stringify({ [minimize ? "minimized" : "restored"]: app }), ...extra);
       }
       // Toggle fullscreen
       if (fullscreen !== undefined) {
         const fsScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to set value of attribute "AXFullScreen" of window ${winIdx} to ${fullscreen}`;
         const fr = await execCommand("/usr/bin/osascript", ["-e", fsScript], { timeout: 5000 });
         if (fr.exitCode !== 0) {
-          return { content: [{ type: "text", text: `Failed to ${fullscreen ? "enter" : "exit"} fullscreen for ${app}: ${fr.stderr}` }], isError: true };
+          return errorResult(`Failed to ${fullscreen ? "enter" : "exit"} fullscreen for ${app}: ${fr.stderr}`);
         }
         await new Promise(r => setTimeout(r, 500)); // fullscreen animation takes time
         const extra = await afterAction(undefined, screenshot);
-        return { content: [{ type: "text", text: JSON.stringify({ fullscreen, app }) }, ...extra] };
+        return textResult(JSON.stringify({ fullscreen, app }), ...extra);
       }
       // Get current bounds if any param is omitted
       let cx = x ?? 0, cy = y ?? 0, cw = width ?? 800, ch = height ?? 600;
@@ -534,28 +498,12 @@ JSON.stringify(result);
         timeout: 5000,
       });
       if (result.exitCode !== 0) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Failed to resize ${app} window: ${result.stderr}`,
-            },
-          ],
-          isError: true,
-        };
+        return errorResult(`Failed to resize ${app} window: ${result.stderr}`);
       }
       const extra = await afterAction(undefined, screenshot);
       // Verify actual bounds after resize
       const winInfo = await getWindowInfo(app);
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({ resized: app, requested: { x: cx, y: cy, width: cw, height: ch }, ...winInfo }),
-          },
-          ...extra,
-        ],
-      };
+      return textResult(JSON.stringify({ resized: app, requested: { x: cx, y: cy, width: cw, height: ch }, ...winInfo }), ...extra);
     }
   );
 
@@ -601,9 +549,7 @@ end tell`;
         const allResult = await execCommand("/usr/bin/osascript", ["-e", allScript], { timeout: 15000 });
         const extra = await afterAction(wait, screenshot);
         const closed = allResult.exitCode === 0 ? parseInt(allResult.stdout.trim(), 10) || 0 : 0;
-        return {
-          content: [{ type: "text", text: JSON.stringify({ closedAll: true, count: closed, app }) }, ...extra],
-        };
+        return textResult(JSON.stringify({ closedAll: true, count: closed, app }), ...extra);
       }
       let script: string;
       if (title) {
@@ -641,17 +587,11 @@ end tell`;
       }
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `Failed to close window: ${result.stderr}` }],
-          isError: true,
-        };
+        return errorResult(`Failed to close window: ${result.stderr}`);
       }
       const closedTitle = result.stdout.trim();
       if (closedTitle === "NOT_FOUND") {
-        return {
-          content: [{ type: "text", text: `No window matching "${title}" found in ${app}` }],
-          isError: true,
-        };
+        return errorResult(`No window matching "${title}" found in ${app}`);
       }
       // Handle save-changes dialog if requested
       let saveNote = "";
@@ -665,9 +605,7 @@ end tell`;
         }
       }
       const extra = await afterAction(wait, screenshot);
-      return {
-        content: [{ type: "text", text: JSON.stringify({ closed: closedTitle || `window ${windowIndex ?? 1}`, app }) + saveNote }, ...extra],
-      };
+      return textResult(JSON.stringify({ closed: closedTitle || `window ${windowIndex ?? 1}`, app }) + saveNote, ...extra);
     }
   );
 
@@ -728,22 +666,14 @@ end tell`;
       }
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `Failed to ${restore ? "restore" : "minimize"} window: ${result.stderr}` }],
-          isError: true,
-        };
+        return errorResult(`Failed to ${restore ? "restore" : "minimize"} window: ${result.stderr}`);
       }
       const winTitle = result.stdout.trim();
       if (winTitle === "NOT_FOUND") {
-        return {
-          content: [{ type: "text", text: `No window matching "${title}" found in ${app}` }],
-          isError: true,
-        };
+        return errorResult(`No window matching "${title}" found in ${app}`);
       }
       const actionResult = restore ? "restored" : "minimized";
-      return {
-        content: [{ type: "text", text: JSON.stringify({ [actionResult]: winTitle || `window ${windowIndex ?? 1}`, app }) }],
-      };
+      return textResult(JSON.stringify({ [actionResult]: winTitle || `window ${windowIndex ?? 1}`, app }));
     }
   );
 
@@ -803,22 +733,14 @@ end tell`;
       }
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `Failed to toggle fullscreen: ${result.stderr}` }],
-          isError: true,
-        };
+        return errorResult(`Failed to toggle fullscreen: ${result.stderr}`);
       }
       const fsTitle = result.stdout.trim();
       if (fsTitle === "NOT_FOUND") {
-        return {
-          content: [{ type: "text", text: `No window matching "${title}" found in ${app}` }],
-          isError: true,
-        };
+        return errorResult(`No window matching "${title}" found in ${app}`);
       }
       const extra = await afterAction(waitMs ?? 700, screenshot);
-      return {
-        content: [{ type: "text", text: JSON.stringify({ fullscreenToggled: fsTitle || `window ${windowIndex ?? 1}`, app }) }, ...extra],
-      };
+      return textResult(JSON.stringify({ fullscreenToggled: fsTitle || `window ${windowIndex ?? 1}`, app }), ...extra);
     }
   );
 
@@ -906,15 +828,7 @@ JSON.stringify(o);
         { timeout: 5000 }
       );
       if (result.exitCode !== 0) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Failed to get frontmost app: ${result.stderr}`,
-            },
-          ],
-          isError: true,
-        };
+        return errorResult(`Failed to get frontmost app: ${result.stderr}`);
       }
       // Append clipboard text if requested
       let clipStr = "";
@@ -926,9 +840,7 @@ JSON.stringify(o);
         }
       }
       const extra = await afterAction(undefined, screenshot);
-      return {
-        content: [{ type: "text", text: result.stdout.trim() + clipStr }, ...extra],
-      };
+      return textResult(result.stdout.trim() + clipStr, ...extra);
     }
   );
 
@@ -953,14 +865,14 @@ JSON.stringify(o);
           `var app=Application(${JSON.stringify(app)});app.includeStandardAdditions=true;var se=Application('System Events');var procs=se.processes.whose({name:${JSON.stringify(app)}});if(procs.length>0){var pid=procs[0].unixId();ObjC.import('signal');$.kill(pid,9);'killed'}else{'not running'}`
         ], { timeout: 5000 });
         if (result.exitCode !== 0) {
-          return { content: [{ type: "text", text: `Force quit failed: ${result.stderr}` }], isError: true };
+          return errorResult(`Force quit failed: ${result.stderr}`);
         }
-        return { content: [{ type: "text", text: JSON.stringify({ quit: app, force: true, result: result.stdout.trim() }) }] };
+        return textResult(JSON.stringify({ quit: app, force: true, result: result.stdout.trim() }));
       }
       const script = `tell application ${JSON.stringify(app)} to quit`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
       if (result.exitCode !== 0) {
-        return { content: [{ type: "text", text: `Quit failed: ${result.stderr}` }], isError: true };
+        return errorResult(`Quit failed: ${result.stderr}`);
       }
       // Handle save dialogs if requested
       if (save) {
@@ -984,9 +896,9 @@ JSON.stringify(o);
         }
         const info: Record<string, unknown> = { quit: app };
         if (dismissed) info.saveDialog = `clicked ${btnName}`;
-        return { content: [{ type: "text", text: JSON.stringify(info) }] };
+        return textResult(JSON.stringify(info));
       }
-      return { content: [{ type: "text", text: JSON.stringify({ quit: app }) }] };
+      return textResult(JSON.stringify({ quit: app }));
     }
   );
 }

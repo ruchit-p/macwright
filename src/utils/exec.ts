@@ -8,8 +8,8 @@ type ContentBlock = { type: "text"; text: string } | { type: "image"; data: stri
 export function textResult(text: string, ...extra: ContentBlock[]) {
   return { content: [{ type: "text" as const, text }, ...extra] };
 }
-export function errorResult(text: string) {
-  return { content: [{ type: "text" as const, text }], isError: true as const };
+export function errorResult(text: string, ...extra: ContentBlock[]) {
+  return { content: [{ type: "text" as const, text }, ...extra], isError: true as const };
 }
 
 // NOTE: Do NOT add stdin `input` support here. execFile does not close stdin
