@@ -151,9 +151,10 @@ export function registerScreenshotTools(server: McpServer) {
         grayscale: z.boolean().optional()
           .describe("If true, convert to grayscale. Reduces file size when color information isn't needed."),
         delay: z.number().optional().describe("Milliseconds to wait before capturing. Useful for animations/transitions to complete."),
+        tag: z.string().optional().describe("Label for this screenshot (e.g. 'before', 'after', 'step-3'). Included in response text for identification in multi-screenshot workflows."),
       }),
     },
-    async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, cursor, quality, grayscale, delay }) => {
+    async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, cursor, quality, grayscale, delay, tag }) => {
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
@@ -271,7 +272,7 @@ export function registerScreenshotTools(server: McpServer) {
         return {
           content: [
             { type: "image", data: base64String, mimeType },
-            { type: "text", text: `Screenshot captured (${sizeKB}KB ${ext}${dimStr})${display && !appBounds && x === undefined ? ` — display ${display}` : ""}${appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appBounds.width}/image_width, screen_y = ${appBounds.y} + screenshot_y × ${appBounds.height}/image_height` : scaleNote}${lockWarning}` },
+            { type: "text", text: `${tag ? `[${tag}] ` : ""}Screenshot captured (${sizeKB}KB ${ext}${dimStr})${display && !appBounds && x === undefined ? ` — display ${display}` : ""}${appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appBounds.width}/image_width, screen_y = ${appBounds.y} + screenshot_y × ${appBounds.height}/image_height` : scaleNote}${lockWarning}` },
           ],
         };
       } finally {
