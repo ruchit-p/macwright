@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 373
+## Current Iteration: 379
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -231,6 +231,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 371 | system.ts | **FEAT**: open_spotlight `index` param — select Nth Spotlight result | Phase 5 |
 | 372 | native-ui.ts | **FEAT**: ax_click `offsetX`/`offsetY` — click relative to element center | Phase 5 |
 | 373 | progress | **DOCS**: progress update for iterations 365-372 | Phase 5 |
+| 374 | native-ui.ts | **FEAT**: ax_click `verify` param — re-check element state after clicking (checkbox toggle verification) | Phase 4 |
+| 375 | native-ui.ts | **DOCS**: updated read_ui and ax_click descriptions with new feature coverage | Phase 5 |
+| 376 | keyboard.ts | **FEAT**: type_text `charDelay` param — configurable delay between characters in slowly mode | Phase 5 |
+| 377 | notification.ts | **FEAT**: send_notification `subtitle` and `soundName` params for richer notifications | Phase 5 |
+| 378 | management.ts | **FEAT**: get_frontmost_app `allWindows` param — full window listing in one call | Phase 5 |
+| 379 | progress/MEMORY | **DOCS**: progress update for iterations 373-378 | Phase 5 |
 
 ## Key Lessons
 
