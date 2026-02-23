@@ -203,24 +203,24 @@ export function registerScreenshotTools(server: McpServer) {
 
         const dimStr = imgWidth > 0 && imgHeight > 0 ? ` ${imgWidth}×${imgHeight}` : "";
 
-        // Compute scale factor for coordinate conversion (using cached screen size)
+        // Parallelize: screen size lookup + file read + lock check (all independent reads)
+        const [screenSize, imageBuffer, locked] = await Promise.all([
+          !appBounds && imgWidth > 0 ? getLogicalScreenSize().catch(() => null as [number, number] | null) : Promise.resolve(null),
+          readFile(tmpFile),
+          isScreenLocked(),
+        ]);
         let scaleNote = "";
-        if (!appBounds && imgWidth > 0) {
-          try {
-            const [screenW] = await getLogicalScreenSize();
-            if (screenW > 0 && imgWidth !== screenW) {
-              const scale = (screenW / imgWidth).toFixed(3);
-              scaleNote = `. To click: screen_x = screenshot_x × ${scale}, screen_y = screenshot_y × ${scale}`;
-            }
-          } catch { /* ignore */ }
+        if (screenSize) {
+          const [screenW] = screenSize;
+          if (screenW > 0 && imgWidth !== screenW) {
+            const scale = (screenW / imgWidth).toFixed(3);
+            scaleNote = `. To click: screen_x = screenshot_x × ${scale}, screen_y = screenshot_y × ${scale}`;
+          }
         }
-
-        const imageBuffer = await readFile(tmpFile);
         const base64String = imageBuffer.toString("base64");
         const mimeType = format === "png" ? "image/png" : "image/jpeg";
         const sizeKB = Math.round(imageBuffer.length / 1024);
-        // Check if screen is locked (screenshot will show lock screen, not app)
-        const lockWarning = await isScreenLocked()
+        const lockWarning = locked
           ? "\n⚠️ Screen is LOCKED — this shows the lock screen, not the active app. Native clicks/keystrokes will go to the lock screen. JS-based Safari tools still work."
           : "";
         return textResult(`${tag ? `[${tag}] ` : ""}Screenshot captured (${sizeKB}KB ${ext}${dimStr})${display && !appBounds && x === undefined ? ` — display ${display}` : ""}${appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appBounds.width}/image_width, screen_y = ${appBounds.y} + screenshot_y × ${appBounds.height}/image_height` : scaleNote}${lockWarning}`, { type: "image", data: base64String, mimeType });
