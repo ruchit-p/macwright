@@ -45,6 +45,16 @@ function buildSaveDialogScript(app: string, btnName: string): string {
   return `tell application "System Events"\ntry\ntell process ${JSON.stringify(app)}\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${JSON.stringify(btnName)} then\nclick b\nreturn "clicked"\nend if\nend repeat\nend tell\nend try\nreturn "none"\nend tell`;
 }
 
+// Shared: execute window action script, handle NOT_FOUND and exit errors
+async function runWindowAction(app: string, actionLine: string, label: string, title?: string, windowIndex?: number) {
+  const script = buildWindowActionScript(app, actionLine, title, windowIndex);
+  const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+  if (result.exitCode !== 0) return errorResult(`Failed to ${label}: ${result.stderr}`);
+  const winTitle = result.stdout.trim();
+  if (winTitle === "NOT_FOUND") return errorResult(`No window matching "${title}" found in ${app}`);
+  return { winTitle: winTitle || `window ${windowIndex ?? 1}` };
+}
+
 export function registerWindowActionTools(server: McpServer) {
   server.registerTool(
     "close_window",
@@ -90,16 +100,8 @@ end tell`;
         const closed = allResult.exitCode === 0 ? parseInt(allResult.stdout.trim(), 10) || 0 : 0;
         return textResult(JSON.stringify({ closedAll: true, count: closed, app }), ...extra);
       }
-      const script = buildWindowActionScript(app,
-        `click (first button of w whose subrole is "AXCloseButton")`, title, windowIndex);
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
-      if (result.exitCode !== 0) {
-        return errorResult(`Failed to close window: ${result.stderr}`);
-      }
-      const closedTitle = result.stdout.trim();
-      if (closedTitle === "NOT_FOUND") {
-        return errorResult(`No window matching "${title}" found in ${app}`);
-      }
+      const r = await runWindowAction(app, `click (first button of w whose subrole is "AXCloseButton")`, "close window", title, windowIndex);
+      if (!("winTitle" in r)) return r;
       // Handle save-changes dialog if requested
       let saveNote = "";
       if (save) {
@@ -111,7 +113,7 @@ end tell`;
         }
       }
       const extra = await afterAction(wait, screenshot);
-      return textResult(JSON.stringify({ closed: closedTitle || `window ${windowIndex ?? 1}`, app }) + saveNote, ...extra);
+      return textResult(JSON.stringify({ closed: r.winTitle, app }) + saveNote, ...extra);
     }
   );
 
@@ -140,18 +142,10 @@ end tell`;
       const actionLine = restore
         ? `set value of attribute "AXMinimized" of w to false`
         : `click (first button of w whose subrole is "AXMinimizeButton")`;
-      const script = buildWindowActionScript(app, actionLine, title, windowIndex);
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
-      if (result.exitCode !== 0) {
-        return errorResult(`Failed to ${restore ? "restore" : "minimize"} window: ${result.stderr}`);
-      }
-      const winTitle = result.stdout.trim();
-      if (winTitle === "NOT_FOUND") {
-        return errorResult(`No window matching "${title}" found in ${app}`);
-      }
-      const actionResult = restore ? "restored" : "minimized";
+      const r = await runWindowAction(app, actionLine, restore ? "restore" : "minimize", title, windowIndex);
+      if (!("winTitle" in r)) return r;
       const extra = await afterAction(waitMs, screenshot);
-      return textResult(JSON.stringify({ [actionResult]: winTitle || `window ${windowIndex ?? 1}`, app }), ...extra);
+      return textResult(JSON.stringify({ [restore ? "restored" : "minimized"]: r.winTitle, app }), ...extra);
     }
   );
 
@@ -175,18 +169,10 @@ end tell`;
       }),
     },
     async ({ app, window: windowIndex, title, wait: waitMs, screenshot }) => {
-      const script = buildWindowActionScript(app,
-        `click (first button of w whose subrole is "AXFullScreenButton")`, title, windowIndex);
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
-      if (result.exitCode !== 0) {
-        return errorResult(`Failed to toggle fullscreen: ${result.stderr}`);
-      }
-      const fsTitle = result.stdout.trim();
-      if (fsTitle === "NOT_FOUND") {
-        return errorResult(`No window matching "${title}" found in ${app}`);
-      }
+      const r = await runWindowAction(app, `click (first button of w whose subrole is "AXFullScreenButton")`, "toggle fullscreen", title, windowIndex);
+      if (!("winTitle" in r)) return r;
       const extra = await afterAction(waitMs ?? 700, screenshot);
-      return textResult(JSON.stringify({ fullscreenToggled: fsTitle || `window ${windowIndex ?? 1}`, app }), ...extra);
+      return textResult(JSON.stringify({ fullscreenToggled: r.winTitle, app }), ...extra);
     }
   );
 
