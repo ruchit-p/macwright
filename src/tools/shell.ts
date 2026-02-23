@@ -4,12 +4,12 @@ import { spawn } from "node:child_process";
 
 function runCommand(
   command: string,
-  opts: { cwd?: string; timeout: number; input?: string }
+  opts: { cwd?: string; timeout: number; input?: string; env?: Record<string, string> }
 ): Promise<{ stdout: string; stderr: string; exitCode: number; timedOut: boolean }> {
   return new Promise((resolve) => {
     const child = spawn("/bin/zsh", ["-c", command], {
       cwd: opts.cwd,
-      env: process.env,
+      env: opts.env ? { ...process.env, ...opts.env } : process.env,
     });
 
     let stdout = "";
@@ -64,14 +64,19 @@ export function registerShellTools(server: McpServer) {
           .string()
           .optional()
           .describe("Optional stdin input to pipe into the command."),
+        env: z
+          .record(z.string())
+          .optional()
+          .describe("Extra environment variables to set (merged with existing env). Example: {NODE_ENV: 'production', DEBUG: '1'}"),
       }),
     },
-    async ({ command, cwd, timeout, input }) => {
+    async ({ command, cwd, timeout, input, env }) => {
       const t0 = Date.now();
       const result = await runCommand(command, {
         cwd,
         timeout: timeout ?? 30000,
         input,
+        env,
       });
       const elapsed = Date.now() - t0;
 
