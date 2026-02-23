@@ -320,7 +320,8 @@ return shortcut & "|" & (isEnabled as string)`);
         } catch {
           // Diagnostic failed — just show original error
         }
-        return errorResult(`Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}${diagnostic}${appWarn}`);
+        const extra = await afterAction(undefined, screenshot);
+        return errorResult(`Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}${diagnostic}${appWarn}`, ...extra);
       }
 
       const extra = await afterAction(wait, screenshot);

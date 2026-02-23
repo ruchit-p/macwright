@@ -201,7 +201,7 @@ export function registerNativeUITools(server: McpServer) {
 
       // Parallelize: post-click verify (AX read) + afterAction (both independent reads)
       const verifyPromise = verify
-        ? new Promise<Record<string, unknown> | undefined>(async (resolve) => {
+        ? (async (): Promise<Record<string, unknown> | undefined> => {
             await new Promise(r => setTimeout(r, 200)); // let UI settle
             try {
               const verifyScript = buildAXFindScript({
@@ -219,14 +219,14 @@ export function registerNativeUITools(server: McpServer) {
                   if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle"].includes(vRole)) {
                     info.checked = vVal === "1";
                   }
-                  return resolve(info);
+                  return info;
                 } else if (vLines[0] === "NOTFOUND" || vLines[0]?.startsWith("NOTFOUND")) {
-                  return resolve({ elementFound: false, warning: "Element not found after click" });
+                  return { elementFound: false, warning: "Element not found after click" };
                 }
               }
             } catch { /* best-effort */ }
-            resolve(undefined);
-          })
+            return undefined;
+          })()
         : Promise.resolve(undefined);
 
       const elapsed = Date.now() - t0;

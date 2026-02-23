@@ -170,7 +170,8 @@ end tell`;
             return textResult(JSON.stringify({ dismissed: true, button, sheetTexts: texts }), ...extra);
           }
           // Sheet/dialog found but button not found
-          return errorResult(JSON.stringify({ error: `Button "${button}" not found`, availableButtons: buttons }));
+          const extra = await afterAction(undefined, screenshot);
+          return errorResult(JSON.stringify({ error: `Button "${button}" not found`, availableButtons: buttons }), ...extra);
         }
       }
 
