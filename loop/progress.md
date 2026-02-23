@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 608
+## Current Iteration: 615
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -465,6 +465,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 605 | management.ts | **REFACTOR**: DRY jxaScreenBounds constant — shared JXA preamble for list_windows + get_frontmost_app. management.ts 610→601 lines | Phase 5 |
 | 606 | ax-helpers.ts, management.ts | **REFACTOR**: extract getDisplayVisibleArea shared helper — DRY display visible area query for resize_window + moveWindowToDisplay. management.ts 601→590 | Phase 5 |
 | 607 | MEMORY.md | **DOCS**: update architecture section with new shared helpers from loops 601-606 | Phase 5 |
+| 608 | exec.ts + 4 files | **REFACTOR**: extract getWindowBounds shared helper — DRY 5 callers (resolveWindowRelative, screenshot, scroll, mouse, read-ui). Net -13 lines | Phase 5 |
+| 609 | system.ts | **REFACTOR**: DRY wait_for_ui element props extraction — shared axElPropsAS constant for pos/value/enabled block. system.ts 739→729 lines | Phase 5 |
+| 610 | ax-helpers.ts, management.ts | **PERF**: getWindowInfo includes pid+bundleId (zero-cost), removes separate osascript call from open_app. management.ts 590→580 | Phase 5 |
+| 611 | read-ui.ts | **CLEANUP**: remove dead buildScopeRef alias, use resolveGroupPath directly | Phase 5 |
+| 612 | keyboard.ts | **PERF**: merge 3 sequential osascript calls into 1 for type_text verify/submit/tab. Saves ~400ms | Phase 5 |
+| 613 | keyboard.ts | **REFACTOR**: extract parseComboKey helper — DRY combo notation parsing ("cmd+shift+s") from sequence + main path. keyboard.ts 550→540 | Phase 5 |
+| 614 | progress | **DOCS**: progress update for iterations 608-614 | Phase 5 |
 
 ## Key Lessons
 
