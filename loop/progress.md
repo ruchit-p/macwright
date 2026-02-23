@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 280
+## Current Iteration: 282
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1089,6 +1089,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 278 | workflow | **E2E TEST**: Full native workflow — Spotlight→Notes→New Note→Type→Verify via read_ui. Zero AppleScript tell blocks for content. Spotlight+keyboard+AX verification all worked | Phase 3 complete ✓ |
 | 279 | docs | **IMPROVE**: Reorganized MEMORY.md to 110 lines (was 309+). Split Safari patterns to safari-patterns.md. Updated tool count to 60. All new tools documented | Phase 5 polish ✓ |
 | 280 | skills | **NEW SKILL**: native-mac-automation.md — decision tree (which tool when), common patterns, complete workflow examples. Persists across sessions | Phase 5 polish ✓ |
+| 281 | mouse.ts | **NEW TOOL**: hover_and_wait — move mouse, wait for tooltip, screenshot. Tested: Finder "Share the selected items" tooltip captured | Phase 2 complete ✓ |
+| 282 | workflow | **E2E TEST**: Web form via ONLY screenshot+click+type on httpbin.org — filled name/phone/email, selected radio, checked boxes, typed textarea, submitted. All values correct in response JSON | Phase 3 complete ✓ |
 
 ## Session Summary (loops 10-25)
 
