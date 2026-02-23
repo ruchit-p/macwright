@@ -35,6 +35,8 @@ export function registerScrollTools(server: McpServer) {
           .describe("Modifier keys to hold while scrolling (e.g. ['ctrl'] for Ctrl+scroll = zoom in/out, ['shift'] for horizontal scroll in some apps)"),
         app: z.string().optional()
           .describe("App to scroll in. If provided, activates this app first to ensure it receives the scroll event."),
+        windowRelative: z.boolean().optional()
+          .describe("If true and 'app' is provided, treat x/y as relative to the app window origin (0,0 = top-left of window). Coordinates are converted to screen coordinates automatically."),
         wait: z
           .number()
           .optional()
@@ -45,7 +47,7 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, capture a screenshot after scrolling and include it in the response."),
       }),
     },
-    async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, app, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, app, windowRelative, wait, screenshot }) => {
       const amount = rawAmount ?? (pages ? pages * 20 : 0);
       // Focus target app if specified
       if (app) {
@@ -72,6 +74,19 @@ export function registerScrollTools(server: McpServer) {
             content: [{ type: "text", text: "x and y coordinates are required (or provide 'app' to auto-aim at window center)" }],
             isError: true,
           };
+        }
+      }
+
+      // Convert window-relative coords to screen coords
+      if (windowRelative && app && rawX !== undefined && rawY !== undefined) {
+        const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
+        const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
+        if (wr.exitCode === 0) {
+          const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
+          if (nums && nums.length >= 2) {
+            x = nums[0] + rawX;
+            y = nums[1] + rawY;
+          }
         }
       }
 
