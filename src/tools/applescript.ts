@@ -59,13 +59,18 @@ export function registerAppleScriptTools(server: McpServer) {
       }
 
       const elapsed = Date.now() - t0;
-      if (notify) {
-        const status = result.exitCode === 0 ? "completed" : `error (exit ${result.exitCode})`;
-        const notifScript = `display notification ${JSON.stringify(`${status} (${(elapsed / 1000).toFixed(1)}s)`)} with title "AppleScript"`;
-        await execCommand("/usr/bin/osascript", ["-e", notifScript], { timeout: 3000 }).catch(() => {});
+      if (result.exitCode !== 0) {
+        if (notify) {
+          const notifScript = `display notification ${JSON.stringify(`error (exit ${result.exitCode}) (${(elapsed / 1000).toFixed(1)}s)`)} with title "AppleScript"`;
+          execCommand("/usr/bin/osascript", ["-e", notifScript], { timeout: 3000 }).catch(() => {});
+        }
+        return errorResult(`AppleScript error: ${result.stderr}`);
       }
-      if (result.exitCode !== 0) return errorResult(`AppleScript error: ${result.stderr}`);
-      const extra = await afterAction(wait, screenshot);
+      // Parallelize: notification + afterAction (both independent post-execution operations)
+      const notifPromise = notify
+        ? execCommand("/usr/bin/osascript", ["-e", `display notification ${JSON.stringify(`completed (${(elapsed / 1000).toFixed(1)}s)`)} with title "AppleScript"`], { timeout: 3000 }).catch(() => {})
+        : Promise.resolve();
+      const [, extra] = await Promise.all([notifPromise, afterAction(wait, screenshot)]);
       const timingStr = elapsed >= 1000 ? ` (${(elapsed / 1000).toFixed(1)}s)` : "";
       return textResult((result.stdout.trimEnd() || "(no output)") + timingStr, ...extra);
     }
