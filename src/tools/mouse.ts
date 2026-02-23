@@ -71,12 +71,14 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        hitTest: z.boolean().optional()
+          .describe("If true, verify the click target by doing an AX hit-test at the coordinates. Reports what app/element is at that position."),
         modifiers: modifiersSchema,
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, modifiers, app, wait, screenshot }) => {
+    async ({ x, y, hitTest, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
       const displays = await getAllDisplayBounds();
       const args = buildClickArgs(`c:${x},${y}`, modifiers);
@@ -90,8 +92,28 @@ export function registerMouseTools(server: McpServer) {
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(x, y, displays);
       const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
+      let hitInfo = "";
+      if (hitTest) {
+        try {
+          const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
+            `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
+            `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +
+            `var hit=ref[0];if(hit){var pid=Ref();$.AXUIElementGetPid(hit,pid);` +
+            `var app=$.NSRunningApplication.runningApplicationWithProcessIdentifier(pid[0]);` +
+            `var n=app.localizedName.js;var r=Ref();` +
+            `$.AXUIElementCopyAttributeValue(hit,$.kAXRoleAttribute,r);` +
+            `var role=ObjC.unwrap(r[0])||'';var t=Ref();` +
+            `$.AXUIElementCopyAttributeValue(hit,$.kAXTitleAttribute,t);` +
+            `var title=ObjC.unwrap(t[0])||'';JSON.stringify({app:n,role:role,title:title})}else{'null'}`;
+          const axR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 3000 });
+          if (axR.exitCode === 0 && axR.stdout.trim() !== "null") {
+            const info = JSON.parse(axR.stdout.trim());
+            hitInfo = ` — hit: ${info.role}${info.title ? ` "${info.title}"` : ""} in ${info.app}`;
+          }
+        } catch { /* ignore */ }
+      }
       return {
-        content: [{ type: "text", text: `Clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
+        content: [{ type: "text", text: `Clicked at (${x}, ${y})${modStr}${hitInfo}${warn}` }, ...extra],
       };
     }
   );
