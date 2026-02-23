@@ -65,16 +65,18 @@ end tell`;
           await new Promise(r => setTimeout(r, 300));
         }
       }
-      const extra = await afterAction(waitMs, screenshot);
-      // Report what app is now frontmost with window bounds (verifies Spotlight launched something)
-      let info: Record<string, unknown> = { spotlight: query };
+      // Parallelize: afterAction (wait+screenshot) + frontmostApp info query (both read-only)
+      const fmScript = `var se=Application('System Events');var p=se.applicationProcesses.whose({frontmost:true})[0];` +
+        `var o={app:p.name()};try{o.pid=p.unixId()}catch(e){}` +
+        `try{var w=p.windows[0];o.title=w.name();var pos=w.position();var sz=w.size();` +
+        `o.bounds={x:pos[0],y:pos[1],width:sz[0],height:sz[1]}}catch(e){}JSON.stringify(o)`;
+      const [extra, fmResult] = await Promise.all([
+        afterAction(waitMs, screenshot),
+        execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", fmScript], { timeout: 3000 }).catch(() => null),
+      ]);
+      const info: Record<string, unknown> = { spotlight: query };
       try {
-        const fmScript = `var se=Application('System Events');var p=se.applicationProcesses.whose({frontmost:true})[0];` +
-          `var o={app:p.name()};try{o.pid=p.unixId()}catch(e){}` +
-          `try{var w=p.windows[0];o.title=w.name();var pos=w.position();var sz=w.size();` +
-          `o.bounds={x:pos[0],y:pos[1],width:sz[0],height:sz[1]}}catch(e){}JSON.stringify(o)`;
-        const fmResult = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", fmScript], { timeout: 3000 });
-        if (fmResult.exitCode === 0) {
+        if (fmResult && fmResult.exitCode === 0) {
           const parsed = JSON.parse(fmResult.stdout.trim());
           if (parsed.app) info.frontmostApp = parsed.app;
           if (parsed.pid) info.pid = parsed.pid;
