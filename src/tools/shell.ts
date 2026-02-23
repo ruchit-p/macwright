@@ -149,14 +149,12 @@ export function registerShellTools(server: McpServer) {
       // legitimate results, not tool failures. Caller can check "exit code: N" in the text.
       const isError = result.timedOut;
 
-      // Send notification if requested
-      if (notify) {
-        const status = result.timedOut ? "timed out" : (result.exitCode === 0 ? "completed" : `exit ${result.exitCode}`);
-        const notifScript = `display notification ${JSON.stringify(`${status} (${(elapsed / 1000).toFixed(1)}s)`)} with title "Shell Command" subtitle ${JSON.stringify(command.slice(0, 60))}`;
-        await execCommand("/usr/bin/osascript", ["-e", notifScript], { timeout: 3000 }).catch(() => {});
-      }
-
-      const extra = await afterAction(wait, screenshot);
+      // Parallelize: notification + afterAction (both independent post-command operations)
+      const notifPromise = notify
+        ? (() => { const status = result.timedOut ? "timed out" : (result.exitCode === 0 ? "completed" : `exit ${result.exitCode}`);
+          return execCommand("/usr/bin/osascript", ["-e", `display notification ${JSON.stringify(`${status} (${(elapsed / 1000).toFixed(1)}s)`)} with title "Shell Command" subtitle ${JSON.stringify(command.slice(0, 60))}`], { timeout: 3000 }).catch(() => {}); })()
+        : Promise.resolve();
+      const [, extra] = await Promise.all([notifPromise, afterAction(wait, screenshot)]);
       return isError ? errorResult(text, ...extra) : textResult(text, ...extra);
     }
   );
