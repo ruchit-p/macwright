@@ -148,10 +148,12 @@ export function registerScreenshotTools(server: McpServer) {
         cursor: z.boolean().optional().describe("If true, include the mouse cursor in the screenshot. By default, cursor is hidden."),
         quality: z.number().int().min(1).max(100).optional()
           .describe("JPEG quality (1-100). Lower = smaller file, higher = better quality. Only applies to jpg format. Default: system default (~75)."),
+        grayscale: z.boolean().optional()
+          .describe("If true, convert to grayscale. Reduces file size when color information isn't needed."),
         delay: z.number().optional().describe("Milliseconds to wait before capturing. Useful for animations/transitions to complete."),
       }),
     },
-    async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, cursor, quality, delay }) => {
+    async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, cursor, quality, grayscale, delay }) => {
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
@@ -217,6 +219,11 @@ export function registerScreenshotTools(server: McpServer) {
         // Apply JPEG quality if specified
         if (quality && ext === "jpg") {
           await execCommand("/usr/bin/sips", ["-s", "formatOptions", String(quality), tmpFile], { timeout: 5000 });
+        }
+
+        // Convert to grayscale if requested (sips color profile approach)
+        if (grayscale) {
+          await execCommand("/usr/bin/sips", ["-m", "/System/Library/ColorSync/Profiles/Generic Gray Gamma 2.2 Profile.icc", tmpFile], { timeout: 5000 });
         }
 
         // Get final dimensions for reporting
