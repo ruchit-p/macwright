@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 606
+## Current Iteration: 608
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -463,6 +463,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 603 | system.ts | **FIX+REFACTOR**: DRY search script shortcut reading — use axReadShortcutAS shared constant. Fixes missing modVal 3/5 in search mode. system.ts 761→739 lines | Phase 5 |
 | 604 | navigation.ts | **REFACTOR**: safari_url uses retryOnBlocker helper. Simplifies error handling, adds Escape-retry on initial attempt. navigation.ts 570→557 lines | Phase 5 |
 | 605 | management.ts | **REFACTOR**: DRY jxaScreenBounds constant — shared JXA preamble for list_windows + get_frontmost_app. management.ts 610→601 lines | Phase 5 |
+| 606 | ax-helpers.ts, management.ts | **REFACTOR**: extract getDisplayVisibleArea shared helper — DRY display visible area query for resize_window + moveWindowToDisplay. management.ts 601→590 | Phase 5 |
+| 607 | MEMORY.md | **DOCS**: update architecture section with new shared helpers from loops 601-606 | Phase 5 |
 
 ## Key Lessons
 
