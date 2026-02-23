@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 470
+## Current Iteration: 476
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -327,6 +327,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 467 | progress/MEMORY | **DOCS**: progress update for iterations 466-467 | Phase 5 |
 | 468 | native-ui.ts | **FEAT**: read_ui `regex` param — text filter treated as regex pattern (case-insensitive) | Phase 5 |
 | 469 | system.ts | **FEAT**: wait_for_ui `texts` param — wait for any of multiple text strings | Phase 5 |
+| 470 | system.ts | **FEAT**: wait_for_ui `matchedSearch` in response when using `texts` param | Phase 5 |
+| 471 | system.ts | **FEAT**: wait_for_ui `pollInterval` param for configurable polling speed | Phase 5 |
+| 472 | scroll.ts | **FEAT**: scroll auto-aims at window center when `app` provided without x/y | Phase 5 |
+| 473 | system.ts | **FEAT**: open_spotlight `waitTimeout` param for slow-launching apps | Phase 5 |
+| 474 | system.ts | **FEAT**: open_spotlight `noEnter` param to preview search results | Phase 5 |
+| 475 | management.ts | **FEAT**: resize_window `half` param — snap to left/right half of screen | Phase 5 |
 
 ## Key Lessons
 
