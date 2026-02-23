@@ -217,8 +217,16 @@ set line_ to "C" & dlm & (t as string) & dlm & (v as string)
 end if
 else if r is "AXTextField" or r is "AXTextArea" then
 set v to value of el
+set ph to ""
+try
+set ph to value of attribute "AXPlaceholderValue" of el as string
+end try
 if v is not missing value then
+if ph is not missing value and ph is not "" then
+set line_ to "I" & dlm & v & dlm & ph
+else
 set line_ to "I" & dlm & v
+end if
 end if
 else if r is "AXPopUpButton" or r is "AXComboBox" then
 set v to value of el
@@ -374,6 +382,7 @@ end tell`;
 
       type UIElement = {
         type: string; text: string; checked?: boolean;
+        placeholder?: string;
         x?: number; y?: number; width?: number; height?: number;
         enabled?: boolean;
       };
@@ -395,8 +404,14 @@ end tell`;
         if (hasChecked && parts.length >= 3) {
           el.checked = parts[2] === "1";
         }
+        // Input placeholder: 3rd field is placeholder if non-numeric
+        let extraFields = 0;
+        if (code === "I" && parts.length >= 3 && parts[2] !== "" && !/^-?\d+$/.test(parts[2])) {
+          el.placeholder = parts[2];
+          extraFields = 1;
+        }
         // Coords are next 4 fields: x, y, w, h. Optional "D" flag for disabled after.
-        const coordStart = hasChecked ? 3 : 2;
+        const coordStart = (hasChecked ? 3 : 2) + extraFields;
         if (parts.length >= coordStart + 4) {
           el.x = parseInt(parts[coordStart], 10);
           el.y = parseInt(parts[coordStart + 1], 10);
@@ -416,7 +431,13 @@ end tell`;
       }
       if (textFilter) {
         const lower = textFilter.toLowerCase();
-        filtered = filtered.filter((e) => exactMatch ? e.text.toLowerCase() === lower : e.text.toLowerCase().includes(lower));
+        filtered = filtered.filter((e) => {
+          const t = e.text.toLowerCase();
+          const p = e.placeholder?.toLowerCase() || "";
+          return exactMatch
+            ? (t === lower || p === lower)
+            : (t.includes(lower) || p.includes(lower));
+        });
       }
 
       // Sort by visual position if requested
