@@ -50,12 +50,17 @@ ax_click(text: 'Wi', app: 'System Settings')
 # With timeout for loading UI
 ax_click(text: 'Network', timeout: 5000)
 
+# Scoped to UI group (faster — skips unrelated elements)
+ax_click(text: 'Back', app: 'Finder', group: 'toolbar')
+
 # By coordinates (from screenshot or read_ui)
 click(x: 500, y: 300)
 
 # AX action (press, setValue, increment, decrement, showMenu)
 ax_action(text: 'Search', app: 'Finder', action: 'press')
 ax_action(text: '', app: 'Notes', action: 'setValue', value: 'New text')
+
+# Both ax_click/ax_action report enabled:false for disabled elements
 ```
 
 ## Keyboard Interaction
@@ -83,6 +88,9 @@ wait_for_ui(text: 'Wi-Fi', app: 'System Settings', timeout: 5000)
 
 # Wait for element to disappear
 wait_for_ui(text: 'Loading', gone: true, timeout: 10000)
+
+# Scoped to UI group (faster polling)
+wait_for_ui(text: 'sidebar item', group: 'sidebar', timeout: 5000)
 ```
 
 ## Menu Navigation
@@ -111,6 +119,7 @@ dismiss_sheet(app: 'Safari')
 5. **Always activate app first**: Native clicks hit whatever is frontmost
 6. **Coordinates are logical pixels**: 1728x952, NOT screenshot pixels (1280px)
 7. **Icon-only buttons**: Many toolbar buttons have no title, only description. ax_click now searches both title AND description automatically
+8. **Disabled elements**: read_ui shows `enabled:false`, ax_click/ax_action warn when clicking disabled controls
 
 ## Complete Workflow Example
 ```
