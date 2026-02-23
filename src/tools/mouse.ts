@@ -224,6 +224,15 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x, y, dx, dy, steps, duration, windowRelative, app, wait, screenshot }) => {
+      if (x === undefined && y === undefined && dx === undefined && dy === undefined) {
+        return errorResult("Provide x/y (absolute) or dx/dy (relative) coordinates.");
+      }
+      if ((x !== undefined || y !== undefined) && (dx !== undefined || dy !== undefined)) {
+        return errorResult("Cannot combine x/y (absolute) with dx/dy (relative). Use one or the other.");
+      }
+      if (duration !== undefined && !steps) {
+        return errorResult("duration requires steps — it controls total time for smooth movement.");
+      }
       const [appWarn, displays] = await Promise.all([
         activateApp(app),
         getAllDisplayBounds(),
@@ -289,6 +298,12 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, steps, duration, windowRelative, modifiers, app, wait, screenshot }) => {
+      if ((rawEndX !== undefined || rawEndY !== undefined) && (dx !== undefined || dy !== undefined)) {
+        return errorResult("Cannot combine endX/endY (absolute) with dx/dy (relative). Use one or the other.");
+      }
+      if (rawEndX === undefined && rawEndY === undefined && dx === undefined && dy === undefined) {
+        return errorResult("Provide endX/endY (absolute) or dx/dy (relative) for drag destination.");
+      }
       const [appWarn, [startX, startY], displays] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawStartX, rawStartY, app, windowRelative),
