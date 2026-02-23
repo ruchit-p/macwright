@@ -193,20 +193,11 @@ export function registerScreenshotTools(server: McpServer) {
         if (result.exitCode !== 0) return errorResult(`Screenshot failed: ${result.stderr}`);
         // Downscale if image is wider than maxWidth (default 1280px, 0 to disable)
         if (maxWidth && maxWidth > 0) {
-          // Check current width first to avoid upscaling
-          const info = await execCommand(
-            "/usr/bin/sips",
-            ["-g", "pixelWidth", tmpFile],
-            { timeout: 5000 }
-          );
+          // Check current width first to avoid upscaling (-Z upscales, --resampleWidth upscales too)
+          const info = await execCommand("/usr/bin/sips", ["-g", "pixelWidth", tmpFile], { timeout: 5000 });
           const widthMatch = info.stdout.match(/pixelWidth:\s*(\d+)/);
-          const currentWidth = widthMatch ? parseInt(widthMatch[1], 10) : 0;
-          if (currentWidth > maxWidth) {
-            await execCommand(
-              "/usr/bin/sips",
-              ["--resampleWidth", String(maxWidth), tmpFile],
-              { timeout: 10000 }
-            );
+          if (widthMatch && parseInt(widthMatch[1], 10) > maxWidth) {
+            await execCommand("/usr/bin/sips", ["--resampleWidth", String(maxWidth), tmpFile], { timeout: 10000 });
           }
         }
 
