@@ -29,6 +29,8 @@ export function registerScrollTools(server: McpServer) {
           .describe(
             "Horizontal scroll amount. Positive = right, negative = left."
           ),
+        smooth: z.boolean().optional()
+          .describe("If true, break scroll into small 3-line increments with 30ms delays. Smoother animation and more reliable for apps that handle large scroll deltas poorly."),
         modifiers: z.array(z.enum(["cmd", "ctrl", "alt", "shift"])).optional()
           .describe("Modifier keys to hold while scrolling (e.g. ['ctrl'] for Ctrl+scroll = zoom in/out, ['shift'] for horizontal scroll in some apps)"),
         app: z.string().optional()
@@ -43,7 +45,7 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, capture a screenshot after scrolling and include it in the response."),
       }),
     },
-    async ({ x, y, amount: rawAmount, pages, horizontalAmount, modifiers, app, wait, screenshot }) => {
+    async ({ x, y, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, app, wait, screenshot }) => {
       const amount = rawAmount ?? (pages ? pages * 20 : 0);
       // Focus target app if specified
       if (app) {
@@ -71,24 +73,48 @@ export function registerScrollTools(server: McpServer) {
       const modFlagMap: Record<string, number> = { shift: 0x20000, ctrl: 0x40000, alt: 0x80000, cmd: 0x100000 };
       const flags = modifiers?.reduce((f, m) => f | (modFlagMap[m] || 0), 0) || 0;
       const flagLine = flags ? `$.CGEventSetFlags(event, ${flags});` : "";
-      const script = `
+
+      if (smooth && Math.abs(amount) > 3) {
+        // Smooth scroll: break into 3-line increments with delay
+        const step = amount > 0 ? 3 : -3;
+        const steps = Math.ceil(Math.abs(amount) / 3);
+        const smoothScript = `ObjC.import('CoreGraphics');` +
+          `for(var i=0;i<${steps};i++){` +
+          `var rem=${Math.abs(amount)}-i*3;var a=Math.min(rem,3)*${amount > 0 ? 1 : -1};` +
+          `var event=$.CGEventCreateScrollWheelEvent(null,1,2,-a,${-hAmount});` +
+          `${flagLine}$.CGEventPost($.kCGHIDEventTap,event);` +
+          `$.NSThread.sleepForTimeInterval(0.03);}`;
+        const scrollResult = await execCommand(
+          "/usr/bin/osascript",
+          ["-l", "JavaScript", "-e", smoothScript],
+          { timeout: Math.max(5000, steps * 50) }
+        );
+        if (scrollResult.exitCode !== 0) {
+          return {
+            content: [{ type: "text", text: `Smooth scroll failed: ${scrollResult.stderr}` }],
+            isError: true,
+          };
+        }
+      } else {
+        const script = `
 ObjC.import('CoreGraphics');
 var event = $.CGEventCreateScrollWheelEvent(null, 1, 2, ${-amount}, ${-hAmount});
 ${flagLine}
 $.CGEventPost($.kCGHIDEventTap, event);
 `;
-      const scrollResult = await execCommand(
-        "/usr/bin/osascript",
-        ["-l", "JavaScript", "-e", script],
-        { timeout: 5000 }
-      );
-      if (scrollResult.exitCode !== 0) {
-        return {
-          content: [
-            { type: "text", text: `Scroll failed: ${scrollResult.stderr}` },
-          ],
-          isError: true,
-        };
+        const scrollResult = await execCommand(
+          "/usr/bin/osascript",
+          ["-l", "JavaScript", "-e", script],
+          { timeout: 5000 }
+        );
+        if (scrollResult.exitCode !== 0) {
+          return {
+            content: [
+              { type: "text", text: `Scroll failed: ${scrollResult.stderr}` },
+            ],
+            isError: true,
+          };
+        }
       }
 
       const extra = await afterAction(wait, screenshot);
