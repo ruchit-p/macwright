@@ -462,11 +462,19 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true, also walk up the AX parent hierarchy (up to 5 levels). Shows role+title of each ancestor. Useful for understanding element context."),
         children: z.boolean().optional()
           .describe("If true, show immediate AX children of the element (role, title, value). Useful for exploring container contents at a point."),
+        app: z.string().optional()
+          .describe("App to inspect in. If provided, activates this app first to ensure it's frontmost."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the element info."),
       }),
     },
-    async ({ x, y, parent, children, screenshot }) => {
+    async ({ x, y, parent, children, app, screenshot }) => {
+      // Activate target app if specified
+      if (app) {
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+        ], { timeout: 3000 });
+      }
       const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
         `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
         `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +
