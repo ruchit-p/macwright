@@ -219,4 +219,40 @@ export function registerMouseTools(server: McpServer) {
       };
     }
   );
+
+  server.registerTool(
+    "hover_and_wait",
+    {
+      title: "Hover and Wait",
+      description:
+        "Move mouse to coordinates, wait for tooltip/popover to appear, then take a screenshot. " +
+        "Useful for discovering tooltip text on native macOS UI elements (toolbar icons, status items, etc.). " +
+        "Also useful for triggering hover states in native apps before reading with read_ui.",
+      inputSchema: z.object({
+        x: z.number().describe("X coordinate in screen pixels"),
+        y: z.number().describe("Y coordinate in screen pixels"),
+        delay: z.number().optional().default(800).describe("Milliseconds to wait after hover for tooltip to appear. Default 800ms."),
+      }),
+    },
+    async ({ x, y, delay: hoverDelay }) => {
+      const bounds = await getScreenBounds();
+      const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
+      if (moveResult.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Hover failed: ${moveResult.stderr}` }],
+          isError: true,
+        };
+      }
+
+      // Wait for tooltip/popover to appear
+      await new Promise(r => setTimeout(r, hoverDelay));
+
+      // Take screenshot to capture tooltip
+      const extra = await afterAction(undefined, true);
+      const warn = coordWarning(x, y, bounds);
+      return {
+        content: [{ type: "text", text: `Hovered at (${x}, ${y}) and waited ${hoverDelay}ms${warn}` }, ...extra],
+      };
+    }
+  );
 }
