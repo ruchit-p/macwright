@@ -299,9 +299,12 @@ export function registerMouseTools(server: McpServer) {
       title: "Get Mouse Position",
       description:
         "Get the current mouse cursor position as screen coordinates. Useful for calibrating coordinate systems and verifying where the cursor is.",
-      inputSchema: z.object({}),
+      inputSchema: z.object({
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot showing current cursor position."),
+      }),
     },
-    async () => {
+    async ({ screenshot }) => {
       const result = await execCommand("cliclick", ["p:"]);
       if (result.exitCode !== 0) {
         return {
@@ -337,12 +340,14 @@ export function registerMouseTools(server: McpServer) {
           if (axInfo.title) info.elementTitle = axInfo.title;
         }
       } catch { /* ignore AX errors */ }
+      const extra = await afterAction(undefined, screenshot);
       return {
         content: [
           {
             type: "text",
             text: JSON.stringify(info),
           },
+          ...extra,
         ],
       };
     }
