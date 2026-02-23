@@ -60,9 +60,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Find elements near a screen coordinate, sorted by distance from the point. Only returns elements whose center is within radius pixels. Useful for 'what's near this point?' queries."),
         checked: z.boolean().optional()
           .describe("Filter checkboxes/radios/disclosures by checked state. true = only checked, false = only unchecked."),
+        enabled: z.boolean().optional()
+          .describe("Filter by enabled state. true = only enabled elements, false = only disabled elements. Useful for finding greyed-out controls."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -594,6 +596,12 @@ end tell`;
       // Filter by checked state (for checkboxes, radios, disclosures)
       if (checkedFilter !== undefined) {
         filtered = filtered.filter((e) => e.checked === checkedFilter);
+      }
+      // Filter by enabled state
+      if (enabledFilter !== undefined) {
+        filtered = filtered.filter((e) =>
+          enabledFilter ? e.enabled !== false : e.enabled === false
+        );
       }
 
       // Filter by bounding rectangle
