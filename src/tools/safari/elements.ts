@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, screenshotError } from "../../utils/capture.js";
 import { isScreenLocked } from "../../utils/screen-lock.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildErrDiagJS, awaitElement, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, type ClickData } from "./helpers.js";
+import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildErrSuffix, buildErrDiagJS, awaitElement, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, type ClickData } from "./helpers.js";
 
 export function registerSafariElementTools(server: McpServer) {
   server.registerTool(
@@ -65,7 +65,7 @@ export function registerSafariElementTools(server: McpServer) {
       // Shared JS helper: populate element properties (href, target, ariaLabel, form fields) on object o
       const elPropsFn = `function _ep(el,o,_or){if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_or+"/")?el.href.slice(_or.length):el.href===_or?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;var _rl=el.getAttribute("role");if(_rl)o.role=_rl;var _ti=el.title;if(_ti&&_ti!==(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim())o.title=_ti.slice(0,100);if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"||el.tagName==="SELECT"){if(el.type)o.type=el.type;if(el.name)o.name=el.name;if(el.placeholder)o.placeholder=el.placeholder;if(el.type==="checkbox"||el.type==="radio"){if(el.checked)o.checked=true}else if(el.tagName==="SELECT"){var so=el.options[el.selectedIndex];o.value=so?so.text:""}else if(el.value)o.value=el.value;if(el.disabled)o.disabled=true;if(el.required)o.required=true}}`;
       const diagCode = (text || href) ? `var _ub=document.querySelectorAll(${selJson});var _diag=_ub.length>0?". Found "+_ub.length+" "+${selJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){var t=(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40);return '"'+t+'"'}).join(", "):"";` : `var _diag="";`;
-      const errSuffix = `${text ? ` + " with text: " + ${JSON.stringify(text)}` : ""}${href ? ` + " with href: " + ${JSON.stringify(href)}` : ""}`;
+      const errSuffix = buildErrSuffix(text, href);
       const jsCode = all
         ? `(function() {
   try{
@@ -264,8 +264,7 @@ export function registerSafariElementTools(server: McpServer) {
     async ({ selector, text: textFilter, href: hrefFilter, index, timeout, wait, screenshot }) => {
       const selectorJson = JSON.stringify(selector);
       const { stmt: findEl, expr: findElExpr } = buildFindElJS(selector, textFilter, hrefFilter, index);
-      const errSuffix = (textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "") + (hrefFilter ? ` + " with href: " + ${JSON.stringify(hrefFilter)}` : "");
-      const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
+      const { code: errDiag, ref: errDiagRef, suffix: errSuffix } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
 
       // Auto-wait for element if timeout specified
       if (timeout) {
@@ -305,8 +304,7 @@ export function registerSafariElementTools(server: McpServer) {
       const behavior = smooth ? "smooth" : "instant";
       const selectorJson = JSON.stringify(selector);
       const { stmt: findEl, expr: findElExpr } = buildFindElJS(selector, textFilter, hrefFilter, index);
-      const errSuffix = (textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "") + (hrefFilter ? ` + " with href: " + ${JSON.stringify(hrefFilter)}` : "");
-      const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
+      const { code: errDiag, ref: errDiagRef, suffix: errSuffix } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
 
       // Auto-wait for element if timeout specified
       if (timeout) {

@@ -212,8 +212,14 @@ export async function awaitElement(
 
 // Shared helper: build JS diagnostic for when a text/href filter matches no elements.
 // Shows what elements the base selector matched to help debug filter issues.
-export function buildErrDiagJS(selectorJson: string, textFilter?: string, hrefFilter?: string): { code: string; ref: string } {
-  if (!textFilter && !hrefFilter) return { code: "", ref: "" };
+// Build JS error suffix for text/href filter descriptions (e.g. ' + " with text: " + "foo"')
+export function buildErrSuffix(textFilter?: string, hrefFilter?: string): string {
+  return (textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "") + (hrefFilter ? ` + " with href: " + ${JSON.stringify(hrefFilter)}` : "");
+}
+
+export function buildErrDiagJS(selectorJson: string, textFilter?: string, hrefFilter?: string): { code: string; ref: string; suffix: string } {
+  const suffix = buildErrSuffix(textFilter, hrefFilter);
+  if (!textFilter && !hrefFilter) return { code: "", ref: "", suffix };
   // When href filter is active, show href attributes; otherwise show text content
   const sampleExpr = hrefFilter
     ? `Array.from(_ub).slice(0,5).map(function(e){var h=e.getAttribute("href")||"";var t=(e.innerText||"").replace(/\\s+/g," ").trim().slice(0,30);return '"'+t+'" ('+h.slice(0,60)+')'}).join(", ")`
@@ -221,6 +227,7 @@ export function buildErrDiagJS(selectorJson: string, textFilter?: string, hrefFi
   return {
     code: `var _ub=document.querySelectorAll(${selectorJson});var _diag=_ub.length>0?". Found "+_ub.length+" "+${selectorJson}+" elements: "+${sampleExpr}:". No "+${selectorJson}+" elements on page";`,
     ref: "+_diag",
+    suffix,
   };
 }
 
@@ -321,8 +328,7 @@ export async function findElementScreenCoords(selector: string, textFilter?: str
   // the bounding rect center may fall in a gap between lines. Try center first, then
   // fall back to top-left quadrant (first line of text).
   const { stmt: findEl } = buildFindElJS(selector, textFilter, hrefFilter, index);
-  const errSuffix = (textFilter ? ` + " with text: " + ${JSON.stringify(textFilter)}` : "") + (hrefFilter ? ` + " with href: " + ${JSON.stringify(hrefFilter)}` : "");
-  const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
+  const { code: errDiag, ref: errDiagRef, suffix: errSuffix } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
   // Scroll into view first (if enabled), then read rect — combined in one JS call saves ~300ms
   const scrollCode = scroll ? `el.scrollIntoView({block:'center',behavior:'instant'});` : "";
   const jsCode = `(function() {
