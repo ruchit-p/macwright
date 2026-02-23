@@ -74,8 +74,6 @@ export function registerReadUITool(server: McpServer) {
     },
     async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative }) => {
       const t0 = Date.now();
-      // Build AX scope reference for group parameter
-      const buildScopeRef = resolveGroupPath;
 
       // List top-level groups mode
       if (groupScope === "list") {
@@ -306,7 +304,7 @@ set focInfo to focR & focPosStr
 end if
 end if
 end try
-${groupScope ? `set scopeTarget to ${buildScopeRef(groupScope)} of w
+${groupScope ? `set scopeTarget to ${resolveGroupPath(groupScope)} of w
 set allEls to entire contents of scopeTarget` : "set allEls to entire contents of w"}
 set elCount to count of allEls
 set output to ""
