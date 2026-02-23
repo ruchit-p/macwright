@@ -73,11 +73,13 @@ export function registerShellTools(server: McpServer) {
           .describe("If true, start the command in the background and return immediately with the PID. The process runs detached. Use for long-running tasks like starting servers."),
         maxOutput: z.number().int().min(1024).max(500000).optional()
           .describe("Max bytes per output stream (stdout/stderr) before truncation. Default 51200 (50KB). Increase for commands with large output."),
+        tail: z.number().int().min(1).max(1000).optional()
+          .describe("Only return the last N lines of stdout. Useful for log files and long output."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the command completes."),
       }),
     },
-    async ({ command, cwd, timeout, input, env, background, maxOutput, screenshot }) => {
+    async ({ command, cwd, timeout, input, env, background, maxOutput, tail, screenshot }) => {
       // Background mode: start process detached and return PID immediately
       if (background) {
         const child = spawn("/bin/zsh", ["-c", command], {
@@ -100,6 +102,14 @@ export function registerShellTools(server: McpServer) {
         env,
       });
       const elapsed = Date.now() - t0;
+
+      // Apply tail: keep only last N lines of stdout
+      if (tail && result.stdout) {
+        const lines = result.stdout.split("\n");
+        if (lines.length > tail) {
+          result.stdout = `... (${lines.length - tail} lines omitted)\n` + lines.slice(-tail).join("\n");
+        }
+      }
 
       const MAX_OUTPUT = maxOutput ?? 50 * 1024; // 50KB per stream default
       const truncate = (s: string, label: string) => {
