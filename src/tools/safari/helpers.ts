@@ -1,4 +1,4 @@
-import { execCommand } from "../../utils/exec.js";
+import { execCommand, buildCliclickArgs as buildCliclickArgsBase } from "../../utils/exec.js";
 
 // Shared helper: detect "Safari not running" errors from AppleScript stderr
 export const SAFARI_NOT_RUNNING_MSG = "Safari is not running or has no open windows. Use safari_url(url: '...') to open Safari and navigate.";
@@ -124,14 +124,10 @@ export function buildMouseEventModStr(modifiers?: string[]): string {
   return props.length ? "," + props.join(",") : "";
 }
 
-// Shared helper: build cliclick args with modifier key-down/key-up wrapping
-const CLICLICK_MOD_MAP: Record<string, string> = { Alt: "alt", Control: "ctrl", ControlOrMeta: "cmd", Meta: "cmd", Shift: "shift" };
+// Shared helper: build cliclick args with DOM-style modifier names (Alt, Meta, etc.)
+const DOM_MOD_MAP: Record<string, string> = { Alt: "alt", Control: "ctrl", ControlOrMeta: "cmd", Meta: "cmd", Shift: "shift" };
 export function buildCliclickArgs(clickCmd: string, modifiers?: string[]): string[] {
-  const args: string[] = [];
-  if (modifiers?.length) modifiers.forEach(m => args.push(`kd:${CLICLICK_MOD_MAP[m] ?? m.toLowerCase()}`));
-  args.push(clickCmd);
-  if (modifiers?.length) [...modifiers].reverse().forEach(m => args.push(`ku:${CLICLICK_MOD_MAP[m] ?? m.toLowerCase()}`));
-  return args;
+  return buildCliclickArgsBase(clickCmd, modifiers?.map(m => DOM_MOD_MAP[m] ?? m.toLowerCase()));
 }
 
 // Shared JS: contextual text matching function.

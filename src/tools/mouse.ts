@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, buildCliclickArgs } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 
 // Cache all display bounds for coordinate validation (logical pixels)
@@ -34,23 +34,6 @@ function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
   return ` (WARNING: coords outside all displays — main is ${main.w}×${main.h}. If using screenshot coords, convert: screen_x = screenshot_x / scale)`;
 }
 
-// cliclick modifier key names
-const CLICLICK_MOD_MAP: Record<string, string> = {
-  cmd: "cmd", ctrl: "ctrl", alt: "alt", shift: "shift", fn: "fn",
-};
-
-// Build cliclick args with modifier key down/up wrapping
-function buildClickArgs(clickCmd: string, modifiers?: string[]): string[] {
-  const args: string[] = [];
-  if (modifiers && modifiers.length > 0) {
-    for (const mod of modifiers) args.push(`kd:${CLICLICK_MOD_MAP[mod] || mod}`);
-  }
-  args.push(clickCmd);
-  if (modifiers && modifiers.length > 0) {
-    for (const mod of [...modifiers].reverse()) args.push(`ku:${CLICLICK_MOD_MAP[mod] || mod}`);
-  }
-  return args;
-}
 
 const modifiersSchema = z.array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"])).optional()
   .describe("Modifier keys to hold while clicking (e.g. ['cmd'] for Cmd-click, ['shift'] for Shift-click)");
@@ -89,7 +72,7 @@ async function simpleClickHandler(
   const appWarn = await activateApp(app);
   const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
   const displays = await getAllDisplayBounds();
-  const args = buildClickArgs(`${cmd}:${x},${y}`, modifiers);
+  const args = buildCliclickArgs(`${cmd}:${x},${y}`, modifiers);
   const result = await execCommand("cliclick", args);
   if (result.exitCode !== 0) return errorResult(`${label} failed: ${result.stderr}${appWarn}`);
   const extra = await afterAction(wait, screenshot);
@@ -132,9 +115,7 @@ export function registerMouseTools(server: McpServer) {
       const clickCmd = holdDuration
         ? [`dd:${x},${y}`, `w:${holdDuration}`, `du:${x},${y}`]
         : [`c:${x},${y}`];
-      const args = holdDuration
-        ? [...(modifiers?.length ? modifiers.map(m => `kd:${CLICLICK_MOD_MAP[m] || m}`) : []), ...clickCmd, ...(modifiers?.length ? [...modifiers].reverse().map(m => `ku:${CLICLICK_MOD_MAP[m] || m}`) : [])]
-        : buildClickArgs(`c:${x},${y}`, modifiers);
+      const args = buildCliclickArgs(clickCmd, modifiers);
       const totalClicks = clickCount ?? 1;
       const clickInterval = interval ?? 100;
       for (let ci = 0; ci < totalClicks; ci++) {
@@ -321,26 +302,20 @@ export function registerMouseTools(server: McpServer) {
       const finalEndY = rawEndY !== undefined ? (rawEndY + winOffsetY) : (startY + (dy ?? 0));
       // Auto-compute steps from duration if duration set but steps not
       const effectiveSteps = steps ?? (duration ? Math.max(2, Math.round(duration / 30)) : undefined);
-      // Build drag with modifiers: kd:mod, dd:start, [dm:mid...], du:end, ku:mod
-      const args: string[] = [];
-      if (modifiers && modifiers.length > 0) {
-        for (const mod of modifiers) args.push(`kd:${CLICLICK_MOD_MAP[mod] || mod}`);
-      }
-      args.push(`dd:${startX},${startY}`);
+      // Build drag commands: dd:start, [dm:mid...], du:end — then wrap with modifier kd:/ku:
+      const dragCmds: string[] = [`dd:${startX},${startY}`];
       if (effectiveSteps && effectiveSteps > 1) {
         const delayMs = duration && effectiveSteps > 1 ? Math.round(duration / effectiveSteps) : 0;
         for (let i = 1; i < effectiveSteps; i++) {
           const t = i / effectiveSteps;
           const mx = Math.round(startX + (finalEndX - startX) * t);
           const my = Math.round(startY + (finalEndY - startY) * t);
-          if (delayMs > 0) args.push(`w:${delayMs}`);
-          args.push(`dm:${mx},${my}`);
+          if (delayMs > 0) dragCmds.push(`w:${delayMs}`);
+          dragCmds.push(`dm:${mx},${my}`);
         }
       }
-      args.push(`du:${finalEndX},${finalEndY}`);
-      if (modifiers && modifiers.length > 0) {
-        for (const mod of [...modifiers].reverse()) args.push(`ku:${CLICLICK_MOD_MAP[mod] || mod}`);
-      }
+      dragCmds.push(`du:${finalEndX},${finalEndY}`);
+      const args = buildCliclickArgs(dragCmds, modifiers);
       const result = await execCommand("cliclick", args);
       if (result.exitCode !== 0) return errorResult(`Drag failed: ${result.stderr}`);
       const extra = await afterAction(wait, screenshot);

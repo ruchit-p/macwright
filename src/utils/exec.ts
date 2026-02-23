@@ -37,6 +37,16 @@ export function formatModifiers(modifiers?: string[]): string {
   return modifiers?.length ? ` [${modifiers.join("+")}]` : "";
 }
 
+// Build cliclick args with modifier key-down/key-up wrapping.
+// Accepts single command string or array (for hold: dd+w+du).
+export function buildCliclickArgs(cmds: string | string[], modifiers?: string[]): string[] {
+  const args: string[] = [];
+  if (modifiers?.length) for (const m of modifiers) args.push(`kd:${m}`);
+  if (Array.isArray(cmds)) args.push(...cmds); else args.push(cmds);
+  if (modifiers?.length) for (const m of [...modifiers].reverse()) args.push(`ku:${m}`);
+  return args;
+}
+
 // Get an app's window position + size via AX API. Returns null on failure.
 // If app is undefined, queries frontmost app. windowIndex is 1-based.
 export async function getWindowBounds(app?: string, windowIndex = 1): Promise<{ x: number; y: number; width: number; height: number } | null> {

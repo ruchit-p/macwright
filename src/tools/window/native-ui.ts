@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { resolveGroupPath, buildAXProcessLine, axTextExtractAS, buildAXFindScript, axRetryLoop, resolveRegexToText } from "./ax-helpers.js";
 
@@ -183,15 +183,7 @@ export function registerNativeUITools(server: McpServer) {
       const clickCmds = holdDuration
         ? [`dd:${cx},${cy}`, `w:${holdDuration}`, `du:${cx},${cy}`]
         : [tripleClick ? `tc:${cx},${cy}` : rightClick ? `rc:${cx},${cy}` : doubleClick ? `dc:${cx},${cy}` : `c:${cx},${cy}`];
-      // Build cliclick args with modifier key down/up wrapping
-      const clickArgs: string[] = [];
-      if (modifiers?.length) {
-        for (const mod of modifiers) clickArgs.push(`kd:${mod}`);
-      }
-      clickArgs.push(...clickCmds);
-      if (modifiers?.length) {
-        for (const mod of [...modifiers].reverse()) clickArgs.push(`ku:${mod}`);
-      }
+      const clickArgs = buildCliclickArgs(clickCmds, modifiers);
       const totalClicks = clickCount ?? 1;
       for (let ci = 0; ci < totalClicks; ci++) {
         if (ci > 0) await new Promise(r => setTimeout(r, 100));
