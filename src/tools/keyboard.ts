@@ -364,10 +364,13 @@ export function registerKeyboardTools(server: McpServer) {
       inputSchema: z.object({
         key: z
           .string()
+          .optional()
           .describe(
             "Named key (e.g. 'return', 'tab', 'space', 'f1') or single character (e.g. 'a', 'c', '1'). " +
-            "Also accepts combo notation like 'cmd+shift+s' or 'ctrl+c' — modifiers are auto-extracted (overrides 'modifiers' param)."
+            "Also accepts combo notation like 'cmd+shift+s' or 'ctrl+c' — modifiers are auto-extracted (overrides 'modifiers' param). Required unless 'sequence' is provided."
           ),
+        sequence: z.array(z.string()).optional()
+          .describe("Array of key combos to press in order. Each uses combo notation (e.g. ['cmd+a', 'cmd+c', 'esc']). Delay between steps = 'delay' param (default 100ms). Overrides 'key'. Saves multiple press_key calls for multi-step shortcuts."),
         modifiers: z
           .array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"]))
           .optional()
@@ -409,7 +412,53 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, report the currently focused AX element after the keypress. Shows role, title, value. Useful after Tab/Shift+Tab to verify focus moved to the right field."),
       }),
     },
-    async ({ key: rawKey, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement }) => {
+    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement }) => {
+      // Sequence mode: press multiple key combos in order
+      if (sequence && sequence.length > 0) {
+        if (app) {
+          await execCommand("/usr/bin/osascript", ["-e",
+            `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+          ], { timeout: 3000 });
+        }
+        const stepDelay = keyDelay ?? 100;
+        const pressed: string[] = [];
+        for (let i = 0; i < sequence.length; i++) {
+          if (i > 0) await new Promise(r => setTimeout(r, stepDelay));
+          let sk = sequence[i];
+          let sm: string[] | undefined;
+          const validModsS = new Set(["cmd", "ctrl", "alt", "shift", "fn"]);
+          if (sk.includes("+")) {
+            const parts = sk.split("+");
+            const mods = parts.slice(0, -1).filter(p => validModsS.has(p.toLowerCase()));
+            const lastPart = parts[parts.length - 1];
+            if (mods.length > 0 && lastPart) {
+              sk = lastPart;
+              sm = mods.map(m => m.toLowerCase());
+            }
+          }
+          const as = await pressKeyAppleScript(sk, sm);
+          if (!as.success) {
+            const cli = await pressKeyCliclick(sk, sm);
+            if (!cli.success) {
+              return { content: [{ type: "text", text: `Sequence step ${i + 1} ("${sequence[i]}") failed: ${cli.error}` }], isError: true };
+            }
+          }
+          pressed.push(sm?.length ? `${sm.join("+")}+${sk}` : sk);
+        }
+        let clipStr = "";
+        if (clipboard) {
+          await new Promise(r => setTimeout(r, 100));
+          const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
+          clipStr = `\nClipboard (${clipResult.stdout.length} chars): ${clipResult.stdout.length > 500 ? clipResult.stdout.slice(0, 500) + "..." : clipResult.stdout}`;
+        }
+        const extra = await afterAction(wait, screenshot);
+        return { content: [{ type: "text", text: `Pressed sequence: ${pressed.join(" → ")}${clipStr}` }, ...extra] };
+      }
+
+      if (!rawKey) {
+        return { content: [{ type: "text", text: "Either 'key' or 'sequence' is required" }], isError: true };
+      }
+
       // Parse combo notation like "cmd+shift+s"
       let key = rawKey;
       let modifiers = rawModifiers;
