@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 490
+## Current Iteration: 496
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -347,6 +347,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 487 | system.ts | **FEAT**: click_menu_item `search` returns keyboard shortcut in response | Phase 5 |
 | 488 | system.ts | **FEAT**: wait_for_ui `notify` param — macOS notification on found/timeout | Phase 5 |
 | 489 | system.ts | **FEAT**: wait_for_ui `clickAfter` param — auto-click element center when found | Phase 5 |
+| 490 | progress/MEMORY | **DOCS**: progress update for iterations 483-489 | Phase 5 |
+| 491 | management.ts | **FEAT**: get_frontmost_app `focusedElement` param reports keyboard focus target | Phase 5 |
+| 492 | mouse.ts | **FEAT**: hover_and_wait `axRead` param reads AX element info at hover position | Phase 5 |
+| 493 | screenshot.ts | **FEAT**: screenshot `tag` param labels screenshots for identification | Phase 5 |
+| 494 | system.ts | **FEAT**: open_spotlight returns richer info (pid, windowTitle, bounds) after launch | Phase 5 |
+| 495 | clipboard.ts | **FEAT**: get_clipboard `clear` format empties the clipboard | Phase 5 |
 
 ## Key Lessons
 
