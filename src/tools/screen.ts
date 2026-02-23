@@ -17,6 +17,10 @@ export function registerScreenTools(server: McpServer) {
       }),
     },
     async ({ app }) => {
+      // Single JXA call: get all display info + optional app display detection
+      const appLine = app
+        ? `try{var _app=Application(${JSON.stringify(app)});var _ws=_app.windows();if(_ws.length>0){var _b=_ws[0].bounds();var _cx=_b.x+_b.width/2,_cy=_b.y+_b.height/2;var _di=0;for(var _ai=0;_ai<count;_ai++){var _af=screens.objectAtIndex(_ai).frame;var _ax=_af.origin.x,_ay=mainH-_af.origin.y-_af.size.height;if(_cx>=_ax&&_cx<_ax+_af.size.width&&_cy>=_ay&&_cy<_ay+_af.size.height){_di=_ai;break;}}out.appDisplay={display:_di+1,bounds:_b};}}catch(e){}`
+        : "";
       const script = `
 ObjC.import('AppKit');
 var screens = $.NSScreen.screens;
@@ -44,14 +48,12 @@ for (var i = 0; i < count; i++) {
   };
   result.push(d);
 }
-// Detect dark mode
 var isDark = false;
 try {
   var ud = $.NSUserDefaults.standardUserDefaults;
   var style = ud.stringForKey('AppleInterfaceStyle');
   if (style && ObjC.unwrap(style) === 'Dark') isDark = true;
 } catch(e) {}
-// Detect Dock position and autohide
 var dock = {};
 try {
   var dockDefaults = $.NSUserDefaults.alloc.initWithSuiteName('com.apple.dock');
@@ -64,6 +66,7 @@ try {
 var out = result.length === 1 ? result[0] : {displays: result, count: count};
 if (isDark) out.darkMode = true;
 if (dock.position) out.dock = dock;
+${appLine}
 JSON.stringify(out);
 `;
       const result = await execCommand(
@@ -72,53 +75,7 @@ JSON.stringify(out);
         { timeout: 5000 }
       );
       if (result.exitCode !== 0) return errorResult(`Failed to get screen size: ${result.stderr}`);
-      let outputText = result.stdout.trim();
-
-      // If app provided, find which display the app's window is on
-      if (app) {
-        const appScript = `
-ObjC.import('AppKit');
-var app = Application(${JSON.stringify(app)});
-var wins = app.windows();
-if (wins.length === 0) { JSON.stringify({error: 'no windows'}); }
-else {
-  var w = wins[0];
-  var b = w.bounds();
-  var cx = b.x + b.width / 2;
-  var cy = b.y + b.height / 2;
-  var screens = $.NSScreen.screens;
-  var count = screens.count;
-  var mainH = screens.objectAtIndex(0).frame.size.height;
-  var dispIdx = 0;
-  for (var i = 0; i < count; i++) {
-    var f = screens.objectAtIndex(i).frame;
-    var sx = f.origin.x;
-    var sy = mainH - f.origin.y - f.size.height;
-    if (cx >= sx && cx < sx + f.size.width && cy >= sy && cy < sy + f.size.height) {
-      dispIdx = i;
-      break;
-    }
-  }
-  JSON.stringify({display: dispIdx + 1, bounds: b});
-}`;
-        const appResult = await execCommand(
-          "/usr/bin/osascript",
-          ["-l", "JavaScript", "-e", appScript],
-          { timeout: 5000 }
-        );
-        if (appResult.exitCode === 0 && appResult.stdout.trim()) {
-          try {
-            const parsed = JSON.parse(outputText);
-            const appInfo = JSON.parse(appResult.stdout.trim());
-            if (!appInfo.error) {
-              parsed.appDisplay = appInfo;
-            }
-            outputText = JSON.stringify(parsed);
-          } catch {}
-        }
-      }
-
-      return textResult(outputText);
+      return textResult(result.stdout.trim());
     }
   );
 }
