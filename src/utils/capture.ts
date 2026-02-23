@@ -30,8 +30,12 @@ export async function screenshotError(msg: string, screenshot?: boolean) {
   return errorResult(msg, ...extra);
 }
 
-/** Wake display if sleeping (caffeinate -u sends user-activity assertion). */
+/** Wake display if sleeping (caffeinate -u sends user-activity assertion). Cached for 5s. */
+let _lastWake = 0;
 export async function wakeDisplay(): Promise<void> {
+  const now = Date.now();
+  if (now - _lastWake < 5000) return; // recently woken, skip
+  _lastWake = now;
   await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
 }
 
