@@ -1068,6 +1068,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 267 | test | **VERIFIED**: Website navigation using ONLY click_element + scroll_page + type_text (no safari_url after initial load). Browsed Wikipedia: Main Page → First Jewish-Roman War → Bar Kokhba revolt → searched "Claude AI" → Claude (language model) article | Phase 3 test complete ✓ |
 | 267 | finding | **PATTERN**: click_element(selector:'a', text:'partial text') is highly effective for navigating content-rich pages. Combined with scroll_page for discovering links below fold | Reliable navigation pattern |
 | 267 | finding | **PATTERN**: Search via click_element(text:'Search') + type_text("query", submit:true) works for site-internal search. No safari_js needed | Native search pattern ✓ |
+| 267 | keyboard.ts | **FEAT**: type_text `verify` param — after typing, select-all + copy + compare clipboard to input. Reports match/mismatch in result | Phase 2 task complete ✓ |
+| 267 | test | **VERIFIED**: Finder file management — create folder (Cmd+Shift+N), name it, open (Cmd+O), create file, rename (Return → type → Enter). Full native screen interaction | Phase 3 test complete ✓ |
+| 267 | finding | **GOTCHA**: Finder rename selects only base name (no extension). Typing "file.txt" when original has .txt → "file.txt.txt". Use Cmd+A in rename mode to select full name including extension | Important for file rename ✓ |
+| 267 | window.ts | **FEAT**: read_ui now includes AXImage elements (type:"image"). Finder file/folder icons are AXImage with title=filename. Previously invisible to read_ui | Fixes Finder file discovery gap |
+| 267 | finding | **GAP**: Finder icon-view files are AXImage elements, not AXStaticText. ax_click/ax_action search patterns also need AXImage support for Finder files | Tracked for improvement |
 
 ## Session Summary (loops 10-25)
 

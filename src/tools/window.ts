@@ -190,7 +190,7 @@ JSON.stringify(result);
       title: "Read UI Elements",
       description:
         "Read UI elements from a native macOS app via Accessibility API. Uses 'entire contents' for fast bulk traversal. " +
-        "Returns labels (text), buttons, text fields (input), checkboxes, popups, sliders, and radio buttons — each with " +
+        "Returns labels (text), buttons, text fields (input), checkboxes, popups, sliders, radio buttons, and images (file/folder icons) — each with " +
         "screen coordinates (x, y, width, height) for clicking. Coordinates are logical pixels (same as click tool). " +
         "Click center of element: click(x + width/2, y + height/2). " +
         "Great for native app automation without screenshots or OCR. Requires Accessibility permissions. " +
@@ -199,7 +199,7 @@ JSON.stringify(result);
       inputSchema: z.object({
         app: z.string().optional().describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
         role: z.string().optional()
-          .describe("Filter by role: 'text' (labels), 'button', 'input' (text fields), 'checkbox', 'popup', 'slider'"),
+          .describe("Filter by role: 'text' (labels), 'button', 'input' (text fields), 'checkbox', 'popup', 'slider', 'radio', 'image' (file/folder icons)"),
         text: z.string().optional()
           .describe("Filter elements by text (case-insensitive substring match)"),
       }),
@@ -275,6 +275,19 @@ if t is not missing value then
 set v to value of el
 set line_ to "R" & dlm & t & dlm & (v as string)
 end if
+else if r is "AXImage" then
+set t to ""
+try
+set t to title of el
+end try
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
+set line_ to "G" & dlm & (t as string)
+end if
 end if
 if (length of line_) > 0 then
 try
@@ -320,7 +333,7 @@ end tell`;
       };
       const roleMap: Record<string, string> = {
         T: "text", B: "button", C: "checkbox", I: "input",
-        P: "popup", S: "slider", R: "radio",
+        P: "popup", S: "slider", R: "radio", G: "image",
       };
 
       const elements: UIElement[] = [];
@@ -417,6 +430,7 @@ end tell`;
         slider: ["AXSlider"],
         radio: ["AXRadioButton"],
         text: ["AXStaticText"],
+        image: ["AXImage"],
       };
 
       const script = `tell application "System Events"
@@ -457,6 +471,15 @@ try
 set v to value of el
 set elText to (v as string)
 end try
+else if r is "AXImage" then
+try
+set elText to title of el
+end try
+if elText is "" or elText is missing value then
+try
+set elText to description of el
+end try
+end if
 end if
 if elText is not "" and elText is not missing value then
 -- Case-insensitive text match using ignoring case (fast, no shell out)
@@ -627,6 +650,7 @@ end tell`;
         slider: ["AXSlider"],
         radio: ["AXRadioButton"],
         text: ["AXStaticText"],
+        image: ["AXImage"],
       };
 
       // Map action names to AX action names
@@ -681,6 +705,15 @@ try
 set v to value of el
 set elText to (v as string)
 end try
+else if r is "AXImage" then
+try
+set elText to title of el
+end try
+if elText is "" or elText is missing value then
+try
+set elText to description of el
+end try
+end if
 end if
 if elText is not "" and elText is not missing value then
 set searchStr to ${JSON.stringify(text)}
