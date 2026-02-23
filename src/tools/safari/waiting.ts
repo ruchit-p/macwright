@@ -119,7 +119,9 @@ export function registerSafariWaitingTools(server: McpServer) {
       let pageUrl = "";
       if (textFilter || hrefFilter) {
         const selectorJson = JSON.stringify(selector);
-        const diagJS = `(function(){var _ub=document.querySelectorAll(${selectorJson});var d=_ub.length>0?_ub.length+" "+${selectorJson}+" elements: "+Array.from(_ub).slice(0,5).map(function(e){return '"'+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)+'"'}).join(", "):"no "+${selectorJson}+" elements";return JSON.stringify({d:d,u:location.href})})()`;
+        const textFilterJson = textFilter ? JSON.stringify(textFilter) : "null";
+        const hrefFilterJson = hrefFilter ? JSON.stringify(hrefFilter) : "null";
+        const diagJS = `(function(){var _ub=Array.from(document.querySelectorAll(${selectorJson}));var tf=${textFilterJson},hf=${hrefFilterJson};var matched=_ub.filter(function(e){if(tf&&!(e.innerText||e.textContent||"").includes(tf))return false;if(hf&&!(e.href||"").includes(hf))return false;return true});var hidden=matched.filter(function(e){var s=getComputedStyle(e);return s.display==="none"||s.visibility==="hidden"||s.opacity==="0"||(e.offsetParent===null&&s.position!=="fixed"&&s.position!=="sticky")}).length;var d=_ub.length+" "+${selectorJson}+" elements";if(matched.length>0)d+=", "+matched.length+" matching filter"+(hidden>0?" ("+hidden+" hidden)":"");else d+=": "+_ub.slice(0,5).map(function(e){return '"'+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,40)+'"'}).join(", ");return JSON.stringify({d:d,u:location.href})})()`;
         const diagResult = await runSafariJS(diagJS, 2000);
         if (diagResult.exitCode === 0) {
           try { const dd = JSON.parse(diagResult.stdout.trim()); diag = `. Found ${dd.d}`; pageUrl = dd.u || ""; } catch { diag = `. Found ${diagResult.stdout.trim()}`; }
