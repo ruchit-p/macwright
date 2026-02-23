@@ -220,9 +220,9 @@ export function registerSafariWaitingTools(server: McpServer) {
           const matches = re ? re.test(currentUrl) : currentUrl.includes(pattern);
           if (gone ? !matches : matches) {
             const elapsed = Date.now() - start;
-            const nav = await getPageNav();
+            // Parallelize: getPageNav + afterAction (both read-only after URL match)
+            const [nav, extra] = await Promise.all([getPageNav(), afterAction(undefined, screenshot)]);
             const titleStr = nav?.title ? ` "${nav.title}"` : "";
-            const extra = await afterAction(undefined, screenshot);
             const verb = gone ? "left" : "matched";
             const matchInfo = re && !gone ? ` (matched: ${currentUrl.match(re)?.[0] || ""})` : "";
             return textResult(`URL ${verb} "${pattern}" after ${elapsed}ms: ${currentUrl}${titleStr}${matchInfo}`, ...extra);

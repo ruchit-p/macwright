@@ -152,12 +152,12 @@ end tell`;
       // For "new"/"select" action, support waitUntil + wait + screenshot (consistent with safari_url)
       if (action === "new" || action === "select") {
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 150) : "";
-        let navSuffix = "";
-        if (waitUntil) {
-          const nav = await getPageNav();
-          if (nav) navSuffix = ` → ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}`;
-        }
-        const extra = await afterAction(wait, screenshot);
+        // Parallelize: getPageNav + afterAction (both read-only after page load)
+        const [nav, extra] = await Promise.all([
+          waitUntil ? getPageNav() : Promise.resolve(null),
+          afterAction(wait, screenshot),
+        ]);
+        const navSuffix = nav ? ` → ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
         return textResult(`${output}${waitInfo}${navSuffix}`, ...extra);
       }
       const extra = await afterAction(wait, screenshot);
