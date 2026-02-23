@@ -589,12 +589,14 @@ end tell`;
         gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
         pollInterval: z.number().int().min(100).max(5000).optional()
           .describe("Polling interval in ms between AX tree checks. Default 500ms. Use 100-200ms for fast UI transitions, 1000-2000ms for slow operations to reduce CPU."),
+        clickAfter: z.boolean().optional()
+          .describe("If true, automatically click the element center after finding it. Combines wait + click into one call. Only works when element has position/size."),
         notify: z.boolean().optional()
           .describe("If true, send a macOS notification when element is found (or times out). Useful for long waits."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text, texts, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, pollInterval, notify, screenshot }) => {
+    async ({ text, texts, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, clickAfter, pollInterval, notify, screenshot }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
@@ -745,6 +747,12 @@ end tell`;
               } else if (foundRole !== "AXStaticText") {
                 info.value = rawVal;
               }
+            }
+            // Click element center if requested
+            if (clickAfter && info.center) {
+              const c = info.center as { x: number; y: number };
+              await execCommand("cliclick", [`c:${c.x},${c.y}`]);
+              info.clicked = true;
             }
             if (notify) {
               await execCommand("/usr/bin/osascript", ["-e",
