@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 426
+## Current Iteration: 436
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -284,6 +284,16 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 424 | mouse.ts | **FEAT**: click `hitTest` param — AX hit-test verifies what element was clicked | Phase 4 |
 | 425 | management.ts | **NEW TOOL**: quit_app — gracefully quit or force-quit applications | Phase 5 |
 | 426 | progress/MEMORY | **DOCS**: progress update for iterations 423-426 | Phase 5 |
+| 427 | management.ts | **FEAT**: open_app returns pid and bundleId in response | Phase 5 |
+| 428 | native-ui.ts | **FEAT**: read_ui `bounds` filter — spatial bounding rectangle query | Phase 5 |
+| 429 | native-ui.ts | **FEAT**: read_ui `near` filter — proximity-based element search sorted by distance | Phase 5 |
+| 430 | native-ui.ts | **FEAT**: ax_click `count` param — repeated clicks for stepper buttons | Phase 5 |
+| 431 | system.ts | **FEAT**: wait_for_ui includes screenshot on timeout for diagnostics | Phase 4 |
+| 432 | scroll.ts | **FEAT**: scroll `pages` param — full-page scrolling (1 page ≈ 20 lines) | Phase 5 |
+| 433 | management.ts | **FEAT**: focus_window `bounds` param — set position/size after focusing | Phase 5 |
+| 434 | screenshot.ts | **FEAT**: screenshot `grayscale` param — smaller file when color not needed | Phase 5 |
+| 435 | keyboard.ts | **FEAT**: type_text `tab` param — press Tab after typing to advance fields | Phase 5 |
+| 436 | progress/MEMORY | **DOCS**: progress update for iterations 427-436 | Phase 5 |
 
 ## Key Lessons
 
