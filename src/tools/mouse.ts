@@ -292,28 +292,34 @@ export function registerMouseTools(server: McpServer) {
         dy: z.number().optional().describe("Relative vertical offset from startY (alternative to endY). Positive = down."),
         steps: z.number().int().min(2).max(50).optional()
           .describe("Number of intermediate mouse-move steps during drag. More steps = smoother drag. Useful for sliders, drawing, and drag-sensitive UIs. Default: instant (no intermediate steps)."),
+        duration: z.number().int().min(50).max(5000).optional()
+          .describe("Total drag duration in ms. Implies steps if not set (1 step per 30ms). Useful for apps that need a slow, realistic drag (e.g. Finder rearrange, slider fine-tuning)."),
         modifiers: modifiersSchema,
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ startX, startY, endX, endY, dx, dy, steps, modifiers, app, wait, screenshot }) => {
+    async ({ startX, startY, endX, endY, dx, dy, steps, duration, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
       const displays = await getAllDisplayBounds();
       // Resolve end coordinates from absolute or relative
       const finalEndX = endX ?? (startX + (dx ?? 0));
       const finalEndY = endY ?? (startY + (dy ?? 0));
+      // Auto-compute steps from duration if duration set but steps not
+      const effectiveSteps = steps ?? (duration ? Math.max(2, Math.round(duration / 30)) : undefined);
       // Build drag with modifiers: kd:mod, dd:start, [dm:mid...], du:end, ku:mod
       const args: string[] = [];
       if (modifiers && modifiers.length > 0) {
         for (const mod of modifiers) args.push(`kd:${CLICLICK_MOD_MAP[mod] || mod}`);
       }
       args.push(`dd:${startX},${startY}`);
-      if (steps && steps > 1) {
-        for (let i = 1; i < steps; i++) {
-          const t = i / steps;
+      if (effectiveSteps && effectiveSteps > 1) {
+        const delayMs = duration && effectiveSteps > 1 ? Math.round(duration / effectiveSteps) : 0;
+        for (let i = 1; i < effectiveSteps; i++) {
+          const t = i / effectiveSteps;
           const mx = Math.round(startX + (finalEndX - startX) * t);
           const my = Math.round(startY + (finalEndY - startY) * t);
+          if (delayMs > 0) args.push(`w:${delayMs}`);
           args.push(`dm:${mx},${my}`);
         }
       }
