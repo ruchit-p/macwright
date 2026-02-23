@@ -400,13 +400,16 @@ export function registerMouseTools(server: McpServer) {
     {
       title: "Get Mouse Position",
       description:
-        "Get the current mouse cursor position as screen coordinates. Useful for calibrating coordinate systems and verifying where the cursor is.",
+        "Get the current mouse cursor position as screen coordinates. Useful for calibrating coordinate systems and verifying where the cursor is. " +
+        "Use 'app' to also get position relative to the app window (for use with windowRelative param on click tools).",
       inputSchema: z.object({
+        app: z.string().optional()
+          .describe("App name. If provided, also returns coordinates relative to the app window origin (windowX, windowY)."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot showing current cursor position."),
       }),
     },
-    async ({ screenshot }) => {
+    async ({ app, screenshot }) => {
       const result = await execCommand("cliclick", ["p:"]);
       if (result.exitCode !== 0) {
         return {
@@ -423,6 +426,20 @@ export function registerMouseTools(server: McpServer) {
       const [px, py] = pos.split(",").map(Number);
       // Try to identify app/element under cursor via AX hit-test
       const info: Record<string, unknown> = { x: px, y: py };
+      // Add window-relative coordinates if app specified
+      if (app) {
+        try {
+          const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
+          const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
+          if (wr.exitCode === 0) {
+            const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
+            if (nums && nums.length >= 2) {
+              info.windowX = px - nums[0];
+              info.windowY = py - nums[1];
+            }
+          }
+        } catch { /* ignore */ }
+      }
       try {
         const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
           `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
