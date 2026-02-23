@@ -97,6 +97,12 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x: rawX, y: rawY, windowRelative, hitTest, holdDuration, count: clickCount, interval, modifiers, app, wait, screenshot }) => {
+      if (holdDuration && (clickCount ?? 1) > 1) {
+        return errorResult("Cannot combine holdDuration with count > 1 — holdDuration is for long-press, count is for rapid repeated clicks.");
+      }
+      if (interval !== undefined && (clickCount ?? 1) <= 1) {
+        return errorResult("interval requires count > 1 — it controls delay between repeated clicks.");
+      }
       const [appWarn, [x, y], displays] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawX, rawY, app, windowRelative),

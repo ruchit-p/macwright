@@ -43,6 +43,9 @@ export function registerDialogTools(server: McpServer) {
       }),
     },
     async ({ app, window: windowIndex, button, escape: useEscape, timeout: retryTimeout, wait: waitMs, screenshot }) => {
+      if (button && useEscape) {
+        return errorResult("Cannot combine button and escape — use one dismissal method. 'button' clicks a specific button, 'escape' presses the Escape key.");
+      }
       const winIdx = windowIndex ?? 1;
       const processLine = buildAXProcessLine(app);
 
