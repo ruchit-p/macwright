@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 354
+## Current Iteration: 365
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -212,6 +212,17 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 352 | screenshot.ts | **FEAT**: screenshot `window` param — capture specific window of multi-window apps | Phase 5 |
 | 353 | screenshot.ts | **FEAT**: screen_parse `window` param — consistent with screenshot tool | Phase 5 |
 | 354 | applescript.ts | **FEAT**: run_applescript `screenshot` param — visual verification after script | Phase 5 |
+| 355 | progress | **DOCS**: progress update for iterations 350-354 | Phase 5 |
+| 356 | native-ui.ts | **FEAT**: read_ui `sort` param — position-based element ordering (top-to-bottom or left-to-right) | Phase 5 |
+| 357 | native-ui.ts | **FEAT**: read_ui input `placeholder` from AXPlaceholderValue — identify empty text fields | Phase 5 |
+| 358 | native-ui.ts | **FEAT**: read_ui input `label` from description attribute — identify text field purpose | Phase 5 |
+| 359 | shell.ts | **FEAT**: run_shell `screenshot` param — visual verification after shell commands | Phase 5 |
+| 360 | mouse.ts | **FEAT**: get_mouse_position AX hit-test — reports app and element under cursor | Phase 5 |
+| 361 | management.ts | **FEAT**: open_app `background` and `newInstance` params — open without focus or as new instance | Phase 5 |
+| 362 | native-ui.ts | **FEAT**: read_ui slider `min`/`max` from AXMinValue/AXMaxValue — know slider range | Phase 5 |
+| 363 | native-ui.ts | **FEAT**: get_selected_text `screenshot` param | Phase 5 |
+| 364 | mouse.ts | **FEAT**: drag `dx`/`dy` relative offset params as alternative to absolute endX/endY | Phase 5 |
+| 365 | progress/MEMORY | **DOCS**: progress update for iterations 355-364 | Phase 5 |
 
 ## Key Lessons
 
@@ -256,4 +267,4 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - Phase B (Real Workflows): COMPLETE
 - Phase C (Improve Based on Usage): COMPLETE
 - Phase D (Advanced): COMPLETE
-- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 302)
+- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 365)
