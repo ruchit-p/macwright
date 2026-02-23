@@ -48,8 +48,19 @@ try {
   var style = ud.stringForKey('AppleInterfaceStyle');
   if (style && ObjC.unwrap(style) === 'Dark') isDark = true;
 } catch(e) {}
+// Detect Dock position and autohide
+var dock = {};
+try {
+  var dockDefaults = $.NSUserDefaults.alloc.initWithSuiteName('com.apple.dock');
+  var orient = dockDefaults.stringForKey('orientation');
+  if (orient) dock.position = ObjC.unwrap(orient);
+  dock.autohide = dockDefaults.boolForKey('autohide');
+  var tileSize = dockDefaults.floatForKey('tilesize');
+  if (tileSize > 0) dock.tileSize = tileSize;
+} catch(e) {}
 var out = result.length === 1 ? result[0] : {displays: result, count: count};
 if (isDark) out.darkMode = true;
+if (dock.position) out.dock = dock;
 JSON.stringify(out);
 `;
       const result = await execCommand(
