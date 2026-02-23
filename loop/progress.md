@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 724
+## Current Iteration: 729
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -577,6 +577,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 722 | system.ts | **FIX**: wait_for_ui clickAfter activates app before clicking (prevents click hitting wrong window) | Phase 4 |
 | 723 | keyboard.ts | **FIX**: press_key validates conflicting params (key+sequence) before side effects (at click) | Phase 4 |
 | 724 | keyboard.ts | **FIX**: press_key moves key/sequence required check before side effects (at click, app activation) | Phase 4 |
+| 725 | progress | **DOCS**: progress update for iterations 718-724 | Phase 5 |
+| 726 | ax-helpers.ts | **FIX**: readFocusedElement uses tab delimiter instead of pipe (prevents delimiter collision when value contains `|`) | Phase 4 |
+| 727 | mouse.ts | **FEAT**: get_mouse_position and click hitTest report elementValue + elementDescription from AX | Phase 5 |
+| 728 | mouse.ts | **FEAT**: inspect_element returns numeric Position/Size objects instead of JXA string format | Phase 5 |
+| 729 | progress | **DOCS**: progress update for iterations 725-728 | Phase 5 |
 
 ## Key Lessons
 
