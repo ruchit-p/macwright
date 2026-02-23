@@ -423,6 +423,8 @@ end tell`;
           .describe("If true, double-click instead of single click"),
         rightClick: z.boolean().optional()
           .describe("If true, right-click (context menu) instead of single click"),
+        tripleClick: z.boolean().optional()
+          .describe("If true, triple-click (select entire line/paragraph in text editors)"),
         timeout: z.number().optional()
           .describe("Auto-retry timeout in ms. If element not found, retries every 500ms until timeout. Useful for elements that appear after UI transitions."),
         wait: z.number().optional()
@@ -431,7 +433,7 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, timeout: retryTimeout, wait, screenshot }) => {
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text, roleFilter, index, mode: "click", group, window: windowIndex,
@@ -477,7 +479,7 @@ end tell`;
         ], { timeout: 3000 });
       }
 
-      const clickCmd = rightClick ? `rc:${cx},${cy}` : doubleClick ? `dc:${cx},${cy}` : `c:${cx},${cy}`;
+      const clickCmd = tripleClick ? `tc:${cx},${cy}` : rightClick ? `rc:${cx},${cy}` : doubleClick ? `dc:${cx},${cy}` : `c:${cx},${cy}`;
       // Build cliclick args with modifier key down/up wrapping
       const clickArgs: string[] = [];
       if (modifiers?.length) {
