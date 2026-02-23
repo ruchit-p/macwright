@@ -130,7 +130,7 @@ export function buildMouseEventModStr(modifiers?: string[]): string {
 }
 
 // Shared helper: build cliclick args with modifier key-down/key-up wrapping
-export const CLICLICK_MOD_MAP: Record<string, string> = { Alt: "alt", Control: "ctrl", ControlOrMeta: "cmd", Meta: "cmd", Shift: "shift" };
+const CLICLICK_MOD_MAP: Record<string, string> = { Alt: "alt", Control: "ctrl", ControlOrMeta: "cmd", Meta: "cmd", Shift: "shift" };
 export function buildCliclickArgs(clickCmd: string, modifiers?: string[]): string[] {
   const args: string[] = [];
   if (modifiers?.length) modifiers.forEach(m => args.push(`kd:${CLICLICK_MOD_MAP[m] ?? m.toLowerCase()}`));

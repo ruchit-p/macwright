@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, maybeScreenshot } from "../../utils/capture.js";
 import { isScreenLocked } from "../../utils/screen-lock.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, buildTimeoutDiagJS, runTimeoutDiag, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, isSafariNotRunning, SAFARI_NOT_RUNNING_MSG, type ClickData } from "./helpers.js";
+import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildFilterDesc, buildTimeoutDiagJS, runTimeoutDiag, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, type ClickData } from "./helpers.js";
 
 export function registerSafariElementTools(server: McpServer) {
   server.registerTool(
