@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { SAFARI_NOT_RUNNING_MSG, isSafariNotRunning, runSafariJS, waitForPageReady, getCurrentPageUrl, getPageNav } from "./helpers.js";
 
@@ -68,10 +68,7 @@ end tell`;
             }
             if (result.exitCode !== 0) {
               const errDetail = result.stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try pressing Escape to dismiss it.";
-              return {
-                content: [{ type: "text", text: `Failed to navigate: ${errDetail}` }],
-                isError: true,
-              };
+              return errorResult(`Failed to navigate: ${errDetail}`);
             }
           }
         }
@@ -87,16 +84,14 @@ end tell`;
           if (nav) { finalUrl = nav.url; titleStr = nav.title ? ` "${nav.title}"` : ""; if (nav.h1) titleStr += ` (h1: ${nav.h1})`; }
         }
         const extra = await afterAction(wait, screenshot);
-        return {
-          content: [{ type: "text", text: `Navigated to: ${finalUrl}${titleStr}${waitInfo}` }, ...extra],
-        };
+        return textResult(`Navigated to: ${finalUrl}${titleStr}${waitInfo}`, ...extra);
       }
 
       // Get current URL + title + h1
       const nav = await getPageNav();
       if (nav) {
         const h1Str = nav.h1 ? ` (h1: ${nav.h1})` : "";
-        return { content: [{ type: "text", text: `${nav.url} "${nav.title}"${h1Str}` }] };
+        return textResult(`${nav.url} "${nav.title}"${h1Str}`);
       }
       // Fallback to AppleScript if JS fails
       const script =
@@ -105,16 +100,9 @@ end tell`;
         timeout: 5000,
       });
       if (result.exitCode !== 0) {
-        return {
-          content: [
-            { type: "text", text: `Failed to get URL: ${result.stderr}` },
-          ],
-          isError: true,
-        };
+        return errorResult(`Failed to get URL: ${result.stderr}`);
       }
-      return {
-        content: [{ type: "text", text: result.stdout.trim() }],
-      };
+      return textResult(result.stdout.trim());
     }
   );
 
@@ -141,16 +129,16 @@ end tell`;
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         if (isSafariNotRunning(stderr)) {
-          return { content: [{ type: "text", text: SAFARI_NOT_RUNNING_MSG }], isError: true };
+          return errorResult(SAFARI_NOT_RUNNING_MSG);
         }
-        return { content: [{ type: "text", text: `Navigate back failed: ${stderr}` }], isError: true };
+        return errorResult(`Navigate back failed: ${stderr}`);
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
       // Fetch URL + title + h1 after navigation to confirm where we landed
       const nav = await getPageNav();
       const urlStr = nav ? ` to ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: `Navigated back${urlStr}${waitInfo}` }, ...extra] };
+      return textResult(`Navigated back${urlStr}${waitInfo}`, ...extra);
     }
   );
 
@@ -176,15 +164,15 @@ end tell`;
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         if (isSafariNotRunning(stderr)) {
-          return { content: [{ type: "text", text: SAFARI_NOT_RUNNING_MSG }], isError: true };
+          return errorResult(SAFARI_NOT_RUNNING_MSG);
         }
-        return { content: [{ type: "text", text: `Navigate forward failed: ${stderr}` }], isError: true };
+        return errorResult(`Navigate forward failed: ${stderr}`);
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
       const nav = await getPageNav();
       const urlStr = nav ? ` to ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: `Navigated forward${urlStr}${waitInfo}` }, ...extra] };
+      return textResult(`Navigated forward${urlStr}${waitInfo}`, ...extra);
     }
   );
 
@@ -208,16 +196,16 @@ end tell`;
       if (result.exitCode !== 0) {
         const stderr = result.stderr;
         if (isSafariNotRunning(stderr)) {
-          return { content: [{ type: "text", text: SAFARI_NOT_RUNNING_MSG }], isError: true };
+          return errorResult(SAFARI_NOT_RUNNING_MSG);
         }
-        return { content: [{ type: "text", text: `Reload failed: ${stderr}` }], isError: true };
+        return errorResult(`Reload failed: ${stderr}`);
       }
       // 100ms initial delay: after reload, readyState may briefly be 'complete' from old page
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100) : "";
       const nav = await getPageNav();
       const urlStr = nav ? ` ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: `Page reloaded${urlStr}${waitInfo}` }, ...extra] };
+      return textResult(`Page reloaded${urlStr}${waitInfo}`, ...extra);
     }
   );
 
@@ -394,22 +382,17 @@ end tell`;
           const pageUrl = await getCurrentPageUrl();
           message = `JavaScript error: ${stderr}${pageUrl ? ` (on ${pageUrl})` : ""}`;
         }
-        return {
-          content: [{ type: "text", text: message }],
-          isError: true,
-        };
+        return errorResult(message);
       }
       const output = result.stdout.trim();
       if (output.startsWith("__safari_js_error__: ")) {
         const pageUrl = await getCurrentPageUrl();
-        return { content: [{ type: "text", text: `JavaScript error: ${output.slice(21)}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+        return errorResult(`JavaScript error: ${output.slice(21)}${pageUrl ? ` (on ${pageUrl})` : ""}`);
       }
       const elapsed = Date.now() - t0;
       const extra = await afterAction(wait, screenshot);
       const timingSuffix = elapsed >= 1000 ? ` (${(elapsed / 1000).toFixed(1)}s)` : "";
-      return {
-        content: [{ type: "text", text: (output || "(no output)") + timingSuffix }, ...extra],
-      };
+      return textResult((output || "(no output)") + timingSuffix, ...extra);
     }
   );
 
@@ -525,10 +508,10 @@ end tell`;
   return "error:No tab found matching: ${urlPattern} (checked both URL and title)"
 end tell`;
         } else {
-          return { content: [{ type: "text", text: "index or url is required for select action" }], isError: true };
+          return errorResult("index or url is required for select action");
         }
       } else {
-        return { content: [{ type: "text", text: `Unknown action: ${action}` }], isError: true };
+        return errorResult(`Unknown action: ${action}`);
       }
 
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
@@ -538,7 +521,7 @@ end tell`;
         if (isSafariNotRunning(stderr)) {
           message = SAFARI_NOT_RUNNING_MSG;
         }
-        return { content: [{ type: "text", text: message }], isError: true };
+        return errorResult(message);
       }
 
       if (action === "list") {
@@ -550,12 +533,12 @@ end tell`;
           const idx = parseInt(parts[0], 10);
           return { index: idx, title: parts[1] || "", url: parts[2] || "", current: idx === currentIdx };
         });
-        return { content: [{ type: "text", text: JSON.stringify({ count: tabs.length, currentIndex: currentIdx, tabs }) }] };
+        return textResult(JSON.stringify({ count: tabs.length, currentIndex: currentIdx, tabs }));
       }
 
       const output = result.stdout.trim();
       if (output.startsWith("error:")) {
-        return { content: [{ type: "text", text: output.substring(6) }], isError: true };
+        return errorResult(output.substring(6));
       }
       // For "new"/"select" action, support waitUntil + wait + screenshot (consistent with safari_url)
       if (action === "new" || action === "select") {
@@ -566,10 +549,10 @@ end tell`;
           if (nav) navSuffix = ` → ${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}`;
         }
         const extra = await afterAction(wait, screenshot);
-        return { content: [{ type: "text", text: `${output}${waitInfo}${navSuffix}` }, ...extra] };
+        return textResult(`${output}${waitInfo}${navSuffix}`, ...extra);
       }
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: output }, ...extra] };
+      return textResult(output, ...extra);
     }
   );
 }

@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, captureScreenshot } from "../../utils/capture.js";
 import { runSafariJS, pollForElement, getCurrentPageUrl, getPageNav, buildFindElJS, buildElementCheckJS, buildTimeoutDiagJS, runTimeoutDiag } from "./helpers.js";
 
@@ -62,7 +62,7 @@ export function registerSafariWaitingTools(server: McpServer) {
             const elapsed = Date.now() - start;
             const extra = await afterAction(undefined, screenshot);
             const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
-            return { content: [{ type: "text", text: `Element "${selector}"${filterDesc} gone after ${elapsed}ms` }, ...extra] };
+            return textResult(`Element "${selector}"${filterDesc} gone after ${elapsed}ms`, ...extra);
           }
           await new Promise(res => setTimeout(res, pollInterval));
         }
@@ -85,10 +85,7 @@ export function registerSafariWaitingTools(server: McpServer) {
           } catch {}
         }
         const errShot = screenshot ? await captureScreenshot() : [];
-        return {
-          content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} still present after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
-          isError: true,
-        };
+        return errorResult(`Timeout: element "${selector}"${filterDesc} still present after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
       }
 
       // Wait for element to APPEAR — combined check+text in single JS call to avoid extra round-trip
@@ -110,10 +107,10 @@ export function registerSafariWaitingTools(server: McpServer) {
           const extra = await afterAction(undefined, screenshot);
           const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
           if (needCount) {
-            return { content: [{ type: "text", text: `Found ${elText} "${selector}"${filterDesc} elements after ${elapsed}ms (wanted >=${minCount})` }, ...extra] };
+            return textResult(`Found ${elText} "${selector}"${filterDesc} elements after ${elapsed}ms (wanted >=${minCount})`, ...extra);
           }
           const textInfo = elText ? ` — "${elText}"` : "";
-          return { content: [{ type: "text", text: `Element "${selector}"${filterDesc} found${visible ? " and visible" : ""} after ${elapsed}ms${textInfo}` }, ...extra] };
+          return textResult(`Element "${selector}"${filterDesc} found${visible ? " and visible" : ""} after ${elapsed}ms${textInfo}`, ...extra);
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
@@ -151,10 +148,7 @@ export function registerSafariWaitingTools(server: McpServer) {
       }
       const errShot = screenshot ? await captureScreenshot() : [];
       const countInfo = needCount ? ` (wanted >=${minCount})` : "";
-      return {
-        content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} not found${visible ? " or not visible" : ""}${countInfo} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
-        isError: true,
-      };
+      return errorResult(`Timeout: element "${selector}"${filterDesc} not found${visible ? " or not visible" : ""}${countInfo} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
     }
   );
 
@@ -180,7 +174,7 @@ export function registerSafariWaitingTools(server: McpServer) {
         if (result.exitCode === 0 && result.stdout.trim() === "true") {
           const elapsed = Date.now() - start;
           const extra = await afterAction(undefined, screenshot);
-          return { content: [{ type: "text", text: `Condition met after ${elapsed}ms: ${expression}` }, ...extra] };
+          return textResult(`Condition met after ${elapsed}ms: ${expression}`, ...extra);
         }
         await new Promise(res => setTimeout(res, pollInterval));
       }
@@ -193,10 +187,7 @@ export function registerSafariWaitingTools(server: McpServer) {
         try { const d = JSON.parse(rawResult.stdout.trim()); lastVal = `. Last value: ${JSON.stringify(d.v)}`; pageUrl = d.u || ""; } catch {}
       }
       const errShot = screenshot ? await captureScreenshot() : [];
-      return {
-        content: [{ type: "text", text: `Timeout: condition not met after ${timeout}ms: ${expression}${lastVal}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot],
-        isError: true,
-      };
+      return errorResult(`Timeout: condition not met after ${timeout}ms: ${expression}${lastVal}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
     }
   );
 
@@ -221,7 +212,7 @@ export function registerSafariWaitingTools(server: McpServer) {
       let re: RegExp | null = null;
       if (useRegex) {
         try { re = new RegExp(pattern); } catch (e) {
-          return { content: [{ type: "text", text: `Invalid regex: ${e instanceof Error ? e.message : String(e)}` }], isError: true };
+          return errorResult(`Invalid regex: ${e instanceof Error ? e.message : String(e)}`);
         }
       }
 
@@ -237,7 +228,7 @@ export function registerSafariWaitingTools(server: McpServer) {
             const extra = await afterAction(undefined, screenshot);
             const verb = gone ? "left" : "matched";
             const matchInfo = re && !gone ? ` (matched: ${currentUrl.match(re)?.[0] || ""})` : "";
-            return { content: [{ type: "text", text: `URL ${verb} "${pattern}" after ${elapsed}ms: ${currentUrl}${titleStr}${matchInfo}` }, ...extra] };
+            return textResult(`URL ${verb} "${pattern}" after ${elapsed}ms: ${currentUrl}${titleStr}${matchInfo}`, ...extra);
           }
         }
         await new Promise(res => setTimeout(res, pollInterval));
@@ -253,10 +244,7 @@ export function registerSafariWaitingTools(server: McpServer) {
       const titleStr = nav?.title ? ` "${nav.title}"` : "";
       const expected = gone ? (useRegex ? "still matches" : "still contains") : (useRegex ? "did not match" : "did not contain");
       const errShot = screenshot ? await captureScreenshot() : [];
-      return {
-        content: [{ type: "text", text: `Timeout: URL ${expected} "${pattern}" after ${timeout}ms. Current: ${finalUrl}${titleStr}` }, ...errShot],
-        isError: true,
-      };
+      return errorResult(`Timeout: URL ${expected} "${pattern}" after ${timeout}ms. Current: ${finalUrl}${titleStr}`, ...errShot);
     }
   );
 
@@ -289,13 +277,13 @@ export function registerSafariWaitingTools(server: McpServer) {
         const out = result.exitCode === 0 ? result.stdout.trim() : "";
         // Surface regex errors immediately instead of silently looping until timeout
         if (out.startsWith("error:")) {
-          return { content: [{ type: "text", text: `Invalid regex: ${out.slice(6)}` }], isError: true };
+          return errorResult(`Invalid regex: ${out.slice(6)}`);
         }
         if (gone) {
           if (out === "not found") {
             const elapsed = Date.now() - start;
             const extra = await afterAction(undefined, screenshot);
-            return { content: [{ type: "text", text: `Text "${text}" disappeared after ${elapsed}ms` }, ...extra] };
+            return textResult(`Text "${text}" disappeared after ${elapsed}ms`, ...extra);
           }
         } else {
           if (regex ? out.startsWith("found:") : out === "found") {
@@ -303,7 +291,7 @@ export function registerSafariWaitingTools(server: McpServer) {
             const extra = await afterAction(undefined, screenshot);
             const matched = regex && out.startsWith("found:") ? out.slice(6) : "";
             const matchInfo = matched ? ` — matched: "${matched}"` : "";
-            return { content: [{ type: "text", text: `Text "${text}" found after ${elapsed}ms${matchInfo}` }, ...extra] };
+            return textResult(`Text "${text}" found after ${elapsed}ms${matchInfo}`, ...extra);
           }
         }
         await new Promise(res => setTimeout(res, pollInterval));
@@ -329,10 +317,7 @@ export function registerSafariWaitingTools(server: McpServer) {
         ? `Timeout: text "${text}" still present after ${timeout}ms${scopeDiag}${onPage}`
         : `Timeout: text "${text}" not found after ${timeout}ms${scopeDiag}${textPreview}${onPage}`;
       const errShot = screenshot ? await captureScreenshot() : [];
-      return {
-        content: [{ type: "text", text: timeoutMsg }, ...errShot],
-        isError: true,
-      };
+      return errorResult(timeoutMsg, ...errShot);
     }
   );
 }

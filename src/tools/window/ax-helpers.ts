@@ -1,4 +1,4 @@
-import { execCommand } from "../../utils/exec.js";
+import { execCommand, errorResult } from "../../utils/exec.js";
 
 // Module-level helper: get window title + bounds for an app (best-effort, returns partial info)
 export async function getWindowInfo(appName: string): Promise<Record<string, unknown>> {
@@ -266,19 +266,19 @@ end tell`;
 export async function axRetryLoop(
   script: string, toolName: string,
   opts: { text: string; roleFilter?: string; app?: string; retryTimeout?: number }
-): Promise<{ output: string } | { error: { content: { type: "text"; text: string }[]; isError: true } }> {
+): Promise<{ output: string } | { error: ReturnType<typeof errorResult> }> {
   const { text, roleFilter, app, retryTimeout } = opts;
   const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
   while (true) {
     const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
     if (result.exitCode !== 0) {
       if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
-      return { error: { content: [{ type: "text" as const, text: `${toolName} failed: ${result.stderr}` }], isError: true } };
+      return { error: errorResult(`${toolName} failed: ${result.stderr}`) };
     }
     const output = result.stdout.trimEnd();
     if (output === "NOTFOUND") {
       if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
-      return { error: { content: [{ type: "text" as const, text: `No element found matching text "${text}"${roleFilter ? ` with role "${roleFilter}"` : ""} in ${app || "frontmost app"}${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}` }], isError: true } };
+      return { error: errorResult(`No element found matching text "${text}"${roleFilter ? ` with role "${roleFilter}"` : ""} in ${app || "frontmost app"}${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}`) };
     }
     return { output };
   }

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, captureScreenshot } from "../../utils/capture.js";
 import { runSafariJS, pollForElement, getCurrentPageUrl, getPageNav, waitForPageReady, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildTimeoutDiagJS, runTimeoutDiag, buildTextMatchJS, findElementScreenCoords } from "./helpers.js";
 
@@ -23,7 +23,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
       if (jsResult.exitCode === 0) {
         try {
           JSON.parse(jsResult.stdout.trim()); // validate JSON
-          return { content: [{ type: "text", text: jsResult.stdout.trim() }] };
+          return textResult(jsResult.stdout.trim());
         } catch { /* fall through */ }
       }
 
@@ -33,10 +33,10 @@ export function registerSafariPageReadingTools(server: McpServer) {
       if (urlResult.exitCode === 0) {
         const titleScript = `tell application "Safari" to get name of current tab of window 1`;
         const titleResult = await execCommand("/usr/bin/osascript", ["-e", titleScript], { timeout: 3000 });
-        return { content: [{ type: "text", text: JSON.stringify({ url: urlResult.stdout.trim(), title: titleResult.stdout.trim() || null, readyState: null }) }] };
+        return textResult(JSON.stringify({ url: urlResult.stdout.trim(), title: titleResult.stdout.trim() || null, readyState: null }));
       }
 
-      return { content: [{ type: "text", text: `Failed to get page info` }], isError: true };
+      return errorResult(`Failed to get page info`);
     }
   );
 
@@ -99,10 +99,10 @@ export function registerSafariPageReadingTools(server: McpServer) {
         // Fallback to AppleScript for basic info
         const urlScript = `tell application "Safari" to get URL of current tab of window 1`;
         const urlResult = await execCommand("/usr/bin/osascript", ["-e", urlScript], { timeout: 3000 });
-        return { content: [{ type: "text", text: JSON.stringify({ url: urlResult.stdout.trim(), title: null, error: result.stderr }) }], isError: true };
+        return errorResult(JSON.stringify({ url: urlResult.stdout.trim(), title: null, error: result.stderr }));
       }
       const extra = await afterAction(undefined, screenshot);
-      return { content: [{ type: "text", text: result.stdout.trim() }, ...extra] };
+      return textResult(result.stdout.trim(), ...extra);
     }
   );
 
@@ -128,7 +128,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
         const checkCode = `(function(){var el=document.querySelector(${JSON.stringify(checkSel)});return el?"found":"not found"})()`;
         if (!await pollForElement(checkCode, timeout)) {
           const pageUrl = await getCurrentPageUrl();
-          return { content: [{ type: "text", text: `Timeout: table "${checkSel}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          return errorResult(`Timeout: table "${checkSel}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}`);
         }
       }
       const sel = JSON.stringify(selector || "table");
@@ -209,14 +209,14 @@ export function registerSafariPageReadingTools(server: McpServer) {
   return JSON.stringify(rObj);
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode);
-      if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
       const output = result.stdout.trim();
       try {
         const data = JSON.parse(output);
-        if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
-        return { content: [{ type: "text", text: output }] };
+        if (data.error) return errorResult(data.error);
+        return textResult(output);
       } catch {
-        return { content: [{ type: "text", text: output }] };
+        return textResult(output);
       }
     }
   );
@@ -263,18 +263,18 @@ export function registerSafariPageReadingTools(server: McpServer) {
       if (viewport) {
         const jsCode = `(function(){var vh=window.innerHeight;var _ct=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var _ss=[];_ct.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var _fc=new Map();function _isFixed(el){if(_fc.has(el))return _fc.get(el);var p=el;while(p&&p!==_ct){var ps=getComputedStyle(p).position;if(ps==="fixed"||ps==="sticky"){_fc.set(el,true);return true}if(_fc.has(p)){var r2=_fc.get(p);_fc.set(el,r2);return r2}p=p.parentElement}_fc.set(el,false);return false}var _ch=null;var _allH=_ct.querySelectorAll("h1,h2,h3");for(var _hi=0;_hi<_allH.length;_hi++){if(_isFixed(_allH[_hi]))continue;var _ht=(_allH[_hi].innerText||"").replace(/\\s+/g," ").trim();if(!_ht)continue;var _hr=_allH[_hi].getBoundingClientRect();if(_hr.bottom<=0){_ch=_ht.slice(0,80)}else if(_hr.top<vh&&_hr.height>0){_ch=_ht.slice(0,80);break}else{break}}var _els=_ct.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,td,th,pre,blockquote,figcaption,dt,dd,span.mw-headline,div.mw-heading");var _tx=[];var _len=0;for(var i=0;i<_els.length&&_len<${maxLength};i++){if(_isFixed(_els[i]))continue;var r=_els[i].getBoundingClientRect();if(r.bottom>0&&r.top<vh&&r.height>0){var t=(_els[i].innerText||"").replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim();if(t.length>5&&!_tx.includes(t)){_tx.push(t);_len+=t.length}}}_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});var o={viewport:true,scrollY:Math.round(window.scrollY),elements:_tx.length};if(_ch)o.currentHeading=_ch;var _nh=null;for(var _ni=0;_ni<_allH.length;_ni++){if(_isFixed(_allH[_ni]))continue;var _nht=(_allH[_ni].innerText||"").replace(/\\s+/g," ").trim();if(!_nht)continue;var _nr=_allH[_ni].getBoundingClientRect();if(_nr.top>=vh){_nh=_nht.slice(0,80);break}}if(_nh)o.nextHeading=_nh;var sh=document.documentElement.scrollHeight;var mx=sh-vh;o.position=mx<=0?"fits":window.scrollY<=0?"top":(window.scrollY+vh>=sh-1?"bottom":Math.round(window.scrollY/mx*100)+"%");var text=_tx.join("\\n").slice(0,${maxLength});return JSON.stringify({meta:o,text:text})})()`;
         const result = await runSafariJS(jsCode, 10000);
-        if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+        if (result.exitCode !== 0) return errorResult(`Failed: ${result.stderr}`);
         let parsed: { meta?: Record<string, unknown>; text?: string };
-        try { parsed = JSON.parse(result.stdout.trim()); } catch { return { content: [{ type: "text", text: result.stdout.trim() || "(no text)" }] }; }
+        try { parsed = JSON.parse(result.stdout.trim()); } catch { return textResult(result.stdout.trim() || "(no text)"); }
         const meta = parsed.meta ? JSON.stringify(parsed.meta) + "\n" : "";
-        return { content: [{ type: "text", text: meta + (parsed.text || "(no text)") }] };
+        return textResult(meta + (parsed.text || "(no text)"));
       }
       // Auto-wait for selector element if timeout specified
       if (timeout && selector) {
         const checkCode = `(function(){var el=document.querySelector(${JSON.stringify(selector)});return el?"found":"not found"})()`;
         if (!await pollForElement(checkCode, timeout)) {
           const pageUrl = await getCurrentPageUrl();
-          return { content: [{ type: "text", text: `Timeout: element "${selector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          return errorResult(`Timeout: element "${selector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}`);
         }
       }
 
@@ -326,15 +326,15 @@ export function registerSafariPageReadingTools(server: McpServer) {
   return JSON.stringify({text: text, heading: tag.toLowerCase(), sections: texts.length - 1});
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
         const result = await runSafariJS(jsCode, 15000);
-        if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+        if (result.exitCode !== 0) return errorResult(`Failed: ${result.stderr}`);
         let parsed: { text?: string; heading?: string; sections?: number; error?: string };
-        try { parsed = JSON.parse(result.stdout.trim()); } catch { return { content: [{ type: "text", text: result.stdout.trim() || "(no text)" }] }; }
-        if (parsed.error) return { content: [{ type: "text", text: parsed.error }], isError: true };
+        try { parsed = JSON.parse(result.stdout.trim()); } catch { return textResult(result.stdout.trim() || "(no text)"); }
+        if (parsed.error) return errorResult(parsed.error);
         const sectionMeta: Record<string, unknown> = {};
         if (parsed.heading) sectionMeta.heading = parsed.heading;
         if (parsed.sections) sectionMeta.parts = parsed.sections;
         if (parsed.text) sectionMeta.length = parsed.text.length;
-        return { content: [{ type: "text", text: (Object.keys(sectionMeta).length ? JSON.stringify(sectionMeta) + "\n" : "") + (parsed.text || "(no text)") }] };
+        return textResult((Object.keys(sectionMeta).length ? JSON.stringify(sectionMeta) + "\n" : "") + (parsed.text || "(no text)"));
       }
 
       if (all && selector) {
@@ -353,11 +353,11 @@ export function registerSafariPageReadingTools(server: McpServer) {
   return JSON.stringify(r);
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
         const result = await runSafariJS(jsCode, 15000);
-        if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+        if (result.exitCode !== 0) return errorResult(`Failed: ${result.stderr}`);
         let parsed: { error?: string; count?: number; total?: number; texts?: string[] };
-        try { parsed = JSON.parse(result.stdout.trim()); } catch { return { content: [{ type: "text", text: result.stdout.trim() || "(no text)" }] }; }
-        if (parsed.error) return { content: [{ type: "text", text: parsed.error }], isError: true };
-        return { content: [{ type: "text", text: JSON.stringify(parsed) }] };
+        try { parsed = JSON.parse(result.stdout.trim()); } catch { return textResult(result.stdout.trim() || "(no text)"); }
+        if (parsed.error) return errorResult(parsed.error);
+        return textResult(JSON.stringify(parsed));
       }
 
       const target = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
@@ -382,15 +382,15 @@ export function registerSafariPageReadingTools(server: McpServer) {
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode, 15000);
       if (result.exitCode !== 0) {
-        return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+        return errorResult(`Failed: ${result.stderr}`);
       }
       let parsed: { text?: string; error?: string; hiddenReason?: string; textContentLen?: number };
-      try { parsed = JSON.parse(result.stdout.trim()); } catch { return { content: [{ type: "text", text: result.stdout.trim() || "(no text)" }] }; }
-      if (parsed.error) return { content: [{ type: "text", text: parsed.error }], isError: true };
+      try { parsed = JSON.parse(result.stdout.trim()); } catch { return textResult(result.stdout.trim() || "(no text)"); }
+      if (parsed.error) return errorResult(parsed.error);
       if (!parsed.text && parsed.hiddenReason) {
-        return { content: [{ type: "text", text: `(no visible text — element has ${parsed.hiddenReason}, ${parsed.textContentLen} chars hidden)` }] };
+        return textResult(`(no visible text — element has ${parsed.hiddenReason}, ${parsed.textContentLen} chars hidden)`);
       }
-      return { content: [{ type: "text", text: parsed.text || "(no text)" }] };
+      return textResult(parsed.text || "(no text)");
     }
   );
 
@@ -426,10 +426,10 @@ export function registerSafariPageReadingTools(server: McpServer) {
   return JSON.stringify(r);
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode);
-      if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
       const linksOutput = result.stdout.trim();
-      try { const d = JSON.parse(linksOutput); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
-      return { content: [{ type: "text", text: linksOutput }] };
+      try { const d = JSON.parse(linksOutput); if (d.error) return errorResult(d.error); } catch {}
+      return textResult(linksOutput);
     }
   );
 
@@ -485,10 +485,10 @@ export function registerSafariPageReadingTools(server: McpServer) {
   return JSON.stringify(_out);
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode);
-      if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
       const fieldsOutput = result.stdout.trim();
-      try { const d = JSON.parse(fieldsOutput); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
-      return { content: [{ type: "text", text: fieldsOutput }] };
+      try { const d = JSON.parse(fieldsOutput); if (d.error) return errorResult(d.error); } catch {}
+      return textResult(fieldsOutput);
     }
   );
 
@@ -520,7 +520,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
       // Validate each field has selector or label
       for (const f of fields) {
         if (!f.selector && !f.label) {
-          return { content: [{ type: "text", text: "Each field must have either 'selector' or 'label'" }], isError: true };
+          return errorResult("Each field must have either 'selector' or 'label'");
         }
       }
 
@@ -549,7 +549,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
           const missing = diagResult.exitCode === 0 ? diagResult.stdout.trim() : "unknown";
           const pageUrl = await getCurrentPageUrl();
           const errShot = screenshot ? await captureScreenshot() : [];
-          return { content: [{ type: "text", text: `Timeout (${timeout}ms): fields not found: ${missing}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+          return errorResult(`Timeout (${timeout}ms): fields not found: ${missing}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
 
@@ -608,13 +608,13 @@ export function registerSafariPageReadingTools(server: McpServer) {
       if (result.exitCode !== 0) {
         const pageUrl = await getCurrentPageUrl();
         const errShot = screenshot ? await captureScreenshot() : [];
-        return { content: [{ type: "text", text: `Fill failed: ${result.stderr}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+        return errorResult(`Fill failed: ${result.stderr}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
       }
       const jsResult = result.stdout.trim();
       if (jsResult.startsWith("error:")) {
         const pageUrl = await getCurrentPageUrl();
         const errShot = screenshot ? await captureScreenshot() : [];
-        return { content: [{ type: "text", text: `Fill error: ${jsResult.slice(6)}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+        return errorResult(`Fill error: ${jsResult.slice(6)}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
       }
       // Parse matched element info from JS result
       let matched: string[] = [];
@@ -645,12 +645,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
         const el = matched[i];
         return el ? `${key} → ${el}` : key;
       });
-      return {
-        content: [
-          { type: "text", text: `Filled ${fields.length} field(s): ${fieldDescs.join(", ")}${submitNote}${navInfo}` },
-          ...extra,
-        ],
-      };
+      return textResult(`Filled ${fields.length} field(s): ${fieldDescs.join(", ")}${submitNote}${navInfo}`, ...extra);
     }
   );
 
@@ -695,10 +690,10 @@ export function registerSafariPageReadingTools(server: McpServer) {
   }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}
 })()`;
         const result = await runSafariJS(jsCode);
-        if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+        if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
         const output = result.stdout.trim();
-        try { const d = JSON.parse(output); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
-        return { content: [{ type: "text", text: output }] };
+        try { const d = JSON.parse(output); if (d.error) return errorResult(d.error); } catch {}
+        return textResult(output);
       }
 
       const idx = index ?? 0;
@@ -722,11 +717,11 @@ export function registerSafariPageReadingTools(server: McpServer) {
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) {
-        return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+        return errorResult(`JS error: ${result.stderr}`);
       }
       const output = result.stdout.trim();
-      try { const d = JSON.parse(output); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
-      return { content: [{ type: "text", text: output }] };
+      try { const d = JSON.parse(output); if (d.error) return errorResult(d.error); } catch {}
+      return textResult(output);
     }
   );
 
@@ -755,10 +750,10 @@ export function registerSafariPageReadingTools(server: McpServer) {
   var o={exists:true,visible:visible,inViewport:inViewport,tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),rect:{top:Math.round(r.top),left:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)}};if(!visible){if(style.display==="none")o.reason="display:none";else if(style.visibility==="hidden")o.reason="visibility:hidden";else if(style.opacity==="0")o.reason="opacity:0";else o.reason="detached (no offsetParent)";}if(r.width===0&&r.height===0)o.zeroSize=true;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode, 5000);
-      if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
       const output = result.stdout.trim();
-      try { const d = JSON.parse(output); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
-      return { content: [{ type: "text", text: output }] };
+      try { const d = JSON.parse(output); if (d.error) return errorResult(d.error); } catch {}
+      return textResult(output);
     }
   );
 
@@ -789,17 +784,17 @@ export function registerSafariPageReadingTools(server: McpServer) {
           const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
           const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter);
           const pageUrl = await getCurrentPageUrl();
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          return errorResult(`Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`);
         }
       }
       if (waitMs) await new Promise(r => setTimeout(r, waitMs));
       // findElementScreenCoords scrolls into view by default (scroll=true)
       const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter, index);
       if ("error" in result) {
-        return { content: [{ type: "text", text: result.error }], isError: true };
+        return errorResult(result.error);
       }
       if (result.hidden) {
-        return { content: [{ type: "text", text: `Element "${selector}" is hidden (zero size) — cannot screenshot` }], isError: true };
+        return errorResult(`Element "${selector}" is hidden (zero size) — cannot screenshot`);
       }
       const x = result.left - padding;
       const y = result.top - padding;
@@ -816,18 +811,16 @@ export function registerSafariPageReadingTools(server: McpServer) {
           { timeout: 10000 }
         );
         if (captureResult.exitCode !== 0) {
-          return { content: [{ type: "text", text: `Screenshot failed: ${captureResult.stderr}` }], isError: true };
+          return errorResult(`Screenshot failed: ${captureResult.stderr}`);
         }
         const imageBuffer = await readFile(tmpFile);
         const base64String = imageBuffer.toString("base64");
         const mimeType = format === "png" ? "image/png" : "image/jpeg";
         const sizeKB = Math.round(imageBuffer.length / 1024);
-        return {
-          content: [
-            { type: "image", data: base64String, mimeType },
-            { type: "text", text: `Element "${selector}" screenshot (${sizeKB}KB ${ext}) at screen (${x},${y}) ${w}x${h}${result.text ? ` — "${result.text.slice(0, 60)}"` : ""}${result.total ? ` (${result.total} matches — showing first)` : ""}` },
-          ],
-        };
+        return textResult(
+          `Element "${selector}" screenshot (${sizeKB}KB ${ext}) at screen (${x},${y}) ${w}x${h}${result.text ? ` — "${result.text.slice(0, 60)}"` : ""}${result.total ? ` (${result.total} matches — showing first)` : ""}`,
+          { type: "image" as const, data: base64String, mimeType },
+        );
       } finally {
         await unlink(tmpFile).catch(() => {});
       }

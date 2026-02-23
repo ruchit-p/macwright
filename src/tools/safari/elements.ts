@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, captureScreenshot } from "../../utils/capture.js";
 import { isScreenLocked } from "../../utils/screen-lock.js";
 import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildElementCheckJS, buildErrDiagJS, buildTimeoutDiagJS, runTimeoutDiag, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, isSafariNotRunning, SAFARI_NOT_RUNNING_MSG, type ClickData } from "./helpers.js";
@@ -57,10 +57,7 @@ export function registerSafariElementTools(server: McpServer) {
           const diag = await runTimeoutDiag(selectorJson2, text, href);
           const url = await getCurrentPageUrl();
           const filterDesc = `${text ? ` with text "${text}"` : ""}${href ? ` with href "${href}"` : ""}`;
-          return {
-            content: [{ type: "text", text: `Timed out after ${timeout}ms waiting for element: ${selector}${filterDesc}${diag}${url ? ` (on ${url})` : ""}` }],
-            isError: true,
-          };
+          return errorResult(`Timed out after ${timeout}ms waiting for element: ${selector}${filterDesc}${diag}${url ? ` (on ${url})` : ""}`);
         }
       }
       // JS-only viewport calculation: screenX/Y + (outerWidth/Height - innerWidth/Height)
@@ -110,23 +107,17 @@ export function registerSafariElementTools(server: McpServer) {
 
       const jsResult = await runSafariJS(jsCode);
       if (jsResult.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }],
-          isError: true,
-        };
+        return errorResult(`JS error: ${jsResult.stderr}`);
       }
 
       let data: Record<string, unknown> & { error?: string; total?: number; matches?: string[]; elements?: Array<Record<string, unknown>> };
       try {
         data = JSON.parse(jsResult.stdout.trim());
       } catch {
-        return {
-          content: [{ type: "text", text: `Failed to parse JS result: ${jsResult.stdout}` }],
-          isError: true,
-        };
+        return errorResult(`Failed to parse JS result: ${jsResult.stdout}`);
       }
       if (data.error) {
-        return { content: [{ type: "text", text: data.error }], isError: true };
+        return errorResult(data.error);
       }
 
       if (all && data.elements) {
@@ -134,7 +125,7 @@ export function registerSafariElementTools(server: McpServer) {
         const total = data.total ?? data.elements.length;
         const result: Record<string, unknown> = { count: data.elements.length, total, elements: data.elements };
         if (data.offset) result.offset = data.offset;
-        return { content: [{ type: "text", text: JSON.stringify(result) }] };
+        return textResult(JSON.stringify(result));
       }
 
       // Single element: x,y are pre-computed screen coords from JS — pass through directly
@@ -142,9 +133,7 @@ export function registerSafariElementTools(server: McpServer) {
       const result: Record<string, unknown> = { ...data };
       delete result.error;
       if (index) result.index = index;
-      return {
-        content: [{ type: "text", text: JSON.stringify(result) }],
-      };
+      return textResult(JSON.stringify(result));
     }
   );
 
@@ -215,7 +204,7 @@ export function registerSafariElementTools(server: McpServer) {
           const pageUrl = await getCurrentPageUrl();
           const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter, visible);
           const errShot = screenshot ? await captureScreenshot() : [];
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+          return errorResult(`Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
       if (jsClick) {
@@ -227,10 +216,10 @@ export function registerSafariElementTools(server: McpServer) {
         // Include location.href in result for waitUntil previousUrl detection
         const clickJS = `(function(){try{${findElStmt}if(!el){${errDiag}return JSON.stringify({error:"No element: "+${selectorJson}${textFilter ? `+" with text: "+${JSON.stringify(textFilter)}` : ""}${hrefFilter ? `+" with href: "+${JSON.stringify(hrefFilter)}` : ""}${errDiagRef}+" (on "+location.href+")"})}el.scrollIntoView({block:'center',behavior:'instant'});var _origin=location.origin;var o={tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50),_u:location.href};if(el.id)o.id=el.id;if(el.href)o.href=el.href.startsWith(_origin+"/")?el.href.slice(_origin.length):el.href===_origin?"/":el.href;if(el.target&&el.target!=="_self")o.target=el.target;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;var _rl=el.getAttribute("role");if(_rl)o.role=_rl;var _ti=el.title;if(_ti&&_ti!==o.text)o.title=_ti.slice(0,120);var _r=el.getBoundingClientRect();if(!_r.width&&!_r.height)o.hidden=true;if(_els.length>1){o.total=_els.length;o.matches=Array.from(_els).slice(0,3).map(function(e){return e.tagName.toLowerCase()+":"+(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30)})}setTimeout(function(){el.dispatchEvent(new MouseEvent('${eventType}',{bubbles:true,cancelable:true,view:window${modStr}}))},0);return JSON.stringify(o)}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"})}})()`;
         const jsResult = await runSafariJS(clickJS, 5000);
-        if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS click failed: ${jsResult.stderr}` }], isError: true };
+        if (jsResult.exitCode !== 0) return errorResult(`JS click failed: ${jsResult.stderr}`);
         let data: { error?: string; tag?: string; text?: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; role?: string; hidden?: boolean; total?: number; matches?: string[]; _u?: string };
-        try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
-        if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: data.error }, ...errShot], isError: true }; }
+        try { data = JSON.parse(jsResult.stdout.trim()); } catch { return errorResult(`Parse error: ${jsResult.stdout}`); }
+        if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(data.error, ...errShot); }
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, data._u) : "";
         const extra = await afterAction(wait, screenshot);
         const result = buildClickResultObj(
@@ -238,13 +227,13 @@ export function registerSafariElementTools(server: McpServer) {
           data, { index, hiddenWarning: "Element has zero size (likely hidden/display:none) — jsClick dispatched but may not have effect" }
         );
         await applyNavInfo(result, waitUntil);
-        return { content: [{ type: "text", text: JSON.stringify(result) + waitInfo }, ...extra] };
+        return textResult(JSON.stringify(result) + waitInfo, ...extra);
       }
 
       const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter, index);
       if ("error" in result) {
         const errShot = screenshot ? await captureScreenshot() : [];
-        return { content: [{ type: "text", text: result.error }, ...errShot], isError: true };
+        return errorResult(result.error, ...errShot);
       }
 
       // Capture URL before click for waitUntil navigation detection
@@ -256,7 +245,7 @@ export function registerSafariElementTools(server: McpServer) {
       const clickCmd = doubleClick ? `dc:${result.x},${result.y}` : `c:${result.x},${result.y}`;
       const clickResult = await execCommand("cliclick", buildCliclickArgs(clickCmd, modifiers));
       if (clickResult.exitCode !== 0) {
-        return { content: [{ type: "text", text: `Click failed: ${clickResult.stderr}` }], isError: true };
+        return errorResult(`Click failed: ${clickResult.stderr}`);
       }
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
       const extra = await afterAction(wait, screenshot);
@@ -266,15 +255,7 @@ export function registerSafariElementTools(server: McpServer) {
       );
       if (await isScreenLocked()) obj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       await applyNavInfo(obj, waitUntil);
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(obj) + waitInfo,
-          },
-          ...extra,
-        ],
-      };
+      return textResult(JSON.stringify(obj) + waitInfo, ...extra);
     }
   );
 
@@ -308,17 +289,17 @@ export function registerSafariElementTools(server: McpServer) {
           const pageUrl = await getCurrentPageUrl();
           const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
           const errShot = screenshot ? await captureScreenshot() : [];
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+          return errorResult(`Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
 
       const jsCode = `(function(){try{${findEl}if(!el){${errDiag}return JSON.stringify({error:"Not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})}el.focus();var o={focused:true,tag:el.tagName.toLowerCase()};if(el.name)o.name=el.name;if(el.id)o.id=el.id;if(el.placeholder)o.placeholder=el.placeholder;var _al=el.getAttribute("aria-label");if(_al)o.ariaLabel=_al;if(_els.length>1)o.total=_els.length;return JSON.stringify(o);}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode, 5000);
-      if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
+      if (result.exitCode !== 0) return errorResult(`JS error: ${result.stderr}`);
       const output = result.stdout.trim();
-      try { const d = JSON.parse(output); if (d.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: d.error }, ...errShot], isError: true }; } } catch {}
+      try { const d = JSON.parse(output); if (d.error) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(d.error, ...errShot); } } catch {}
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: output }, ...extra] };
+      return textResult(output, ...extra);
     }
   );
 
@@ -355,19 +336,19 @@ export function registerSafariElementTools(server: McpServer) {
           const pageUrl = await getCurrentPageUrl();
           const filterDesc = `${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""}`;
           const errShot = screenshot ? await captureScreenshot() : [];
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+          return errorResult(`Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
 
       const scrollJS = `(function(){try{${findEl}if(!el){${errDiag}return JSON.stringify({error:"Element not found: "+${selectorJson}${errSuffix}${errDiagRef}+" (on "+location.href+")"})};el.scrollIntoView({block:${JSON.stringify(block)},behavior:${JSON.stringify(behavior)}});var r=el.getBoundingClientRect();var _adj=0;if(r.top<200){var _cx=r.left+r.width/2;var _hp=document.elementFromPoint(_cx,r.top+2);if(_hp&&_hp!==el&&!el.contains(_hp)){var _fa=_hp;while(_fa&&_fa!==document.documentElement){var _fs=getComputedStyle(_fa);if(_fs.position==="fixed"||_fs.position==="sticky")break;_fa=_fa.parentElement;}if(_fa&&_fa!==document.documentElement){var _fr=_fa.getBoundingClientRect();_adj=Math.round(_fr.bottom-r.top+12);if(_adj>0){window.scrollBy(0,-_adj);r=el.getBoundingClientRect();}}}}var o={scrolled:true,tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,80),viewportTop:Math.round(r.top),viewportLeft:Math.round(r.left),width:Math.round(r.width),height:Math.round(r.height)};if(el.id)o.id=el.id;if(_adj>0)o.adjustedForHeader=_adj;if(_els.length>1)o.total=_els.length;var _sh=document.documentElement.scrollHeight;var _vh=window.innerHeight;var _sy=Math.round(window.scrollY);if(_sh>_vh+10){var _mx=_sh-_vh;o.scroll=_sy<=0?"top":(_sy+_vh>=_sh-1?"bottom":Math.round(_sy/_mx*100)+"%")}${buildVisibleTextJS(400, "_vh")}return JSON.stringify(o);}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(scrollJS, 5000);
-      if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+      if (result.exitCode !== 0) return errorResult(`Failed: ${result.stderr}`);
       const output = result.stdout.trim();
-      try { const d = JSON.parse(output); if (d.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: d.error }, ...errShot], isError: true }; } } catch {}
+      try { const d = JSON.parse(output); if (d.error) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(d.error, ...errShot); } } catch {}
 
       const defaultWait = smooth ? 500 : undefined;
       const extra = await afterAction(wait ?? defaultWait, screenshot);
-      return { content: [{ type: "text", text: output }, ...extra] };
+      return textResult(output, ...extra);
     }
   );
 
@@ -398,23 +379,23 @@ export function registerSafariElementTools(server: McpServer) {
           const pageUrl = await getCurrentPageUrl();
           const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter, visible);
           const errShot = screenshot ? await captureScreenshot() : [];
-          return { content: [{ type: "text", text: `Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+          return errorResult(`Timeout: element "${selector}"${textFilter ? ` with text "${textFilter}"` : ""}${hrefFilter ? ` with href "${hrefFilter}"` : ""} not found${visible ? " or not visible" : ""} after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
 
       // findElementScreenCoords scrolls into view by default (scroll=true)
       const result = await findElementScreenCoords(selector, textFilter, true, hrefFilter, index);
-      if ("error" in result) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: result.error }, ...errShot], isError: true }; }
+      if ("error" in result) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(result.error, ...errShot); }
 
       const hoverResult = await execCommand("cliclick", [`m:${result.x},${result.y}`]);
-      if (hoverResult.exitCode !== 0) return { content: [{ type: "text", text: `Hover failed: ${hoverResult.stderr}` }], isError: true };
+      if (hoverResult.exitCode !== 0) return errorResult(`Hover failed: ${hoverResult.stderr}`);
 
       const extra = await afterAction(wait, screenshot);
       const obj = buildClickResultObj(
         { hovered: selector, at: { x: result.x, y: result.y }, tag: result.tag, text: result.text },
         result, { index, hiddenWarning: "Element has zero size (likely hidden/display:none) — hover may not trigger CSS :hover" }
       );
-      return { content: [{ type: "text", text: JSON.stringify(obj) }, ...extra] };
+      return textResult(JSON.stringify(obj), ...extra);
     }
   );
 
@@ -473,7 +454,7 @@ export function registerSafariElementTools(server: McpServer) {
             } catch {}
           }
           const errShot = screenshot ? await captureScreenshot() : [];
-          return { content: [{ type: "text", text: `Timeout: no visible element with text "${text}" after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}` }, ...errShot], isError: true };
+          return errorResult(`Timeout: no visible element with text "${text}" after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`, ...errShot);
         }
       }
 
@@ -502,11 +483,11 @@ export function registerSafariElementTools(server: McpServer) {
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
 
       const jsResult = await runSafariJS(jsCode);
-      if (jsResult.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${jsResult.stderr}` }], isError: true };
+      if (jsResult.exitCode !== 0) return errorResult(`JS error: ${jsResult.stderr}`);
 
       let data: Record<string, unknown> & { error?: string; jsClick?: boolean; total?: number; matches?: string[]; tag?: string; id?: string; title?: string; href?: string; target?: string; ariaLabel?: string; role?: string; x?: number; y?: number; text?: string; hidden?: boolean; obscuredBy?: string; _u?: string };
-      try { data = JSON.parse(jsResult.stdout.trim()); } catch { return { content: [{ type: "text", text: `Parse error: ${jsResult.stdout}` }], isError: true }; }
-      if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: data.error }, ...errShot], isError: true }; }
+      try { data = JSON.parse(jsResult.stdout.trim()); } catch { return errorResult(`Parse error: ${jsResult.stdout}`); }
+      if (data.error) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(data.error, ...errShot); }
 
       if (data.jsClick) {
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, data._u) : "";
@@ -516,7 +497,7 @@ export function registerSafariElementTools(server: McpServer) {
           data as ClickData
         );
         await applyNavInfo(resultObj, waitUntil);
-        return { content: [{ type: "text", text: JSON.stringify(resultObj) + waitInfo }, ...extra] };
+        return textResult(JSON.stringify(resultObj) + waitInfo, ...extra);
       }
 
       // Screen x,y pre-computed in JS (includes hit-test adjustment for inline elements)
@@ -525,7 +506,7 @@ export function registerSafariElementTools(server: McpServer) {
 
       const clickCmd = doubleClick ? `dc:${x},${y}` : `c:${x},${y}`;
       const clickResult = await execCommand("cliclick", buildCliclickArgs(clickCmd, modifiers));
-      if (clickResult.exitCode !== 0) return { content: [{ type: "text", text: `Click failed: ${clickResult.stderr}` }], isError: true };
+      if (clickResult.exitCode !== 0) return errorResult(`Click failed: ${clickResult.stderr}`);
 
       const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, data._u) : "";
       const extra = await afterAction(wait, screenshot);
@@ -535,12 +516,7 @@ export function registerSafariElementTools(server: McpServer) {
       );
       if (await isScreenLocked()) resultObj.warning = "Screen is LOCKED — native click went to lock screen. Use jsClick:true instead.";
       await applyNavInfo(resultObj, waitUntil);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify(resultObj) + waitInfo },
-          ...extra,
-        ],
-      };
+      return textResult(JSON.stringify(resultObj) + waitInfo, ...extra);
     }
   );
 }

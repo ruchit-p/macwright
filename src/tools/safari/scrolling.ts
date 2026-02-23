@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand } from "../../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, captureScreenshot } from "../../utils/capture.js";
 import { runSafariJS, pollForElement, getCurrentPageUrl, buildElementCheckJS, buildVisibleTextJS, findElementScreenCoords, isSafariNotRunning, SAFARI_NOT_RUNNING_MSG } from "./helpers.js";
 
@@ -60,7 +60,7 @@ export function registerSafariScrollingTools(server: McpServer) {
         } else if (isSafariNotRunning(stderr)) {
           message = SAFARI_NOT_RUNNING_MSG;
         }
-        return { content: [{ type: "text", text: message }], isError: true };
+        return errorResult(message);
       }
       let scrollX = 0, scrollY = 0, pageHeight = 0, viewportHeight = 0, scrolledY = 0;
       let visibleText = "";
@@ -90,15 +90,7 @@ export function registerSafariScrollingTools(server: McpServer) {
       const currentPage = viewportHeight > 0 ? Math.floor(scrollY / viewportHeight) + 1 : 1;
       const pageNote = totalPages > 1 ? ` [page ${currentPage}/${totalPages}]` : "";
       const extra = await afterAction(wait, screenshot);
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Scrolled page ${absolute ? "to" : "by"} (${px}px, ${py}px)${pagesNote}. Position: scrollX=${scrollX}, scrollY=${scrollY}${boundary}${pageNote}${headingNote}${nextHeadingNote}${textNote}`,
-          },
-          ...extra,
-        ],
-      };
+      return textResult(`Scrolled page ${absolute ? "to" : "by"} (${px}px, ${py}px)${pagesNote}. Position: scrollX=${scrollX}, scrollY=${scrollY}${boundary}${pageNote}${headingNote}${nextHeadingNote}${textNote}`, ...extra);
     }
   );
 
@@ -122,20 +114,20 @@ export function registerSafariScrollingTools(server: McpServer) {
         const startCheck = buildElementCheckJS(`document.querySelector(${JSON.stringify(startSelector)})`);
         if (!await pollForElement(startCheck, timeout)) {
           const pageUrl = await getCurrentPageUrl();
-          return { content: [{ type: "text", text: `Timeout: start element "${startSelector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          return errorResult(`Timeout: start element "${startSelector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}`);
         }
         const endCheck = buildElementCheckJS(`document.querySelector(${JSON.stringify(endSelector)})`);
         if (!await pollForElement(endCheck, timeout)) {
           const pageUrl = await getCurrentPageUrl();
-          return { content: [{ type: "text", text: `Timeout: end element "${endSelector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}` }], isError: true };
+          return errorResult(`Timeout: end element "${endSelector}" not found after ${timeout}ms${pageUrl ? ` (on ${pageUrl})` : ""}`);
         }
       }
       // findElementScreenCoords scrolls into view by default
       const start = await findElementScreenCoords(startSelector);
-      if ("error" in start) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: `Start element: ${start.error}` }, ...errShot], isError: true }; }
+      if ("error" in start) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(`Start element: ${start.error}`, ...errShot); }
 
       const end = await findElementScreenCoords(endSelector);
-      if ("error" in end) { const errShot = screenshot ? await captureScreenshot() : []; return { content: [{ type: "text", text: `End element: ${end.error}` }, ...errShot], isError: true }; }
+      if ("error" in end) { const errShot = screenshot ? await captureScreenshot() : []; return errorResult(`End element: ${end.error}`, ...errShot); }
 
       // Check if source element has draggable="true" — only HTML5 DnD elements use DragEvent API.
       // jQuery UI, Sortable.js etc. use mouse events and won't respond to synthetic DragEvents.
@@ -173,7 +165,7 @@ export function registerSafariScrollingTools(server: McpServer) {
       // Native cliclick drag for non-draggable elements (jQuery UI, Sortable.js) or native apps
       if (!webDnD) {
         const dragResult = await execCommand("cliclick", [`dd:${start.x},${start.y}`, `dm:${end.x},${end.y}`, `du:${end.x},${end.y}`]);
-        if (dragResult.exitCode !== 0) return { content: [{ type: "text", text: `Drag failed: ${dragResult.stderr}` }], isError: true };
+        if (dragResult.exitCode !== 0) return errorResult(`Drag failed: ${dragResult.stderr}`);
       }
 
       const extra = await afterAction(wait, screenshot);
@@ -182,12 +174,7 @@ export function registerSafariScrollingTools(server: McpServer) {
       if (end.hidden) obj.endHidden = true;
       if (start.obscuredBy) obj.startObscuredBy = start.obscuredBy;
       if (end.obscuredBy) obj.endObscuredBy = end.obscuredBy;
-      return {
-        content: [
-          { type: "text", text: JSON.stringify(obj) },
-          ...extra,
-        ],
-      };
+      return textResult(JSON.stringify(obj), ...extra);
     }
   );
 
@@ -211,14 +198,14 @@ export function registerSafariScrollingTools(server: McpServer) {
       const fn = absolute ? "scrollTo" : "scrollBy";
       const jsCode = `(function(){try{var el=document.querySelector(${selectorJson});if(!el){var _sc=[];document.querySelectorAll("*").forEach(function(e){var s=getComputedStyle(e);if((s.overflow==="auto"||s.overflow==="scroll"||s.overflowY==="auto"||s.overflowY==="scroll")&&e.scrollHeight>e.clientHeight+10){var id=e.id?"#"+e.id:e.className?"."+e.className.split(" ")[0]:e.tagName.toLowerCase();_sc.push(id)}});var diag=_sc.length>0?". Scrollable containers: "+_sc.slice(0,5).join(", "):"";return JSON.stringify({error:"Not found: "+${selectorJson}+diag+" (on "+location.href+")"})}el.${fn}({top:${y},left:${x},behavior:"instant"});var st=Math.round(el.scrollTop),sl=Math.round(el.scrollLeft),sh=el.scrollHeight,ch=el.clientHeight;var o={scrollTop:st,scrollLeft:sl};if(sh>ch){var atB=st+ch>=sh-1;if(st===0)o.position="top";else if(atB)o.position="bottom";else o.position=Math.round(st/(sh-ch)*100)+"%";}return JSON.stringify(o);}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
       const result = await runSafariJS(jsCode, 5000);
-      if (result.exitCode !== 0) return { content: [{ type: "text", text: `Failed: ${result.stderr}` }], isError: true };
+      if (result.exitCode !== 0) return errorResult(`Failed: ${result.stderr}`);
       const output = result.stdout.trim();
       try {
         const data = JSON.parse(output);
-        if (data.error) return { content: [{ type: "text", text: data.error }], isError: true };
+        if (data.error) return errorResult(data.error);
       } catch {}
       const extra = await afterAction(wait, screenshot);
-      return { content: [{ type: "text", text: output }, ...extra] };
+      return textResult(output, ...extra);
     }
   );
 }

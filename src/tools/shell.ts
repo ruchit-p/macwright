@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { spawn } from "node:child_process";
-import { execCommand } from "../utils/exec.js";
+import { execCommand, textResult, errorResult } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 function runCommand(
@@ -100,9 +100,7 @@ export function registerShellTools(server: McpServer) {
           stdio: "ignore",
         });
         child.unref();
-        return {
-          content: [{ type: "text", text: JSON.stringify({ background: true, pid: child.pid, command }) }],
-        };
+        return textResult(JSON.stringify({ background: true, pid: child.pid, command }));
       }
 
       const t0 = Date.now();
@@ -159,10 +157,7 @@ export function registerShellTools(server: McpServer) {
       }
 
       const extra = await afterAction(wait, screenshot);
-      return {
-        content: [{ type: "text", text }, ...extra],
-        isError,
-      };
+      return isError ? errorResult(text, ...extra) : textResult(text, ...extra);
     }
   );
 }
