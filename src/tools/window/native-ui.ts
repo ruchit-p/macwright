@@ -1265,6 +1265,8 @@ end tell`;
           .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc."),
         button: z.string().optional()
           .describe("Button text to click (e.g. 'Not Now', 'Cancel'). If omitted, just reports what sheets/buttons are present."),
+        escape: z.boolean().optional()
+          .describe("If true, press Escape to dismiss the sheet/dialog instead of clicking a button. Many dialogs support Escape as Cancel. Faster than specifying a button name."),
         timeout: z.number().optional()
           .describe("Retry timeout in ms. If no sheet detected yet, retries every 500ms until timeout. Useful when sheets appear after a delay (e.g. Save Password prompt)."),
         wait: z.number().optional()
@@ -1273,7 +1275,7 @@ end tell`;
           .describe("If true, capture a screenshot after dismissing."),
       }),
     },
-    async ({ app, window: windowIndex, button, timeout: retryTimeout, wait: waitMs, screenshot }) => {
+    async ({ app, window: windowIndex, button, escape: useEscape, timeout: retryTimeout, wait: waitMs, screenshot }) => {
       const winIdx = windowIndex ?? 1;
       // First detect sheets and their buttons
       const detectScript = `tell application "System Events"
@@ -1376,6 +1378,25 @@ end tell`;
         }
       }
 
+      // Escape key dismissal
+      if (useEscape) {
+        if (app) {
+          await execCommand("/usr/bin/osascript", ["-e",
+            `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+          ], { timeout: 3000 });
+        }
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to key code 53`
+        ], { timeout: 3000 });
+        const extra = await afterAction(waitMs, screenshot);
+        return {
+          content: [
+            { type: "text", text: JSON.stringify({ dismissed: true, method: "escape", sheetTexts: texts }) },
+            ...extra,
+          ],
+        };
+      }
+
       // If no button specified, just report
       if (!button) {
         return {
@@ -1384,7 +1405,7 @@ end tell`;
             text: JSON.stringify({
               ...(isDialog ? { dialog: true } : { sheet: true }),
               buttons, texts,
-              hint: "Provide 'button' param to dismiss",
+              hint: "Provide 'button' param or 'escape' to dismiss",
             }),
           }],
         };
