@@ -30,6 +30,8 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, text filter uses exact match (case-insensitive) instead of substring."),
         maxResults: z.number().int().min(1).optional()
           .describe("Maximum number of elements to return. Useful for performance on complex apps."),
+        offset: z.number().int().min(0).optional()
+          .describe("Skip this many elements before returning results. Use with maxResults for pagination."),
         group: z.string().optional()
           .describe("Scope to a specific top-level UI group: 'toolbar', 'sidebar' (split group 1), 'content' (split group 2), or an AX role like 'scroll area'. Use 'list' to see available top-level groups. Reduces query time and output noise."),
         timeout: z.number().optional()
@@ -38,7 +40,7 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, include a screenshot alongside the AX data for visual context."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, group: groupScope, timeout: retryTimeout, screenshot }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -368,19 +370,24 @@ end tell`;
         filtered = filtered.filter((e) => exactMatch ? e.text.toLowerCase() === lower : e.text.toLowerCase().includes(lower));
       }
 
+      const totalBeforePaging = filtered.length;
+      if (offset && offset > 0) {
+        filtered = filtered.slice(offset);
+      }
       let truncated = false;
       if (maxResults && filtered.length > maxResults) {
         truncated = true;
         filtered = filtered.slice(0, maxResults);
       }
-      const totalFiltered = truncated ? filtered.length : filtered.length;
       const output: Record<string, unknown> = {
         app: appName,
         window: windowTitle || undefined,
         elements: filtered,
-        total: totalFiltered,
+        total: filtered.length,
         axElements: totalAXElements,
       };
+      if (offset || truncated) output.totalMatched = totalBeforePaging;
+      if (offset) output.offset = offset;
       if (truncated) output.truncated = true;
       if (sheetInfo) {
         // Parse sheet info: "sheet:Button1, Button2, " or just "sheet"
