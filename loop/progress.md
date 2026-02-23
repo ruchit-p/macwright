@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 349
+## Current Iteration: 354
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -207,6 +207,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 347 | management.ts | **NEW TOOL**: close_window — close via AXCloseButton. Supports window index | Phase 5 |
 | 348 | management.ts | **NEW TOOL**: minimize_window — minimize to Dock via AXMinimizeButton | Phase 5 |
 | 349 | management.ts | **NEW TOOL**: fullscreen_window — toggle fullscreen via AXFullScreenButton | Phase 5 |
+| 350 | progress/MEMORY | **DOCS**: progress update for iterations 341-349. 65 total tools | Phase 5 |
+| 351 | screenshot.ts | **FEAT**: screenshot `delay` param — wait before capture for animations | Phase 5 |
+| 352 | screenshot.ts | **FEAT**: screenshot `window` param — capture specific window of multi-window apps | Phase 5 |
+| 353 | screenshot.ts | **FEAT**: screen_parse `window` param — consistent with screenshot tool | Phase 5 |
+| 354 | applescript.ts | **FEAT**: run_applescript `screenshot` param — visual verification after script | Phase 5 |
 
 ## Key Lessons
 
