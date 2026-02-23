@@ -214,9 +214,21 @@ JSON.stringify(result);
           .describe("Filter elements by text (case-insensitive substring match)"),
         maxResults: z.number().int().min(1).optional()
           .describe("Maximum number of elements to return. Useful for performance on complex apps."),
+        group: z.string().optional()
+          .describe("Scope to a specific top-level UI group: 'toolbar', 'sidebar' (split group 1), 'content' (split group 2), or an AX role like 'scroll area'. Reduces query time and output noise."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, maxResults }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, maxResults, group: groupScope }) => {
+      // Build AX scope reference for group parameter
+      function buildScopeRef(scope: string): string {
+        const s = scope.toLowerCase().trim();
+        if (s === "toolbar") return "toolbar 1";
+        if (s === "sidebar") return "splitter group 1 of scroll area 1 of split group 1";
+        if (s === "content") return "scroll area 1 of split group 1";
+        // Direct AX role reference (e.g. "scroll area", "group 2")
+        return scope;
+      }
+
       // Determine which process to target
       const processName = app || "";
       const processLine = app
@@ -260,7 +272,8 @@ end if
 end try
 end if
 end try
-set allEls to entire contents of w
+${groupScope ? `set scopeTarget to ${buildScopeRef(groupScope)} of w
+set allEls to entire contents of scopeTarget` : "set allEls to entire contents of w"}
 set elCount to count of allEls
 set output to ""
 set lb to ASCII character 10
