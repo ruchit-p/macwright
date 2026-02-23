@@ -71,6 +71,8 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        windowRelative: z.boolean().optional()
+          .describe("If true with 'app', x/y are relative to the app window's top-left corner instead of absolute screen coordinates. Useful when working with known positions within a specific app window."),
         hitTest: z.boolean().optional()
           .describe("If true, verify the click target by doing an AX hit-test at the coordinates. Reports what app/element is at that position."),
         holdDuration: z.number().int().min(100).max(5000).optional()
@@ -82,8 +84,22 @@ export function registerMouseTools(server: McpServer) {
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, hitTest, holdDuration, count: clickCount, modifiers, app, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, windowRelative, hitTest, holdDuration, count: clickCount, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
+      let x = rawX;
+      let y = rawY;
+      // Convert window-relative coords to absolute screen coords
+      if (windowRelative && app) {
+        const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
+        const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
+        if (wr.exitCode === 0) {
+          const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
+          if (nums && nums.length >= 2) {
+            x = nums[0] + rawX;
+            y = nums[1] + rawY;
+          }
+        }
+      }
       const displays = await getAllDisplayBounds();
       // Long-press: mousedown, wait, mouseup (instead of click)
       const clickCmd = holdDuration
