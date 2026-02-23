@@ -3,6 +3,11 @@ import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 
+// Wrap AppleScript body in tell System Events + tell process targetProc
+function wrapTellProcess(processLine: string, body: string): string {
+  return `tell application "System Events"\n${processLine}\ntell process targetProc\n${body}\nend tell\nend tell`;
+}
+
 // Shared AppleScript block to read keyboard shortcut from a menu item (variable `mi`).
 // Sets `shortcut` to e.g. "Cmd+S" or "" if none. Handles all modifier bit flags.
 const axReadShortcutAS = `set shortcut to ""
@@ -42,10 +47,7 @@ function buildListScript(processLine: string, menuPath: string[]): string {
     menuRef = `menu ${name} of menu item ${name} of ${menuRef}`;
   }
 
-  return `tell application "System Events"
-${processLine}
-tell process targetProc
-set allItems to every menu item of ${menuRef}
+  return wrapTellProcess(processLine, `set allItems to every menu item of ${menuRef}
 set output to ""
 set lb to ASCII character 10
 repeat with mi in allItems
@@ -69,9 +71,7 @@ set output to output & line_ & shortcut & lb
 end if
 end try
 end repeat
-return output
-end tell
-end tell`;
+return output`);
 }
 
 // Build AppleScript reference to a specific menu item by path.
@@ -89,15 +89,10 @@ function buildMenuItemRef(menuPath: string[]): string {
 function buildClickScript(processLine: string, menuPath: string[]): string {
   const ref = buildMenuItemRef(menuPath);
 
-  return `tell application "System Events"
-${processLine}
-tell process targetProc
-set mi to ${ref}
+  return wrapTellProcess(processLine, `set mi to ${ref}
 ${axReadShortcutAS}
 click mi
-return shortcut
-end tell
-end tell`;
+return shortcut`);
 }
 
 export function registerMenuTools(server: McpServer) {
@@ -163,10 +158,7 @@ export function registerMenuTools(server: McpServer) {
 
       // Search mode: find menu item by text across all menus
       if (search) {
-        const searchScript = `tell application "System Events"
-${processLine}
-tell process targetProc
-set searchStr to ${JSON.stringify(search)}
+        const searchScript = wrapTellProcess(processLine, `set searchStr to ${JSON.stringify(search)}
 set allMenuBarItems to every menu bar item of menu bar 1
 set lb to ASCII character 10
 repeat with mbi in allMenuBarItems
@@ -189,9 +181,7 @@ end try
 end repeat
 end try
 end repeat
-return "NOT_FOUND"
-end tell
-end tell`;
+return "NOT_FOUND"`);
         const searchResult = await execCommand("/usr/bin/osascript", ["-e", searchScript], { timeout: 10000 });
         if (searchResult.exitCode !== 0) {
           return errorResult(`Menu search failed: ${searchResult.stderr}${appWarn}`);
@@ -214,10 +204,7 @@ end tell`;
       if (listMode) {
         // List top-level menus if menuPath is empty
         if (menuPath.length === 0) {
-          const topScript = `tell application "System Events"
-${processLine}
-tell process targetProc
-set allMenus to every menu bar item of menu bar 1
+          const topScript = wrapTellProcess(processLine, `set allMenus to every menu bar item of menu bar 1
 set output to ""
 set lb to ASCII character 10
 repeat with m in allMenus
@@ -226,9 +213,7 @@ set mName to name of m
 if mName is not missing value then set output to output & mName & lb
 end try
 end repeat
-return output
-end tell
-end tell`;
+return output`);
           const topResult = await execCommand("/usr/bin/osascript", ["-e", topScript], { timeout: 10000 });
           if (topResult.exitCode !== 0) {
             return errorResult(`Failed to list top-level menus: ${topResult.stderr}`);
@@ -252,18 +237,13 @@ end tell`;
           return errorResult("menuPath needs at least 2 elements for shortcutOnly (e.g. ['File', 'Save']).");
         }
         const ref = buildMenuItemRef(menuPath);
-        const shortcutScript = `tell application "System Events"
-${processLine}
-tell process targetProc
-set mi to ${ref}
+        const shortcutScript = wrapTellProcess(processLine, `set mi to ${ref}
 ${axReadShortcutAS}
 set isEnabled to true
 try
 set isEnabled to enabled of mi
 end try
-return shortcut & "|" & (isEnabled as string)
-end tell
-end tell`;
+return shortcut & "|" & (isEnabled as string)`);
         const scResult = await execCommand("/usr/bin/osascript", ["-e", shortcutScript], { timeout: 10000 });
         if (scResult.exitCode !== 0) {
           return errorResult(`Failed to read shortcut for [${menuPath.join(" > ")}]: ${scResult.stderr}`);
