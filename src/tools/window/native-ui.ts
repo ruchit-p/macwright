@@ -27,6 +27,8 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Filter elements by text (case-insensitive substring match)"),
         exact: z.boolean().optional()
           .describe("If true, text filter uses exact match (case-insensitive) instead of substring."),
+        regex: z.boolean().optional()
+          .describe("If true, text filter is treated as a regex pattern (case-insensitive). Overrides 'exact'. Use for complex matching patterns like 'Save.*As' or '^File$'."),
         maxResults: z.number().int().min(1).optional()
           .describe("Maximum number of elements to return. Useful for performance on complex apps."),
         offset: z.number().int().min(0).optional()
@@ -66,7 +68,7 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, return ONLY the currently focused element. Much faster than full traversal — skips entire contents scan. Returns role, text, value, position, enabled state."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, focusedOnly }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, focusedOnly }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -644,15 +646,29 @@ end tell`;
         filtered = filtered.filter((e) => interactive.has(e.type));
       }
       if (textFilter) {
-        const lower = textFilter.toLowerCase();
-        filtered = filtered.filter((e) => {
-          const t = e.text.toLowerCase();
-          const p = e.placeholder?.toLowerCase() || "";
-          const l = e.label?.toLowerCase() || "";
-          return exactMatch
-            ? (t === lower || p === lower || l === lower)
-            : (t.includes(lower) || p.includes(lower) || l.includes(lower));
-        });
+        if (regexMatch) {
+          try {
+            const re = new RegExp(textFilter, "i");
+            filtered = filtered.filter((e) =>
+              re.test(e.text) || re.test(e.placeholder || "") || re.test(e.label || "")
+            );
+          } catch {
+            return {
+              content: [{ type: "text", text: `Invalid regex: ${textFilter}` }],
+              isError: true,
+            };
+          }
+        } else {
+          const lower = textFilter.toLowerCase();
+          filtered = filtered.filter((e) => {
+            const t = e.text.toLowerCase();
+            const p = e.placeholder?.toLowerCase() || "";
+            const l = e.label?.toLowerCase() || "";
+            return exactMatch
+              ? (t === lower || p === lower || l === lower)
+              : (t.includes(lower) || p.includes(lower) || l.includes(lower));
+          });
+        }
       }
 
       // Filter by checked state (for checkboxes, radios, disclosures)
