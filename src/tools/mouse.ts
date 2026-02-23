@@ -452,11 +452,13 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in logical screen pixels"),
         y: z.number().describe("Y coordinate in logical screen pixels"),
+        parent: z.boolean().optional()
+          .describe("If true, also walk up the AX parent hierarchy (up to 5 levels). Shows role+title of each ancestor. Useful for understanding element context."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the element info."),
       }),
     },
-    async ({ x, y, screenshot }) => {
+    async ({ x, y, parent, screenshot }) => {
       const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
         `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
         `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +
@@ -472,6 +474,14 @@ export function registerMouseTools(server: McpServer) {
         // Get actions
         `try{var actRef=Ref();$.AXUIElementCopyActionNames(hit,actRef);` +
         `var acts=ObjC.unwrap(actRef[0]);if(acts&&acts.length>0){o.actions=acts.map(a=>ObjC.unwrap(a))}}catch(e){}` +
+        // Walk parent hierarchy
+        (parent ? `try{var parents=[];var cur=hit;for(var pi=0;pi<5;pi++){` +
+          `var pRef=Ref();var err=$.AXUIElementCopyAttributeValue(cur,'AXParent',pRef);` +
+          `if(err!==0||!pRef[0])break;cur=pRef[0];var po={};` +
+          `try{var rr=Ref();$.AXUIElementCopyAttributeValue(cur,'AXRole',rr);po.role=ObjC.unwrap(rr[0])}catch(e){}` +
+          `try{var tr=Ref();$.AXUIElementCopyAttributeValue(cur,'AXTitle',tr);var tv=ObjC.unwrap(tr[0]);if(tv)po.title=tv}catch(e){}` +
+          `try{var dr=Ref();$.AXUIElementCopyAttributeValue(cur,'AXSubrole',dr);var dv=ObjC.unwrap(dr[0]);if(dv)po.subrole=dv}catch(e){}` +
+          `parents.push(po)}if(parents.length)o.parents=parents}catch(e){}` : "") +
         `JSON.stringify(o)}`;
       const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 5000 });
       if (result.exitCode !== 0) {
