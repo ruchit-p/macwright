@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 263
+## Current Iteration: 264
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -1045,6 +1045,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 263 | window.ts | **NEW TOOL**: `read_ui` — reads native app UI text via Accessibility API (entire contents). Returns labels, buttons, inputs, checkboxes, popups, sliders. Filters: role (text/button/input/checkbox/popup/slider) and text (substring match) | Committed `0c5f00c`, rewritten `c0bd8a6` ✓ |
 | 263 | finding | **PERF**: JXA per-element IPC is ~6-11s for complex apps (System Settings: 170 elements). AppleScript `entire contents` + native property access is 2-3x faster. Text elements in System Settings are at depth 7+ | Documented |
 | 263 | finding | **read_ui tested on 3 apps**: Finder (24 elements: sidebar items, status bar, view mode), System Settings (32 elements: all settings categories, descriptions), Notes (sidebar, note titles, full note content, timestamps). All return useful text in <3s | Documented |
+| 264 | safari.ts | **BUG FIX**: section extraction (get_page_text section:true) leaked `<style>` CSS on Wikipedia. `_gt()` stripped style from *inside* elements, but not when the element itself was `<style>`. Now skips STYLE/SCRIPT/NOSCRIPT siblings entirely. Fixed both main loop and section inner loop | Committed `a1e4c39`, `324787b` ✓ |
+| 264 | safari.ts | **IMPROVE**: fill_form radio group value matching. When label matches a radio group but value doesn't match the first radio, searches other radios in the same name group. Case-insensitive. Shows available values on error | Committed `c385dcd` ✓ |
+| 264 | workflow | **TESTED**: Wikipedia Claude page — page_snapshot (984 links, 19-row model table, 18 headings), get_table_data (all 19 Claude versions extracted correctly), section extraction (Features section clean). httpbin form fill with radio+checkbox+text+textarea+submit → all data posted correctly | ✓ |
 
 ## Session Summary (loops 10-25)
 
