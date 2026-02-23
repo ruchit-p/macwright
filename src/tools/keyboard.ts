@@ -128,13 +128,17 @@ export function registerKeyboardTools(server: McpServer) {
           .number()
           .optional()
           .describe("Milliseconds to wait after typing. Useful for letting UI react."),
+        verify: z
+          .boolean()
+          .optional()
+          .describe("If true, verify typed text by selecting all (Cmd+A), copying (Cmd+C), and comparing clipboard to input. Works best for single-field inputs. Reports match/mismatch."),
         screenshot: z
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, submit, clear, wait, screenshot }) => {
+    async ({ text, slowly, submit, clear, wait, verify, screenshot }) => {
       // Optional: select all first to replace existing content
       if (clear) {
         await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to keystroke "a" using command down`], { timeout: 3000 });
@@ -235,6 +239,28 @@ export function registerKeyboardTools(server: McpServer) {
         }
       }
 
+      // Verify typed text by select-all + copy + compare clipboard
+      let verifyNote = "";
+      if (verify) {
+        await new Promise(r => setTimeout(r, 100)); // let UI settle
+        // Cmd+A to select all
+        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to keystroke "a" using command down`], { timeout: 3000 });
+        await new Promise(r => setTimeout(r, 50));
+        // Cmd+C to copy
+        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to keystroke "c" using command down`], { timeout: 3000 });
+        await new Promise(r => setTimeout(r, 100)); // clipboard needs time
+        // Read clipboard
+        const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
+        const clipboard = clipResult.stdout;
+        // Deselect by pressing right arrow (moves cursor to end without changing text)
+        await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 124`], { timeout: 3000 });
+        if (clipboard === text) {
+          verifyNote = " [verified: match]";
+        } else {
+          verifyNote = ` [verified: MISMATCH — expected "${text.length > 50 ? text.slice(0, 50) + "..." : text}", got "${clipboard.length > 50 ? clipboard.slice(0, 50) + "..." : clipboard}"]`;
+        }
+      }
+
       // Submit by pressing Enter if requested
       if (submit) {
         await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 36`], { timeout: 3000 });
@@ -243,7 +269,7 @@ export function registerKeyboardTools(server: McpServer) {
       const extra = await afterAction(wait, screenshot);
       const slowlyNote = (slowly && hasNonAscii) ? " (Note: slowly ignored for non-ASCII text — used clipboard paste)" : "";
       return {
-        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${slowlyNote}` }, ...extra],
+        content: [{ type: "text", text: `Typed: "${text}"${submit ? " (submitted)" : ""}${slowlyNote}${verifyNote}` }, ...extra],
       };
     }
   );
