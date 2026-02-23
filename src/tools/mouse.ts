@@ -135,7 +135,10 @@ export function registerMouseTools(server: McpServer) {
       let hitInfo = "";
       if (hitTest) {
         const info = await axHitTest(x, y);
-        if (info) hitInfo = ` — hit: ${info.role}${info.title ? ` "${info.title}"` : ""} in ${info.app}`;
+        if (info) {
+          const label = info.title || info.description || info.value || "";
+          hitInfo = ` — hit: ${info.role}${label ? ` "${label}"` : ""} in ${info.app}`;
+        }
       }
       return textResult(`Clicked${totalClicks > 1 ? ` ${totalClicks}x` : ""} at (${x}, ${y})${modStr}${hitInfo}${warn}${appWarn}`, ...extra);
     }
@@ -377,6 +380,8 @@ export function registerMouseTools(server: McpServer) {
         if (axInfo.app) info.app = axInfo.app;
         if (axInfo.role) info.elementRole = axInfo.role;
         if (axInfo.title) info.elementTitle = axInfo.title;
+        if (axInfo.value) info.elementValue = axInfo.value;
+        if (axInfo.description) info.elementDescription = axInfo.description;
       }
       const extra = await afterAction(undefined, screenshot);
       return textResult(JSON.stringify(info), ...extra);
