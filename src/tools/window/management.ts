@@ -478,9 +478,10 @@ JSON.stringify(result);
           if (sr.exitCode === 0) screenInfo = JSON.parse(sr.stdout.trim());
         } catch { /* use defaults */ }
       }
+      // Screen Y of visible area top (menu bar height) — computed once for all snap operations
+      const menuBarH = screenInfo ? Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y) : 0;
       // Snap to half screen if requested
       if (half && screenInfo) {
-        const menuBarH = Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y);
         if (half === "top" || half === "bottom") {
           const halfH = Math.floor(screenInfo.h / 2);
           cx = Math.round(screenInfo.x);
@@ -498,7 +499,6 @@ JSON.stringify(result);
       // Snap to third of screen if requested (overrides half)
       if (third && screenInfo) {
         const thirdW = Math.floor(screenInfo.w / 3);
-        const menuBarH = Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y);
         cx = third === "left" ? Math.round(screenInfo.x) : third === "center" ? Math.round(screenInfo.x + thirdW) : Math.round(screenInfo.x + thirdW * 2);
         cy = menuBarH;
         cw = thirdW;
@@ -508,7 +508,6 @@ JSON.stringify(result);
       if (quarter && screenInfo) {
         const halfW = Math.floor(screenInfo.w / 2);
         const halfH = Math.floor(screenInfo.h / 2);
-        const menuBarH = Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y);
         const isRight = quarter === "top-right" || quarter === "bottom-right";
         const isBottom = quarter === "bottom-left" || quarter === "bottom-right";
         cx = isRight ? Math.round(screenInfo.x + halfW) : Math.round(screenInfo.x);
@@ -518,7 +517,6 @@ JSON.stringify(result);
       }
       // Maximize to fill visible screen area
       if (maximize && screenInfo) {
-        const menuBarH = Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y);
         cx = Math.round(screenInfo.x);
         cy = menuBarH;
         cw = Math.round(screenInfo.w);
@@ -526,7 +524,6 @@ JSON.stringify(result);
       }
       // Center on screen if requested (use visible frame like snap operations)
       if (center && !half && !third && !quarter && !maximize && screenInfo) {
-        const menuBarH = Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y);
         cx = Math.round(screenInfo.x + (screenInfo.w - cw) / 2);
         cy = Math.round(menuBarH + (screenInfo.h - ch) / 2);
       }
