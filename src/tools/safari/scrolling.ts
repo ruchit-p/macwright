@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
-import { afterAction, maybeScreenshot } from "../../utils/capture.js";
+import { afterAction, screenshotError } from "../../utils/capture.js";
 import { runSafariJS, pollForElement, getCurrentPageUrl, buildElementCheckJS, buildVisibleTextJS, findElementScreenCoords } from "./helpers.js";
 
 export function registerSafariScrollingTools(server: McpServer) {
@@ -115,10 +115,10 @@ export function registerSafariScrollingTools(server: McpServer) {
       }
       // findElementScreenCoords scrolls into view by default
       const start = await findElementScreenCoords(startSelector);
-      if ("error" in start) { const errShot = await maybeScreenshot(screenshot); return errorResult(`Start element: ${start.error}`, ...errShot); }
+      if ("error" in start) return screenshotError(`Start element: ${start.error}`, screenshot);
 
       const end = await findElementScreenCoords(endSelector);
-      if ("error" in end) { const errShot = await maybeScreenshot(screenshot); return errorResult(`End element: ${end.error}`, ...errShot); }
+      if ("error" in end) return screenshotError(`End element: ${end.error}`, screenshot);
 
       // Check if source element has draggable="true" — only HTML5 DnD elements use DragEvent API.
       // jQuery UI, Sortable.js etc. use mouse events and won't respond to synthetic DragEvents.

@@ -2,7 +2,7 @@ import { readFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { execCommand } from "./exec.js";
+import { execCommand, errorResult } from "./exec.js";
 import { isScreenLocked } from "./screen-lock.js";
 
 /** Zod schema fields for wait and screenshot params. Spread into tool inputSchema objects. */
@@ -27,6 +27,12 @@ export async function afterAction(wait?: number, screenshot?: boolean) {
 /** Conditionally capture a screenshot for error paths. Returns content blocks or empty array. */
 export async function maybeScreenshot(screenshot?: boolean) {
   return screenshot ? await captureScreenshot() : [];
+}
+
+/** Return an error result with optional screenshot (combines maybeScreenshot + errorResult). */
+export async function screenshotError(msg: string, screenshot?: boolean) {
+  const extra = await maybeScreenshot(screenshot);
+  return errorResult(msg, ...extra);
 }
 
 /** Capture a screenshot and return MCP image content blocks to append to a response. */
