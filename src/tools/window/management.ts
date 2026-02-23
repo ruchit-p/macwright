@@ -75,16 +75,6 @@ export function registerWindowManagementTools(server: McpServer) {
       const winInfo = await getWindowInfo(name);
       const info: Record<string, unknown> = { opened: name, ...winInfo };
       if (display) info.display = display;
-      // Get PID for the launched app
-      try {
-        const pidScript = `var se=Application('System Events');var p=se.processes[${JSON.stringify(name)}];JSON.stringify({pid:p.unixId(),bundleId:p.bundleIdentifier()})`;
-        const pidR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", pidScript], { timeout: 3000 });
-        if (pidR.exitCode === 0) {
-          const pidInfo = JSON.parse(pidR.stdout.trim());
-          if (pidInfo.pid) info.pid = pidInfo.pid;
-          if (pidInfo.bundleId) info.bundleId = pidInfo.bundleId;
-        }
-      } catch { /* best-effort */ }
       return textResult(JSON.stringify(info), ...extra);
     }
   );

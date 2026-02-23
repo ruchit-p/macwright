@@ -1,12 +1,14 @@
 import { execCommand, errorResult } from "../../utils/exec.js";
 
-// Module-level helper: get window title + bounds for an app (best-effort, returns partial info)
+// Module-level helper: get window title + bounds + pid + bundleId for an app (best-effort, returns partial info)
 export async function getWindowInfo(appName: string): Promise<Record<string, unknown>> {
   try {
     const script = `
 var se = Application('System Events');
 var p = se.processes[${JSON.stringify(appName)}];
 var o = {};
+try { o.pid = p.unixId(); } catch(e) {}
+try { o.bundleId = p.bundleIdentifier(); } catch(e) {}
 try { var w = p.windows[0]; o.title = w.name(); var pos = w.position(); var sz = w.size(); o.bounds = {x:pos[0], y:pos[1], width:sz[0], height:sz[1]}; } catch(e) {}
 JSON.stringify(o);`;
     const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 3000 });
