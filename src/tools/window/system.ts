@@ -129,6 +129,7 @@ export function registerSystemTools(server: McpServer) {
       description:
         "Click a native macOS menu bar item by path, or list available menu items. " +
         "Use menuPath like ['File', 'Save'] to click, or ['File'] with list:true to see available items. " +
+        "Use list:true with empty menuPath [] to see all top-level menus (File, Edit, View, etc.). " +
         "Supports submenus: ['File', 'Open Recent', 'filename']. " +
         "Works with any native macOS app's menu bar via System Events Accessibility API.",
       inputSchema: z.object({
@@ -140,15 +141,14 @@ export function registerSystemTools(server: McpServer) {
           ),
         menuPath: z
           .array(z.string())
-          .min(1)
           .describe(
-            "Menu path to click. First element is the top-level menu (e.g. 'File'), subsequent elements navigate submenus. Example: ['File', 'Save'] or ['Edit', 'Find', 'Find…']"
+            "Menu path to click. First element is the top-level menu (e.g. 'File'), subsequent elements navigate submenus. Example: ['File', 'Save'] or ['Edit', 'Find', 'Find…']. Use empty array [] with list:true to see all top-level menus."
           ),
         list: z
           .boolean()
           .optional()
           .describe(
-            "If true, list available items at this menu level instead of clicking. Returns item names, enabled state, and whether they have submenus."
+            "If true, list available items at this menu level instead of clicking. Use with empty menuPath [] to discover all top-level menus."
           ),
         wait: z
           .number()
@@ -166,6 +166,34 @@ export function registerSystemTools(server: McpServer) {
         : `set targetProc to name of first application process whose frontmost is true`;
 
       if (listMode) {
+        // List top-level menus if menuPath is empty
+        if (menuPath.length === 0) {
+          const topScript = `tell application "System Events"
+${processLine}
+tell process targetProc
+set allMenus to every menu bar item of menu bar 1
+set output to ""
+set lb to ASCII character 10
+repeat with m in allMenus
+try
+set mName to name of m
+if mName is not missing value then set output to output & mName & lb
+end try
+end repeat
+return output
+end tell
+end tell`;
+          const topResult = await execCommand("/usr/bin/osascript", ["-e", topScript], { timeout: 10000 });
+          if (topResult.exitCode !== 0) {
+            return {
+              content: [{ type: "text", text: `Failed to list top-level menus: ${topResult.stderr}` }],
+              isError: true,
+            };
+          }
+          return {
+            content: [{ type: "text", text: topResult.stdout.trimEnd() }],
+          };
+        }
         // List mode: return items at the specified menu level
         const script = buildListScript(processLine, menuPath);
         const result = await execCommand("/usr/bin/osascript", ["-e", script], {
