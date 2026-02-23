@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 436
+## Current Iteration: 443
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -294,6 +294,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 434 | screenshot.ts | **FEAT**: screenshot `grayscale` param — smaller file when color not needed | Phase 5 |
 | 435 | keyboard.ts | **FEAT**: type_text `tab` param — press Tab after typing to advance fields | Phase 5 |
 | 436 | progress/MEMORY | **DOCS**: progress update for iterations 427-436 | Phase 5 |
+| 437 | mouse.ts | **FEAT**: move_mouse `dx`/`dy` params for relative movement | Phase 5 |
+| 438 | native-ui.ts | **FEAT**: read_ui `checked` filter for checkbox/radio state | Phase 5 |
+| 439 | native-ui.ts | **FEAT**: read_ui `enabled` filter for disabled controls | Phase 5 |
+| 440 | management.ts | **FEAT**: list_windows reports minimized/fullscreen in summary mode | Phase 5 |
+| 441 | keyboard.ts | **FEAT**: press_key `delay` param for configurable repeat interval | Phase 5 |
+| 442 | clipboard.ts | **FEAT**: get_clipboard `image` format reads clipboard image as PNG | Phase 5 |
+| 443 | progress/MEMORY | **DOCS**: progress update for iterations 437-443 | Phase 5 |
 
 ## Key Lessons
 
