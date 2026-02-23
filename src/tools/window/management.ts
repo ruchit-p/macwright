@@ -95,7 +95,9 @@ export function registerWindowManagementTools(server: McpServer) {
       inputSchema: z.object({
         app: z
           .string()
-          .describe("Application name to focus (e.g. 'Safari', 'Finder')"),
+          .describe("Application name to focus (e.g. 'Safari', 'Finder'). Use 'pid' param for multiple instances of the same app."),
+        pid: z.number().int().optional()
+          .describe("Process ID to focus. Overrides 'app' for disambiguation when multiple instances of the same app are running. Get PIDs from open_app or list_windows."),
         title: z.string().optional()
           .describe("Window title substring to match (case-insensitive). If multiple windows match, focuses the first. Use list_windows to see available titles."),
         bounds: z.object({
@@ -117,17 +119,29 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after focusing and include it in the response."),
       }),
     },
-    async ({ app, title, bounds, hideOthers, wait, screenshot }) => {
-      // Activate the app first
-      const activateScript = `tell application ${JSON.stringify(app)} to activate`;
-      const activateResult = await execCommand("/usr/bin/osascript", ["-e", activateScript]);
-      if (activateResult.exitCode !== 0) {
-        return {
-          content: [
-            { type: "text", text: `Failed to focus ${app}: ${activateResult.stderr}` },
-          ],
-          isError: true,
-        };
+    async ({ app, pid, title, bounds, hideOthers, wait, screenshot }) => {
+      // Activate the app (by PID if provided, otherwise by name)
+      let activateScript: string;
+      if (pid) {
+        activateScript = `ObjC.import('AppKit');var a=$.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid});a.activateWithOptions($.NSApplicationActivateAllWindows|$.NSApplicationActivateIgnoringOtherApps)`;
+        const activateResult = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", activateScript], { timeout: 3000 });
+        if (activateResult.exitCode !== 0) {
+          return {
+            content: [{ type: "text", text: `Failed to focus PID ${pid}: ${activateResult.stderr}` }],
+            isError: true,
+          };
+        }
+      } else {
+        activateScript = `tell application ${JSON.stringify(app)} to activate`;
+        const activateResult = await execCommand("/usr/bin/osascript", ["-e", activateScript]);
+        if (activateResult.exitCode !== 0) {
+          return {
+            content: [
+              { type: "text", text: `Failed to focus ${app}: ${activateResult.stderr}` },
+            ],
+            isError: true,
+          };
+        }
       }
 
       // If title specified, find and raise the matching window
