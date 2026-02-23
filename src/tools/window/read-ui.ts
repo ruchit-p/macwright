@@ -82,7 +82,10 @@ export function registerReadUITool(server: McpServer) {
     async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative }) => {
       const t0 = Date.now();
 
-      // List top-level groups mode
+      // List top-level groups mode — incompatible with element filters
+      if (groupScope === "list" && (textFilter || roleFilter || regexMatch)) {
+        return errorResult("group:'list' discovers available groups — cannot be combined with text/role/regex filters. Use a specific group name (e.g. group:'toolbar 1') to filter within a group.");
+      }
       if (groupScope === "list") {
         const winIdx = windowIndex ?? 1;
         const listScript = `tell application "System Events"

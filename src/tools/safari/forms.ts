@@ -85,6 +85,9 @@ export function registerSafariFormTools(server: McpServer) {
       }),
     },
     async ({ fields, timeout, submit, waitUntil, wait, screenshot }) => {
+      if (waitUntil && !submit) {
+        return errorResult("waitUntil requires submit:true — it waits for page load after form submission.");
+      }
       // Validate each field has selector or label
       for (const f of fields) {
         if (!f.selector && !f.label) {
