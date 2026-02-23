@@ -28,6 +28,8 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, open a new instance even if already running. Uses 'open -n'. Useful for opening multiple windows."),
         args: z.array(z.string()).optional()
           .describe("Command-line arguments to pass to the app (via 'open --args ...'). Example: ['--incognito'] for Chrome."),
+        display: z.number().int().min(1).optional()
+          .describe("Move the app's window to this display after launching (1=main, 2=secondary). Uses the display's visible area center. Use get_screen_size to see available displays."),
         waitForWindow: z.number().optional()
           .describe("Timeout in ms to wait for a window to appear after launch. Polls every 300ms. Useful for apps like System Settings that take time to show their window. More reliable than fixed 'wait'."),
         wait: z
@@ -40,7 +42,7 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after opening and include it in the response."),
       }),
     },
-    async ({ name, path, url, background, newInstance, args: appArgs, waitForWindow, wait, screenshot }) => {
+    async ({ name, path, url, background, newInstance, args: appArgs, display, waitForWindow, wait, screenshot }) => {
       const args = ["-a", name];
       if (background) args.push("-g");
       if (newInstance) args.push("-n");
@@ -65,9 +67,37 @@ export function registerWindowManagementTools(server: McpServer) {
           await new Promise(r => setTimeout(r, 300));
         }
       }
+      // Move window to target display if specified
+      if (display) {
+        try {
+          const dispIdx = display - 1;
+          const screenScript = `ObjC.import('AppKit');var screens=$.NSScreen.screens;` +
+            `var s=screens.count>${dispIdx}?screens.objectAtIndex(${dispIdx}):$.NSScreen.mainScreen;` +
+            `var v=s.visibleFrame;var f=s.frame;var mh=screens.objectAtIndex(0).frame.size.height;` +
+            `JSON.stringify({x:v.origin.x,y:mh-v.origin.y-v.size.height,w:v.size.width,h:v.size.height,th:f.size.height})`;
+          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
+          if (sr.exitCode === 0) {
+            const si = JSON.parse(sr.stdout.trim());
+            // Get current window size
+            const getBounds = `tell application ${JSON.stringify(name)} to get bounds of window 1`;
+            const br = await execCommand("/usr/bin/osascript", ["-e", getBounds], { timeout: 3000 });
+            if (br.exitCode === 0) {
+              const [bx, by, bx2, by2] = br.stdout.trim().split(", ").map(Number);
+              const ww = bx2 - bx, wh = by2 - by;
+              const menuBarH = Math.round(si.th - si.h - si.y);
+              const nx = Math.round(si.x + (si.w - ww) / 2);
+              const ny = Math.round(menuBarH + (si.h - wh) / 2);
+              await execCommand("/usr/bin/osascript", ["-e",
+                `tell application ${JSON.stringify(name)} to set bounds of window 1 to {${nx}, ${ny}, ${nx + ww}, ${ny + wh}}`
+              ], { timeout: 3000 });
+            }
+          }
+        } catch { /* best-effort */ }
+      }
       const extra = await afterAction(wait, screenshot);
       const winInfo = await getWindowInfo(name);
       const info: Record<string, unknown> = { opened: name, ...winInfo };
+      if (display) info.display = display;
       // Get PID for the launched app
       try {
         const pidScript = `var se=Application('System Events');var p=se.processes[${JSON.stringify(name)}];JSON.stringify({pid:p.unixId(),bundleId:p.bundleIdentifier()})`;
