@@ -221,12 +221,15 @@ set ph to ""
 try
 set ph to value of attribute "AXPlaceholderValue" of el as string
 end try
+set lbl to ""
+try
+set lbl to description of el as string
+end try
 if v is not missing value then
-if ph is not missing value and ph is not "" then
-set line_ to "I" & dlm & v & dlm & ph
-else
-set line_ to "I" & dlm & v
-end if
+set suffix to ""
+if ph is not missing value and ph is not "" then set suffix to dlm & ph
+if lbl is not missing value and lbl is not "" then set suffix to suffix & dlm & "L:" & lbl
+set line_ to "I" & dlm & v & suffix
 end if
 else if r is "AXPopUpButton" or r is "AXComboBox" then
 set v to value of el
@@ -382,7 +385,7 @@ end tell`;
 
       type UIElement = {
         type: string; text: string; checked?: boolean;
-        placeholder?: string;
+        placeholder?: string; label?: string;
         x?: number; y?: number; width?: number; height?: number;
         enabled?: boolean;
       };
@@ -404,11 +407,21 @@ end tell`;
         if (hasChecked && parts.length >= 3) {
           el.checked = parts[2] === "1";
         }
-        // Input placeholder: 3rd field is placeholder if non-numeric
+        // Input fields: parse optional placeholder and L:label before coords
         let extraFields = 0;
-        if (code === "I" && parts.length >= 3 && parts[2] !== "" && !/^-?\d+$/.test(parts[2])) {
-          el.placeholder = parts[2];
-          extraFields = 1;
+        if (code === "I") {
+          let idx = 2;
+          // Placeholder: non-numeric, non-L: prefixed field
+          if (parts.length > idx && parts[idx] !== "" && !/^-?\d+$/.test(parts[idx]) && !parts[idx].startsWith("L:")) {
+            el.placeholder = parts[idx];
+            extraFields++;
+            idx++;
+          }
+          // Label: L: prefixed field
+          if (parts.length > idx && parts[idx].startsWith("L:")) {
+            el.label = parts[idx].slice(2);
+            extraFields++;
+          }
         }
         // Coords are next 4 fields: x, y, w, h. Optional "D" flag for disabled after.
         const coordStart = (hasChecked ? 3 : 2) + extraFields;
@@ -434,9 +447,10 @@ end tell`;
         filtered = filtered.filter((e) => {
           const t = e.text.toLowerCase();
           const p = e.placeholder?.toLowerCase() || "";
+          const l = e.label?.toLowerCase() || "";
           return exactMatch
-            ? (t === lower || p === lower)
-            : (t.includes(lower) || p.includes(lower));
+            ? (t === lower || p === lower || l === lower)
+            : (t.includes(lower) || p.includes(lower) || l.includes(lower));
         });
       }
 
