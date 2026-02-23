@@ -2,3 +2,7 @@ node_modules/
 dist/
 *.tsbuildinfo
 last-screenshot.*
+omniparser/.venv/
+omniparser/weights/
+omniparser/__pycache__/
+omniparser/util/__pycache__/

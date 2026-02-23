@@ -387,4 +387,172 @@ JSON.stringify(o);
       };
     }
   );
+
+  server.registerTool(
+    "click_menu_item",
+    {
+      title: "Click Menu Item",
+      description:
+        "Click a native macOS menu bar item by path, or list available menu items. " +
+        "Use menuPath like ['File', 'Save'] to click, or ['File'] with list:true to see available items. " +
+        "Supports submenus: ['File', 'Open Recent', 'filename']. " +
+        "Works with any native macOS app's menu bar via System Events Accessibility API.",
+      inputSchema: z.object({
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Application name (e.g. 'Finder', 'Safari'). If omitted, uses frontmost app."
+          ),
+        menuPath: z
+          .array(z.string())
+          .min(1)
+          .describe(
+            "Menu path to click. First element is the top-level menu (e.g. 'File'), subsequent elements navigate submenus. Example: ['File', 'Save'] or ['Edit', 'Find', 'Find…']"
+          ),
+        list: z
+          .boolean()
+          .optional()
+          .describe(
+            "If true, list available items at this menu level instead of clicking. Returns item names, enabled state, and whether they have submenus."
+          ),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after clicking."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after the action."),
+      }),
+    },
+    async ({ app, menuPath, list: listMode, wait, screenshot }) => {
+      const processLine = app
+        ? `set targetProc to ${JSON.stringify(app)}`
+        : `set targetProc to name of first application process whose frontmost is true`;
+
+      if (listMode) {
+        // List mode: return items at the specified menu level
+        const script = buildListScript(processLine, menuPath);
+        const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+          timeout: 10000,
+        });
+        if (result.exitCode !== 0) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Failed to list menu items: ${result.stderr}`,
+              },
+            ],
+            isError: true,
+          };
+        }
+        return {
+          content: [{ type: "text", text: result.stdout.trimEnd() }],
+        };
+      }
+
+      // Click mode: navigate and click the final item
+      if (menuPath.length < 2) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: "menuPath needs at least 2 elements to click (e.g. ['File', 'Save']). Use list:true with 1 element to see available items.",
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      const script = buildClickScript(processLine, menuPath);
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        timeout: 10000,
+      });
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      const extra = await afterAction(wait, screenshot);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Clicked: ${menuPath.join(" > ")}`,
+          },
+          ...extra,
+        ],
+      };
+    }
+  );
+}
+
+function buildListScript(processLine: string, menuPath: string[]): string {
+  const topMenu = JSON.stringify(menuPath[0]);
+  // Build the submenu navigation chain
+  let menuRef = `menu ${topMenu} of menu bar 1`;
+  for (let i = 1; i < menuPath.length; i++) {
+    const name = JSON.stringify(menuPath[i]);
+    menuRef = `menu ${name} of menu item ${name} of ${menuRef}`;
+  }
+
+  return `tell application "System Events"
+${processLine}
+tell process targetProc
+set allItems to every menu item of ${menuRef}
+set output to ""
+set lb to ASCII character 10
+repeat with mi in allItems
+try
+set miName to name of mi
+if miName is missing value then
+set output to output & "---" & lb
+else
+set miEnabled to enabled of mi
+set hasSub to false
+try
+set subCount to count of (menu items of menu miName of mi)
+if subCount > 0 then set hasSub to true
+end try
+set line_ to miName
+if not miEnabled then set line_ to line_ & " (disabled)"
+if hasSub then set line_ to line_ & " ▸"
+set output to output & line_ & lb
+end if
+end try
+end repeat
+return output
+end tell
+end tell`;
+}
+
+function buildClickScript(processLine: string, menuPath: string[]): string {
+  const topMenu = JSON.stringify(menuPath[0]);
+  // Build reference to the final menu item
+  // menuPath[0] = top-level menu name (e.g. "File")
+  // menuPath[1] = menu item in that menu (e.g. "Save")
+  // menuPath[2+] = submenu items
+  let ref = `menu item ${JSON.stringify(menuPath[menuPath.length - 1])}`;
+  // Build from the deepest submenu back up
+  for (let i = menuPath.length - 2; i >= 1; i--) {
+    const name = JSON.stringify(menuPath[i]);
+    ref = `${ref} of menu ${name} of menu item ${name}`;
+  }
+  ref = `${ref} of menu ${topMenu} of menu bar 1`;
+
+  return `tell application "System Events"
+${processLine}
+tell process targetProc
+click ${ref}
+end tell
+end tell`;
 }

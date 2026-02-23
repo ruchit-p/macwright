@@ -7,7 +7,9 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "node test/smoke.cjs"
+    "test": "node test/smoke.cjs",
+    "omniparser:setup": "cd omniparser && ./setup.sh",
+    "omniparser:start": "cd omniparser && ./start.sh"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
