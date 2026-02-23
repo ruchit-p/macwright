@@ -80,8 +80,10 @@ export function registerScreenshotTools(server: McpServer) {
       try {
         // Wake display if sleeping to avoid black screenshot
         await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
-        // If app specified, get window bounds automatically
+        // If app specified, focus it and get window bounds automatically
         if (app && x === undefined) {
+          await execCommand("osascript", ["-e", `tell application ${JSON.stringify(app)} to activate`], { timeout: 3000 });
+          await new Promise(r => setTimeout(r, 300)); // let window render
           const script = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window 1`;
           const r = await execCommand("osascript", ["-e", script], { timeout: 5000 });
           const nums = r.stdout.match(/-?\d+/g)?.map(Number);
@@ -196,8 +198,10 @@ export function registerScreenshotTools(server: McpServer) {
         // Wake display
         await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
 
-        // If app specified, get window bounds automatically
+        // If app specified, focus it and get window bounds automatically
         if (app && x === undefined) {
+          await execCommand("osascript", ["-e", `tell application ${JSON.stringify(app)} to activate`], { timeout: 3000 });
+          await new Promise(r => setTimeout(r, 300)); // let window render
           const script = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window 1`;
           const r = await execCommand("osascript", ["-e", script], { timeout: 5000 });
           const nums = r.stdout.match(/-?\d+/g)?.map(Number);
