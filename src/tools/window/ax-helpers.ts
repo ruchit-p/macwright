@@ -384,16 +384,23 @@ end tell`;
 // Used by type_text (returnValue) and press_key (focusedElement).
 export async function readFocusedElement(app?: string): Promise<{ role: string; title?: string; value?: string } | null> {
   try {
+    const dlm = "\t";
     const script = `tell application "System Events"\n${buildAXProcessLine(app)}\n` +
       `set fe to value of attribute "AXFocusedUIElement"\n` +
+      `set dlm to ASCII character 9\n` +
       `if fe is not missing value then\nset r to role of fe\nset t to ""\ntry\nset t to name of fe\nend try\nset v to ""\ntry\nset v to value of fe as string\nend try\n` +
-      `return r & "|" & t & "|" & v\nelse\nreturn "NONE"\nend if\nend tell\nend tell`;
+      `return r & dlm & t & dlm & v\nelse\nreturn "NONE"\nend if\nend tell\nend tell`;
     const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 3000 });
     if (result.exitCode === 0 && result.stdout.trim() !== "NONE") {
-      const parts = result.stdout.trim().split("|");
-      const info: { role: string; title?: string; value?: string } = { role: parts[0] || "" };
-      if (parts[1]) info.title = parts[1];
-      if (parts[2]) info.value = parts[2].slice(0, 100);
+      const raw = result.stdout.trimEnd();
+      const i1 = raw.indexOf(dlm);
+      const i2 = i1 >= 0 ? raw.indexOf(dlm, i1 + 1) : -1;
+      const role = i1 >= 0 ? raw.slice(0, i1) : raw;
+      const title = i1 >= 0 && i2 >= 0 ? raw.slice(i1 + 1, i2) : "";
+      const value = i2 >= 0 ? raw.slice(i2 + 1) : "";
+      const info: { role: string; title?: string; value?: string } = { role };
+      if (title) info.title = title;
+      if (value) info.value = value.slice(0, 100);
       return info;
     }
   } catch { /* ignore */ }
