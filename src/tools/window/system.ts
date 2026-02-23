@@ -6,6 +6,36 @@ import { axRoleMap, axTextExtractAS, buildAXProcessLine, resolveGroupPath } from
 
 // Local helpers for menu items
 
+// Shared AppleScript block to read keyboard shortcut from a menu item (variable `mi`).
+// Sets `shortcut` to e.g. "Cmd+S" or "" if none. Handles all modifier bit flags.
+const axReadShortcutAS = `set shortcut to ""
+try
+set accel to value of attribute "AXMenuItemCmdChar" of mi
+if accel is not missing value and accel is not "" then
+set mods to ""
+try
+set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
+if modVal is missing value then set modVal to 0
+if modVal is 0 then
+set mods to "Cmd+"
+else if modVal is 1 then
+set mods to "Shift+Cmd+"
+else if modVal is 2 then
+set mods to "Opt+Cmd+"
+else if modVal is 3 then
+set mods to "Shift+Opt+Cmd+"
+else if modVal is 4 then
+set mods to "Ctrl+Cmd+"
+else if modVal is 5 then
+set mods to "Shift+Ctrl+Cmd+"
+else
+set mods to "Cmd+"
+end if
+end try
+set shortcut to mods & accel
+end if
+end try`;
+
 function buildListScript(processLine: string, menuPath: string[]): string {
   const topMenu = JSON.stringify(menuPath[0]);
   // Build the submenu navigation chain
@@ -33,34 +63,8 @@ try
 set subCount to count of (menu items of menu miName of mi)
 if subCount > 0 then set hasSub to true
 end try
-set shortcut to ""
-try
-set accel to value of attribute "AXMenuItemCmdChar" of mi
-if accel is not missing value and accel is not "" then
-set mods to ""
-try
-set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
-if modVal is missing value then set modVal to 0
--- Bit flags: 0=Cmd, 1=Shift+Cmd, 2=Opt+Cmd, 4=Ctrl+Cmd
-if modVal is 0 then
-set mods to "Cmd+"
-else if modVal is 1 then
-set mods to "Shift+Cmd+"
-else if modVal is 2 then
-set mods to "Opt+Cmd+"
-else if modVal is 4 then
-set mods to "Ctrl+Cmd+"
-else if modVal is 3 then
-set mods to "Shift+Opt+Cmd+"
-else if modVal is 5 then
-set mods to "Shift+Ctrl+Cmd+"
-else
-set mods to "Cmd+"
-end if
-end try
-set shortcut to " [" & mods & accel & "]"
-end if
-end try
+${axReadShortcutAS}
+if shortcut is not "" then set shortcut to " [" & shortcut & "]"
 set line_ to miName
 if not miEnabled then set line_ to line_ & " (disabled)"
 if hasSub then set line_ to line_ & " ▸"
@@ -91,30 +95,7 @@ function buildClickScript(processLine: string, menuPath: string[]): string {
 ${processLine}
 tell process targetProc
 set mi to ${ref}
--- Read shortcut before clicking
-set shortcut to ""
-try
-set accel to value of attribute "AXMenuItemCmdChar" of mi
-if accel is not missing value and accel is not "" then
-set mods to ""
-try
-set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
-if modVal is missing value then set modVal to 0
-if modVal is 0 then
-set mods to "Cmd+"
-else if modVal is 1 then
-set mods to "Shift+Cmd+"
-else if modVal is 2 then
-set mods to "Opt+Cmd+"
-else if modVal is 4 then
-set mods to "Ctrl+Cmd+"
-else
-set mods to "Cmd+"
-end if
-end try
-set shortcut to mods & accel
-end if
-end try
+${axReadShortcutAS}
 click mi
 return shortcut
 end tell
@@ -306,29 +287,7 @@ end tell`;
 ${processLine}
 tell process targetProc
 set mi to ${ref}
-set shortcut to ""
-try
-set accel to value of attribute "AXMenuItemCmdChar" of mi
-if accel is not missing value and accel is not "" then
-set mods to ""
-try
-set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
-if modVal is missing value then set modVal to 0
-if modVal is 0 then
-set mods to "Cmd+"
-else if modVal is 1 then
-set mods to "Shift+Cmd+"
-else if modVal is 2 then
-set mods to "Opt+Cmd+"
-else if modVal is 4 then
-set mods to "Ctrl+Cmd+"
-else
-set mods to "Cmd+"
-end if
-end try
-set shortcut to mods & accel
-end if
-end try
+${axReadShortcutAS}
 set isEnabled to true
 try
 set isEnabled to enabled of mi
