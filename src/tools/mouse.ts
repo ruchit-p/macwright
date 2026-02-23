@@ -60,6 +60,18 @@ const modifiersSchema = z.array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"])).o
 const appSchema = z.string().optional()
   .describe("App to click in. If provided, activates this app first to ensure it's frontmost.");
 
+// Resolve window-relative coordinates to absolute screen coords
+async function resolveWindowRelative(rawX: number, rawY: number, app?: string, windowRelative?: boolean): Promise<[number, number]> {
+  if (!windowRelative || !app) return [rawX, rawY];
+  const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
+  const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
+  if (wr.exitCode === 0) {
+    const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
+    if (nums && nums.length >= 2) return [nums[0] + rawX, nums[1] + rawY];
+  }
+  return [rawX, rawY];
+}
+
 export function registerMouseTools(server: McpServer) {
   server.registerTool(
     "click",
@@ -86,20 +98,7 @@ export function registerMouseTools(server: McpServer) {
     },
     async ({ x: rawX, y: rawY, windowRelative, hitTest, holdDuration, count: clickCount, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
-      let x = rawX;
-      let y = rawY;
-      // Convert window-relative coords to absolute screen coords
-      if (windowRelative && app) {
-        const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
-        const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
-        if (wr.exitCode === 0) {
-          const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
-          if (nums && nums.length >= 2) {
-            x = nums[0] + rawX;
-            y = nums[1] + rawY;
-          }
-        }
-      }
+      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       const displays = await getAllDisplayBounds();
       // Long-press: mousedown, wait, mouseup (instead of click)
       const clickCmd = holdDuration
@@ -157,13 +156,16 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        windowRelative: z.boolean().optional()
+          .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, modifiers, app, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, windowRelative, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
+      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       const displays = await getAllDisplayBounds();
       const args = buildClickArgs(`dc:${x},${y}`, modifiers);
       const result = await execCommand("cliclick", args);
@@ -193,13 +195,16 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        windowRelative: z.boolean().optional()
+          .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, modifiers, app, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, windowRelative, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
+      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       const displays = await getAllDisplayBounds();
       const args = buildClickArgs(`rc:${x},${y}`, modifiers);
       const result = await execCommand("cliclick", args);
@@ -229,13 +234,16 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        windowRelative: z.boolean().optional()
+          .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, modifiers, app, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, windowRelative, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
+      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       const displays = await getAllDisplayBounds();
       const args = buildClickArgs(`tc:${x},${y}`, modifiers);
       const result = await execCommand("cliclick", args);
