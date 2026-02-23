@@ -415,22 +415,41 @@ export function registerKeyboardTools(server: McpServer) {
         await new Promise(r => setTimeout(r, 100));
       }
 
-      // Sequence mode: press multiple key combos in order
+      // Sequence mode: batch all key combos into single AppleScript call
       if (sequence && sequence.length > 0) {
         if (!appWarn) appWarn = await activateApp(app);
         const stepDelay = keyDelay ?? 100;
+        const delaySeconds = (stepDelay / 1000).toFixed(3);
+        const lines: string[] = [];
         const pressed: string[] = [];
         for (let i = 0; i < sequence.length; i++) {
-          if (i > 0) await new Promise(r => setTimeout(r, stepDelay));
+          if (i > 0) lines.push(`delay ${delaySeconds}`);
           const { key: sk, modifiers: sm } = parseComboKey(sequence[i]);
-          const as = await pressKeyAppleScript(sk, sm);
-          if (!as.success) {
+          const modStr = sm?.length
+            ? " using {" + sm.map(m => MODIFIER_MAP[m]).join(", ") + "}"
+            : "";
+          const keyCode = KEY_CODE_MAP[sk];
+          if (keyCode !== undefined) {
+            lines.push(`key code ${keyCode}${modStr}`);
+          } else {
+            lines.push(`keystroke "${sk.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"${modStr}`);
+          }
+          pressed.push(sm?.length ? `${sm.join("+")}+${sk}` : sk);
+        }
+        const batchScript = `tell application "System Events"\n${lines.join("\n")}\nend tell`;
+        const batchResult = await execCommand("/usr/bin/osascript", ["-e", batchScript], {
+          timeout: Math.max(5000, sequence.length * stepDelay + 2000),
+        });
+        if (batchResult.exitCode !== 0) {
+          // Fallback: try one-by-one with cliclick
+          for (let i = 0; i < sequence.length; i++) {
+            if (i > 0) await new Promise(r => setTimeout(r, stepDelay));
+            const { key: sk, modifiers: sm } = parseComboKey(sequence[i]);
             const cli = await pressKeyCliclick(sk, sm);
             if (!cli.success) {
               return errorResult(`Sequence step ${i + 1} ("${sequence[i]}") failed: ${cli.error}`);
             }
           }
-          pressed.push(sm?.length ? `${sm.join("+")}+${sk}` : sk);
         }
         let clipStr = "";
         if (clipboard) {
