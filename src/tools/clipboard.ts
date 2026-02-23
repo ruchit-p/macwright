@@ -11,11 +11,48 @@ export function registerClipboardTools(server: McpServer) {
       description:
         "Read the current contents of the system clipboard. Supports plain text (default) and HTML formats.",
       inputSchema: z.object({
-        format: z.enum(["text", "html"]).optional().default("text")
-          .describe("Clipboard format: 'text' (default) for plain text, 'html' for HTML content (e.g. after copying from a web page)."),
+        format: z.enum(["text", "html", "image"]).optional().default("text")
+          .describe("Clipboard format: 'text' (default) for plain text, 'html' for HTML content, 'image' for image data (e.g. after Cmd+Shift+Ctrl+4 screenshot to clipboard)."),
       }),
     },
     async ({ format }) => {
+      if (format === "image") {
+        // Use JXA + AppKit to read image from clipboard and encode as base64
+        const script = `ObjC.import('AppKit');` +
+          `var pb=$.NSPasteboard.generalPasteboard;` +
+          `var types=pb.types.js.map(t=>ObjC.unwrap(t));` +
+          `var imgType=types.find(t=>t==='public.png'||t==='public.tiff'||t==='com.apple.pict');` +
+          `if(!imgType){JSON.stringify({error:'no image'})}else{` +
+          `var data=pb.dataForType(imgType);` +
+          `if(!data||data.length===0){JSON.stringify({error:'empty image'})}else{` +
+          // Convert to PNG if TIFF
+          `var img=$.NSImage.alloc.initWithData(data);` +
+          `var tiff=img.TIFFRepresentation;` +
+          `var rep=$.NSBitmapImageRep.imageRepWithData(tiff);` +
+          `var png=rep.representationUsingTypeProperties($.NSBitmapImageFileTypePNG,$.NSDictionary.dictionary);` +
+          `var b64=png.base64EncodedStringWithOptions(0);` +
+          `JSON.stringify({base64:ObjC.unwrap(b64),size:png.length})}}`;
+        const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 10000 });
+        if (result.exitCode !== 0) {
+          return {
+            content: [{ type: "text", text: `Failed to read image clipboard: ${result.stderr}` }],
+            isError: true,
+          };
+        }
+        const parsed = JSON.parse(result.stdout.trim());
+        if (parsed.error) {
+          return {
+            content: [{ type: "text", text: `No image on clipboard (${parsed.error})` }],
+          };
+        }
+        const sizeKB = Math.round(parsed.size / 1024);
+        return {
+          content: [
+            { type: "image", data: parsed.base64, mimeType: "image/png" },
+            { type: "text", text: `Clipboard image (${sizeKB}KB PNG)` },
+          ],
+        };
+      }
       if (format === "html") {
         // Use AppleScript to get HTML clipboard data
         const script = `use framework "AppKit"
