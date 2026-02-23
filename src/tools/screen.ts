@@ -18,6 +18,7 @@ export function registerScreenTools(server: McpServer) {
 ObjC.import('AppKit');
 var screens = $.NSScreen.screens;
 var count = screens.count;
+var mainH = screens.objectAtIndex(0).frame.size.height;
 var result = [];
 for (var i = 0; i < count; i++) {
   var s = screens.objectAtIndex(i);
@@ -28,14 +29,13 @@ for (var i = 0; i < count; i++) {
     width: f.size.width,
     height: f.size.height,
     x: f.origin.x,
-    y: f.origin.y,
+    y: mainH - f.origin.y - f.size.height,
   };
   if (sf > 1) d.scaleFactor = sf;
   if (i === 0) d.main = true;
-  // visibleFrame excludes menu bar and dock
   d.visibleArea = {
     x: vf.origin.x,
-    y: vf.origin.y,
+    y: mainH - vf.origin.y - vf.size.height,
     width: vf.size.width,
     height: vf.size.height
   };
