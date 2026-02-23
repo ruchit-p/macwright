@@ -32,23 +32,21 @@ export async function getDisplayVisibleArea(display: number): Promise<{ x: numbe
   } catch { return null; }
 }
 
-// Move an app's window to a specific display (1-based), centered
+// Move an app's window to a specific display (1-based), centered.
+// Single JXA call: get visible area from NSScreen + get/set bounds (saves 2 osascript spawns)
 export async function moveWindowToDisplay(appName: string, display: number): Promise<void> {
   try {
-    const si = await getDisplayVisibleArea(display);
-    if (!si) return;
-    const br = await execCommand("/usr/bin/osascript", ["-e",
-      `tell application ${JSON.stringify(appName)} to get bounds of window 1`
-    ], { timeout: 3000 });
-    if (br.exitCode !== 0) return;
-    const [bx, by, bx2, by2] = br.stdout.trim().split(", ").map(Number);
-    const ww = bx2 - bx, wh = by2 - by;
-    // si.y is already screen Y of visible area top (menu bar edge)
-    const nx = Math.round(si.x + (si.w - ww) / 2);
-    const ny = Math.round(si.y + (si.h - wh) / 2);
-    await execCommand("/usr/bin/osascript", ["-e",
-      `tell application ${JSON.stringify(appName)} to set bounds of window 1 to {${nx}, ${ny}, ${nx + ww}, ${ny + wh}}`
-    ], { timeout: 3000 });
+    const dispIdx = display - 1;
+    const script = `ObjC.import('AppKit');` +
+      `var screens=$.NSScreen.screens;` +
+      `var s=screens.count>${dispIdx}?screens.objectAtIndex(${dispIdx}):screens.objectAtIndex(0);` +
+      `var v=s.visibleFrame;var mh=screens.objectAtIndex(0).frame.size.height;` +
+      `var vx=v.origin.x,vy=mh-v.origin.y-v.size.height,vw=v.size.width,vh=v.size.height;` +
+      `var app=Application(${JSON.stringify(appName)});` +
+      `var b=app.windows[0].bounds();` +
+      `var nx=Math.round(vx+(vw-b.width)/2),ny=Math.round(vy+(vh-b.height)/2);` +
+      `app.windows[0].bounds={x:nx,y:ny,width:b.width,height:b.height};`;
+    await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
   } catch { /* best-effort */ }
 }
 
