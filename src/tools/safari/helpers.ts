@@ -234,7 +234,7 @@ function buildTimeoutDiagJS(selectorJson: string, hrefFilter?: string): string {
   return `(function(){var n=document.querySelectorAll(${selectorJson}).length;var o={selectorMatches:n};if(n>0){o.sampleTexts=${sampleFn}}return JSON.stringify(o)})()`;
 }
 
-export async function runTimeoutDiag(selectorJson: string, textFilter?: string, hrefFilter?: string, visible?: boolean): Promise<string> {
+async function runTimeoutDiag(selectorJson: string, textFilter?: string, hrefFilter?: string, visible?: boolean): Promise<string> {
   if (!textFilter && !hrefFilter && !visible) return "";
   const diagResult = await runSafariJS(buildTimeoutDiagJS(selectorJson, hrefFilter), 2000);
   if (diagResult.exitCode !== 0) return "";
@@ -254,7 +254,7 @@ export async function runTimeoutDiag(selectorJson: string, textFilter?: string, 
 
 // Build a timeout error message with diagnostic info and page URL.
 // Combines runTimeoutDiag + getCurrentPageUrl + message formatting.
-export async function buildTimeoutError(
+async function buildTimeoutError(
   selector: string,
   timeout: number,
   opts?: { text?: string; href?: string; visible?: boolean },
