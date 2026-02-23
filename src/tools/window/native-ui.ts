@@ -890,13 +890,15 @@ end tell`;
           .describe("If true, move mouse to element center without clicking. Useful for hover menus, tooltips. Combine with wait+screenshot to capture hover state."),
         holdDuration: z.number().int().min(100).max(5000).optional()
           .describe("Hold mouse button for this many ms before releasing. Triggers long-press/force-click menus. Uses mousedown-wait-mouseup pattern."),
+        waitEnabled: z.number().optional()
+          .describe("If element is found but disabled, retry every 500ms up to this timeout (ms). Useful for buttons that become enabled after form completion."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, timeout: retryTimeout, wait, screenshot }) => {
       const t0 = Date.now();
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
@@ -940,7 +942,27 @@ end tell`;
       let ew = parseInt(lines[6], 10);
       let eh = parseInt(lines[7], 10);
       const axRole = lines[8];
-      const elEnabled = lines[9] !== "0";
+      let elEnabled = lines[9] !== "0";
+
+      // Wait for element to become enabled if requested
+      if (!elEnabled && waitEnabled) {
+        const enableDeadline = Date.now() + waitEnabled;
+        while (Date.now() < enableDeadline) {
+          await new Promise(r => setTimeout(r, 500));
+          const recheck = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+          if (recheck.exitCode === 0) {
+            const rl = recheck.stdout.trimEnd().split("\n");
+            if (rl[0] === "FOUND" && rl.length >= 10 && rl[9] !== "0") {
+              elEnabled = true;
+              cx = parseInt(rl[2], 10) + (offsetX ?? 0);
+              cy = parseInt(rl[3], 10) + (offsetY ?? 0);
+              ex = parseInt(rl[4], 10); ey = parseInt(rl[5], 10);
+              ew = parseInt(rl[6], 10); eh = parseInt(rl[7], 10);
+              break;
+            }
+          }
+        }
+      }
 
       // Scroll to visible if requested, then re-read coordinates
       if (scrollToVisible) {
