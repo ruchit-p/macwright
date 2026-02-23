@@ -311,11 +311,32 @@ export function registerMouseTools(server: McpServer) {
       }
       const pos = result.stdout.trim();
       const [px, py] = pos.split(",").map(Number);
+      // Try to identify app/element under cursor via AX hit-test
+      const info: Record<string, unknown> = { x: px, y: py };
+      try {
+        const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
+          `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
+          `$.AXUIElementCopyElementAtPosition(el,${px},${py},ref);` +
+          `var hit=ref[0];if(hit){var pid=Ref();$.AXUIElementGetPid(hit,pid);` +
+          `var app=$.NSRunningApplication.runningApplicationWithProcessIdentifier(pid[0]);` +
+          `var n=app.localizedName.js;var r=Ref();` +
+          `$.AXUIElementCopyAttributeValue(hit,$.kAXRoleAttribute,r);` +
+          `var role=ObjC.unwrap(r[0])||'';var t=Ref();` +
+          `$.AXUIElementCopyAttributeValue(hit,$.kAXTitleAttribute,t);` +
+          `var title=ObjC.unwrap(t[0])||'';JSON.stringify({app:n,role:role,title:title})}else{'null'}`;
+        const axR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 3000 });
+        if (axR.exitCode === 0 && axR.stdout.trim() !== "null") {
+          const axInfo = JSON.parse(axR.stdout.trim());
+          if (axInfo.app) info.app = axInfo.app;
+          if (axInfo.role) info.elementRole = axInfo.role;
+          if (axInfo.title) info.elementTitle = axInfo.title;
+        }
+      } catch { /* ignore AX errors */ }
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify({ x: px, y: py }),
+            text: JSON.stringify(info),
           },
         ],
       };
