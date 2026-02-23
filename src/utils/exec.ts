@@ -18,8 +18,13 @@ export function errorResult(text: string, ...extra: ContentBlock[]) {
 // See src/utils/pbcopy.ts and src/tools/shell.ts for correct stdin patterns.
 // Shared: bring an app's process to frontmost (no-op if app is undefined)
 // Returns a warning string if activation fails (e.g. app not running), empty string on success
+// Uses a 500ms cache per app — if we just activated it, skip the osascript call
+let _lastActivateApp = "";
+let _lastActivateTs = 0;
 export async function activateApp(app?: string): Promise<string> {
   if (!app) return "";
+  const now = Date.now();
+  if (app === _lastActivateApp && now - _lastActivateTs < 500) return "";
   const r = await execCommand("/usr/bin/osascript", ["-e",
     `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
   ], { timeout: 3000 });
@@ -29,6 +34,8 @@ export async function activateApp(app?: string): Promise<string> {
     }
     return ` (warning: failed to activate ${app})`;
   }
+  _lastActivateApp = app;
+  _lastActivateTs = now;
   return "";
 }
 
