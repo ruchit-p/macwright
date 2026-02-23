@@ -244,19 +244,14 @@ export function registerScreenshotTools(server: McpServer) {
           }
         } catch { /* ignore */ }
 
-        // Compute scale factor for coordinate conversion
+        // Compute scale factor for coordinate conversion (using cached screen size)
         let scaleNote = "";
         if (!appBounds && imgWidth > 0) {
           try {
-            const screenR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
-              `ObjC.import('AppKit');$.NSScreen.mainScreen.frame.size.width`
-            ], { timeout: 2000 });
-            if (screenR.exitCode === 0) {
-              const screenW = parseFloat(screenR.stdout.trim());
-              if (screenW > 0 && imgWidth !== screenW) {
-                const scale = (screenW / imgWidth).toFixed(3);
-                scaleNote = `. To click: screen_x = screenshot_x × ${scale}, screen_y = screenshot_y × ${scale}`;
-              }
+            const [screenW] = await getLogicalScreenSize();
+            if (screenW > 0 && imgWidth !== screenW) {
+              const scale = (screenW / imgWidth).toFixed(3);
+              scaleNote = `. To click: screen_x = screenshot_x × ${scale}, screen_y = screenshot_y × ${scale}`;
             }
           } catch { /* ignore */ }
         }
