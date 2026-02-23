@@ -4,6 +4,11 @@ import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { getWindowInfo, moveWindowToDisplay } from "./ax-helpers.js";
 
+// Build AppleScript to click a button in a save-changes sheet
+function buildSaveDialogScript(app: string, btnName: string): string {
+  return `tell application "System Events"\ntry\ntell process ${JSON.stringify(app)}\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${JSON.stringify(btnName)} then\nclick b\nreturn "clicked"\nend if\nend repeat\nend tell\nend try\nreturn "none"\nend tell`;
+}
+
 export function registerWindowManagementTools(server: McpServer) {
   server.registerTool(
     "open_app",
@@ -598,8 +603,7 @@ end tell`;
       if (save) {
         const btnName = save === "yes" ? "Save" : "Don't Save";
         await new Promise(r => setTimeout(r, 300)); // let sheet appear
-        const btnScript = `tell application "System Events"\ntry\ntell process ${JSON.stringify(app)}\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${JSON.stringify(btnName)} then\nclick b\nreturn "clicked"\nend if\nend repeat\nend tell\nend try\nreturn "none"\nend tell`;
-        const br = await execCommand("/usr/bin/osascript", ["-e", btnScript], { timeout: 3000 });
+        const br = await execCommand("/usr/bin/osascript", ["-e", buildSaveDialogScript(app, btnName)], { timeout: 3000 });
         if (br.exitCode === 0 && br.stdout.trim() === "clicked") {
           saveNote = `, saveDialog: clicked ${btnName}`;
         }
@@ -624,9 +628,13 @@ end tell`;
           .describe("Window title substring (case-insensitive). Overrides 'window' param."),
         restore: z.boolean().optional()
           .describe("If true, unminimize (restore) the window instead of minimizing it."),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after minimizing/restoring."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, window: windowIndex, title, restore }) => {
+    async ({ app, window: windowIndex, title, restore, wait: waitMs, screenshot }) => {
       const actionStr = restore
         ? "set value of attribute \"AXMinimized\" of w to false"
         : "click (first button of w whose subrole is \"AXMinimizeButton\")";
@@ -673,7 +681,8 @@ end tell`;
         return errorResult(`No window matching "${title}" found in ${app}`);
       }
       const actionResult = restore ? "restored" : "minimized";
-      return textResult(JSON.stringify({ [actionResult]: winTitle || `window ${windowIndex ?? 1}`, app }));
+      const extra = await afterAction(waitMs, screenshot);
+      return textResult(JSON.stringify({ [actionResult]: winTitle || `window ${windowIndex ?? 1}`, app }), ...extra);
     }
   );
 
@@ -857,9 +866,13 @@ JSON.stringify(o);
           .describe("If true, force-quit the application (kills the process). Use for unresponsive apps."),
         save: z.enum(["yes", "no"]).optional()
           .describe("Handle 'save changes?' dialogs automatically. 'no' clicks 'Don't Save', 'yes' clicks 'Save'. Without this, unsaved document dialogs may block quit."),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after quitting."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after quitting."),
       }),
     },
-    async ({ app, force, save }) => {
+    async ({ app, force, save, wait: waitMs, screenshot }) => {
       if (force) {
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
           `var app=Application(${JSON.stringify(app)});app.includeStandardAdditions=true;var se=Application('System Events');var procs=se.processes.whose({name:${JSON.stringify(app)}});if(procs.length>0){var pid=procs[0].unixId();ObjC.import('signal');$.kill(pid,9);'killed'}else{'not running'}`
@@ -867,7 +880,8 @@ JSON.stringify(o);
         if (result.exitCode !== 0) {
           return errorResult(`Force quit failed: ${result.stderr}`);
         }
-        return textResult(JSON.stringify({ quit: app, force: true, result: result.stdout.trim() }));
+        const extra = await afterAction(waitMs, screenshot);
+        return textResult(JSON.stringify({ quit: app, force: true, result: result.stdout.trim() }), ...extra);
       }
       const script = `tell application ${JSON.stringify(app)} to quit`;
       const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
@@ -882,7 +896,7 @@ JSON.stringify(o);
         let dismissed = false;
         while (Date.now() < deadline) {
           await new Promise(r => setTimeout(r, 300));
-          const btnScript = `tell application "System Events"\ntry\ntell process ${JSON.stringify(app)}\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${JSON.stringify(btnName)} then\nclick b\nreturn "clicked"\nend if\nend repeat\nend tell\nend try\nreturn "none"\nend tell`;
+          const btnScript = buildSaveDialogScript(app, btnName);
           const br = await execCommand("/usr/bin/osascript", ["-e", btnScript], { timeout: 3000 });
           if (br.exitCode === 0 && br.stdout.trim() === "clicked") {
             dismissed = true;
@@ -896,9 +910,11 @@ JSON.stringify(o);
         }
         const info: Record<string, unknown> = { quit: app };
         if (dismissed) info.saveDialog = `clicked ${btnName}`;
-        return textResult(JSON.stringify(info));
+        const extra = await afterAction(waitMs, screenshot);
+        return textResult(JSON.stringify(info), ...extra);
       }
-      return textResult(JSON.stringify({ quit: app }));
+      const extra = await afterAction(waitMs, screenshot);
+      return textResult(JSON.stringify({ quit: app }), ...extra);
     }
   );
 }
