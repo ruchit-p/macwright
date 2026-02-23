@@ -1078,6 +1078,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 269 | window.ts | **NEW TOOL**: dismiss_sheet — detect+dismiss native macOS sheets/dialogs. Lists buttons and sheet text. Click specified button to dismiss. Solves Safari "Save Password?" blocker | Phase 4 dialog handling ✓ |
 | 270 | test | **VERIFIED**: System Settings Wi-Fi navigation using screenshot + click (no raw AppleScript). Navigated sidebar → Wi-Fi panel, read network list. Toggle is custom SwiftUI, no standard AX role | Phase 3 test ✓ |
 | 270 | finding | **GAP**: System Settings SwiftUI toggles don't expose as AXCheckBox. read_ui can't find them. Must use screenshot coordinates to click. Custom SwiftUI controls are a persistent AX gap | Phase 4 area |
+| 271 | window.ts | **FEAT**: read_ui adds AXMenuButton support (type:"menu") for toolbar popup menus. Adds `maxResults` param for performance on complex apps | Phase 5 optimization |
 
 ## Session Summary (loops 10-25)
 

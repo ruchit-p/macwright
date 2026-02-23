@@ -205,9 +205,11 @@ JSON.stringify(result);
           .describe("Filter by role: 'text' (labels), 'button', 'input' (text fields), 'checkbox', 'popup', 'slider', 'radio', 'image' (file/folder icons)"),
         text: z.string().optional()
           .describe("Filter elements by text (case-insensitive substring match)"),
+        maxResults: z.number().int().min(1).optional()
+          .describe("Maximum number of elements to return. Useful for performance on complex apps."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, maxResults }) => {
       // Determine which process to target
       const processName = app || "";
       const processLine = app
@@ -319,6 +321,19 @@ end if
 if t is not missing value and (length of (t as string)) > 0 then
 set line_ to "G" & dlm & (t as string)
 end if
+else if r is "AXMenuButton" then
+set t to ""
+try
+set t to title of el
+end try
+if t is missing value or (length of (t as string)) is 0 then
+try
+set t to description of el
+end try
+end if
+if t is not missing value and (length of (t as string)) > 0 then
+set line_ to "M" & dlm & (t as string)
+end if
 end if
 if (length of line_) > 0 then
 try
@@ -365,7 +380,7 @@ end tell`;
       };
       const roleMap: Record<string, string> = {
         T: "text", B: "button", C: "checkbox", I: "input",
-        P: "popup", S: "slider", R: "radio", G: "image",
+        P: "popup", S: "slider", R: "radio", G: "image", M: "menu",
       };
 
       const elements: UIElement[] = [];
@@ -403,13 +418,20 @@ end tell`;
         filtered = filtered.filter((e) => e.text.toLowerCase().includes(lower));
       }
 
+      let truncated = false;
+      if (maxResults && filtered.length > maxResults) {
+        truncated = true;
+        filtered = filtered.slice(0, maxResults);
+      }
+      const totalFiltered = truncated ? filtered.length : filtered.length;
       const output: Record<string, unknown> = {
         app: appName,
         window: windowTitle || undefined,
         elements: filtered,
-        total: filtered.length,
+        total: totalFiltered,
         axElements: totalAXElements,
       };
+      if (truncated) output.truncated = true;
       if (sheetInfo) {
         // Parse sheet info: "sheet:Button1, Button2, " or just "sheet"
         const sheetParts = sheetInfo.split(":");
