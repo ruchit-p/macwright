@@ -213,7 +213,7 @@ export function buildErrDiagJS(selectorJson: string, textFilter?: string, hrefFi
 
 // Shared helper: build timeout diagnostic JS for element-not-found scenarios.
 // Returns the diagnostic string to append to error messages.
-export function buildTimeoutDiagJS(selectorJson: string, hrefFilter?: string): string {
+function buildTimeoutDiagJS(selectorJson: string, hrefFilter?: string): string {
   // When href filter active, include href in sample for better diagnostics
   const sampleFn = hrefFilter
     ? `Array.from(document.querySelectorAll(${selectorJson})).slice(0,3).map(function(e){var t=(e.innerText||"").replace(/\\s+/g," ").trim().slice(0,30);var h=e.getAttribute("href")||"";return t+(h?" ("+h.slice(0,50)+")":"")})`

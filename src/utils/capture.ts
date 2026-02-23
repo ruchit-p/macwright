@@ -36,7 +36,7 @@ export async function wakeDisplay(): Promise<void> {
 }
 
 /** Capture a screenshot and return MCP image content blocks to append to a response. */
-export async function captureScreenshot(): Promise<
+async function captureScreenshot(): Promise<
   Array<{ type: "image"; data: string; mimeType: string } | { type: "text"; text: string }>
 > {
   await wakeDisplay();

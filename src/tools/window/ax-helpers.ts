@@ -172,7 +172,7 @@ end try
 end if
 end if`;
 
-export function buildAXRoleFilter(roleFilter?: string): string {
+function buildAXRoleFilter(roleFilter?: string): string {
   const key = roleFilter?.toLowerCase() || "";
   if (!key || !axRoleMap[key]) return "";
   return `if ${axRoleMap[key].map(r => `r is not "${r}"`).join(" and ")} then set roleOk to false`;
