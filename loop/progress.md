@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 261
+## Current Iteration: 262
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -1029,6 +1029,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 260 | safari.ts | **FIX**: Add try/catch to 11 tool IIFEs missing CSS selector safety — focus_element, scroll_to_element, is_element_visible, click_element jsClick, click_text (commit `d7ccfa2`); scroll_element, get_links, get_table_data, get_form_fields, get_page_text (3 modes) (commit `7b8c233`). Invalid CSS selectors caused silent empty output. Now ALL Safari tools with user CSS selectors have consistent try/catch + error surfacing | Committed ✓ |
 | 260 | workflow | **TESTED**: the-internet challenging_dom (get_table_data worked), dynamic_loading/1 (click_text+wait_for_text), dynamic_loading/2 (wait_for_text gone:true 2613ms), large page scroll_to_element | ✓ |
 | 260 | finding | **AUDIT**: Comprehensive grep for all `(function(){` patterns in safari.ts identified 11 tool IIFEs missing try/catch. `findElementScreenCoords`, `get_element_attr`, and `safari_js` already had try/catch. Poll/check functions don't need it (retried on failure). Remaining tools (get_page_info, page_snapshot, scroll_page) have no user CSS selectors | Documented |
+| 261 | screenshot.ts | **IMPROVE**: screen_parse now includes Florence-2 `caption` field for icon elements — critical because YOLO classifies macOS UI labels (About, Storage, Software Update) as icons, not text. Florence-2 correctly captions them. Also adds `nearbyText` (closest OCR text within 30px vertical) and `minTextLength` filter for OCR garbage | Committed `fb01e77` ✓ |
+| 261 | screenshot.ts | **FEAT**: screen_parse `app` param — auto-detects window bounds via System Events AppleScript. Eliminates manual coordinate calculation and prevents edge-bleed from other windows. Usage: `screen_parse(app:'System Settings')` | Committed `62d0e2d` ✓ |
+| 261 | screenshot.ts | **DOCS**: Updated screen_parse description to document caption, nearbyText, app param, text filter behavior, minTextLength | Committed `f1fc9fc` ✓ |
+| 261 | finding | **KEY INSIGHT**: OmniParser Florence-2 captions are accurate for macOS System Settings UI elements: "About", "Software Update", "Storage", "General", "AppleCare Warranty" all correct. Small icons get garbage captions ("capturing a picture", "sunshineshine") but those are less important. This makes `caption` field very valuable for native app automation | Documented |
+| 261 | finding | **OCR LIMITATION**: EasyOCR struggles with macOS SF Pro font at normal sizes. Sidebar labels (Wi-Fi, Bluetooth, Network) and panel labels (About, Storage) mostly missed by OCR. Florence-2 captions are the primary identification method for native macOS UI elements | Documented |
+| 261 | workflow | **TESTED**: screen_parse on System Settings General pane (detected 61 elements, icons correctly identified as interactive), About page (Mac mini info), Wikipedia Rust article (page_snapshot, section extraction, scroll_page, viewport text, scroll_to_element, find_element). All Safari tools working correctly on Wikipedia (42 headings, 1914 links, section extraction) | ✓ |
 
 ## Session Summary (loops 10-25)
 
