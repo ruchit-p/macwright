@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 379
+## Current Iteration: 387
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -237,6 +237,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 377 | notification.ts | **FEAT**: send_notification `subtitle` and `soundName` params for richer notifications | Phase 5 |
 | 378 | management.ts | **FEAT**: get_frontmost_app `allWindows` param — full window listing in one call | Phase 5 |
 | 379 | progress/MEMORY | **DOCS**: progress update for iterations 373-378 | Phase 5 |
+| 380 | ax-helpers.ts, native-ui.ts | **FEAT**: ax_action returns element value after action (checked state, slider value) + `count` param for multi-step increment/decrement | Phase 5 |
+| 381 | native-ui.ts | **FEAT**: read_ui popup shows available menu options via AX children | Phase 5 |
+| 382 | ax-helpers.ts, native-ui.ts | **FEAT**: ax_action returns element center + bounds coordinates | Phase 5 |
+| 383 | native-ui.ts | **FEAT**: read_ui marks focused element with `focused:true` on matching element (position-based) | Phase 5 |
+| 384 | system.ts | **FEAT**: wait_for_ui returns element value (checked state for checkboxes, value for sliders/popups) | Phase 5 |
+| 385 | keyboard.ts | **FEAT**: type_text `field` param — find and focus AX text field by label before typing (combines ax_click + type_text) | Phase 5 |
+| 386 | native-ui.ts | **FEAT**: read_ui `interactiveOnly` param — filter to only actionable elements (skip text/images) | Phase 5 |
+| 387 | progress/MEMORY | **DOCS**: progress update for iterations 380-386 | Phase 5 |
 
 ## Key Lessons
 
