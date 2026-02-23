@@ -137,6 +137,22 @@ end tell`;
       }),
     },
     async ({ text, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, pollInterval, notify, screenshot }) => {
+      // Validate conflicting params
+      if (exact && regexMatch) {
+        return errorResult("Cannot combine exact and regex — regex already does pattern matching.");
+      }
+      if (gone && clickAfter) {
+        return errorResult("Cannot combine gone and clickAfter — can't click an element that disappeared.");
+      }
+      if (gone && expectedValue !== undefined) {
+        return errorResult("Cannot combine gone and value — can't check the value of a disappeared element.");
+      }
+      if (gone && enabledFilter !== undefined) {
+        return errorResult("Cannot combine gone and enabled — can't check the enabled state of a disappeared element.");
+      }
+      if (texts?.length && regexMatch) {
+        return errorResult("Cannot combine texts and regex — regex only applies to the 'text' param. Use multiple wait_for_ui calls for regex matching of different patterns.");
+      }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
