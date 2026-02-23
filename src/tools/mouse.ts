@@ -3,6 +3,25 @@ import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 
+// Cache screen size for bounds warnings (logical pixels)
+let _screenBounds: { w: number; h: number } | null = null;
+async function getScreenBounds(): Promise<{ w: number; h: number }> {
+  if (_screenBounds) return _screenBounds;
+  try {
+    const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
+      `ObjC.import('AppKit'); var f=$.NSScreen.mainScreen.frame; JSON.stringify({w:f.size.width,h:f.size.height})`
+    ], { timeout: 3000 });
+    if (r.exitCode === 0) _screenBounds = JSON.parse(r.stdout.trim());
+  } catch { /* ignore */ }
+  return _screenBounds || { w: 1728, h: 952 };
+}
+
+function coordWarning(x: number, y: number, bounds: { w: number; h: number }): string {
+  if (x < 0 || y < 0 || x > bounds.w || y > bounds.h) {
+    return ` (WARNING: coords outside main display ${bounds.w}×${bounds.h} — if using screenshot coords, convert: screen_x = screenshot_x / scale)`;
+  }
+  return "";
+}
 
 export function registerMouseTools(server: McpServer) {
   server.registerTool(
@@ -10,7 +29,7 @@ export function registerMouseTools(server: McpServer) {
     {
       title: "Click",
       description:
-        "Perform a left mouse click at the specified screen coordinates (x, y). Use screenshot first to identify the target location.",
+        "Perform a left mouse click at the specified screen coordinates (x, y). Coordinates are in LOGICAL screen pixels (not screenshot pixels). If you captured a screenshot at 1280px width on a 1728px screen, multiply screenshot coords by 1728/1280 = 1.35.",
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
@@ -18,6 +37,7 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x, y, wait, screenshot }) => {
+      const bounds = await getScreenBounds();
       const result = await execCommand("cliclick", [`c:${x},${y}`]);
       if (result.exitCode !== 0) {
         return {
@@ -26,8 +46,9 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
+      const warn = coordWarning(x, y, bounds);
       return {
-        content: [{ type: "text", text: `Clicked at (${x}, ${y})` }, ...extra],
+        content: [{ type: "text", text: `Clicked at (${x}, ${y})${warn}` }, ...extra],
       };
     }
   );
@@ -45,6 +66,7 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x, y, wait, screenshot }) => {
+      const bounds = await getScreenBounds();
       const result = await execCommand("cliclick", [`dc:${x},${y}`]);
       if (result.exitCode !== 0) {
         return {
@@ -55,8 +77,9 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
+      const warn = coordWarning(x, y, bounds);
       return {
-        content: [{ type: "text", text: `Double-clicked at (${x}, ${y})` }, ...extra],
+        content: [{ type: "text", text: `Double-clicked at (${x}, ${y})${warn}` }, ...extra],
       };
     }
   );
@@ -74,6 +97,7 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x, y, wait, screenshot }) => {
+      const bounds = await getScreenBounds();
       const result = await execCommand("cliclick", [`rc:${x},${y}`]);
       if (result.exitCode !== 0) {
         return {
@@ -84,8 +108,9 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
+      const warn = coordWarning(x, y, bounds);
       return {
-        content: [{ type: "text", text: `Right-clicked at (${x}, ${y})` }, ...extra],
+        content: [{ type: "text", text: `Right-clicked at (${x}, ${y})${warn}` }, ...extra],
       };
     }
   );
@@ -103,6 +128,7 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x, y, wait, screenshot }) => {
+      const bounds = await getScreenBounds();
       const result = await execCommand("cliclick", [`m:${x},${y}`]);
       if (result.exitCode !== 0) {
         return {
@@ -113,8 +139,9 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
+      const warn = coordWarning(x, y, bounds);
       return {
-        content: [{ type: "text", text: `Moved mouse to (${x}, ${y})` }, ...extra],
+        content: [{ type: "text", text: `Moved mouse to (${x}, ${y})${warn}` }, ...extra],
       };
     }
   );
@@ -134,6 +161,7 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ startX, startY, endX, endY, wait, screenshot }) => {
+      const bounds = await getScreenBounds();
       const result = await execCommand("cliclick", [
         `dd:${startX},${startY}`,
         `du:${endX},${endY}`,
@@ -145,11 +173,12 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
+      const warn = coordWarning(startX, startY, bounds) || coordWarning(endX, endY, bounds);
       return {
         content: [
           {
             type: "text",
-            text: `Dragged from (${startX}, ${startY}) to (${endX}, ${endY})`,
+            text: `Dragged from (${startX}, ${startY}) to (${endX}, ${endY})${warn}`,
           },
           ...extra,
         ],

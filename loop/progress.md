@@ -3,8 +3,8 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 272
-## Phase: Native Interaction (Phase 1-3) - active
+## Current Iteration: 277
+## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
 All 22 tools verified working:
@@ -1082,6 +1082,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 272 | window.ts | **IMPROVE**: list_windows now includes windowCount per app + otherWindows titles (up to 5) for multi-window apps | Better app discovery |
 | 272 | screenshot.ts | **IMPROVE**: screenshot(app:'X') now includes coordinate conversion formula in output: screen_x = origin + screenshot_x × window_width/image_width | Eliminates manual math |
 | 273 | window.ts | **FEAT**: ax_click and ax_action gain `timeout` param — auto-retry every 500ms until element found or timeout. Handles UI transitions and loading states | Phase 4 retry logic ✓ |
+| 274 | window.ts | **NEW TOOL**: open_spotlight — Cmd+Space → type query → wait → Enter. Works for apps, files, settings, calculations. Tested: Calculator launched successfully | Phase 5 workflow tool ✓ |
+| 275 | window.ts | **NEW TOOL**: wait_for_ui — poll AX tree for native app elements to appear/disappear. Uses `ignoring case` for fast substring matching. Complements wait_for_element (web) | Phase 4 slow UI handling ✓ |
+| 276 | screen.ts | **IMPROVE**: get_screen_size now reports all displays with origin coords for multi-monitor mapping. Includes visibleArea (excludes menu bar/dock). Single=flat, multi={displays,count} | Phase 4 multi-display ✓ |
 
 ## Session Summary (loops 10-25)
 
