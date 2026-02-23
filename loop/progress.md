@@ -3,8 +3,8 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 265
-## Phase: D (Advanced) - ongoing
+## Current Iteration: 266
+## Phase: Native Interaction (Phase 1+2) - active
 
 ## Verified Tools (Phase A - complete)
 All 22 tools verified working:
@@ -1048,6 +1048,19 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 264 | safari.ts | **BUG FIX**: section extraction (get_page_text section:true) leaked `<style>` CSS on Wikipedia. `_gt()` stripped style from *inside* elements, but not when the element itself was `<style>`. Now skips STYLE/SCRIPT/NOSCRIPT siblings entirely. Fixed both main loop and section inner loop | Committed `a1e4c39`, `324787b` ✓ |
 | 264 | safari.ts | **IMPROVE**: fill_form radio group value matching. When label matches a radio group but value doesn't match the first radio, searches other radios in the same name group. Case-insensitive. Shows available values on error | Committed `c385dcd` ✓ |
 | 264 | workflow | **TESTED**: Wikipedia Claude page — page_snapshot (984 links, 19-row model table, 18 headings), get_table_data (all 19 Claude versions extracted correctly), section extraction (Features section clean). httpbin form fill with radio+checkbox+text+textarea+submit → all data posted correctly | ✓ |
+| 265 | window.ts | **NEW TOOL**: click_menu_item — click native menu bar items by path, list available items with `list:true`. Supports submenus | Committed `69510c8` ✓ |
+| 266 | window.ts | **FEAT**: read_ui now returns screen coordinates (x, y, width, height) for every AX element. Coords are logical pixels, directly usable with click(). Verified on Finder — sidebar items have accurate positions for clicking | Committed `4a292e5` ✓ |
+| 266 | window.ts | **FEAT**: click_menu_item `list` mode now shows keyboard shortcuts (e.g. "New Folder [Shift+Cmd+N]"). Uses AXMenuItemCmdChar + AXMenuItemCmdModifiers | ✓ |
+| 266 | window.ts | **FEAT**: click_menu_item click failure now shows error diagnostics — lists available items at the parent menu level. Helps discover correct menu item names | ✓ |
+| 266 | test | **VERIFIED**: read_ui coords on Finder — "Documents" at (153,319,86,18), clicked center (196,328) → Documents folder opened ✓ | Native interaction works ✓ |
+| 266 | test | **VERIFIED**: Finder File menu shortcuts — New Folder [Shift+Cmd+N], Open [Cmd+O], Get Info [Cmd+I], Find [Cmd+F], etc. all discovered | ✓ |
+| 266 | window.ts | **NEW TOOL**: ax_click — find UI element by text in AX tree, click its center. Auto-activates app. Supports role filter, index, doubleClick | Committed `cf7b84b` ✓ |
+| 266 | window.ts | **NEW TOOL**: ax_action — perform AX actions (press/confirm/showMenu/increment/decrement/setValue) on elements found by text. setValue uses AX API directly (no keystroke timing) | ✓ |
+| 266 | perf | **IMPROVE**: ax_click/ax_action use AppleScript `ignoring case` instead of `do shell script ... tr` per element — much faster for large AX trees | ✓ |
+| 266 | test | **VERIFIED**: ax_click("Wi", app:"System Settings") → found Wi‑Fi at (788,203), clicked → Wi-Fi settings panel opened. End-to-end native AX navigation works! | Phase 1 test complete ✓ |
+| 266 | finding | **GOTCHA**: macOS uses non-breaking hyphen (U+2011) in "Wi‑Fi" — searching for "Wi-Fi" (regular hyphen) won't match. Use partial substring like "Wi" instead | Important for AX text search |
+| 266 | workflow | **VERIFIED**: Finder File > New Folder via click_menu_item + type_text("MacWright Test Folder") + Enter → folder created on Desktop, verified with `ls`, cleaned up | Phase 2 test complete ✓ |
+| 266 | workflow | **VERIFIED**: Spotlight launch — Cmd+Space → type "Calculator" → Enter → Calculator opens as frontmost app. Fully native keyboard interaction | Phase 3 test complete ✓ |
 
 ## Session Summary (loops 10-25)
 
