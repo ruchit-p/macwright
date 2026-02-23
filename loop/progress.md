@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 628
+## Current Iteration: 629
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -486,6 +486,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 626 | page-reading.ts → page-snapshot.ts | **REFACTOR**: Extract get_page_info + page_snapshot to page-snapshot.ts (105 lines). page-reading.ts 586→487 (-99 lines) | Phase 5 |
 | 627 | navigation.ts → tabs.ts | **REFACTOR**: Extract safari_tabs to tabs.ts (167 lines). navigation.ts 529→369 (-160 lines) | Phase 5 |
 | 628 | capture.ts | **CLEANUP**: Remove unused maybeScreenshot export (inlined into screenshotError). capture.ts 82→78 (-4 lines) | Phase 5 |
+| 629 | codebase audit | **AUDIT**: Verified codebase health — tsc --noUnusedLocals/Params/noImplicitReturns clean, no TODOs/FIXMEs, all imports used, no dead exports. File sizes now all ≤556 except read-ui.ts (817, single tool). 20 files total | Phase 5 |
 
 ## Key Lessons
 
