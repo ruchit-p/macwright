@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 
 // Cache all display bounds for coordinate validation (logical pixels)
@@ -375,17 +375,8 @@ export function registerMouseTools(server: McpServer) {
       const info: Record<string, unknown> = { x: px, y: py };
       // Add window-relative coordinates if app specified
       if (app) {
-        try {
-          const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
-          const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
-          if (wr.exitCode === 0) {
-            const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
-            if (nums && nums.length >= 2) {
-              info.windowX = px - nums[0];
-              info.windowY = py - nums[1];
-            }
-          }
-        } catch { /* ignore */ }
+        const wb = await getWindowBounds(app);
+        if (wb) { info.windowX = px - wb.x; info.windowY = py - wb.y; }
       }
       // Identify which display the cursor is on
       const displays = await getAllDisplayBounds();

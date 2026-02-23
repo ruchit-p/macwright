@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, textResult, errorResult } from "../utils/exec.js";
+import { execCommand, textResult, errorResult, getWindowBounds } from "../utils/exec.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
 
 // OmniParser server config
@@ -79,13 +79,7 @@ if (idx >= screens.count) { JSON.stringify(null); } else {
 async function getAppWindowBounds(app: string, winIdx = 1): Promise<{ x: number; y: number; width: number; height: number } | null> {
   await execCommand("osascript", ["-e", `tell application ${JSON.stringify(app)} to activate`], { timeout: 3000 });
   await new Promise(r => setTimeout(r, 300)); // let window render
-  const script = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window ${winIdx}`;
-  const r = await execCommand("osascript", ["-e", script], { timeout: 5000 });
-  const nums = r.stdout.match(/-?\d+/g)?.map(Number);
-  if (nums && nums.length >= 4) {
-    return { x: nums[0], y: nums[1], width: nums[2], height: nums[3] };
-  }
-  return null;
+  return getWindowBounds(app, winIdx);
 }
 
 function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elements: Array<{ id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean }>; imageSize: number[]; elapsed: number; annotatedImage?: string }> {

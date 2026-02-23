@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, textResult, errorResult } from "../../utils/exec.js";
+import { execCommand, textResult, errorResult, getWindowBounds } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { resolveGroupPath, buildAXProcessLine } from "./ax-helpers.js";
 
@@ -740,19 +740,11 @@ end tell`;
       }
       // Convert to window-relative coordinates if requested
       if (windowRelative) {
-        const winIdx2 = windowIndex ?? 1;
-        const actualPosScript = app
-          ? `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window ${winIdx2}`
-          : `tell application "System Events"\nset fp to first application process whose frontmost is true\ntell fp\nreturn position of window ${winIdx2}\nend tell\nend tell`;
-        const wr = await execCommand("/usr/bin/osascript", ["-e", actualPosScript], { timeout: 3000 });
-        if (wr.exitCode === 0) {
-          const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
-          if (nums && nums.length >= 2) {
-            const wx = nums[0], wy = nums[1];
-            for (const el of filtered) {
-              if (el.x !== undefined) { el.x -= wx; el.cx = el.x + Math.round((el.width || 0) / 2); }
-              if (el.y !== undefined) { el.y -= wy; el.cy = el.y + Math.round((el.height || 0) / 2); }
-            }
+        const wb = await getWindowBounds(app, windowIndex ?? 1);
+        if (wb) {
+          for (const el of filtered) {
+            if (el.x !== undefined) { el.x -= wb.x; el.cx = el.x + Math.round((el.width || 0) / 2); }
+            if (el.y !== undefined) { el.y -= wb.y; el.cy = el.y + Math.round((el.height || 0) / 2); }
           }
         }
       }

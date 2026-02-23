@@ -37,15 +37,24 @@ export function formatModifiers(modifiers?: string[]): string {
   return modifiers?.length ? ` [${modifiers.join("+")}]` : "";
 }
 
+// Get an app's window position + size via AX API. Returns null on failure.
+// If app is undefined, queries frontmost app. windowIndex is 1-based.
+export async function getWindowBounds(app?: string, windowIndex = 1): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  const script = app
+    ? `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window ${windowIndex}`
+    : `tell application "System Events"\nset fp to first application process whose frontmost is true\ntell fp\nreturn {position, size} of window ${windowIndex}\nend tell\nend tell`;
+  const r = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 3000 });
+  if (r.exitCode !== 0) return null;
+  const nums = r.stdout.match(/-?\d+/g)?.map(Number);
+  if (!nums || nums.length < 4) return null;
+  return { x: nums[0], y: nums[1], width: nums[2], height: nums[3] };
+}
+
 // Resolve window-relative coordinates to absolute screen coords
 export async function resolveWindowRelative(rawX: number, rawY: number, app?: string, windowRelative?: boolean): Promise<[number, number]> {
   if (!windowRelative || !app) return [rawX, rawY];
-  const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
-  const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
-  if (wr.exitCode === 0) {
-    const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
-    if (nums && nums.length >= 2) return [nums[0] + rawX, nums[1] + rawY];
-  }
+  const wb = await getWindowBounds(app);
+  if (wb) return [wb.x + rawX, wb.y + rawY];
   return [rawX, rawY];
 }
 

@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 export function registerScrollTools(server: McpServer) {
@@ -65,12 +65,10 @@ export function registerScrollTools(server: McpServer) {
       let y = rawY;
       if (x === undefined || y === undefined) {
         if (app) {
-          const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window 1`;
-          const winR = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 5000 });
-          const nums = winR.stdout.match(/-?\d+/g)?.map(Number);
-          if (nums && nums.length >= 4) {
-            x = x ?? (nums[0] + Math.floor(nums[2] / 2));
-            y = y ?? (nums[1] + Math.floor(nums[3] / 2));
+          const wb = await getWindowBounds(app);
+          if (wb) {
+            x = x ?? (wb.x + Math.floor(wb.width / 2));
+            y = y ?? (wb.y + Math.floor(wb.height / 2));
           }
         }
         if (x === undefined || y === undefined) {
