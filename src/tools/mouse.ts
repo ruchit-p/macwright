@@ -3,24 +3,29 @@ import { z } from "zod";
 import { execCommand } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 
-// Cache screen size for bounds warnings (logical pixels)
-let _screenBounds: { w: number; h: number } | null = null;
-async function getScreenBounds(): Promise<{ w: number; h: number }> {
-  if (_screenBounds) return _screenBounds;
+// Cache all display bounds for coordinate validation (logical pixels)
+type DisplayBounds = { x: number; y: number; w: number; h: number };
+let _allDisplays: DisplayBounds[] | null = null;
+async function getAllDisplayBounds(): Promise<DisplayBounds[]> {
+  if (_allDisplays) return _allDisplays;
   try {
     const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
-      `ObjC.import('AppKit'); var f=$.NSScreen.mainScreen.frame; JSON.stringify({w:f.size.width,h:f.size.height})`
+      `ObjC.import('AppKit');var ss=$.NSScreen.screens;var r=[];var mh=ss.objectAtIndex(0).frame.size.height;for(var i=0;i<ss.count;i++){var f=ss.objectAtIndex(i).frame;r.push({x:f.origin.x,y:mh-f.origin.y-f.size.height,w:f.size.width,h:f.size.height})}JSON.stringify(r)`
     ], { timeout: 3000 });
-    if (r.exitCode === 0) _screenBounds = JSON.parse(r.stdout.trim());
+    if (r.exitCode === 0) _allDisplays = JSON.parse(r.stdout.trim());
   } catch { /* ignore */ }
-  return _screenBounds || { w: 1728, h: 952 };
+  return _allDisplays || [{ x: 0, y: 0, w: 1728, h: 952 }];
 }
 
-function coordWarning(x: number, y: number, bounds: { w: number; h: number }): string {
-  if (x < 0 || y < 0 || x > bounds.w || y > bounds.h) {
-    return ` (WARNING: coords outside main display ${bounds.w}×${bounds.h} — if using screenshot coords, convert: screen_x = screenshot_x / scale)`;
+function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
+  // Check if coords fall on ANY display
+  for (const d of displays) {
+    if (x >= d.x && y >= d.y && x <= d.x + d.w && y <= d.y + d.h) {
+      return "";
+    }
   }
-  return "";
+  const main = displays[0];
+  return ` (WARNING: coords outside all displays — main is ${main.w}×${main.h}. If using screenshot coords, convert: screen_x = screenshot_x / scale)`;
 }
 
 // Activate target app if specified
@@ -73,7 +78,7 @@ export function registerMouseTools(server: McpServer) {
     },
     async ({ x, y, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
-      const bounds = await getScreenBounds();
+      const displays = await getAllDisplayBounds();
       const args = buildClickArgs(`c:${x},${y}`, modifiers);
       const result = await execCommand("cliclick", args);
       if (result.exitCode !== 0) {
@@ -83,7 +88,7 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
-      const warn = coordWarning(x, y, bounds);
+      const warn = coordWarning(x, y, displays);
       const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       return {
         content: [{ type: "text", text: `Clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
@@ -107,7 +112,7 @@ export function registerMouseTools(server: McpServer) {
     },
     async ({ x, y, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
-      const bounds = await getScreenBounds();
+      const displays = await getAllDisplayBounds();
       const args = buildClickArgs(`dc:${x},${y}`, modifiers);
       const result = await execCommand("cliclick", args);
       if (result.exitCode !== 0) {
@@ -119,7 +124,7 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
-      const warn = coordWarning(x, y, bounds);
+      const warn = coordWarning(x, y, displays);
       const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       return {
         content: [{ type: "text", text: `Double-clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
@@ -143,7 +148,7 @@ export function registerMouseTools(server: McpServer) {
     },
     async ({ x, y, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
-      const bounds = await getScreenBounds();
+      const displays = await getAllDisplayBounds();
       const args = buildClickArgs(`rc:${x},${y}`, modifiers);
       const result = await execCommand("cliclick", args);
       if (result.exitCode !== 0) {
@@ -155,7 +160,7 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
-      const warn = coordWarning(x, y, bounds);
+      const warn = coordWarning(x, y, displays);
       const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       return {
         content: [{ type: "text", text: `Right-clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
@@ -179,7 +184,7 @@ export function registerMouseTools(server: McpServer) {
     },
     async ({ x, y, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
-      const bounds = await getScreenBounds();
+      const displays = await getAllDisplayBounds();
       const args = buildClickArgs(`tc:${x},${y}`, modifiers);
       const result = await execCommand("cliclick", args);
       if (result.exitCode !== 0) {
@@ -191,7 +196,7 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
-      const warn = coordWarning(x, y, bounds);
+      const warn = coordWarning(x, y, displays);
       const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       return {
         content: [{ type: "text", text: `Triple-clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
@@ -214,7 +219,7 @@ export function registerMouseTools(server: McpServer) {
     },
     async ({ x, y, app, wait, screenshot }) => {
       await activateApp(app);
-      const bounds = await getScreenBounds();
+      const displays = await getAllDisplayBounds();
       const result = await execCommand("cliclick", [`m:${x},${y}`]);
       if (result.exitCode !== 0) {
         return {
@@ -225,7 +230,7 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
-      const warn = coordWarning(x, y, bounds);
+      const warn = coordWarning(x, y, displays);
       return {
         content: [{ type: "text", text: `Moved mouse to (${x}, ${y})${warn}` }, ...extra],
       };
@@ -251,7 +256,7 @@ export function registerMouseTools(server: McpServer) {
     },
     async ({ startX, startY, endX, endY, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
-      const bounds = await getScreenBounds();
+      const displays = await getAllDisplayBounds();
       // Build drag with modifiers: kd:mod, dd:start, du:end, ku:mod
       const args: string[] = [];
       if (modifiers && modifiers.length > 0) {
@@ -269,7 +274,7 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
-      const warn = coordWarning(startX, startY, bounds) || coordWarning(endX, endY, bounds);
+      const warn = coordWarning(startX, startY, displays) || coordWarning(endX, endY, displays);
       const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       return {
         content: [
@@ -334,7 +339,7 @@ export function registerMouseTools(server: McpServer) {
     },
     async ({ x, y, delay: hoverDelay, app }) => {
       await activateApp(app);
-      const bounds = await getScreenBounds();
+      const displays = await getAllDisplayBounds();
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
       if (moveResult.exitCode !== 0) {
         return {
@@ -348,7 +353,7 @@ export function registerMouseTools(server: McpServer) {
 
       // Take screenshot to capture tooltip
       const extra = await afterAction(undefined, true);
-      const warn = coordWarning(x, y, bounds);
+      const warn = coordWarning(x, y, displays);
       return {
         content: [{ type: "text", text: `Hovered at (${x}, ${y}) and waited ${hoverDelay}ms${warn}` }, ...extra],
       };
