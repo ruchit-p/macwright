@@ -77,19 +77,20 @@ end tell
 end tell`;
 }
 
-function buildClickScript(processLine: string, menuPath: string[]): string {
+// Build AppleScript reference to a specific menu item by path.
+// Returns e.g. "menu item \"Save\" of menu \"File\" of menu bar 1"
+function buildMenuItemRef(menuPath: string[]): string {
   const topMenu = JSON.stringify(menuPath[0]);
-  // Build reference to the final menu item
-  // menuPath[0] = top-level menu name (e.g. "File")
-  // menuPath[1] = menu item in that menu (e.g. "Save")
-  // menuPath[2+] = submenu items
   let ref = `menu item ${JSON.stringify(menuPath[menuPath.length - 1])}`;
-  // Build from the deepest submenu back up
   for (let i = menuPath.length - 2; i >= 1; i--) {
     const name = JSON.stringify(menuPath[i]);
     ref = `${ref} of menu ${name} of menu item ${name}`;
   }
-  ref = `${ref} of menu ${topMenu} of menu bar 1`;
+  return `${ref} of menu ${topMenu} of menu bar 1`;
+}
+
+function buildClickScript(processLine: string, menuPath: string[]): string {
+  const ref = buildMenuItemRef(menuPath);
 
   return `tell application "System Events"
 ${processLine}
@@ -275,14 +276,7 @@ end tell`;
         if (menuPath.length < 2) {
           return errorResult("menuPath needs at least 2 elements for shortcutOnly (e.g. ['File', 'Save']).");
         }
-        // Build a script that reads the shortcut without clicking
-        const topMenu = JSON.stringify(menuPath[0]);
-        let ref = `menu item ${JSON.stringify(menuPath[menuPath.length - 1])}`;
-        for (let i = menuPath.length - 2; i >= 1; i--) {
-          const name = JSON.stringify(menuPath[i]);
-          ref = `${ref} of menu ${name} of menu item ${name}`;
-        }
-        ref = `${ref} of menu ${topMenu} of menu bar 1`;
+        const ref = buildMenuItemRef(menuPath);
         const shortcutScript = `tell application "System Events"
 ${processLine}
 tell process targetProc
