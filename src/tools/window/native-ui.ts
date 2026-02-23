@@ -37,11 +37,13 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Retry timeout in ms. If no elements found (app still loading), retries every 500ms until timeout. Useful after open_app or focus_window."),
         screenshot: z.boolean().optional()
           .describe("If true, include a screenshot alongside the AX data for visual context."),
+        interactiveOnly: z.boolean().optional()
+          .describe("If true, only return interactive elements (buttons, inputs, checkboxes, popups, sliders, radios, menus, links, disclosures). Skips static text and images."),
         sort: z.enum(["position", "position-x"]).optional()
           .describe("Sort elements by position: 'position' = top-to-bottom then left-to-right (row order), 'position-x' = left-to-right then top-to-bottom (column order). Default: AX tree order."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, sort }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -516,6 +518,10 @@ end tell`;
       if (roleFilter) {
         const r = roleFilter.toLowerCase();
         filtered = filtered.filter((e) => e.type === r);
+      }
+      if (interactiveOnly) {
+        const interactive = new Set(["button", "input", "checkbox", "popup", "slider", "radio", "menu", "link", "disclosure"]);
+        filtered = filtered.filter((e) => interactive.has(e.type));
       }
       if (textFilter) {
         const lower = textFilter.toLowerCase();
