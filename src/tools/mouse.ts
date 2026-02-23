@@ -247,22 +247,27 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         startX: z.number().describe("Starting X coordinate"),
         startY: z.number().describe("Starting Y coordinate"),
-        endX: z.number().describe("Ending X coordinate"),
-        endY: z.number().describe("Ending Y coordinate"),
+        endX: z.number().optional().describe("Ending X coordinate (absolute). Omit if using dx/dy."),
+        endY: z.number().optional().describe("Ending Y coordinate (absolute). Omit if using dx/dy."),
+        dx: z.number().optional().describe("Relative horizontal offset from startX (alternative to endX). Positive = right."),
+        dy: z.number().optional().describe("Relative vertical offset from startY (alternative to endY). Positive = down."),
         modifiers: modifiersSchema,
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ startX, startY, endX, endY, modifiers, app, wait, screenshot }) => {
+    async ({ startX, startY, endX, endY, dx, dy, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
       const displays = await getAllDisplayBounds();
+      // Resolve end coordinates from absolute or relative
+      const finalEndX = endX ?? (startX + (dx ?? 0));
+      const finalEndY = endY ?? (startY + (dy ?? 0));
       // Build drag with modifiers: kd:mod, dd:start, du:end, ku:mod
       const args: string[] = [];
       if (modifiers && modifiers.length > 0) {
         for (const mod of modifiers) args.push(`kd:${CLICLICK_MOD_MAP[mod] || mod}`);
       }
-      args.push(`dd:${startX},${startY}`, `du:${endX},${endY}`);
+      args.push(`dd:${startX},${startY}`, `du:${finalEndX},${finalEndY}`);
       if (modifiers && modifiers.length > 0) {
         for (const mod of [...modifiers].reverse()) args.push(`ku:${CLICLICK_MOD_MAP[mod] || mod}`);
       }
@@ -274,13 +279,13 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
-      const warn = coordWarning(startX, startY, displays) || coordWarning(endX, endY, displays);
+      const warn = coordWarning(startX, startY, displays) || coordWarning(finalEndX, finalEndY, displays);
       const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       return {
         content: [
           {
             type: "text",
-            text: `Dragged from (${startX}, ${startY}) to (${endX}, ${endY})${modStr}${warn}`,
+            text: `Dragged from (${startX}, ${startY}) to (${finalEndX}, ${finalEndY})${modStr}${warn}`,
           },
           ...extra,
         ],
