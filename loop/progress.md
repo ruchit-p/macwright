@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 603
+## Current Iteration: 606
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -460,6 +460,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 600 | progress | **DOCS**: progress update for iterations 595-599 | Phase 5 |
 | 601 | safari/page-reading.ts → forms.ts | **REFACTOR**: extract get_form_fields + fill_form to forms.ts — page-reading.ts 829 → 614 lines | Phase 5 |
 | 602 | 8 files | **CLEANUP**: remove unused imports/variables across codebase — tsc --noUnusedLocals clean | Phase 5 |
+| 603 | system.ts | **FIX+REFACTOR**: DRY search script shortcut reading — use axReadShortcutAS shared constant. Fixes missing modVal 3/5 in search mode. system.ts 761→739 lines | Phase 5 |
+| 604 | navigation.ts | **REFACTOR**: safari_url uses retryOnBlocker helper. Simplifies error handling, adds Escape-retry on initial attempt. navigation.ts 570→557 lines | Phase 5 |
+| 605 | management.ts | **REFACTOR**: DRY jxaScreenBounds constant — shared JXA preamble for list_windows + get_frontmost_app. management.ts 610→601 lines | Phase 5 |
 
 ## Key Lessons
 

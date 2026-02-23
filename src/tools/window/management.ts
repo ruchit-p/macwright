@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { getWindowInfo, moveWindowToDisplay } from "./ax-helpers.js";
+import { getWindowInfo, moveWindowToDisplay, getDisplayVisibleArea } from "./ax-helpers.js";
 
 // Shared JXA preamble: compute screen bounds array (_sb) and whichDisplay helper (_wd).
 // Converts Cocoa bottom-left origin to screen top-left origin for all displays.
@@ -423,20 +423,9 @@ JSON.stringify(result);
       if (height !== undefined) ch = height;
       // Get target display info for snap/center/maximize operations
       const needsScreen = half || third || quarter || maximize || center;
-      let screenInfo: { x: number; y: number; w: number; h: number; totalH: number; fw: number; fh: number } | null = null;
-      if (needsScreen) {
-        try {
-          const dispIdx = display ? display - 1 : 0;
-          const screenScript = `ObjC.import('AppKit');var screens=$.NSScreen.screens;` +
-            `var s=screens.count>${dispIdx}?screens.objectAtIndex(${dispIdx}):$.NSScreen.mainScreen;` +
-            `var v=s.visibleFrame;var f=s.frame;` +
-            `JSON.stringify({x:v.origin.x,y:v.origin.y,w:v.size.width,h:v.size.height,totalH:f.size.height,fw:f.size.width,fh:f.size.height})`;
-          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
-          if (sr.exitCode === 0) screenInfo = JSON.parse(sr.stdout.trim());
-        } catch { /* use defaults */ }
-      }
-      // Screen Y of visible area top (menu bar height) — computed once for all snap operations
-      const menuBarH = screenInfo ? Math.round(screenInfo.totalH - screenInfo.h - screenInfo.y) : 0;
+      const screenInfo = needsScreen ? await getDisplayVisibleArea(display ?? 1) : null;
+      // screenInfo.y is screen Y of visible area top (accounts for menu bar)
+      const menuBarH = screenInfo ? Math.round(screenInfo.y) : 0;
       // Snap to half screen if requested
       if (half && screenInfo) {
         if (half === "top" || half === "bottom") {

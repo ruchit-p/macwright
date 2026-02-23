@@ -15,17 +15,26 @@ JSON.stringify(o);`;
   return {};
 }
 
+// Get a display's visible area in screen coordinates (top-left origin).
+// Returns {x, y, w, h} where y accounts for menu bar. Returns null on failure.
+export async function getDisplayVisibleArea(display: number): Promise<{ x: number; y: number; w: number; h: number } | null> {
+  try {
+    const dispIdx = display - 1;
+    const script = `ObjC.import('AppKit');var screens=$.NSScreen.screens;` +
+      `var s=screens.count>${dispIdx}?screens.objectAtIndex(${dispIdx}):$.NSScreen.mainScreen;` +
+      `var v=s.visibleFrame;var mh=screens.objectAtIndex(0).frame.size.height;` +
+      `JSON.stringify({x:v.origin.x,y:mh-v.origin.y-v.size.height,w:v.size.width,h:v.size.height})`;
+    const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 3000 });
+    if (sr.exitCode !== 0) return null;
+    return JSON.parse(sr.stdout.trim());
+  } catch { return null; }
+}
+
 // Move an app's window to a specific display (1-based), centered
 export async function moveWindowToDisplay(appName: string, display: number): Promise<void> {
   try {
-    const dispIdx = display - 1;
-    const screenScript = `ObjC.import('AppKit');var screens=$.NSScreen.screens;` +
-      `var s=screens.count>${dispIdx}?screens.objectAtIndex(${dispIdx}):$.NSScreen.mainScreen;` +
-      `var v=s.visibleFrame;var f=s.frame;var mh=screens.objectAtIndex(0).frame.size.height;` +
-      `JSON.stringify({x:v.origin.x,y:mh-v.origin.y-v.size.height,w:v.size.width,h:v.size.height,th:f.size.height})`;
-    const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
-    if (sr.exitCode !== 0) return;
-    const si = JSON.parse(sr.stdout.trim());
+    const si = await getDisplayVisibleArea(display);
+    if (!si) return;
     const br = await execCommand("/usr/bin/osascript", ["-e",
       `tell application ${JSON.stringify(appName)} to get bounds of window 1`
     ], { timeout: 3000 });
