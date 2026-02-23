@@ -76,10 +76,10 @@ if (idx >= screens.count) { JSON.stringify(null); } else {
 }
 
 // Shared: focus app and get its window bounds
-async function getAppWindowBounds(app: string): Promise<{ x: number; y: number; width: number; height: number } | null> {
+async function getAppWindowBounds(app: string, winIdx = 1): Promise<{ x: number; y: number; width: number; height: number } | null> {
   await execCommand("osascript", ["-e", `tell application ${JSON.stringify(app)} to activate`], { timeout: 3000 });
   await new Promise(r => setTimeout(r, 300)); // let window render
-  const script = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window 1`;
+  const script = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window ${winIdx}`;
   const r = await execCommand("osascript", ["-e", script], { timeout: 5000 });
   const nums = r.stdout.match(/-?\d+/g)?.map(Number);
   if (nums && nums.length >= 4) {
@@ -136,7 +136,9 @@ export function registerScreenshotTools(server: McpServer) {
           .optional()
           .default(1280)
           .describe("Max width in pixels. Defaults to 1280. Set 0 for full resolution."),
-        app: z.string().optional().describe("App name to capture (e.g. 'Safari'). Auto-detects window bounds — captures just that app's window."),
+        app: z.string().optional().describe("App name to capture (e.g. 'Safari'). Auto-detects window bounds — captures just that app's window. Use with 'window' to capture a specific window."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based) when used with 'app'. Defaults to 1 (frontmost). Use list_windows(app:'name') to see all windows."),
         display: z.number().int().min(1).optional()
           .describe("Display number to capture (1=main, 2=secondary, etc.). Use get_screen_size to see available displays. Ignored if app or region params are set."),
         x: z.number().optional().describe("Region capture: X origin (top-left)"),
@@ -146,7 +148,7 @@ export function registerScreenshotTools(server: McpServer) {
         delay: z.number().optional().describe("Milliseconds to wait before capturing. Useful for animations/transitions to complete."),
       }),
     },
-    async ({ format, maxWidth, app, display, x, y, width, height, delay }) => {
+    async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, delay }) => {
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
@@ -155,7 +157,7 @@ export function registerScreenshotTools(server: McpServer) {
         // If app specified, focus it and get window bounds automatically
         let appBounds: { x: number; y: number; width: number; height: number } | null = null;
         if (app && x === undefined) {
-          appBounds = await getAppWindowBounds(app);
+          appBounds = await getAppWindowBounds(app, windowIndex ?? 1);
           if (appBounds) { x = appBounds.x; y = appBounds.y; width = appBounds.width; height = appBounds.height; }
         }
         // Optional delay for animations/transitions
