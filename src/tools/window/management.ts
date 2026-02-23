@@ -546,16 +546,19 @@ JSON.stringify(o);
       if (result.exitCode !== 0) {
         return errorResult(`Failed to get frontmost app: ${result.stderr}`);
       }
-      // Append clipboard text if requested
-      let clipStr = "";
-      if (clipboard) {
-        const clipR = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
-        if (clipR.exitCode === 0) {
-          const ct = clipR.stdout;
-          clipStr = `\nClipboard (${ct.length} chars): ${ct.length > 500 ? ct.slice(0, 500) + "..." : ct}`;
-        }
-      }
-      const extra = await afterAction(undefined, screenshot);
+      // Parallelize: clipboard read + afterAction (both independent reads)
+      const [clipStr, extra] = await Promise.all([
+        clipboard
+          ? execCommand("/usr/bin/pbpaste", [], { timeout: 3000 }).then(clipR => {
+              if (clipR.exitCode === 0) {
+                const ct = clipR.stdout;
+                return `\nClipboard (${ct.length} chars): ${ct.length > 500 ? ct.slice(0, 500) + "..." : ct}`;
+              }
+              return "";
+            })
+          : Promise.resolve(""),
+        afterAction(undefined, screenshot),
+      ]);
       return textResult(result.stdout.trim() + clipStr, ...extra);
     }
   );
