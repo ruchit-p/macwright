@@ -90,6 +90,13 @@ export function registerShellTools(server: McpServer) {
       }),
     },
     async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, retries, wait, notify, screenshot }) => {
+      // Validate background mode conflicts
+      if (background) {
+        const ignored = [input && "input", retries && "retries", tail && "tail", maxOutput && "maxOutput", notify && "notify", wait && "wait", screenshot && "screenshot"].filter(Boolean);
+        if (ignored.length) {
+          return errorResult(`background:true returns immediately — cannot use ${ignored.join(", ")} (they require waiting for output).`);
+        }
+      }
       const shellBin = shellPath || "/bin/zsh";
       // Background mode: start process detached and return PID immediately
       if (background) {
