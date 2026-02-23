@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 249
+## Current Iteration: 250
 ## Phase: D (Advanced) - ongoing
 
 ## Verified Tools (Phase A - complete)
@@ -1008,6 +1008,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 248 | safari.ts | **FIX**: page_snapshot table row count excludes `<thead>` rows — subtracts `thead tr` count from total. Previously counted header rows as data rows | Committed `5a64d7f` ✓ |
 | 248 | safari.ts | **FIX**: get_page_info formFields count now excludes submit/button/reset/image input types — matches page_snapshot and get_form_fields exclusion patterns | Committed `5a64d7f` ✓ |
 | 248 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
+| 249 | safari.ts | **IMPROVEMENT**: safari_tabs select matches both URL AND title — `safari_tabs(action:'select', url:'Hacker News')` now finds tabs by title, not just URL | Committed `791d151` ✓ |
+| 249 | safari.ts | **IMPROVEMENT**: get_element_attr adds `href` filter param — consistent with all other element tools (click_element, find_element, hover_element, etc.) | Committed `791d151` ✓ |
+| 249 | tests | **VERIFIED**: 22/22 smoke tests pass, npm run build clean | ✓ |
 
 ## Session Summary (loops 10-25)
 

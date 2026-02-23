@@ -1907,7 +1907,12 @@ end tell`;
     async ({ pattern, regex: useRegex, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
       const start = Date.now();
       const script = `tell application "Safari" to get URL of current tab of window 1`;
-      const re = useRegex ? new RegExp(pattern) : null;
+      let re: RegExp | null = null;
+      if (useRegex) {
+        try { re = new RegExp(pattern); } catch (e) {
+          return { content: [{ type: "text", text: `Invalid regex: ${e instanceof Error ? e.message : String(e)}` }], isError: true };
+        }
+      }
 
       while (Date.now() - start < timeout) {
         const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 3000 });
@@ -2237,12 +2242,16 @@ end tell`;
       const root = selector ? `document.querySelector(${JSON.stringify(selector)})` : `document.body`;
       // Always use innerText for visible-only text matching (excludes display:none, <script>, etc.)
       const jsCode = regex
-        ? `(function(){var el=${root};if(!el)return "not found";var t=el.innerText;var m=t&&t.match(new RegExp(${JSON.stringify(text)}));return m?"found:"+m[0]:"not found"})()`
+        ? `(function(){var el=${root};if(!el)return "not found";var t=el.innerText;try{var m=t&&t.match(new RegExp(${JSON.stringify(text)}));return m?"found:"+m[0]:"not found"}catch(e){return"error:"+e.message}})()`
         : `(function(){var el=${root};if(!el)return "not found";var t=el.innerText;return t&&t.includes(${JSON.stringify(text)})?"found":"not found"})()`;
 
       while (Date.now() - start < timeout) {
         const result = await runSafariJS(jsCode, 3000);
         const out = result.exitCode === 0 ? result.stdout.trim() : "";
+        // Surface regex errors immediately instead of silently looping until timeout
+        if (out.startsWith("error:")) {
+          return { content: [{ type: "text", text: `Invalid regex: ${out.slice(6)}` }], isError: true };
+        }
         if (gone) {
           if (out === "not found") {
             const elapsed = Date.now() - start;
