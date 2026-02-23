@@ -1292,11 +1292,14 @@ JSON.stringify(o);
       }
 
       const extra = await afterAction(wait, screenshot);
+      const shortcut = result.stdout.trim();
+      const info: Record<string, string> = { clicked: menuPath.join(" > ") };
+      if (shortcut) info.shortcut = shortcut;
       return {
         content: [
           {
             type: "text",
-            text: `Clicked: ${menuPath.join(" > ")}`,
+            text: JSON.stringify(info),
           },
           ...extra,
         ],
@@ -1576,7 +1579,33 @@ function buildClickScript(processLine: string, menuPath: string[]): string {
   return `tell application "System Events"
 ${processLine}
 tell process targetProc
-click ${ref}
+set mi to ${ref}
+-- Read shortcut before clicking
+set shortcut to ""
+try
+set accel to value of attribute "AXMenuItemCmdChar" of mi
+if accel is not missing value and accel is not "" then
+set mods to ""
+try
+set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
+if modVal is missing value then set modVal to 0
+if modVal is 0 then
+set mods to "Cmd+"
+else if modVal is 1 then
+set mods to "Shift+Cmd+"
+else if modVal is 2 then
+set mods to "Opt+Cmd+"
+else if modVal is 4 then
+set mods to "Ctrl+Cmd+"
+else
+set mods to "Cmd+"
+end if
+end try
+set shortcut to mods & accel
+end if
+end try
+click mi
+return shortcut
 end tell
 end tell`;
 }
