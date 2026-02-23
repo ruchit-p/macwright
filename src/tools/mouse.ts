@@ -164,6 +164,42 @@ export function registerMouseTools(server: McpServer) {
   );
 
   server.registerTool(
+    "triple_click",
+    {
+      title: "Triple Click",
+      description:
+        "Perform a triple-click at the specified screen coordinates. Selects an entire line or paragraph in text editors and text fields.",
+      inputSchema: z.object({
+        x: z.number().describe("X coordinate in screen pixels"),
+        y: z.number().describe("Y coordinate in screen pixels"),
+        modifiers: modifiersSchema,
+        app: appSchema,
+        ...afterActionSchema,
+      }),
+    },
+    async ({ x, y, modifiers, app, wait, screenshot }) => {
+      await activateApp(app);
+      const bounds = await getScreenBounds();
+      const args = buildClickArgs(`tc:${x},${y}`, modifiers);
+      const result = await execCommand("cliclick", args);
+      if (result.exitCode !== 0) {
+        return {
+          content: [
+            { type: "text", text: `Triple click failed: ${result.stderr}` },
+          ],
+          isError: true,
+        };
+      }
+      const extra = await afterAction(wait, screenshot);
+      const warn = coordWarning(x, y, bounds);
+      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
+      return {
+        content: [{ type: "text", text: `Triple-clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
+      };
+    }
+  );
+
+  server.registerTool(
     "move_mouse",
     {
       title: "Move Mouse",
