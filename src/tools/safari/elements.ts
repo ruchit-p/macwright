@@ -344,7 +344,6 @@ export function registerSafariElementTools(server: McpServer) {
       }),
     },
     async ({ selector, text: textFilter, href: hrefFilter, index, timeout, visible, wait, screenshot }) => {
-      const selectorJson = JSON.stringify(selector);
       const { expr: findElJS } = buildFindElJS(selector, textFilter, hrefFilter, index);
 
       // Auto-wait: if timeout is specified, poll for element to appear

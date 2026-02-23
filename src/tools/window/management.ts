@@ -454,8 +454,6 @@ JSON.stringify(result);
         cx = Math.round(screenInfo.x + (screenInfo.w - cw) / 2);
         cy = Math.round(menuBarH + (screenInfo.h - ch) / 2);
       }
-      const right = cx + cw;
-      const bottom = cy + ch;
       // Single JXA call: set bounds + read back verification info (pid, bundleId, title, actual bounds)
       const appJson = JSON.stringify(app);
       const jxaScript = `var a=Application(${appJson});a.windows[${winIdx - 1}].bounds={x:${cx},y:${cy},width:${cw},height:${ch}};` +
