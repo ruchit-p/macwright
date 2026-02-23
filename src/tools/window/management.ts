@@ -54,6 +54,12 @@ export function registerWindowManagementTools(server: McpServer) {
       }),
     },
     async ({ name, path, url, background, newInstance, args: appArgs, display, waitForWindow, wait, screenshot }) => {
+      if (url && path) {
+        return errorResult("Cannot combine url and path — open only accepts one target. Use url for web pages, path for files/folders.");
+      }
+      if (background && display) {
+        return errorResult("Cannot combine background and display — display moves the window to a target screen (activating the app), which negates background.");
+      }
       const args = ["-a", name];
       if (background) args.push("-g");
       if (newInstance) args.push("-n");
@@ -131,6 +137,12 @@ export function registerWindowManagementTools(server: McpServer) {
       }),
     },
     async ({ app, pid, window: windowIndex, title, bounds, display, hide, hideOthers, wait, screenshot }) => {
+      if (hide) {
+        const ignored = [bounds && "bounds", title && "title", windowIndex && "window", display && "display", hideOthers && "hideOthers"].filter(Boolean);
+        if (ignored.length) {
+          return errorResult(`Cannot combine hide with ${ignored.join(", ")} — hide makes the app invisible, other params are ignored.`);
+        }
+      }
       // Hide the app instead of focusing
       if (hide) {
         const hideScript = `tell application "System Events" to set visible of process ${JSON.stringify(app)} to false`;
@@ -253,6 +265,9 @@ end tell`], { timeout: 5000 });
       }),
     },
     async ({ app: appFilter, title: titleFilter, verbose, allApps, screenshot }) => {
+      if (allApps && appFilter) {
+        return errorResult("Cannot combine allApps and app — app already filters to a single application.");
+      }
       // Single JXA call to get all visible apps with window info (much faster than N+1 AppleScript calls)
       const appFilterStr = appFilter ? JSON.stringify(appFilter) : "null";
       const titleFilterStr = titleFilter ? JSON.stringify(titleFilter.toLowerCase()) : "null";
