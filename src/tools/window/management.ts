@@ -143,6 +143,8 @@ export function registerWindowManagementTools(server: McpServer) {
           .number()
           .optional()
           .describe("Milliseconds to wait after focusing. Useful for letting the window animate into place."),
+        display: z.number().int().min(1).optional()
+          .describe("Move the focused window to this display (1=main, 2=secondary). Centers the window on the target display while keeping its size. Use get_screen_size to see available displays."),
         hide: z.boolean().optional()
           .describe("If true, hide this app instead of focusing it. Makes the app invisible without quitting. Use focus_window again to bring it back."),
         hideOthers: z.boolean().optional()
@@ -153,7 +155,7 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after focusing and include it in the response."),
       }),
     },
-    async ({ app, pid, window: windowIndex, title, bounds, hide, hideOthers, wait, screenshot }) => {
+    async ({ app, pid, window: windowIndex, title, bounds, display, hide, hideOthers, wait, screenshot }) => {
       // Hide the app instead of focusing
       if (hide) {
         const hideScript = `tell application "System Events" to set visible of process ${JSON.stringify(app)} to false`;
@@ -261,6 +263,32 @@ end tell`;
         }
       }
 
+      // Move window to target display if specified
+      if (display) {
+        try {
+          const dispIdx = display - 1;
+          const screenScript = `ObjC.import('AppKit');var screens=$.NSScreen.screens;` +
+            `var s=screens.count>${dispIdx}?screens.objectAtIndex(${dispIdx}):$.NSScreen.mainScreen;` +
+            `var v=s.visibleFrame;var f=s.frame;var mh=screens.objectAtIndex(0).frame.size.height;` +
+            `JSON.stringify({x:v.origin.x,y:mh-v.origin.y-v.size.height,w:v.size.width,h:v.size.height,th:f.size.height})`;
+          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
+          if (sr.exitCode === 0) {
+            const si = JSON.parse(sr.stdout.trim());
+            const getBounds = `tell application ${JSON.stringify(app)} to get bounds of window 1`;
+            const br = await execCommand("/usr/bin/osascript", ["-e", getBounds], { timeout: 3000 });
+            if (br.exitCode === 0) {
+              const [bx, by, bx2, by2] = br.stdout.trim().split(", ").map(Number);
+              const ww = bx2 - bx, wh = by2 - by;
+              const menuBarH = Math.round(si.th - si.h - si.y);
+              const nx = Math.round(si.x + (si.w - ww) / 2);
+              const ny = Math.round(menuBarH + (si.h - wh) / 2);
+              await execCommand("/usr/bin/osascript", ["-e",
+                `tell application ${JSON.stringify(app)} to set bounds of window 1 to {${nx}, ${ny}, ${nx + ww}, ${ny + wh}}`
+              ], { timeout: 3000 });
+            }
+          }
+        } catch { /* best-effort */ }
+      }
       // Hide all other apps if requested
       if (hideOthers) {
         await execCommand("/usr/bin/osascript", ["-e",
