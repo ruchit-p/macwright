@@ -20,6 +20,19 @@ async function getLogicalScreenSize(): Promise<[number, number]> {
   return _cachedLogicalScreen;
 }
 
+// Shared: focus app and get its window bounds
+async function getAppWindowBounds(app: string): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  await execCommand("osascript", ["-e", `tell application ${JSON.stringify(app)} to activate`], { timeout: 3000 });
+  await new Promise(r => setTimeout(r, 300)); // let window render
+  const script = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window 1`;
+  const r = await execCommand("osascript", ["-e", script], { timeout: 5000 });
+  const nums = r.stdout.match(/-?\d+/g)?.map(Number);
+  if (nums && nums.length >= 4) {
+    return { x: nums[0], y: nums[1], width: nums[2], height: nums[3] };
+  }
+  return null;
+}
+
 function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elements: Array<{ id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean }>; imageSize: number[]; elapsed: number; annotatedImage?: string }> {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify({ image: imageBase64 });
@@ -82,14 +95,8 @@ export function registerScreenshotTools(server: McpServer) {
         await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
         // If app specified, focus it and get window bounds automatically
         if (app && x === undefined) {
-          await execCommand("osascript", ["-e", `tell application ${JSON.stringify(app)} to activate`], { timeout: 3000 });
-          await new Promise(r => setTimeout(r, 300)); // let window render
-          const script = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window 1`;
-          const r = await execCommand("osascript", ["-e", script], { timeout: 5000 });
-          const nums = r.stdout.match(/-?\d+/g)?.map(Number);
-          if (nums && nums.length >= 4) {
-            x = nums[0]; y = nums[1]; width = nums[2]; height = nums[3];
-          }
+          const bounds = await getAppWindowBounds(app);
+          if (bounds) { x = bounds.x; y = bounds.y; width = bounds.width; height = bounds.height; }
         }
         const args = ["-x", "-t", ext];
         // Region capture if all 4 params provided
@@ -200,14 +207,8 @@ export function registerScreenshotTools(server: McpServer) {
 
         // If app specified, focus it and get window bounds automatically
         if (app && x === undefined) {
-          await execCommand("osascript", ["-e", `tell application ${JSON.stringify(app)} to activate`], { timeout: 3000 });
-          await new Promise(r => setTimeout(r, 300)); // let window render
-          const script = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window 1`;
-          const r = await execCommand("osascript", ["-e", script], { timeout: 5000 });
-          const nums = r.stdout.match(/-?\d+/g)?.map(Number);
-          if (nums && nums.length >= 4) {
-            x = nums[0]; y = nums[1]; width = nums[2]; height = nums[3];
-          }
+          const bounds = await getAppWindowBounds(app);
+          if (bounds) { x = bounds.x; y = bounds.y; width = bounds.width; height = bounds.height; }
         }
 
         // Capture screenshot (full resolution for best OCR)
