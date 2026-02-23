@@ -23,22 +23,59 @@ function coordWarning(x: number, y: number, bounds: { w: number; h: number }): s
   return "";
 }
 
+// Activate target app if specified
+async function activateApp(app?: string): Promise<void> {
+  if (app) {
+    await execCommand("/usr/bin/osascript", ["-e",
+      `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+    ], { timeout: 3000 });
+  }
+}
+
+// cliclick modifier key names
+const CLICLICK_MOD_MAP: Record<string, string> = {
+  cmd: "cmd", ctrl: "ctrl", alt: "alt", shift: "shift", fn: "fn",
+};
+
+// Build cliclick args with modifier key down/up wrapping
+function buildClickArgs(clickCmd: string, modifiers?: string[]): string[] {
+  const args: string[] = [];
+  if (modifiers && modifiers.length > 0) {
+    for (const mod of modifiers) args.push(`kd:${CLICLICK_MOD_MAP[mod] || mod}`);
+  }
+  args.push(clickCmd);
+  if (modifiers && modifiers.length > 0) {
+    for (const mod of [...modifiers].reverse()) args.push(`ku:${CLICLICK_MOD_MAP[mod] || mod}`);
+  }
+  return args;
+}
+
+const modifiersSchema = z.array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"])).optional()
+  .describe("Modifier keys to hold while clicking (e.g. ['cmd'] for Cmd-click, ['shift'] for Shift-click)");
+const appSchema = z.string().optional()
+  .describe("App to click in. If provided, activates this app first to ensure it's frontmost.");
+
 export function registerMouseTools(server: McpServer) {
   server.registerTool(
     "click",
     {
       title: "Click",
       description:
-        "Perform a left mouse click at the specified screen coordinates (x, y). Coordinates are in LOGICAL screen pixels (not screenshot pixels). If you captured a screenshot at 1280px width on a 1728px screen, multiply screenshot coords by 1728/1280 = 1.35.",
+        "Perform a left mouse click at the specified screen coordinates (x, y). Coordinates are in LOGICAL screen pixels (not screenshot pixels). If you captured a screenshot at 1280px width on a 1728px screen, multiply screenshot coords by 1728/1280 = 1.35. " +
+        "Use modifiers for Cmd-click (select multiple items), Shift-click (extend selection), etc.",
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        modifiers: modifiersSchema,
+        app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, wait, screenshot }) => {
+    async ({ x, y, modifiers, app, wait, screenshot }) => {
+      await activateApp(app);
       const bounds = await getScreenBounds();
-      const result = await execCommand("cliclick", [`c:${x},${y}`]);
+      const args = buildClickArgs(`c:${x},${y}`, modifiers);
+      const result = await execCommand("cliclick", args);
       if (result.exitCode !== 0) {
         return {
           content: [{ type: "text", text: `Click failed: ${result.stderr}` }],
@@ -47,8 +84,9 @@ export function registerMouseTools(server: McpServer) {
       }
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(x, y, bounds);
+      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       return {
-        content: [{ type: "text", text: `Clicked at (${x}, ${y})${warn}` }, ...extra],
+        content: [{ type: "text", text: `Clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
       };
     }
   );
@@ -62,12 +100,16 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        modifiers: modifiersSchema,
+        app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, wait, screenshot }) => {
+    async ({ x, y, modifiers, app, wait, screenshot }) => {
+      await activateApp(app);
       const bounds = await getScreenBounds();
-      const result = await execCommand("cliclick", [`dc:${x},${y}`]);
+      const args = buildClickArgs(`dc:${x},${y}`, modifiers);
+      const result = await execCommand("cliclick", args);
       if (result.exitCode !== 0) {
         return {
           content: [
@@ -78,8 +120,9 @@ export function registerMouseTools(server: McpServer) {
       }
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(x, y, bounds);
+      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       return {
-        content: [{ type: "text", text: `Double-clicked at (${x}, ${y})${warn}` }, ...extra],
+        content: [{ type: "text", text: `Double-clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
       };
     }
   );
@@ -93,12 +136,16 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        modifiers: modifiersSchema,
+        app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, wait, screenshot }) => {
+    async ({ x, y, modifiers, app, wait, screenshot }) => {
+      await activateApp(app);
       const bounds = await getScreenBounds();
-      const result = await execCommand("cliclick", [`rc:${x},${y}`]);
+      const args = buildClickArgs(`rc:${x},${y}`, modifiers);
+      const result = await execCommand("cliclick", args);
       if (result.exitCode !== 0) {
         return {
           content: [
@@ -109,8 +156,9 @@ export function registerMouseTools(server: McpServer) {
       }
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(x, y, bounds);
+      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       return {
-        content: [{ type: "text", text: `Right-clicked at (${x}, ${y})${warn}` }, ...extra],
+        content: [{ type: "text", text: `Right-clicked at (${x}, ${y})${modStr}${warn}` }, ...extra],
       };
     }
   );
@@ -124,10 +172,12 @@ export function registerMouseTools(server: McpServer) {
       inputSchema: z.object({
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
+        app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, wait, screenshot }) => {
+    async ({ x, y, app, wait, screenshot }) => {
+      await activateApp(app);
       const bounds = await getScreenBounds();
       const result = await execCommand("cliclick", [`m:${x},${y}`]);
       if (result.exitCode !== 0) {
@@ -151,21 +201,31 @@ export function registerMouseTools(server: McpServer) {
     {
       title: "Drag",
       description:
-        "Click and drag from one screen coordinate to another. Useful for moving windows, selecting text regions, drawing, etc.",
+        "Click and drag from one screen coordinate to another. Useful for moving windows, selecting text regions, drawing, etc. " +
+        "Use modifiers for Opt-drag (copy files in Finder), Cmd-drag (rearrange items), etc.",
       inputSchema: z.object({
         startX: z.number().describe("Starting X coordinate"),
         startY: z.number().describe("Starting Y coordinate"),
         endX: z.number().describe("Ending X coordinate"),
         endY: z.number().describe("Ending Y coordinate"),
+        modifiers: modifiersSchema,
+        app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ startX, startY, endX, endY, wait, screenshot }) => {
+    async ({ startX, startY, endX, endY, modifiers, app, wait, screenshot }) => {
+      await activateApp(app);
       const bounds = await getScreenBounds();
-      const result = await execCommand("cliclick", [
-        `dd:${startX},${startY}`,
-        `du:${endX},${endY}`,
-      ]);
+      // Build drag with modifiers: kd:mod, dd:start, du:end, ku:mod
+      const args: string[] = [];
+      if (modifiers && modifiers.length > 0) {
+        for (const mod of modifiers) args.push(`kd:${CLICLICK_MOD_MAP[mod] || mod}`);
+      }
+      args.push(`dd:${startX},${startY}`, `du:${endX},${endY}`);
+      if (modifiers && modifiers.length > 0) {
+        for (const mod of [...modifiers].reverse()) args.push(`ku:${CLICLICK_MOD_MAP[mod] || mod}`);
+      }
+      const result = await execCommand("cliclick", args);
       if (result.exitCode !== 0) {
         return {
           content: [{ type: "text", text: `Drag failed: ${result.stderr}` }],
@@ -174,11 +234,12 @@ export function registerMouseTools(server: McpServer) {
       }
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(startX, startY, bounds) || coordWarning(endX, endY, bounds);
+      const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       return {
         content: [
           {
             type: "text",
-            text: `Dragged from (${startX}, ${startY}) to (${endX}, ${endY})${warn}`,
+            text: `Dragged from (${startX}, ${startY}) to (${endX}, ${endY})${modStr}${warn}`,
           },
           ...extra,
         ],
@@ -232,9 +293,11 @@ export function registerMouseTools(server: McpServer) {
         x: z.number().describe("X coordinate in screen pixels"),
         y: z.number().describe("Y coordinate in screen pixels"),
         delay: z.number().optional().default(800).describe("Milliseconds to wait after hover for tooltip to appear. Default 800ms."),
+        app: appSchema,
       }),
     },
-    async ({ x, y, delay: hoverDelay }) => {
+    async ({ x, y, delay: hoverDelay, app }) => {
+      await activateApp(app);
       const bounds = await getScreenBounds();
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
       if (moveResult.exitCode !== 0) {

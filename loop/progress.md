@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 302
+## Current Iteration: 304
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -160,6 +160,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 300 | window.ts | **FEAT**: click_menu_item reports keyboard shortcut in result (e.g. "Cmd+S") — learn shortcuts for press_key | Phase 5 |
 | 301 | window.ts | **FEAT**: resize_window verifies actual bounds after resize (uses getWindowInfo). Detects macOS-adjusted bounds | Phase 5 |
 | 302 | progress | **DOCS**: final progress update for this session (iterations 288-302) | Phase 5 |
+| 303 | keyboard/scroll | **FEAT**: `app` param on press_key, type_text, scroll — auto-activate target app before input | Phase 5 |
+| 304 | mouse.ts | **FEAT**: `app` + `modifiers` params on click, double_click, right_click, drag, move_mouse, hover_and_wait. Shared `activateApp()`, `buildClickArgs()` helpers. Enables Cmd-click, Shift-click, Opt-drag workflows | Phase 5 |
 
 ## Key Lessons
 
