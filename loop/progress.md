@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 299
+## Current Iteration: 302
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1109,6 +1109,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 297 | window.ts | **FEAT**: open_app returns JSON with window title and bounds after launch. Extracted `getWindowInfo()` shared helper | ✓ |
 | 298 | window.ts | **FEAT**: focus_window also returns window title+bounds (uses shared getWindowInfo). Net -17 lines from dedup | ✓ |
 | 299 | window.ts | **FEAT**: open_spotlight reports frontmostApp after launching — verifies Spotlight action worked | ✓ |
+| 300 | window.ts | **FEAT**: click_menu_item reports keyboard shortcut in result (e.g. "Cmd+S") — learn shortcuts for faster future access via press_key | ✓ |
+| 301 | window.ts | **FEAT**: resize_window verifies actual bounds after resize (uses getWindowInfo). Detects when macOS adjusts requested bounds | ✓ |
+| 302 | progress | **DOCS**: final progress update for this session (iterations 288-302) | ✓ |
 
 ## Session Summary (loops 10-25)
 
