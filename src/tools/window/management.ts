@@ -98,6 +98,13 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("Application name to focus (e.g. 'Safari', 'Finder')"),
         title: z.string().optional()
           .describe("Window title substring to match (case-insensitive). If multiple windows match, focuses the first. Use list_windows to see available titles."),
+        bounds: z.object({
+          x: z.number().optional().describe("Window X position"),
+          y: z.number().optional().describe("Window Y position"),
+          width: z.number().optional().describe("Window width"),
+          height: z.number().optional().describe("Window height"),
+        }).optional()
+          .describe("Set window position/size after focusing. Combines focus + resize in one call. Only specified fields are changed."),
         wait: z
           .number()
           .optional()
@@ -108,7 +115,7 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after focusing and include it in the response."),
       }),
     },
-    async ({ app, title, wait, screenshot }) => {
+    async ({ app, title, bounds, wait, screenshot }) => {
       // Activate the app first
       const activateScript = `tell application ${JSON.stringify(app)} to activate`;
       const activateResult = await execCommand("/usr/bin/osascript", ["-e", activateScript]);
@@ -166,6 +173,20 @@ end tell`;
             }],
             isError: true,
           };
+        }
+      }
+
+      // Set window bounds if requested
+      if (bounds) {
+        const posLine = (bounds.x !== undefined && bounds.y !== undefined)
+          ? `set position of window 1 to {${bounds.x}, ${bounds.y}}`
+          : "";
+        const sizeLine = (bounds.width !== undefined && bounds.height !== undefined)
+          ? `set size of window 1 to {${bounds.width}, ${bounds.height}}`
+          : "";
+        if (posLine || sizeLine) {
+          const boundsScript = `tell application "System Events"\ntell process ${JSON.stringify(app)}\n${posLine}\n${sizeLine}\nend tell\nend tell`;
+          await execCommand("/usr/bin/osascript", ["-e", boundsScript], { timeout: 3000 });
         }
       }
 
