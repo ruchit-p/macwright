@@ -33,6 +33,10 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, break scroll into small 3-line increments with 30ms delays. Smoother animation and more reliable for apps that handle large scroll deltas poorly."),
         modifiers: z.array(z.enum(["cmd", "ctrl", "alt", "shift"])).optional()
           .describe("Modifier keys to hold while scrolling (e.g. ['ctrl'] for Ctrl+scroll = zoom in/out, ['shift'] for horizontal scroll in some apps)"),
+        toTop: z.boolean().optional()
+          .describe("If true, scroll to top of content (sends large upward scroll). Overrides amount/pages."),
+        toBottom: z.boolean().optional()
+          .describe("If true, scroll to bottom of content (sends large downward scroll). Overrides amount/pages."),
         app: z.string().optional()
           .describe("App to scroll in. If provided, activates this app first to ensure it receives the scroll event."),
         windowRelative: z.boolean().optional()
@@ -47,8 +51,8 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, capture a screenshot after scrolling and include it in the response."),
       }),
     },
-    async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, app, windowRelative, wait, screenshot }) => {
-      const amount = rawAmount ?? (pages ? pages * 20 : 0);
+    async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, app, windowRelative, wait, screenshot }) => {
+      const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
