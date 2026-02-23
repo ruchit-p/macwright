@@ -727,7 +727,13 @@ end tell`;
       });
 
       const r = await axRetryLoop(script, "ax_click", { text, roleFilter, app, retryTimeout });
-      if ("error" in r) return r.error;
+      if ("error" in r) {
+        if (screenshot) {
+          const errExtra = await afterAction(undefined, true);
+          r.error.content.push(...errExtra as typeof r.error.content);
+        }
+        return r.error;
+      }
 
       const lines = r.output.split("\n");
       if (lines[0] === "SKIPPED") {
@@ -997,7 +1003,13 @@ end tell`;
       });
 
       const r = await axRetryLoop(script, "ax_action", { text, roleFilter, app, retryTimeout });
-      if ("error" in r) return r.error;
+      if ("error" in r) {
+        if (screenshot) {
+          const errExtra = await afterAction(undefined, true);
+          r.error.content.push(...errExtra as typeof r.error.content);
+        }
+        return r.error;
+      }
 
       const lines = r.output.split("\n");
       if (lines[0] === "SKIPPED") {
