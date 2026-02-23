@@ -140,8 +140,15 @@ export function registerWindowManagementTools(server: McpServer) {
         }
         return textResult(JSON.stringify({ hidden: app }));
       }
-      // Activate + optionally raise window (combined into single osascript for non-PID paths)
+      // Shared bounds-setting AppleScript lines (reused across paths)
       const appJson = JSON.stringify(app);
+      const boundsPos = bounds && bounds.x !== undefined && bounds.y !== undefined
+        ? `set position of window 1 to {${bounds.x}, ${bounds.y}}` : "";
+      const boundsSize = bounds && bounds.width !== undefined && bounds.height !== undefined
+        ? `set size of window 1 to {${bounds.width}, ${bounds.height}}` : "";
+      const boundsBlock = [boundsPos, boundsSize].filter(Boolean).join("\n");
+
+      // Activate + optionally raise window + set bounds (combined into single osascript per path)
       if (pid) {
         const activateResult = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
           `ObjC.import('AppKit');var a=$.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid});a.activateWithOptions($.NSApplicationActivateAllWindows|$.NSApplicationActivateIgnoringOtherApps)`
@@ -149,8 +156,12 @@ export function registerWindowManagementTools(server: McpServer) {
         if (activateResult.exitCode !== 0) {
           return errorResult(`Failed to focus PID ${pid}: ${activateResult.stderr}`);
         }
+        // PID uses JXA — bounds must be a separate AppleScript call
+        if (boundsBlock) {
+          await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events"\ntell process ${appJson}\n${boundsBlock}\nend tell\nend tell`], { timeout: 3000 });
+        }
       } else if (title) {
-        // Activate + find/raise window by title in one script
+        // Activate + find/raise window + set bounds in one script
         const raiseResult = await execCommand("/usr/bin/osascript", ["-e", `tell application ${appJson} to activate
 tell application "System Events"
 tell process ${appJson}
@@ -162,6 +173,7 @@ if wName is not missing value then
 ignoring case
 if wName contains searchStr then
 perform action "AXRaise" of w
+${boundsBlock}
 return wName
 end if
 end ignoring
@@ -186,40 +198,21 @@ end tell`], { timeout: 5000 });
           return errorResult(JSON.stringify({ error: `No window matching "${title}" in ${app}`, availableWindows: available }));
         }
       } else if (windowIndex) {
-        // Activate + raise window by index in one script
+        // Activate + raise window + set bounds in one script
         const raiseResult = await execCommand("/usr/bin/osascript", ["-e",
-          `tell application ${appJson} to activate\ntell application "System Events"\ntell process ${appJson}\nset w to window ${windowIndex}\nperform action "AXRaise" of w\nreturn name of w\nend tell\nend tell`
+          `tell application ${appJson} to activate\ntell application "System Events"\ntell process ${appJson}\nset w to window ${windowIndex}\nperform action "AXRaise" of w\n${boundsBlock}\nreturn name of w\nend tell\nend tell`
         ], { timeout: 5000 });
         if (raiseResult.exitCode !== 0) {
           return errorResult(`Failed to raise window ${windowIndex} of ${app}: ${raiseResult.stderr}`);
         }
       } else {
-        // Combine activate + bounds into one osascript when both needed
-        const posLine = bounds && bounds.x !== undefined && bounds.y !== undefined
-          ? `set position of window 1 to {${bounds.x}, ${bounds.y}}` : "";
-        const sizeLine = bounds && bounds.width !== undefined && bounds.height !== undefined
-          ? `set size of window 1 to {${bounds.width}, ${bounds.height}}` : "";
-        const boundsLines = [posLine, sizeLine].filter(Boolean).join("\n");
-        const script = boundsLines
-          ? `tell application ${appJson} to activate\ntell application "System Events"\ntell process ${appJson}\n${boundsLines}\nend tell\nend tell`
+        // Default: activate + bounds in one script
+        const script = boundsBlock
+          ? `tell application ${appJson} to activate\ntell application "System Events"\ntell process ${appJson}\n${boundsBlock}\nend tell\nend tell`
           : `tell application ${appJson} to activate`;
         const activateResult = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
         if (activateResult.exitCode !== 0) {
           return errorResult(`Failed to focus ${app}: ${activateResult.stderr}`);
-        }
-      }
-
-      // Set window bounds if requested (only for non-default paths that didn't combine above)
-      if (bounds && (pid || title || windowIndex)) {
-        const posLine = (bounds.x !== undefined && bounds.y !== undefined)
-          ? `set position of window 1 to {${bounds.x}, ${bounds.y}}`
-          : "";
-        const sizeLine = (bounds.width !== undefined && bounds.height !== undefined)
-          ? `set size of window 1 to {${bounds.width}, ${bounds.height}}`
-          : "";
-        if (posLine || sizeLine) {
-          const boundsScript = `tell application "System Events"\ntell process ${appJson}\n${posLine}\n${sizeLine}\nend tell\nend tell`;
-          await execCommand("/usr/bin/osascript", ["-e", boundsScript], { timeout: 3000 });
         }
       }
 
