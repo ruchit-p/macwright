@@ -58,30 +58,17 @@ export function registerSafariNavigationTools(server: McpServer) {
 set URL of current tab of window 1 to "${escapedUrl}"
 activate
 end tell`;
-        let result = await execCommand("/usr/bin/osascript", ["-e", script], {
-          timeout: 5000,
-        });
+        let result = await retryOnBlocker(script);
         if (result.exitCode !== 0) {
-          const stderr = result.stderr;
-          if (isSafariNotRunning(stderr)) {
+          if (isSafariNotRunning(result.stderr)) {
             // Auto-launch Safari and retry
             await execCommand("open", ["-a", "Safari"], { timeout: 5000 });
-            // Wait for Safari to open a window
             await new Promise((r) => setTimeout(r, 2000));
-            result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+            result = await retryOnBlocker(script);
           }
           if (result.exitCode !== 0) {
-            // Empty stderr often means a context menu, dialog, or sheet is blocking Safari.
-            // Try pressing Escape to dismiss and retry once.
-            if (!result.stderr.trim()) {
-              await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 53`], { timeout: 2000 });
-              await new Promise((r) => setTimeout(r, 300));
-              result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
-            }
-            if (result.exitCode !== 0) {
-              const errDetail = result.stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try pressing Escape to dismiss it.";
-              return errorResult(`Failed to navigate: ${errDetail}`);
-            }
+            const errDetail = result.stderr.trim() || "Safari may be blocked by a dialog or sheet. Try dismiss_sheet or press Escape.";
+            return errorResult(`Failed to navigate: ${errDetail}`);
           }
         }
         // Wait for navigation to start (AppleScript set URL is async — readyState may still be
