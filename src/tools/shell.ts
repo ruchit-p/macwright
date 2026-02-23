@@ -69,11 +69,27 @@ export function registerShellTools(server: McpServer) {
           .record(z.string())
           .optional()
           .describe("Extra environment variables to set (merged with existing env). Example: {NODE_ENV: 'production', DEBUG: '1'}"),
+        background: z.boolean().optional()
+          .describe("If true, start the command in the background and return immediately with the PID. The process runs detached. Use for long-running tasks like starting servers."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the command completes."),
       }),
     },
-    async ({ command, cwd, timeout, input, env, screenshot }) => {
+    async ({ command, cwd, timeout, input, env, background, screenshot }) => {
+      // Background mode: start process detached and return PID immediately
+      if (background) {
+        const child = spawn("/bin/zsh", ["-c", command], {
+          cwd,
+          env: env ? { ...process.env, ...env } : process.env,
+          detached: true,
+          stdio: "ignore",
+        });
+        child.unref();
+        return {
+          content: [{ type: "text", text: JSON.stringify({ background: true, pid: child.pid, command }) }],
+        };
+      }
+
       const t0 = Date.now();
       const result = await runCommand(command, {
         cwd,
