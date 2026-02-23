@@ -1081,6 +1081,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 271 | window.ts | **FEAT**: read_ui adds AXMenuButton support (type:"menu") for toolbar popup menus. Adds `maxResults` param for performance on complex apps | Phase 5 optimization |
 | 272 | window.ts | **IMPROVE**: list_windows now includes windowCount per app + otherWindows titles (up to 5) for multi-window apps | Better app discovery |
 | 272 | screenshot.ts | **IMPROVE**: screenshot(app:'X') now includes coordinate conversion formula in output: screen_x = origin + screenshot_x × window_width/image_width | Eliminates manual math |
+| 273 | window.ts | **FEAT**: ax_click and ax_action gain `timeout` param — auto-retry every 500ms until element found or timeout. Handles UI transitions and loading states | Phase 4 retry logic ✓ |
 
 ## Session Summary (loops 10-25)
 

@@ -474,13 +474,15 @@ end tell`;
           .describe("0-based index when multiple elements match (default: 0, first match)"),
         doubleClick: z.boolean().optional()
           .describe("If true, double-click instead of single click"),
+        timeout: z.number().optional()
+          .describe("Auto-retry timeout in ms. If element not found, retries every 500ms until timeout. Useful for elements that appear after UI transitions."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, role: roleFilter, index, doubleClick, wait, screenshot }) => {
+    async ({ app, text, role: roleFilter, index, doubleClick, timeout: retryTimeout, wait, screenshot }) => {
       const processLine = app
         ? `tell process ${JSON.stringify(app)}`
         : `set fp to name of first application process whose frontmost is true\ntell process fp`;
@@ -584,27 +586,44 @@ return "NOTFOUND"
 end tell
 end tell`;
 
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
-        timeout: 15000,
-      });
-      if (result.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `ax_click failed: ${result.stderr}` }],
-          isError: true,
-        };
+      // Retry loop for timeout param
+      const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
+      let lastOutput = "";
+      let lastError = "";
+      while (true) {
+        const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+          timeout: 15000,
+        });
+        if (result.exitCode !== 0) {
+          lastError = result.stderr;
+          if (deadline && Date.now() < deadline) {
+            await new Promise(r => setTimeout(r, 500));
+            continue;
+          }
+          return {
+            content: [{ type: "text", text: `ax_click failed: ${result.stderr}` }],
+            isError: true,
+          };
+        }
+
+        lastOutput = result.stdout.trimEnd();
+        if (lastOutput === "NOTFOUND") {
+          if (deadline && Date.now() < deadline) {
+            await new Promise(r => setTimeout(r, 500));
+            continue;
+          }
+          return {
+            content: [{
+              type: "text",
+              text: `No element found matching text "${text}"${roleFilter ? ` with role "${roleFilter}"` : ""} in ${app || "frontmost app"}${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}`,
+            }],
+            isError: true,
+          };
+        }
+        break; // Found element, exit retry loop
       }
 
-      const output = result.stdout.trimEnd();
-      if (output === "NOTFOUND") {
-        return {
-          content: [{
-            type: "text",
-            text: `No element found matching text "${text}"${roleFilter ? ` with role "${roleFilter}"` : ""} in ${app || "frontmost app"}`,
-          }],
-          isError: true,
-        };
-      }
-
+      const output = lastOutput;
       const lines = output.split("\n");
       if (lines[0] === "SKIPPED") {
         const count = parseInt(lines[1], 10);
@@ -697,13 +716,15 @@ end tell`;
           .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text'"),
         index: z.number().optional()
           .describe("0-based index when multiple elements match (default: 0)"),
+        timeout: z.number().optional()
+          .describe("Auto-retry timeout in ms. If element not found, retries every 500ms until timeout."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after action."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, action, value, role: roleFilter, index, wait, screenshot }) => {
+    async ({ app, text, action, value, role: roleFilter, index, timeout: retryTimeout, wait, screenshot }) => {
       const processLine = app
         ? `tell process ${JSON.stringify(app)}`
         : `set fp to name of first application process whose frontmost is true\ntell process fp`;
@@ -807,27 +828,42 @@ return "NOTFOUND"
 end tell
 end tell`;
 
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
-        timeout: 15000,
-      });
-      if (result.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `ax_action failed: ${result.stderr}` }],
-          isError: true,
-        };
+      // Retry loop for timeout param
+      const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
+      let lastOutput = "";
+      while (true) {
+        const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+          timeout: 15000,
+        });
+        if (result.exitCode !== 0) {
+          if (deadline && Date.now() < deadline) {
+            await new Promise(r => setTimeout(r, 500));
+            continue;
+          }
+          return {
+            content: [{ type: "text", text: `ax_action failed: ${result.stderr}` }],
+            isError: true,
+          };
+        }
+
+        lastOutput = result.stdout.trimEnd();
+        if (lastOutput === "NOTFOUND") {
+          if (deadline && Date.now() < deadline) {
+            await new Promise(r => setTimeout(r, 500));
+            continue;
+          }
+          return {
+            content: [{
+              type: "text",
+              text: `No element found matching text "${text}"${roleFilter ? ` with role "${roleFilter}"` : ""} in ${app || "frontmost app"}${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}`,
+            }],
+            isError: true,
+          };
+        }
+        break;
       }
 
-      const output = result.stdout.trimEnd();
-      if (output === "NOTFOUND") {
-        return {
-          content: [{
-            type: "text",
-            text: `No element found matching text "${text}"${roleFilter ? ` with role "${roleFilter}"` : ""} in ${app || "frontmost app"}`,
-          }],
-          isError: true,
-        };
-      }
-
+      const output = lastOutput;
       const lines = output.split("\n");
       if (lines[0] !== "OK" || lines.length < 3) {
         return {
