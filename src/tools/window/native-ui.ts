@@ -1451,11 +1451,25 @@ end tell`;
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name to read from. If omitted, uses frontmost app."),
+        selectAll: z.boolean().optional()
+          .describe("If true, select all text first (Cmd+A) before reading. Gets entire field content regardless of current selection."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the selected text."),
       }),
     },
-    async ({ app, screenshot }) => {
+    async ({ app, selectAll, screenshot }) => {
+      // Select all text first if requested
+      if (selectAll) {
+        if (app) {
+          await execCommand("/usr/bin/osascript", ["-e",
+            `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
+          ], { timeout: 3000 });
+        }
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to keystroke "a" using command down`
+        ], { timeout: 3000 });
+        await new Promise(r => setTimeout(r, 100));
+      }
       // Try AXSelectedText first (faster, non-destructive)
       const script = `tell application "System Events"
 ${buildAXProcessLine(app)}
