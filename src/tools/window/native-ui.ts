@@ -58,9 +58,11 @@ export function registerNativeUITools(server: McpServer) {
           radius: z.number().optional().describe("Max distance in pixels (default 200)"),
         }).optional()
           .describe("Find elements near a screen coordinate, sorted by distance from the point. Only returns elements whose center is within radius pixels. Useful for 'what's near this point?' queries."),
+        checked: z.boolean().optional()
+          .describe("Filter checkboxes/radios/disclosures by checked state. true = only checked, false = only unchecked."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -587,6 +589,11 @@ end tell`;
             ? (t === lower || p === lower || l === lower)
             : (t.includes(lower) || p.includes(lower) || l.includes(lower));
         });
+      }
+
+      // Filter by checked state (for checkboxes, radios, disclosures)
+      if (checkedFilter !== undefined) {
+        filtered = filtered.filter((e) => e.checked === checkedFilter);
       }
 
       // Filter by bounding rectangle
