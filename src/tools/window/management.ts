@@ -363,6 +363,14 @@ JSON.stringify(result);
     },
     async ({ app, window: windowIndex, x, y, width, height, center, half, third, quarter, maximize, minimize, fullscreen, display, screenshot }) => {
       const winIdx = windowIndex ?? 1;
+      // Validate mutually exclusive layout modes
+      const layoutModes = [half && "half", third && "third", quarter && "quarter", maximize && "maximize"].filter(Boolean);
+      if (layoutModes.length > 1) {
+        return errorResult(`Cannot combine layout modes: ${layoutModes.join(", ")}. Use only one.`);
+      }
+      if (minimize !== undefined && fullscreen !== undefined) {
+        return errorResult("Cannot combine minimize and fullscreen. Use only one.");
+      }
       // Minimize/restore
       if (minimize !== undefined) {
         const minScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to set value of attribute "AXMinimized" of window ${winIdx} to ${minimize}`;
