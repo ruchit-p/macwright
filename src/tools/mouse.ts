@@ -440,4 +440,56 @@ export function registerMouseTools(server: McpServer) {
       };
     }
   );
+
+  server.registerTool(
+    "inspect_element",
+    {
+      title: "Inspect Element at Coordinates",
+      description:
+        "Get detailed Accessibility info about the native UI element at specific screen coordinates. " +
+        "Returns app name, element role, title, value, enabled state, position, size, and available actions. " +
+        "Useful for understanding what's at a specific point on screen before clicking.",
+      inputSchema: z.object({
+        x: z.number().describe("X coordinate in logical screen pixels"),
+        y: z.number().describe("Y coordinate in logical screen pixels"),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot alongside the element info."),
+      }),
+    },
+    async ({ x, y, screenshot }) => {
+      const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
+        `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
+        `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +
+        `var hit=ref[0];if(!hit){JSON.stringify({error:'no element'})}else{` +
+        `var pid=Ref();$.AXUIElementGetPid(hit,pid);` +
+        `var app=$.NSRunningApplication.runningApplicationWithProcessIdentifier(pid[0]);` +
+        `var o={app:app.localizedName.js};` +
+        `var attrs=['AXRole','AXTitle','AXValue','AXDescription','AXEnabled','AXPosition','AXSize','AXSubrole','AXRoleDescription','AXPlaceholderValue'];` +
+        `for(var i=0;i<attrs.length;i++){try{var r=Ref();$.AXUIElementCopyAttributeValue(hit,attrs[i],r);` +
+        `var v=ObjC.unwrap(r[0]);if(v!==null&&v!==undefined){` +
+        `if(attrs[i]==='AXPosition'||attrs[i]==='AXSize'){v={_:ObjC.unwrap($.NSStringFromCGPoint?$.NSStringFromCGPoint(v):$.NSStringFromCGSize?$.NSStringFromCGSize(v):'')}}` +
+        `o[attrs[i].replace('AX','')]=v}}catch(e){}}` +
+        // Get actions
+        `try{var actRef=Ref();$.AXUIElementCopyActionNames(hit,actRef);` +
+        `var acts=ObjC.unwrap(actRef[0]);if(acts&&acts.length>0){o.actions=acts.map(a=>ObjC.unwrap(a))}}catch(e){}` +
+        `JSON.stringify(o)}`;
+      const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 5000 });
+      if (result.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `Inspect failed: ${result.stderr}` }],
+          isError: true,
+        };
+      }
+      const parsed = JSON.parse(result.stdout.trim());
+      if (parsed.error) {
+        return {
+          content: [{ type: "text", text: `No element at (${x}, ${y})` }],
+        };
+      }
+      const extra = await afterAction(undefined, screenshot);
+      return {
+        content: [{ type: "text", text: JSON.stringify(parsed) }, ...extra],
+      };
+    }
+  );
 }
