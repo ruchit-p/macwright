@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { SAFARI_NOT_RUNNING_MSG, isSafariNotRunning, runSafariJS, waitForPageReady, getCurrentPageUrl, getPageNav } from "./helpers.js";
+import { SAFARI_NOT_RUNNING_MSG, SAFARI_JS_BLOCKED_MSG, isSafariNotRunning, runSafariJS, waitForPageReady, getCurrentPageUrl, getPageNav } from "./helpers.js";
 
 export function registerSafariNavigationTools(server: McpServer) {
   server.registerTool(
@@ -375,7 +375,7 @@ end tell`;
           const pageUrl = await getCurrentPageUrl();
           message = `JavaScript timed out after ${elapsedMs}ms. The code took too long to execute. Increase the timeout param or simplify the code.${pageUrl ? ` (on ${pageUrl})` : ""}`;
         } else if (stderr.includes("Allow JavaScript from Apple Events")) {
-          message = "Safari JavaScript blocked: 'Allow JavaScript from Apple Events' is not enabled.\n\nTo enable (macOS Sonoma+): Use run_applescript to click menu item \"Developer Settings…\" of menu \"Develop\" of menu bar 1 in Safari, then check 'Allow JavaScript from Apple Events'.\n\nOriginal error: " + stderr;
+          message = SAFARI_JS_BLOCKED_MSG;
         } else if (isSafariNotRunning(stderr)) {
           message = SAFARI_NOT_RUNNING_MSG;
         } else {

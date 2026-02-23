@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, maybeScreenshot } from "../../utils/capture.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, buildElementCheckJS, buildVisibleTextJS, findElementScreenCoords, isSafariNotRunning, SAFARI_NOT_RUNNING_MSG } from "./helpers.js";
+import { runSafariJS, pollForElement, getCurrentPageUrl, buildElementCheckJS, buildVisibleTextJS, findElementScreenCoords } from "./helpers.js";
 
 export function registerSafariScrollingTools(server: McpServer) {
   server.registerTool(
@@ -52,16 +52,7 @@ export function registerSafariScrollingTools(server: McpServer) {
         : String(y ?? 0);
       const code = `(function(){var _py=${pyExpr};window.${fn}({top:_py,left:${px},behavior:'${behavior}'});var o={x:Math.round(window.scrollX),y:Math.round(window.scrollY),ph:document.documentElement.scrollHeight,vh:window.innerHeight,scrolledY:_py};${buildVisibleTextJS(300, "window.innerHeight")}return JSON.stringify(o)})()`;
       const result = await runSafariJS(code, 5000);
-      if (result.exitCode !== 0) {
-        const stderr = result.stderr;
-        let message = `Scroll failed: ${stderr}`;
-        if (stderr.includes("Allow JavaScript from Apple Events")) {
-          message = "Safari JavaScript blocked. Enable: Develop > Developer Settings > Allow JavaScript from Apple Events.";
-        } else if (isSafariNotRunning(stderr)) {
-          message = SAFARI_NOT_RUNNING_MSG;
-        }
-        return errorResult(message);
-      }
+      if (result.exitCode !== 0) return errorResult(`Scroll failed: ${result.stderr}`);
       let scrollX = 0, scrollY = 0, pageHeight = 0, viewportHeight = 0, scrolledY = 0;
       let visibleText = "";
       let currentHeading = "";

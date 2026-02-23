@@ -7,6 +7,7 @@ import { captureScreenshot, afterAction } from "../../utils/capture.js";
 
 // Shared helper: detect "Safari not running" errors from AppleScript stderr
 export const SAFARI_NOT_RUNNING_MSG = "Safari is not running or has no open windows. Use safari_url(url: '...') to open Safari and navigate.";
+export const SAFARI_JS_BLOCKED_MSG = "Safari JavaScript blocked. Enable: Safari > Develop > Developer Settings > Allow JavaScript from Apple Events.";
 export function isSafariNotRunning(stderr: string): boolean {
   return stderr.includes("Can't get window 1") || stderr.includes("Invalid index");
 }
@@ -16,9 +17,14 @@ export async function runSafariJS(code: string, timeout = 10000): Promise<{ stdo
   const escaped = code.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   const script = `tell application "Safari" to do JavaScript "${escaped}" in current tab of window 1`;
   const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout });
-  // Replace cryptic AppleScript error with helpful message when Safari is not running
-  if (result.exitCode !== 0 && isSafariNotRunning(result.stderr)) {
-    return { ...result, stderr: SAFARI_NOT_RUNNING_MSG };
+  // Replace cryptic AppleScript errors with helpful messages
+  if (result.exitCode !== 0) {
+    if (isSafariNotRunning(result.stderr)) {
+      return { ...result, stderr: SAFARI_NOT_RUNNING_MSG };
+    }
+    if (result.stderr.includes("Allow JavaScript from Apple Events")) {
+      return { ...result, stderr: SAFARI_JS_BLOCKED_MSG };
+    }
   }
   return result;
 }
