@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 387
+## Current Iteration: 393
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -245,6 +245,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 385 | keyboard.ts | **FEAT**: type_text `field` param — find and focus AX text field by label before typing (combines ax_click + type_text) | Phase 5 |
 | 386 | native-ui.ts | **FEAT**: read_ui `interactiveOnly` param — filter to only actionable elements (skip text/images) | Phase 5 |
 | 387 | progress/MEMORY | **DOCS**: progress update for iterations 380-386 | Phase 5 |
+| 388 | clipboard.ts | **FEAT**: get_clipboard `format` param — support text and html clipboard formats | Phase 5 |
+| 389 | clipboard.ts | **FEAT**: set_clipboard `html` param — set both plain text and HTML on clipboard | Phase 5 |
+| 390 | management.ts | **FEAT**: open_app `waitForWindow` param — poll until window appears after launch | Phase 4 |
+| 391 | management.ts | **FEAT**: close_window `title` param — close window by title substring match | Phase 5 |
+| 392 | management.ts | **FEAT**: minimize_window and fullscreen_window `title` params — target by title substring | Phase 5 |
+| 393 | progress/MEMORY | **DOCS**: progress update for iterations 388-392 | Phase 5 |
 
 ## Key Lessons
 
