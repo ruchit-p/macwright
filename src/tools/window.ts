@@ -189,67 +189,89 @@ JSON.stringify(result);
     {
       title: "Read UI Elements",
       description:
-        "Read text content from a native macOS app's UI via Accessibility API. Much faster than screen_parse (~100ms vs ~9s). " +
-        "Returns buttons, labels, text fields, popups, checkboxes, etc. with their text/value. " +
-        "Great for reading native app state without screenshots. Requires Accessibility permissions. " +
-        "Use 'role' filter to narrow results (e.g. 'AXButton' for buttons only, 'AXStaticText' for labels, 'AXTextField' for inputs). " +
-        "Use 'text' filter for case-insensitive substring match on title/value.",
+        "Read text content from a native macOS app's UI via Accessibility API. Uses 'entire contents' for fast bulk traversal. " +
+        "Returns labels (T), buttons (B), text fields (I), checkboxes (C), popups (P), and sliders (S) with their text/value. " +
+        "Great for reading native app state without screenshots or slow OCR. Requires Accessibility permissions. " +
+        "Use 'role' filter to narrow results (e.g. 'button', 'text', 'input', 'checkbox', 'popup'). " +
+        "Use 'text' filter for case-insensitive substring match on element text.",
       inputSchema: z.object({
         app: z.string().optional().describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
-        maxDepth: z.number().int().min(1).max(15).optional().default(8)
-          .describe("Max UI tree depth to traverse. Default 8. Increase for deeply nested UIs."),
         role: z.string().optional()
-          .describe("Filter by AX role (e.g. 'AXButton', 'AXStaticText', 'AXTextField', 'AXCheckBox', 'AXPopUpButton')"),
+          .describe("Filter by role: 'text' (labels), 'button', 'input' (text fields), 'checkbox', 'popup', 'slider'"),
         text: z.string().optional()
-          .describe("Filter elements by text (case-insensitive substring match on title/value/description)"),
+          .describe("Filter elements by text (case-insensitive substring match)"),
       }),
     },
-    async ({ app, maxDepth, role: roleFilter, text: textFilter }) => {
-      const depth = maxDepth ?? 8;
-      const appSelector = app
-        ? `se.applicationProcesses[${JSON.stringify(app)}]`
-        : `se.applicationProcesses.whose({frontmost: true})[0]`;
-      const script = `
-var se = Application('System Events');
-var p = ${appSelector};
-var appName = p.name();
-var w;
-try { w = p.windows[0]; } catch(e) { JSON.stringify({error: 'No window found for ' + appName}); }
+    async ({ app, role: roleFilter, text: textFilter }) => {
+      // Determine which process to target
+      const processName = app || "";
+      const processLine = app
+        ? `tell process ${JSON.stringify(app)}`
+        : `set fp to name of first application process whose frontmost is true\ntell process fp`;
 
-function scan(el, d, mx) {
-  if (d > mx) return [];
-  var r = [];
-  try {
-    var ch = el.uiElements();
-    for (var i = 0; i < ch.length && i < 100; i++) {
-      var c = ch[i];
-      var role = '';
-      try { role = c.role(); } catch(e) { continue; }
-      var textRoles = {AXStaticText:1, AXTextField:1, AXTextArea:1, AXButton:1,
-        AXMenuItem:1, AXPopUpButton:1, AXCheckBox:1, AXRadioButton:1,
-        AXLink:1, AXHeading:1, AXSlider:1, AXComboBox:1, AXDisclosureTriangle:1};
-      if (textRoles[role]) {
-        var e = {role: role};
-        try { var t = c.title(); if (t) e.title = t; } catch(x) {}
-        try { var v = c.value(); if (v !== null && v !== undefined) { var s = String(v); if (s.length > 0 && s.length < 300) e.value = s; } } catch(x) {}
-        try { var d2 = c.description(); if (d2 && d2 !== role && d2.length < 100) e.desc = d2; } catch(x) {}
-        try { if (role === 'AXCheckBox' || role === 'AXRadioButton') { e.checked = c.value() === 1; } } catch(x) {}
-        if (e.title || e.value) r.push(e);
-      }
-      r = r.concat(scan(c, d + 1, mx));
-    }
-  } catch(x) {}
-  return r;
-}
+      // Use AppleScript with `entire contents` — much faster than JXA per-element IPC
+      const script = `tell application "System Events"
+${processLine}
+set appName to name
+set wTitle to ""
+try
+set wTitle to name of window 1
+end try
+set allEls to entire contents of window 1
+set elCount to count of allEls
+set output to ""
+set lb to ASCII character 10
+set dlm to ASCII character 9
+repeat with el in allEls
+try
+set r to role of el
+if r is "AXStaticText" then
+set v to value of el
+if v is not missing value and (length of v) > 0 then
+set output to output & "T" & dlm & v & lb
+end if
+else if r is "AXButton" then
+set t to title of el
+if t is not missing value and (length of t) > 0 then
+set output to output & "B" & dlm & t & lb
+end if
+else if r is "AXCheckBox" then
+set t to title of el
+if t is not missing value then
+set v to value of el
+set output to output & "C" & dlm & t & dlm & (v as string) & lb
+end if
+else if r is "AXTextField" or r is "AXTextArea" then
+set v to value of el
+if v is not missing value then
+set output to output & "I" & dlm & v & lb
+end if
+else if r is "AXPopUpButton" or r is "AXComboBox" then
+set v to value of el
+if v is not missing value and (length of (v as string)) > 0 then
+set output to output & "P" & dlm & (v as string) & lb
+end if
+else if r is "AXSlider" then
+set v to value of el
+if v is not missing value then
+set output to output & "S" & dlm & (v as string) & lb
+end if
+else if r is "AXRadioButton" then
+set t to title of el
+if t is not missing value then
+set v to value of el
+set output to output & "R" & dlm & t & dlm & (v as string) & lb
+end if
+end if
+end try
+end repeat
+return appName & dlm & wTitle & dlm & (elCount as string) & lb & output
+end tell
+end tell`;
 
-var els = scan(w, 0, ${depth});
-JSON.stringify({app: appName, window: w.name(), elements: els, total: els.length});
-`;
-      const result = await execCommand(
-        "/usr/bin/osascript",
-        ["-l", "JavaScript", "-e", script],
-        { timeout: 15000 }
-      );
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        timeout: 15000,
+      });
       if (result.exitCode !== 0) {
         return {
           content: [{ type: "text", text: `read_ui failed: ${result.stderr}` }],
@@ -257,51 +279,62 @@ JSON.stringify({app: appName, window: w.name(), elements: els, total: els.length
         };
       }
 
-      try {
-        const data = JSON.parse(result.stdout.trim());
-        if (data.error) {
-          return {
-            content: [{ type: "text", text: data.error }],
-            isError: true,
-          };
-        }
-
-        let elements = data.elements as Array<Record<string, unknown>>;
-
-        // Apply role filter
-        if (roleFilter) {
-          elements = elements.filter((e) => e.role === roleFilter);
-        }
-
-        // Apply text filter
-        if (textFilter) {
-          const lower = textFilter.toLowerCase();
-          elements = elements.filter((e) => {
-            const title = (e.title as string)?.toLowerCase();
-            const value = (e.value as string)?.toLowerCase();
-            const desc = (e.desc as string)?.toLowerCase();
-            return (title && title.includes(lower)) ||
-              (value && value.includes(lower)) ||
-              (desc && desc.includes(lower));
-          });
-        }
-
-        const output: Record<string, unknown> = {
-          app: data.app,
-          window: data.window,
-          elements,
-          total: elements.length,
-        };
-        if (roleFilter || textFilter) output.totalUnfiltered = data.total;
-
+      // Parse the tab-delimited output
+      const lines = result.stdout.trimEnd().split("\n");
+      if (lines.length === 0) {
         return {
-          content: [{ type: "text", text: JSON.stringify(output, null, 2) }],
-        };
-      } catch {
-        return {
-          content: [{ type: "text", text: result.stdout.trim() }],
+          content: [{ type: "text", text: "No UI elements found" }],
+          isError: true,
         };
       }
+
+      const headerParts = lines[0].split("\t");
+      const appName = headerParts[0] || processName;
+      const windowTitle = headerParts[1] || "";
+      const totalAXElements = parseInt(headerParts[2] || "0", 10);
+
+      type UIElement = { type: string; text: string; checked?: boolean };
+      const roleMap: Record<string, string> = {
+        T: "text", B: "button", C: "checkbox", I: "input",
+        P: "popup", S: "slider", R: "radio",
+      };
+
+      const elements: UIElement[] = [];
+      for (let i = 1; i < lines.length; i++) {
+        const parts = lines[i].split("\t");
+        if (parts.length < 2) continue;
+        const type = roleMap[parts[0]] || parts[0];
+        const text = parts[1];
+        const el: UIElement = { type, text };
+        if ((parts[0] === "C" || parts[0] === "R") && parts.length >= 3) {
+          el.checked = parts[2] === "1";
+        }
+        elements.push(el);
+      }
+
+      // Apply filters
+      let filtered = elements;
+      if (roleFilter) {
+        const r = roleFilter.toLowerCase();
+        filtered = filtered.filter((e) => e.type === r);
+      }
+      if (textFilter) {
+        const lower = textFilter.toLowerCase();
+        filtered = filtered.filter((e) => e.text.toLowerCase().includes(lower));
+      }
+
+      const output: Record<string, unknown> = {
+        app: appName,
+        window: windowTitle || undefined,
+        elements: filtered,
+        total: filtered.length,
+        axElements: totalAXElements,
+      };
+      if (roleFilter || textFilter) output.totalUnfiltered = elements.length;
+
+      return {
+        content: [{ type: "text", text: JSON.stringify(output, null, 2) }],
+      };
     }
   );
 
