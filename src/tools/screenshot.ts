@@ -309,10 +309,11 @@ export function registerScreenshotTools(server: McpServer) {
         text: z.string().optional().describe("Filter elements by label text (case-insensitive substring match). Searches OCR labels, icon captions, and nearby text."),
         minTextLength: z.number().optional().describe("Minimum character length for OCR text elements. Filters short garbage fragments (e.g. minTextLength:3 removes 'ne', 'Sc'). Default: no filter."),
         screenshot: z.boolean().optional().describe("If true, include the captured screenshot alongside parsed elements for visual context."),
+        tag: z.string().optional().describe("Label for this parse result (e.g. 'before', 'after', 'step-3'). Included in output for identification in multi-parse workflows."),
         timeout: z.number().optional().default(60000).describe("Max wait time for OmniParser in ms (default 60s)"),
       }),
     },
-    async ({ app, window: windowIndex, display, x, y, width, height, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, timeout }) => {
+    async ({ app, window: windowIndex, display, x, y, width, height, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout }) => {
       const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
       try {
         // Wake display
@@ -436,6 +437,7 @@ export function registerScreenshotTools(server: McpServer) {
         const iconCount = elements.filter((e) => e.type === "icon").length;
 
         const output: Record<string, unknown> = {
+          ...(tag ? { tag } : {}),
           elements,
           total: elements.length,
           textElements: textCount,
