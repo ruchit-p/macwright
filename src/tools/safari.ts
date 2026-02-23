@@ -2044,7 +2044,7 @@ end tell`;
       const tpLen = textPreviewLength ?? 500;
       const jsCode = `(function(){
   var _tpLen=${tpLen};
-  function _vis(el){var s=getComputedStyle(el);if(s.visibility==="hidden"||s.opacity==="0")return false;if(!(el.offsetParent!==null||s.position==="fixed"||s.position==="sticky"))return false;var r=el.getBoundingClientRect();if(r.width<2&&r.height<2)return false;return true;}
+  function _vis(el){var s=getComputedStyle(el);if(s.visibility==="hidden"||s.opacity==="0")return false;if(!(el.offsetParent!==null||s.position==="fixed"||s.position==="sticky"))return false;if(el.offsetWidth<2&&el.offsetHeight<2)return false;return true;}
   var url=window.location.href;
   var title=document.title;
   var h1s=Array.from(document.querySelectorAll("h1"));var h1el=h1s.find(_vis)||h1s[0]||null;var h1=h1el?(h1el.innerText||h1el.textContent||"").replace(/\\s+/g," ").trim():null;
