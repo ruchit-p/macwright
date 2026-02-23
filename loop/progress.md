@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 326
+## Current Iteration: 329
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -184,6 +184,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 324 | management.ts | **FEAT**: list_windows `screenshot` param — visual context alongside window listing | Phase 5 |
 | 325 | management.ts | **FEAT**: resize_window `window` param — target specific window (1-based). Consistent with other tools | Phase 5 |
 | 326 | progress/MEMORY | **DOCS**: progress update for iterations 315-326 | Phase 5 |
+| 327 | native-ui.ts | **FEAT**: read_ui `timeout` retry — retries every 500ms when no elements found (app still loading) | Phase 4 |
+| 328 | shell.ts | **FEAT**: run_shell `env` param — pass custom environment variables (merged with process env) | Phase 5 |
+| 329 | ax-helpers.ts, native-ui.ts | **FEAT**: ax_click/ax_action `exact` match — case-insensitive exact matching instead of substring. Avoids false positives | Phase 5 |
 
 ## Key Lessons
 
