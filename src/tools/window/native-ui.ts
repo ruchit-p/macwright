@@ -828,13 +828,15 @@ end tell`;
           .describe("If true, re-check the element after clicking and report its new state. Useful for verifying checkbox toggles, button presses."),
         count: z.number().int().min(1).max(20).optional()
           .describe("Click this many times with 100ms delay between clicks. Useful for stepper/increment buttons. Default: 1."),
+        hoverOnly: z.boolean().optional()
+          .describe("If true, move mouse to element center without clicking. Useful for hover menus, tooltips. Combine with wait+screenshot to capture hover state."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, timeout: retryTimeout, wait, screenshot }) => {
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text, roleFilter, index, mode: "click", group, window: windowIndex, exact,
@@ -904,11 +906,38 @@ end tell`;
         }
       }
 
-      // Ensure the app is frontmost before clicking
+      // Ensure the app is frontmost before interacting
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events" to set frontmost of process ${JSON.stringify(app)} to true`
         ], { timeout: 3000 });
+      }
+
+      // Hover-only mode: move mouse to element center without clicking
+      if (hoverOnly) {
+        const moveResult = await execCommand("cliclick", [`m:${cx},${cy}`]);
+        if (moveResult.exitCode !== 0) {
+          return {
+            content: [{ type: "text", text: `Found "${elText}" at (${cx},${cy}) but move failed: ${moveResult.stderr}` }],
+            isError: true,
+          };
+        }
+        const extra = await afterAction(wait, screenshot);
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                hovered: elText,
+                role: axRole,
+                center: { x: cx, y: cy },
+                bounds: { x: ex, y: ey, width: ew, height: eh },
+                ...(!elEnabled ? { enabled: false } : {}),
+              }),
+            },
+            ...extra,
+          ],
+        };
       }
 
       const clickCmd = tripleClick ? `tc:${cx},${cy}` : rightClick ? `rc:${cx},${cy}` : doubleClick ? `dc:${cx},${cy}` : `c:${cx},${cy}`;
