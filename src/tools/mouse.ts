@@ -47,9 +47,12 @@ async function simpleClickHandler(
   modifiers: string[] | undefined, app: string | undefined,
   wait: number | undefined, screenshot: boolean | undefined,
 ) {
-  const appWarn = await activateApp(app);
-  const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
-  const displays = await getAllDisplayBounds();
+  // Parallelize independent lookups: activate, resolve coords, get display bounds
+  const [appWarn, [x, y], displays] = await Promise.all([
+    activateApp(app),
+    resolveWindowRelative(rawX, rawY, app, windowRelative),
+    getAllDisplayBounds(),
+  ]);
   const args = buildCliclickArgs(`${cmd}:${x},${y}`, modifiers);
   const result = await execCommand("cliclick", args);
   if (result.exitCode !== 0) return errorResult(`${label} failed: ${result.stderr}${appWarn}`);
@@ -86,9 +89,11 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x: rawX, y: rawY, windowRelative, hitTest, holdDuration, count: clickCount, interval, modifiers, app, wait, screenshot }) => {
-      const appWarn = await activateApp(app);
-      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
-      const displays = await getAllDisplayBounds();
+      const [appWarn, [x, y], displays] = await Promise.all([
+        activateApp(app),
+        resolveWindowRelative(rawX, rawY, app, windowRelative),
+        getAllDisplayBounds(),
+      ]);
       // Long-press: mousedown, wait, mouseup (instead of click)
       const clickCmd = holdDuration
         ? [`dd:${x},${y}`, `w:${holdDuration}`, `du:${x},${y}`]
@@ -196,8 +201,10 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x, y, dx, dy, steps, duration, windowRelative, app, wait, screenshot }) => {
-      const appWarn = await activateApp(app);
-      const displays = await getAllDisplayBounds();
+      const [appWarn, displays] = await Promise.all([
+        activateApp(app),
+        getAllDisplayBounds(),
+      ]);
       const [resolvedX, resolvedY] = await resolveWindowRelative(x ?? 0, y ?? 0, app, windowRelative && x !== undefined);
       let finalX = windowRelative && x !== undefined ? resolvedX : (x ?? 0);
       let finalY = windowRelative && y !== undefined ? resolvedY : (y ?? 0);
@@ -270,9 +277,11 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, steps, duration, windowRelative, modifiers, app, wait, screenshot }) => {
-      const appWarn = await activateApp(app);
-      const [startX, startY] = await resolveWindowRelative(rawStartX, rawStartY, app, windowRelative);
-      const displays = await getAllDisplayBounds();
+      const [appWarn, [startX, startY], displays] = await Promise.all([
+        activateApp(app),
+        resolveWindowRelative(rawStartX, rawStartY, app, windowRelative),
+        getAllDisplayBounds(),
+      ]);
       // Resolve end coordinates from absolute or relative
       const winOffsetX = startX - rawStartX; // 0 if not windowRelative
       const winOffsetY = startY - rawStartY;
@@ -369,9 +378,11 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x: rawX, y: rawY, delay: hoverDelay, axRead, windowRelative, app }) => {
-      const appWarn = await activateApp(app);
-      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
-      const displays = await getAllDisplayBounds();
+      const [appWarn, [x, y], displays] = await Promise.all([
+        activateApp(app),
+        resolveWindowRelative(rawX, rawY, app, windowRelative),
+        getAllDisplayBounds(),
+      ]);
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
       if (moveResult.exitCode !== 0) return errorResult(`Hover failed: ${moveResult.stderr}${appWarn}`);
 
@@ -418,8 +429,10 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x: rawX, y: rawY, parent, children, allAttributes, app, windowRelative, screenshot }) => {
-      const appWarn = await activateApp(app);
-      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
+      const [appWarn, [x, y]] = await Promise.all([
+        activateApp(app),
+        resolveWindowRelative(rawX, rawY, app, windowRelative),
+      ]);
       const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
         `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
         `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +
