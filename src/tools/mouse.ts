@@ -473,7 +473,8 @@ export function registerMouseTools(server: McpServer) {
         `var attrs=['AXRole','AXTitle','AXValue','AXDescription','AXEnabled','AXPosition','AXSize','AXSubrole','AXRoleDescription','AXPlaceholderValue','AXSelectedText','AXNumberOfCharacters'];` +
         `for(var i=0;i<attrs.length;i++){try{var r=Ref();$.AXUIElementCopyAttributeValue(hit,attrs[i],r);` +
         `var v=ObjC.unwrap(r[0]);if(v!==null&&v!==undefined){` +
-        `if(attrs[i]==='AXPosition'||attrs[i]==='AXSize'){v={_:ObjC.unwrap($.NSStringFromCGPoint?$.NSStringFromCGPoint(v):$.NSStringFromCGSize?$.NSStringFromCGSize(v):'')}}` +
+        `if(attrs[i]==='AXPosition'){v={_:ObjC.unwrap($.NSStringFromCGPoint?$.NSStringFromCGPoint(v):String(v))}}` +
+        `if(attrs[i]==='AXSize'){v={_:ObjC.unwrap($.NSStringFromCGSize?$.NSStringFromCGSize(v):String(v))}}` +
         `o[attrs[i].replace('AX','')]=v}}catch(e){}}` +
         // Dump all attributes if requested
         (allAttributes ? `try{var allRef=Ref();$.AXUIElementCopyAttributeNames(hit,allRef);` +

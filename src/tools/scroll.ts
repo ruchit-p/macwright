@@ -94,7 +94,7 @@ export function registerScrollTools(server: McpServer) {
         const smoothScript = `ObjC.import('CoreGraphics');` +
           `for(var i=0;i<${steps};i++){` +
           `var rem=${Math.abs(amount)}-i*3;var a=Math.min(rem,3)*${amount > 0 ? 1 : -1};` +
-          `var event=$.CGEventCreateScrollWheelEvent(null,1,2,-a,${-hAmount});` +
+          `var event=$.CGEventCreateScrollWheelEvent(null,1,2,-a,i===0?${-hAmount}:0);` +
           `${flagLine}$.CGEventPost($.kCGHIDEventTap,event);` +
           `$.NSThread.sleepForTimeInterval(0.03);}`;
         const scrollResult = await execCommand(
