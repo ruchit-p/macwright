@@ -56,6 +56,8 @@ export function registerScrollTools(server: McpServer) {
       }),
     },
     async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot }) => {
+      if (toTop && toBottom) return errorResult("Cannot use both toTop and toBottom.");
+      if (toLeft && toRight) return errorResult("Cannot use both toLeft and toRight.");
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       const needsBounds = app && (rawX === undefined || rawY === undefined);
       const needsResolve = windowRelative && rawX !== undefined && rawY !== undefined;
