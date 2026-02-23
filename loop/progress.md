@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 467
+## Current Iteration: 470
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -325,6 +325,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 465 | progress/MEMORY | **DOCS**: progress update for iterations 461-465 | Phase 5 |
 | 466 | native-ui.ts | **FEAT**: ax_click `holdDuration` param — long-press via mousedown-wait-mouseup on AX elements | Phase 5 |
 | 467 | progress/MEMORY | **DOCS**: progress update for iterations 466-467 | Phase 5 |
+| 468 | native-ui.ts | **FEAT**: read_ui `regex` param — text filter treated as regex pattern (case-insensitive) | Phase 5 |
+| 469 | system.ts | **FEAT**: wait_for_ui `texts` param — wait for any of multiple text strings | Phase 5 |
 
 ## Key Lessons
 

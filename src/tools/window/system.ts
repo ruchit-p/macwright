@@ -617,6 +617,12 @@ end tell`;
             const foundRole = parts[2] || "";
             const info: Record<string, unknown> = { found: foundText, role: foundRole };
             if (app) info.app = app;
+            // When multiple texts searched, report which search term matched
+            if (searchTexts.length > 1) {
+              const lf = foundText.toLowerCase();
+              const matched = searchTexts.find(t => exact ? lf === t.toLowerCase() : lf.includes(t.toLowerCase()));
+              if (matched) info.matchedSearch = matched;
+            }
             if (parts.length >= 7) {
               const ex = parseInt(parts[3], 10);
               const ey = parseInt(parts[4], 10);
