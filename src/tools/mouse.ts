@@ -57,6 +57,28 @@ const modifiersSchema = z.array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"])).o
 const appSchema = z.string().optional()
   .describe("App to click in. If provided, activates this app first to ensure it's frontmost.");
 
+// Shared AX hit-test: identify element at screen coordinates
+type AXHitInfo = { app?: string; role?: string; title?: string; value?: string; description?: string; help?: string };
+async function axHitTest(x: number, y: number): Promise<AXHitInfo | null> {
+  try {
+    const script = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
+      `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
+      `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +
+      `var hit=ref[0];if(hit){var pid=Ref();$.AXUIElementGetPid(hit,pid);` +
+      `var app=$.NSRunningApplication.runningApplicationWithProcessIdentifier(pid[0]);` +
+      `var o={app:app.localizedName.js};` +
+      `var r=Ref();$.AXUIElementCopyAttributeValue(hit,$.kAXRoleAttribute,r);o.role=ObjC.unwrap(r[0])||'';` +
+      `var t=Ref();$.AXUIElementCopyAttributeValue(hit,$.kAXTitleAttribute,t);var tv=ObjC.unwrap(t[0]);if(tv)o.title=tv;` +
+      `var v=Ref();$.AXUIElementCopyAttributeValue(hit,$.kAXValueAttribute,v);var vv=ObjC.unwrap(v[0]);if(vv!==null&&vv!==undefined)o.value=String(vv);` +
+      `var d=Ref();$.AXUIElementCopyAttributeValue(hit,'AXDescription',d);var dd=ObjC.unwrap(d[0]);if(dd)o.description=dd;` +
+      `var h=Ref();$.AXUIElementCopyAttributeValue(hit,'AXHelp',h);var hh=ObjC.unwrap(h[0]);if(hh)o.help=hh;` +
+      `JSON.stringify(o)}else{'null'}`;
+    const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 3000 });
+    if (r.exitCode === 0 && r.stdout.trim() !== "null") return JSON.parse(r.stdout.trim());
+  } catch { /* ignore */ }
+  return null;
+}
+
 export function registerMouseTools(server: McpServer) {
   server.registerTool(
     "click",
@@ -108,23 +130,8 @@ export function registerMouseTools(server: McpServer) {
       const modStr = modifiers?.length ? ` [${modifiers.join("+")}]` : "";
       let hitInfo = "";
       if (hitTest) {
-        try {
-          const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
-            `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
-            `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +
-            `var hit=ref[0];if(hit){var pid=Ref();$.AXUIElementGetPid(hit,pid);` +
-            `var app=$.NSRunningApplication.runningApplicationWithProcessIdentifier(pid[0]);` +
-            `var n=app.localizedName.js;var r=Ref();` +
-            `$.AXUIElementCopyAttributeValue(hit,$.kAXRoleAttribute,r);` +
-            `var role=ObjC.unwrap(r[0])||'';var t=Ref();` +
-            `$.AXUIElementCopyAttributeValue(hit,$.kAXTitleAttribute,t);` +
-            `var title=ObjC.unwrap(t[0])||'';JSON.stringify({app:n,role:role,title:title})}else{'null'}`;
-          const axR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 3000 });
-          if (axR.exitCode === 0 && axR.stdout.trim() !== "null") {
-            const info = JSON.parse(axR.stdout.trim());
-            hitInfo = ` — hit: ${info.role}${info.title ? ` "${info.title}"` : ""} in ${info.app}`;
-          }
-        } catch { /* ignore */ }
+        const info = await axHitTest(x, y);
+        if (info) hitInfo = ` — hit: ${info.role}${info.title ? ` "${info.title}"` : ""} in ${info.app}`;
       }
       return {
         content: [{ type: "text", text: `Clicked${totalClicks > 1 ? ` ${totalClicks}x` : ""} at (${x}, ${y})${modStr}${hitInfo}${warn}` }, ...extra],
@@ -452,25 +459,12 @@ export function registerMouseTools(server: McpServer) {
           }
         } catch { /* ignore */ }
       }
-      try {
-        const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
-          `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
-          `$.AXUIElementCopyElementAtPosition(el,${px},${py},ref);` +
-          `var hit=ref[0];if(hit){var pid=Ref();$.AXUIElementGetPid(hit,pid);` +
-          `var app=$.NSRunningApplication.runningApplicationWithProcessIdentifier(pid[0]);` +
-          `var n=app.localizedName.js;var r=Ref();` +
-          `$.AXUIElementCopyAttributeValue(hit,$.kAXRoleAttribute,r);` +
-          `var role=ObjC.unwrap(r[0])||'';var t=Ref();` +
-          `$.AXUIElementCopyAttributeValue(hit,$.kAXTitleAttribute,t);` +
-          `var title=ObjC.unwrap(t[0])||'';JSON.stringify({app:n,role:role,title:title})}else{'null'}`;
-        const axR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 3000 });
-        if (axR.exitCode === 0 && axR.stdout.trim() !== "null") {
-          const axInfo = JSON.parse(axR.stdout.trim());
-          if (axInfo.app) info.app = axInfo.app;
-          if (axInfo.role) info.elementRole = axInfo.role;
-          if (axInfo.title) info.elementTitle = axInfo.title;
-        }
-      } catch { /* ignore AX errors */ }
+      const axInfo = await axHitTest(px, py);
+      if (axInfo) {
+        if (axInfo.app) info.app = axInfo.app;
+        if (axInfo.role) info.elementRole = axInfo.role;
+        if (axInfo.title) info.elementTitle = axInfo.title;
+      }
       const extra = await afterAction(undefined, screenshot);
       return {
         content: [
@@ -521,22 +515,8 @@ export function registerMouseTools(server: McpServer) {
       // Read AX element at hover position if requested
       let axInfo = "";
       if (axRead) {
-        try {
-          const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
-            `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
-            `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +
-            `var hit=ref[0];if(hit){var o={};` +
-            `var r=Ref();$.AXUIElementCopyAttributeValue(hit,$.kAXRoleAttribute,r);o.role=ObjC.unwrap(r[0])||'';` +
-            `var t=Ref();$.AXUIElementCopyAttributeValue(hit,$.kAXTitleAttribute,t);var tt=ObjC.unwrap(t[0]);if(tt)o.title=tt;` +
-            `var v=Ref();$.AXUIElementCopyAttributeValue(hit,$.kAXValueAttribute,v);var vv=ObjC.unwrap(v[0]);if(vv!==null&&vv!==undefined)o.value=String(vv);` +
-            `var d=Ref();$.AXUIElementCopyAttributeValue(hit,'AXDescription',d);var dd=ObjC.unwrap(d[0]);if(dd)o.description=dd;` +
-            `var h=Ref();$.AXUIElementCopyAttributeValue(hit,'AXHelp',h);var hh=ObjC.unwrap(h[0]);if(hh)o.help=hh;` +
-            `JSON.stringify(o)}else{'null'}`;
-          const axR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 3000 });
-          if (axR.exitCode === 0 && axR.stdout.trim() !== "null") {
-            axInfo = `\nElement: ${axR.stdout.trim()}`;
-          }
-        } catch { /* ignore */ }
+        const hit = await axHitTest(x, y);
+        if (hit) axInfo = `\nElement: ${JSON.stringify(hit)}`;
       }
 
       // Take screenshot to capture tooltip
