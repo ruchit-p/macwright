@@ -20,6 +20,10 @@ export function registerWindowManagementTools(server: McpServer) {
           ),
         path: z.string().optional()
           .describe("File or folder path to open with the app (e.g. '~/Documents/file.txt'). Shell ~ expansion is supported."),
+        background: z.boolean().optional()
+          .describe("If true, open without bringing to foreground (keeps current app focused). Uses 'open -g'."),
+        newInstance: z.boolean().optional()
+          .describe("If true, open a new instance even if already running. Uses 'open -n'. Useful for opening multiple windows."),
         wait: z
           .number()
           .optional()
@@ -30,8 +34,10 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after opening and include it in the response."),
       }),
     },
-    async ({ name, path, wait, screenshot }) => {
+    async ({ name, path, background, newInstance, wait, screenshot }) => {
       const args = ["-a", name];
+      if (background) args.push("-g");
+      if (newInstance) args.push("-n");
       if (path) args.push(path);
       const result = await execCommand("/usr/bin/open", args);
       if (result.exitCode !== 0) {
