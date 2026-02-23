@@ -257,7 +257,9 @@ export function registerScreenshotTools(server: McpServer) {
         "Use 'app' param to auto-capture a specific app's window (avoids edge-bleed from other windows). " +
         "Use 'text' filter to search across labels, captions, and nearbyText. Use minTextLength to filter OCR noise.",
       inputSchema: z.object({
-        app: z.string().optional().describe("App name to capture (e.g. 'System Settings'). Auto-detects window bounds — no manual x/y/width/height needed. Prevents edge-bleed from other windows."),
+        app: z.string().optional().describe("App name to capture (e.g. 'System Settings'). Auto-detects window bounds — no manual x/y/width/height needed."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based) when used with 'app'. Defaults to 1 (frontmost)."),
         display: z.number().int().min(1).optional()
           .describe("Display number to capture (1=main, 2=secondary, etc.). Returned coordinates are absolute screen coordinates. Use get_screen_size to see available displays. Ignored if app or region params are set."),
         x: z.number().optional().describe("Region capture: X origin (top-left) in screen pixels"),
@@ -271,7 +273,7 @@ export function registerScreenshotTools(server: McpServer) {
         timeout: z.number().optional().default(60000).describe("Max wait time for OmniParser in ms (default 60s)"),
       }),
     },
-    async ({ app, display, x, y, width, height, filter, text: textFilter, minTextLength, timeout }) => {
+    async ({ app, window: windowIndex, display, x, y, width, height, filter, text: textFilter, minTextLength, timeout }) => {
       const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
       try {
         // Wake display
@@ -279,7 +281,7 @@ export function registerScreenshotTools(server: McpServer) {
 
         // If app specified, focus it and get window bounds automatically
         if (app && x === undefined) {
-          const bounds = await getAppWindowBounds(app);
+          const bounds = await getAppWindowBounds(app, windowIndex ?? 1);
           if (bounds) { x = bounds.x; y = bounds.y; width = bounds.width; height = bounds.height; }
         }
 
