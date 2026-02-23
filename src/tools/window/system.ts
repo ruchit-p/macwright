@@ -595,6 +595,8 @@ end tell`;
         gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
         pollInterval: z.number().int().min(100).max(5000).optional()
           .describe("Polling interval in ms between AX tree checks. Default 500ms. Use 100-200ms for fast UI transitions, 1000-2000ms for slow operations to reduce CPU."),
+        enabled: z.boolean().optional()
+          .describe("If true, wait for element to be enabled (not just present). Useful for buttons that become enabled after form completion. If false, wait for element to become disabled."),
         clickAfter: z.boolean().optional()
           .describe("If true, automatically click the element center after finding it. Combines wait + click into one call. Only works when element has position/size."),
         notify: z.boolean().optional()
@@ -602,7 +604,7 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text, texts, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, clickAfter, pollInterval, notify, screenshot }) => {
+    async ({ text, texts, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, pollInterval, notify, screenshot }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
@@ -685,7 +687,11 @@ set elVal to ""
 try
 set elVal to value of el as string
 end try
-return "FOUND" & dlm & elText & dlm & r & posStr & dlm & elVal
+set elEn to "1"
+try
+if not (enabled of el) then set elEn to "0"
+end try
+return "FOUND" & dlm & elText & dlm & r & posStr & dlm & elVal & dlm & elEn
 ${expectedValue ? "end if" : ""}
 end if
 set matchIdx to matchIdx + 1
@@ -722,8 +728,24 @@ end tell`;
             const parts = output.split("\t");
             const foundText = parts[1] || "";
             const foundRole = parts[2] || "";
+            // Check enabled state filter — last field is "0" or "1"
+            const enabledIdx = parts.length >= 7 ? 8 : 4; // after coords or after role
+            const isEnabled = parts[enabledIdx] !== "0";
+            if (enabledFilter !== undefined && isEnabled !== enabledFilter) {
+              // Element found but enabled state doesn't match — keep waiting
+              if (Date.now() >= deadline) {
+                const extra2 = screenshot ? await afterAction(undefined, true) : [];
+                return {
+                  content: [{ type: "text", text: `Found "${text}" but it is ${isEnabled ? "enabled" : "disabled"} (wanted ${enabledFilter ? "enabled" : "disabled"}). Timed out after ${timeoutMs}ms.` }, ...extra2],
+                  isError: true,
+                };
+              }
+              await new Promise(r => setTimeout(r, pollInterval ?? 500));
+              continue;
+            }
             const info: Record<string, unknown> = { found: foundText, role: foundRole };
             if (app) info.app = app;
+            if (!isEnabled) info.enabled = false;
             // When multiple texts searched, report which search term matched
             if (searchTexts.length > 1) {
               const lf = foundText.toLowerCase();
