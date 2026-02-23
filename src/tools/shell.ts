@@ -71,11 +71,13 @@ export function registerShellTools(server: McpServer) {
           .describe("Extra environment variables to set (merged with existing env). Example: {NODE_ENV: 'production', DEBUG: '1'}"),
         background: z.boolean().optional()
           .describe("If true, start the command in the background and return immediately with the PID. The process runs detached. Use for long-running tasks like starting servers."),
+        maxOutput: z.number().int().min(1024).max(500000).optional()
+          .describe("Max bytes per output stream (stdout/stderr) before truncation. Default 51200 (50KB). Increase for commands with large output."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the command completes."),
       }),
     },
-    async ({ command, cwd, timeout, input, env, background, screenshot }) => {
+    async ({ command, cwd, timeout, input, env, background, maxOutput, screenshot }) => {
       // Background mode: start process detached and return PID immediately
       if (background) {
         const child = spawn("/bin/zsh", ["-c", command], {
@@ -99,7 +101,7 @@ export function registerShellTools(server: McpServer) {
       });
       const elapsed = Date.now() - t0;
 
-      const MAX_OUTPUT = 50 * 1024; // 50KB per stream
+      const MAX_OUTPUT = maxOutput ?? 50 * 1024; // 50KB per stream default
       const truncate = (s: string, label: string) => {
         if (s.length > MAX_OUTPUT) return `${s.slice(0, MAX_OUTPUT)}\n... (truncated ${Math.round((s.length - MAX_OUTPUT) / 1024)}KB from ${label})`;
         return s.trimEnd();
