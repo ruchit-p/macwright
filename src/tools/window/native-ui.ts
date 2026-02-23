@@ -13,6 +13,18 @@ async function axErrorWithScreenshot(r: { error: ReturnType<typeof errorResult> 
   return r.error;
 }
 
+// Parse FOUND coordinates from AX find script output lines
+function parseFoundCoords(rl: string[], offX = 0, offY = 0) {
+  return {
+    cx: parseInt(rl[2], 10) + offX,
+    cy: parseInt(rl[3], 10) + offY,
+    ex: parseInt(rl[4], 10),
+    ey: parseInt(rl[5], 10),
+    ew: parseInt(rl[6], 10),
+    eh: parseInt(rl[7], 10),
+  };
+}
+
 // Handle SKIPPED (index out of range) result from AX find scripts
 function axSkippedResult(lines: string[], index: number | undefined, text: string) {
   const count = parseInt(lines[1], 10);
@@ -112,12 +124,7 @@ export function registerNativeUITools(server: McpServer) {
       }
 
       const elText = lines[1];
-      let cx = parseInt(lines[2], 10) + (offsetX ?? 0);
-      let cy = parseInt(lines[3], 10) + (offsetY ?? 0);
-      let ex = parseInt(lines[4], 10);
-      let ey = parseInt(lines[5], 10);
-      let ew = parseInt(lines[6], 10);
-      let eh = parseInt(lines[7], 10);
+      let { cx, cy, ex, ey, ew, eh } = parseFoundCoords(lines, offsetX, offsetY);
       const axRole = lines[8];
       let elEnabled = lines[9] !== "0";
 
@@ -131,10 +138,7 @@ export function registerNativeUITools(server: McpServer) {
             const rl = recheck.stdout.trimEnd().split("\n");
             if (rl[0] === "FOUND" && rl.length >= 10 && rl[9] !== "0") {
               elEnabled = true;
-              cx = parseInt(rl[2], 10) + (offsetX ?? 0);
-              cy = parseInt(rl[3], 10) + (offsetY ?? 0);
-              ex = parseInt(rl[4], 10); ey = parseInt(rl[5], 10);
-              ew = parseInt(rl[6], 10); eh = parseInt(rl[7], 10);
+              ({ cx, cy, ex, ey, ew, eh } = parseFoundCoords(rl, offsetX, offsetY));
               break;
             }
           }
@@ -156,12 +160,7 @@ export function registerNativeUITools(server: McpServer) {
         if (requery.exitCode === 0) {
           const rl = requery.stdout.trimEnd().split("\n");
           if (rl[0] === "FOUND" && rl.length >= 10) {
-            cx = parseInt(rl[2], 10) + (offsetX ?? 0);
-            cy = parseInt(rl[3], 10) + (offsetY ?? 0);
-            ex = parseInt(rl[4], 10);
-            ey = parseInt(rl[5], 10);
-            ew = parseInt(rl[6], 10);
-            eh = parseInt(rl[7], 10);
+            ({ cx, cy, ex, ey, ew, eh } = parseFoundCoords(rl, offsetX, offsetY));
           }
         }
       }
