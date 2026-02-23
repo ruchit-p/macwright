@@ -258,6 +258,7 @@ var result = [];
 for (var i = 0; i < procs.length; i++) {
   var p = procs[i];
   var o = {app: p.name()};
+  try { o.pid = p.unixId(); } catch(e) {}
   try { o.bundleId = p.bundleIdentifier(); } catch(e) {}
   try { if (p.frontmost()) o.frontmost = true; } catch(e) {}
   try {
