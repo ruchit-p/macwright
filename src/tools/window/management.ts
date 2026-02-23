@@ -20,6 +20,8 @@ export function registerWindowManagementTools(server: McpServer) {
           ),
         path: z.string().optional()
           .describe("File or folder path to open with the app (e.g. '~/Documents/file.txt'). Shell ~ expansion is supported."),
+        url: z.string().optional()
+          .describe("URL to open with the app (e.g. 'https://example.com'). Opens the URL in the specified browser or app."),
         background: z.boolean().optional()
           .describe("If true, open without bringing to foreground (keeps current app focused). Uses 'open -g'."),
         newInstance: z.boolean().optional()
@@ -38,11 +40,12 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after opening and include it in the response."),
       }),
     },
-    async ({ name, path, background, newInstance, args: appArgs, waitForWindow, wait, screenshot }) => {
+    async ({ name, path, url, background, newInstance, args: appArgs, waitForWindow, wait, screenshot }) => {
       const args = ["-a", name];
       if (background) args.push("-g");
       if (newInstance) args.push("-n");
-      if (path) args.push(path);
+      if (url) args.push(url);
+      else if (path) args.push(path);
       if (appArgs?.length) { args.push("--args", ...appArgs); }
       const result = await execCommand("/usr/bin/open", args);
       if (result.exitCode !== 0) {
