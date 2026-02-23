@@ -34,9 +34,9 @@ async function safariNavAction(
     return errorResult(`${failMsg}: ${result.stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try dismiss_sheet or press Escape."}`);
   }
   const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
-  const nav = await getPageNav();
+  // Parallelize: getPageNav + afterAction (both read-only after navigation completes)
+  const [nav, extra] = await Promise.all([getPageNav(), afterAction(wait, screenshot)]);
   const urlStr = nav ? ` ${label === "Page reloaded" ? "" : "to "}${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
-  const extra = await afterAction(wait, screenshot);
   return textResult(`${label}${urlStr}${waitInfo}`, ...extra);
 }
 
@@ -99,14 +99,14 @@ end tell`;
         // "complete" from old page). Pass previousUrl so phase 1 also checks URL change,
         // which reliably detects cross-origin navigation start (DNS+TLS can delay readyState change).
         const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 150, prevUrl) : "";
-        // Check final URL + title (URL may differ from requested after redirects)
+        // Parallelize: getPageNav + afterAction (both read-only after navigation completes)
+        const [navInfo, extra] = await Promise.all([
+          waitUntil ? getPageNav() : Promise.resolve(null),
+          afterAction(wait, screenshot),
+        ]);
         let finalUrl = url;
         let titleStr = "";
-        if (waitUntil) {
-          const nav = await getPageNav();
-          if (nav) { finalUrl = nav.url; titleStr = nav.title ? ` "${nav.title}"` : ""; if (nav.h1) titleStr += ` (h1: ${nav.h1})`; }
-        }
-        const extra = await afterAction(wait, screenshot);
+        if (navInfo) { finalUrl = navInfo.url; titleStr = navInfo.title ? ` "${navInfo.title}"` : ""; if (navInfo.h1) titleStr += ` (h1: ${navInfo.h1})`; }
         return textResult(`Navigated to: ${finalUrl}${titleStr}${waitInfo}`, ...extra);
       }
 
