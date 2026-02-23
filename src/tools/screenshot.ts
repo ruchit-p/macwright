@@ -165,6 +165,7 @@ export function registerScreenshotTools(server: McpServer) {
         "Use this for native app automation or anti-bot websites where DOM-based tools can't work. " +
         "Requires OmniParser server running on port 8650. Elements include text (OCR) and icon (visual) types with center coordinates in screen pixels.",
       inputSchema: z.object({
+        app: z.string().optional().describe("App name to capture (e.g. 'System Settings'). Auto-detects window bounds — no manual x/y/width/height needed. Prevents edge-bleed from other windows."),
         x: z.number().optional().describe("Region capture: X origin (top-left) in screen pixels"),
         y: z.number().optional().describe("Region capture: Y origin (top-left) in screen pixels"),
         width: z.number().optional().describe("Region capture: width in pixels"),
@@ -176,11 +177,21 @@ export function registerScreenshotTools(server: McpServer) {
         timeout: z.number().optional().default(60000).describe("Max wait time for OmniParser in ms (default 60s)"),
       }),
     },
-    async ({ x, y, width, height, filter, text: textFilter, minTextLength, timeout }) => {
+    async ({ app, x, y, width, height, filter, text: textFilter, minTextLength, timeout }) => {
       const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
       try {
         // Wake display
         await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
+
+        // If app specified, get window bounds automatically
+        if (app && x === undefined) {
+          const script = `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window 1`;
+          const r = await execCommand("osascript", ["-e", script], { timeout: 5000 });
+          const nums = r.stdout.match(/-?\d+/g)?.map(Number);
+          if (nums && nums.length >= 4) {
+            x = nums[0]; y = nums[1]; width = nums[2]; height = nums[3];
+          }
+        }
 
         // Capture screenshot (full resolution for best OCR)
         const args = ["-x", "-t", "jpg"];
@@ -287,7 +298,7 @@ export function registerScreenshotTools(server: McpServer) {
           elapsed: result.elapsed,
           screenSize: [screenW, screenH],
         };
-        if (hasRegion) output.region = { x, y, width, height };
+        if (hasRegion) output.region = app ? { app, x, y, width, height } : { x, y, width, height };
         if (filter !== "all" || textFilter) output.totalUnfiltered = totalBefore;
 
         const content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];
