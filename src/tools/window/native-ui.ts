@@ -868,10 +868,10 @@ end tell`;
           .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
-        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible"])
-          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible (useful for off-screen elements in long lists)."),
+        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick"])
+          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'."),
         value: z.string().optional()
-          .describe("Value to set (only for 'setValue' action on text fields)"),
+          .describe("Value to set (for 'setValue' on text fields, or for 'pick' to select a popup option by its title)"),
         count: z.number().int().min(1).max(100).optional()
           .describe("Repeat increment/decrement this many times (default 1). Only for increment/decrement actions."),
         role: z.string().optional()
@@ -891,6 +891,79 @@ end tell`;
       }),
     },
     async ({ app, text, exact, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, wait, screenshot }) => {
+      // Pick mode: open popup menu and select option by title
+      if (action === "pick") {
+        if (!value) {
+          return { content: [{ type: "text", text: "'pick' action requires 'value' param with the option title to select" }], isError: true };
+        }
+        // Step 1: find popup and perform AXShowMenu
+        const showMenuAction = `perform action "AXShowMenu" of targetEl`;
+        const showScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text, roleFilter: roleFilter || "popup", index, mode: "action", actionLine: showMenuAction, group, window: windowIndex, exact,
+        });
+        const showR = await axRetryLoop(showScript, "ax_action", { text, roleFilter: roleFilter || "popup", app, retryTimeout });
+        if ("error" in showR) return showR.error;
+        if (!showR.output.startsWith("OK")) {
+          return { content: [{ type: "text", text: `Failed to open popup menu: ${showR.output}` }], isError: true };
+        }
+        // Step 2: wait briefly for menu to appear, then click the target menu item
+        await new Promise(r => setTimeout(r, 200));
+        const pickScript = `tell application "System Events"
+${buildAXProcessLine(app)}
+set w to window ${windowIndex ?? 1}
+set allEls to entire contents of ${group ? `${resolveGroupPath(group)} of w` : "w"}
+set pickTarget to ${JSON.stringify(value)}
+set lb to ASCII character 10
+repeat with el in allEls
+try
+set r to role of el
+if r is "AXPopUpButton" or r is "AXComboBox" then
+set elText to ""
+try
+set v to value of el
+set elText to (v as string)
+end try
+set matched to false
+ignoring case
+if elText ${exact ? "is" : "contains"} ${JSON.stringify(text)} then set matched to true
+end ignoring
+if matched then
+try
+set mi to menu item pickTarget of menu 1 of el
+perform action "AXPress" of mi
+set newVal to ""
+try
+set newVal to (value of el) as string
+end try
+return "PICKED" & lb & elText & lb & pickTarget & lb & newVal
+end try
+end if
+end if
+end try
+end repeat
+return "NOTFOUND"
+end tell
+end tell`;
+        const pickR = await execCommand("/usr/bin/osascript", ["-e", pickScript], { timeout: 10000 });
+        if (pickR.exitCode !== 0 || pickR.stdout.trimEnd() === "NOTFOUND") {
+          return { content: [{ type: "text", text: `Could not pick "${value}" from popup "${text}": ${pickR.stderr || "menu item not found"}` }], isError: true };
+        }
+        const pLines = pickR.stdout.trimEnd().split("\n");
+        const extra = await afterAction(wait, screenshot);
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              action: "pick",
+              element: pLines[1] || text,
+              picked: pLines[2] || value,
+              ...(pLines[3] ? { newValue: pLines[3] } : {}),
+            }),
+          }, ...extra],
+        };
+      }
+
       const axActionMap: Record<string, string> = {
         press: "AXPress", confirm: "AXConfirm", showMenu: "AXShowMenu",
         increment: "AXIncrement", decrement: "AXDecrement",
