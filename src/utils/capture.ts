@@ -65,9 +65,10 @@ export async function captureScreenshot(): Promise<
         dimStr = ` ${wm[1]}×${hm[1]}`;
       }
     }
-    const imageBuffer = await readFile(tmpFile);
+    // Parallelize: file read + lock check (independent)
+    const [imageBuffer, locked] = await Promise.all([readFile(tmpFile), isScreenLocked()]);
     const sizeKB = Math.round(imageBuffer.length / 1024);
-    const lockWarning = await isScreenLocked()
+    const lockWarning = locked
       ? "\n⚠️ Screen is LOCKED — this shows the lock screen, not the active app."
       : "";
     return [
