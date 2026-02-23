@@ -11,11 +11,20 @@ export function registerClipboardTools(server: McpServer) {
       description:
         "Read the current contents of the system clipboard. Supports plain text (default) and HTML formats.",
       inputSchema: z.object({
-        format: z.enum(["text", "html", "image"]).optional().default("text")
-          .describe("Clipboard format: 'text' (default) for plain text, 'html' for HTML content, 'image' for image data (e.g. after Cmd+Shift+Ctrl+4 screenshot to clipboard)."),
+        format: z.enum(["text", "html", "image", "types"]).optional().default("text")
+          .describe("Clipboard format: 'text' (default) for plain text, 'html' for HTML content, 'image' for image data, 'types' to list all available clipboard types (e.g. public.utf8-plain-text, public.html, public.png)."),
       }),
     },
     async ({ format }) => {
+      if (format === "types") {
+        const script = `ObjC.import('AppKit');var pb=$.NSPasteboard.generalPasteboard;var types=pb.types.js.map(t=>ObjC.unwrap(t));JSON.stringify(types)`;
+        const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
+        if (result.exitCode !== 0) {
+          return { content: [{ type: "text", text: `Failed to read clipboard types: ${result.stderr}` }], isError: true };
+        }
+        const types = JSON.parse(result.stdout.trim());
+        return { content: [{ type: "text", text: JSON.stringify({ types, count: types.length }) }] };
+      }
       if (format === "image") {
         // Use JXA + AppKit to read image from clipboard and encode as base64
         const script = `ObjC.import('AppKit');` +
