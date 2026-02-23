@@ -185,6 +185,127 @@ JSON.stringify(result);
   );
 
   server.registerTool(
+    "read_ui",
+    {
+      title: "Read UI Elements",
+      description:
+        "Read text content from a native macOS app's UI via Accessibility API. Much faster than screen_parse (~100ms vs ~9s). " +
+        "Returns buttons, labels, text fields, popups, checkboxes, etc. with their text/value. " +
+        "Great for reading native app state without screenshots. Requires Accessibility permissions. " +
+        "Use 'role' filter to narrow results (e.g. 'AXButton' for buttons only, 'AXStaticText' for labels, 'AXTextField' for inputs). " +
+        "Use 'text' filter for case-insensitive substring match on title/value.",
+      inputSchema: z.object({
+        app: z.string().optional().describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
+        maxDepth: z.number().int().min(1).max(15).optional().default(8)
+          .describe("Max UI tree depth to traverse. Default 8. Increase for deeply nested UIs."),
+        role: z.string().optional()
+          .describe("Filter by AX role (e.g. 'AXButton', 'AXStaticText', 'AXTextField', 'AXCheckBox', 'AXPopUpButton')"),
+        text: z.string().optional()
+          .describe("Filter elements by text (case-insensitive substring match on title/value/description)"),
+      }),
+    },
+    async ({ app, maxDepth, role: roleFilter, text: textFilter }) => {
+      const depth = maxDepth ?? 8;
+      const appSelector = app
+        ? `se.applicationProcesses[${JSON.stringify(app)}]`
+        : `se.applicationProcesses.whose({frontmost: true})[0]`;
+      const script = `
+var se = Application('System Events');
+var p = ${appSelector};
+var appName = p.name();
+var w;
+try { w = p.windows[0]; } catch(e) { JSON.stringify({error: 'No window found for ' + appName}); }
+
+function scan(el, d, mx) {
+  if (d > mx) return [];
+  var r = [];
+  try {
+    var ch = el.uiElements();
+    for (var i = 0; i < ch.length && i < 100; i++) {
+      var c = ch[i];
+      var role = '';
+      try { role = c.role(); } catch(e) { continue; }
+      var textRoles = {AXStaticText:1, AXTextField:1, AXTextArea:1, AXButton:1,
+        AXMenuItem:1, AXPopUpButton:1, AXCheckBox:1, AXRadioButton:1,
+        AXLink:1, AXHeading:1, AXSlider:1, AXComboBox:1, AXDisclosureTriangle:1};
+      if (textRoles[role]) {
+        var e = {role: role};
+        try { var t = c.title(); if (t) e.title = t; } catch(x) {}
+        try { var v = c.value(); if (v !== null && v !== undefined) { var s = String(v); if (s.length > 0 && s.length < 300) e.value = s; } } catch(x) {}
+        try { var d2 = c.description(); if (d2 && d2 !== role && d2.length < 100) e.desc = d2; } catch(x) {}
+        try { if (role === 'AXCheckBox' || role === 'AXRadioButton') { e.checked = c.value() === 1; } } catch(x) {}
+        if (e.title || e.value) r.push(e);
+      }
+      r = r.concat(scan(c, d + 1, mx));
+    }
+  } catch(x) {}
+  return r;
+}
+
+var els = scan(w, 0, ${depth});
+JSON.stringify({app: appName, window: w.name(), elements: els, total: els.length});
+`;
+      const result = await execCommand(
+        "/usr/bin/osascript",
+        ["-l", "JavaScript", "-e", script],
+        { timeout: 15000 }
+      );
+      if (result.exitCode !== 0) {
+        return {
+          content: [{ type: "text", text: `read_ui failed: ${result.stderr}` }],
+          isError: true,
+        };
+      }
+
+      try {
+        const data = JSON.parse(result.stdout.trim());
+        if (data.error) {
+          return {
+            content: [{ type: "text", text: data.error }],
+            isError: true,
+          };
+        }
+
+        let elements = data.elements as Array<Record<string, unknown>>;
+
+        // Apply role filter
+        if (roleFilter) {
+          elements = elements.filter((e) => e.role === roleFilter);
+        }
+
+        // Apply text filter
+        if (textFilter) {
+          const lower = textFilter.toLowerCase();
+          elements = elements.filter((e) => {
+            const title = (e.title as string)?.toLowerCase();
+            const value = (e.value as string)?.toLowerCase();
+            const desc = (e.desc as string)?.toLowerCase();
+            return (title && title.includes(lower)) ||
+              (value && value.includes(lower)) ||
+              (desc && desc.includes(lower));
+          });
+        }
+
+        const output: Record<string, unknown> = {
+          app: data.app,
+          window: data.window,
+          elements,
+          total: elements.length,
+        };
+        if (roleFilter || textFilter) output.totalUnfiltered = data.total;
+
+        return {
+          content: [{ type: "text", text: JSON.stringify(output, null, 2) }],
+        };
+      } catch {
+        return {
+          content: [{ type: "text", text: result.stdout.trim() }],
+        };
+      }
+    }
+  );
+
+  server.registerTool(
     "get_frontmost_app",
     {
       title: "Get Frontmost App",
