@@ -346,13 +346,36 @@ JSON.stringify(result);
           .describe("Window index (1-based). Defaults to 1 (frontmost). Use list_windows(app:'name') to see all windows."),
         title: z.string().optional()
           .describe("Close window matching this title (case-insensitive substring). Overrides 'window' param. Use list_windows to see available titles."),
+        all: z.boolean().optional()
+          .describe("If true, close ALL windows of the app. Ignores window/title params."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after closing."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after closing."),
       }),
     },
-    async ({ app, window: windowIndex, title, wait, screenshot }) => {
+    async ({ app, window: windowIndex, title, all: closeAll, wait, screenshot }) => {
+      // Close all windows
+      if (closeAll) {
+        const allScript = `tell application "System Events"
+tell process ${JSON.stringify(app)}
+set winCount to count of windows
+repeat winCount times
+try
+click (first button of window 1 whose subrole is "AXCloseButton")
+delay 0.1
+end try
+end repeat
+return winCount as string
+end tell
+end tell`;
+        const allResult = await execCommand("/usr/bin/osascript", ["-e", allScript], { timeout: 15000 });
+        const extra = await afterAction(wait, screenshot);
+        const closed = allResult.exitCode === 0 ? parseInt(allResult.stdout.trim(), 10) || 0 : 0;
+        return {
+          content: [{ type: "text", text: JSON.stringify({ closedAll: true, count: closed, app }) }, ...extra],
+        };
+      }
       let script: string;
       if (title) {
         script = `tell application "System Events"
