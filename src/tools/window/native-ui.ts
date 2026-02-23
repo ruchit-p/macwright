@@ -30,9 +30,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Maximum number of elements to return. Useful for performance on complex apps."),
         group: z.string().optional()
           .describe("Scope to a specific top-level UI group: 'toolbar', 'sidebar' (split group 1), 'content' (split group 2), or an AX role like 'scroll area'. Use 'list' to see available top-level groups. Reduces query time and output noise."),
+        screenshot: z.boolean().optional()
+          .describe("If true, include a screenshot alongside the AX data for visual context."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, maxResults, group: groupScope }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, maxResults, group: groupScope, screenshot }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -383,8 +385,9 @@ end tell`;
       }
       if (roleFilter || textFilter) output.totalUnfiltered = elements.length;
 
+      const extra = await afterAction(undefined, screenshot);
       return {
-        content: [{ type: "text", text: JSON.stringify(output, null, 2) }],
+        content: [{ type: "text", text: JSON.stringify(output, null, 2) }, ...extra],
       };
     }
   );
