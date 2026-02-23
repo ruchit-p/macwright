@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 615
+## Current Iteration: 621
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -472,6 +472,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 612 | keyboard.ts | **PERF**: merge 3 sequential osascript calls into 1 for type_text verify/submit/tab. Saves ~400ms | Phase 5 |
 | 613 | keyboard.ts | **REFACTOR**: extract parseComboKey helper — DRY combo notation parsing ("cmd+shift+s") from sequence + main path. keyboard.ts 550→540 | Phase 5 |
 | 614 | progress | **DOCS**: progress update for iterations 608-614 | Phase 5 |
+| 615 | mouse.ts, exec.ts | **REFACTOR**: DRY modifier key formatting — extract formatModifiers + CLICLICK_MOD_MAP, overloaded buildCliclickArgs. mouse.ts 510→498 | Phase 5 |
+| 616 | navigation.ts | **REFACTOR**: DRY safariNavAction shared handler for navigate_back/forward/reload. navigation.ts 543→529 | Phase 5 |
+| 617 | capture.ts, mouse.ts | **REFACTOR**: DRY afterActionSchema — shared Zod schema for wait+screenshot params. capture.ts +4, mouse.ts -12 | Phase 5 |
+| 618 | management.ts | **REFACTOR**: DRY jxaWindowDetail — shared `_wdet` JXA function for list_windows + get_frontmost_app. management.ts 580→556 (-24) | Phase 5 |
+| 619 | helpers.ts, forms.ts, page-reading.ts, waiting.ts | **REFACTOR**: DRY runSafariAndReturn — shared helper for 6 call sites with identical "run JS → check exit → parse JSON error → return" pattern. Net -22 | Phase 5 |
+| 620 | ax-helpers.ts, keyboard.ts | **REFACTOR**: DRY readFocusedElement — shared helper for type_text returnValue + press_key focusedElement. Eliminates duplicate AppleScript construction | Phase 5 |
+| 621 | window-actions.ts | **REFACTOR**: DRY runWindowAction — shared handler for close/minimize/fullscreen error handling. window-actions.ts 257→243 (-14) | Phase 5 |
 
 ## Key Lessons
 

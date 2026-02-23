@@ -418,6 +418,10 @@ export function registerScreenshotTools(server: McpServer) {
         if (filter !== "all" || textFilter) output.totalUnfiltered = totalBefore;
 
         const content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];
+        // Include raw screenshot if requested (before annotated image for visual context)
+        if (includeScreenshot) {
+          content.push({ type: "image" as const, data: imageBase64, mimeType: "image/jpeg" });
+        }
         // Always include the annotated image with bounding boxes
         if (result.annotatedImage) {
           content.push({ type: "image" as const, data: result.annotatedImage, mimeType: "image/png" });
