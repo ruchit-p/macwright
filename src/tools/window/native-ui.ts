@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { resolveGroupPath, buildAXProcessLine, axTextExtractAS, buildAXFindScript, axRetryLoop, resolveRegexToText } from "./ax-helpers.js";
+import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, axRetryLoop, resolveRegexToText } from "./ax-helpers.js";
 
 export function registerNativeUITools(server: McpServer) {
   server.registerTool(
@@ -193,29 +193,28 @@ export function registerNativeUITools(server: McpServer) {
         }
       }
 
-      // Post-click verification: re-query AX element state
+      // Post-click verification: re-query AX element state (single osascript call returns value too)
       let verifyInfo: Record<string, unknown> | undefined;
       if (verify) {
         await new Promise(r => setTimeout(r, 200)); // let UI settle
         try {
+          // Use "action" mode with no-op action — returns role, enabled, value, and position in one call
           const verifyScript = buildAXFindScript({
             processLine: buildAXProcessLine(app),
-            text: searchText, roleFilter, index: regexMatch ? 0 : index, mode: "click", group, window: windowIndex, exact: useExact,
+            text: searchText, roleFilter, index: regexMatch ? 0 : index, mode: "action",
+            actionLine: "log \"\"", group, window: windowIndex, exact: useExact,
           });
           const vr = await execCommand("/usr/bin/osascript", ["-e", verifyScript], { timeout: 5000 });
           if (vr.exitCode === 0) {
             const vLines = vr.stdout.trimEnd().split("\n");
-            if (vLines[0] === "FOUND") {
-              verifyInfo = { elementFound: true, role: vLines[8] };
-              // For checkboxes/radios/disclosures, also get the value
-              if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle"].includes(vLines[8])) {
-                try {
-                  const valScript = `tell application "System Events"\n${buildAXProcessLine(app)}\nset allEls to entire contents of window ${windowIndex ?? 1}\nset matchIdx to 0\nrepeat with el in allEls\ntry\nset r to role of el\nset elText to ""\n${axTextExtractAS}\nif elText is not "" and elText is not missing value then\nignoring case\nif elText ${exact ? "is" : "contains"} ${JSON.stringify(text)} then\nif matchIdx is ${index ?? 0} then return value of el as string\nset matchIdx to matchIdx + 1\nend if\nend ignoring\nend if\nend try\nend repeat\nend tell\nend tell`;
-                  const valR = await execCommand("/usr/bin/osascript", ["-e", valScript], { timeout: 5000 });
-                  if (valR.exitCode === 0) verifyInfo.checked = valR.stdout.trim() === "1";
-                } catch { /* best-effort */ }
+            if (vLines[0] === "OK" && vLines.length >= 4) {
+              const vRole = vLines[2];
+              const vVal = vLines.length > 4 ? vLines[4] : "";
+              verifyInfo = { elementFound: true, role: vRole };
+              if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle"].includes(vRole)) {
+                verifyInfo.checked = vVal === "1";
               }
-            } else {
+            } else if (vLines[0] === "NOTFOUND" || vLines[0]?.startsWith("NOTFOUND")) {
               verifyInfo = { elementFound: false, warning: "Element not found after click" };
             }
           }
