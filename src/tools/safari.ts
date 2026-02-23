@@ -2378,6 +2378,7 @@ end tell`;
   var sib = _secParent ? _secParent.nextElementSibling : container.nextElementSibling;
   function _gt(e){var _ss=[];e.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var t=(e.innerText||"").trim();_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});return t;}
   while (sib) {
+    if (/^(STYLE|SCRIPT|NOSCRIPT)$/.test(sib.tagName)) { sib = sib.nextElementSibling; continue; }
     var sh = sib.querySelector("h1,h2,h3,h4,h5,h6");
     if (!sh && /^H[1-6]$/.test(sib.tagName)) sh = sib;
     if (sh) {
