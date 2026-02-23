@@ -441,8 +441,7 @@ export function registerSafariPageReadingTools(server: McpServer) {
         if (!await pollForElement(checkCode, timeout)) {
           const selectorJson = JSON.stringify(selector);
           const filterDesc = buildFilterDesc(textFilter, hrefFilter);
-          const diag = await runTimeoutDiag(selectorJson, textFilter, hrefFilter);
-          const pageUrl = await getCurrentPageUrl();
+          const [diag, pageUrl] = await Promise.all([runTimeoutDiag(selectorJson, textFilter, hrefFilter), getCurrentPageUrl()]);
           return errorResult(`Timeout: element "${selector}"${filterDesc} not found after ${timeout}ms${diag}${pageUrl ? ` (on ${pageUrl})` : ""}`);
         }
       }

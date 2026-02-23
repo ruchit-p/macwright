@@ -430,11 +430,10 @@ export function registerSafariElementTools(server: McpServer) {
       if (timeout) {
         const checkJS = `(function(){var els=${queryAllExpr};return els.some(function(el){if(!${matchExpr})return false;var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||s.opacity==="0")return false;return el.offsetParent!==null||s.position==="fixed"||s.position==="sticky";})?"found":"not found"})()`;
         if (!await pollForElement(checkJS, timeout)) {
-          const pageUrl = await getCurrentPageUrl();
-          // Diagnostic: check if text exists but is hidden
-          let diag = "";
+          // Parallelize: diagnostic + getCurrentPageUrl (both independent reads)
           const diagJS = `(function(){var els=${queryAllExpr};var matches=els.filter(function(el){return ${matchExpr}});return JSON.stringify({total:matches.length,hidden:matches.filter(function(el){var s=getComputedStyle(el);return s.display==="none"||s.visibility==="hidden"||s.opacity==="0"||(el.offsetParent===null&&s.position!=="fixed"&&s.position!=="sticky")}).length})})()`;
-          const diagResult = await runSafariJS(diagJS, 2000);
+          const [pageUrl, diagResult] = await Promise.all([getCurrentPageUrl(), runSafariJS(diagJS, 2000)]);
+          let diag = "";
           if (diagResult.exitCode === 0) {
             try {
               const d = JSON.parse(diagResult.stdout.trim());
