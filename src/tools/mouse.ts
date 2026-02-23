@@ -98,13 +98,22 @@ export function registerMouseTools(server: McpServer) {
       const clickCmd = holdDuration
         ? [`dd:${x},${y}`, `w:${holdDuration}`, `du:${x},${y}`]
         : [`c:${x},${y}`];
-      const args = buildCliclickArgs(clickCmd, modifiers);
       const totalClicks = clickCount ?? 1;
       const clickInterval = interval ?? 100;
-      for (let ci = 0; ci < totalClicks; ci++) {
-        if (ci > 0) await new Promise(r => setTimeout(r, clickInterval));
+      // Batch repeated clicks into single cliclick call with w: delays
+      if (totalClicks > 1) {
+        const batchCmds: string[] = [];
+        for (let ci = 0; ci < totalClicks; ci++) {
+          if (ci > 0) batchCmds.push(`w:${clickInterval}`);
+          batchCmds.push(...clickCmd);
+        }
+        const args = buildCliclickArgs(batchCmds, modifiers);
+        const result = await execCommand("cliclick", args, { timeout: Math.max(5000, totalClicks * clickInterval + 2000) });
+        if (result.exitCode !== 0) return errorResult(`Click failed: ${result.stderr}`);
+      } else {
+        const args = buildCliclickArgs(clickCmd, modifiers);
         const result = await execCommand("cliclick", args);
-        if (result.exitCode !== 0) return errorResult(`Click ${ci + 1}/${totalClicks} failed: ${result.stderr}`);
+        if (result.exitCode !== 0) return errorResult(`Click failed: ${result.stderr}`);
       }
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(x, y, displays);
