@@ -571,6 +571,10 @@ end tell`;
           .describe("If true, right-click (context menu) instead of single click"),
         tripleClick: z.boolean().optional()
           .describe("If true, triple-click (select entire line/paragraph in text editors)"),
+        offsetX: z.number().optional()
+          .describe("Horizontal offset from element center in pixels. Positive = right, negative = left."),
+        offsetY: z.number().optional()
+          .describe("Vertical offset from element center in pixels. Positive = down, negative = up."),
         timeout: z.number().optional()
           .describe("Auto-retry timeout in ms. If element not found, retries every 500ms until timeout. Useful for elements that appear after UI transitions."),
         wait: z.number().optional()
@@ -579,7 +583,7 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, timeout: retryTimeout, wait, screenshot }) => {
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text, roleFilter, index, mode: "click", group, window: windowIndex, exact,
@@ -609,8 +613,8 @@ end tell`;
       }
 
       const elText = lines[1];
-      const cx = parseInt(lines[2], 10);
-      const cy = parseInt(lines[3], 10);
+      const cx = parseInt(lines[2], 10) + (offsetX ?? 0);
+      const cy = parseInt(lines[3], 10) + (offsetY ?? 0);
       const ex = parseInt(lines[4], 10);
       const ey = parseInt(lines[5], 10);
       const ew = parseInt(lines[6], 10);
