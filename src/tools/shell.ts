@@ -77,11 +77,13 @@ export function registerShellTools(server: McpServer) {
           .describe("Only return the last N lines of stdout. Useful for log files and long output."),
         retries: z.number().int().min(1).max(10).optional()
           .describe("Retry command up to N times if it exits with non-zero code. 2s delay between retries. Useful for flaky network commands."),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after command completes. Useful for letting UI settle before screenshot."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the command completes."),
       }),
     },
-    async ({ command, cwd, timeout, input, env, background, maxOutput, tail, retries, screenshot }) => {
+    async ({ command, cwd, timeout, input, env, background, maxOutput, tail, retries, wait, screenshot }) => {
       // Background mode: start process detached and return PID immediately
       if (background) {
         const child = spawn("/bin/zsh", ["-c", command], {
@@ -141,7 +143,7 @@ export function registerShellTools(server: McpServer) {
       // legitimate results, not tool failures. Caller can check "exit code: N" in the text.
       const isError = result.timedOut;
 
-      const extra = await afterAction(undefined, screenshot);
+      const extra = await afterAction(wait, screenshot);
       return {
         content: [{ type: "text", text }, ...extra],
         isError,
