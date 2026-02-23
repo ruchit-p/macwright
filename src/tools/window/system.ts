@@ -497,10 +497,12 @@ end tell`;
           .describe("Wait for element to have this specific value. For checkboxes: '1' (checked) or '0' (unchecked). For sliders/popups: the value string."),
         timeout: z.number().optional().default(5000).describe("Max wait time in ms (default 5000)"),
         gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
+        pollInterval: z.number().int().min(100).max(5000).optional()
+          .describe("Polling interval in ms between AX tree checks. Default 500ms. Use 100-200ms for fast UI transitions, 1000-2000ms for slow operations to reduce CPU."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text, texts, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, screenshot }) => {
+    async ({ text, texts, app, role, group, window: windowIndex, exact, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, pollInterval, screenshot }) => {
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
@@ -663,7 +665,7 @@ end tell`;
           };
         }
 
-        await new Promise(r => setTimeout(r, 500));
+        await new Promise(r => setTimeout(r, pollInterval ?? 500));
       }
     }
   );
