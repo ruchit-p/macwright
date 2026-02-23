@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, textResult, errorResult } from "../../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { axRoleMap, axTextExtractAS, resolveGroupPath } from "./ax-helpers.js";
 
@@ -376,8 +376,9 @@ end tell`;
                 info.value = rawVal;
               }
             }
-            // Click element center if requested
+            // Click element center if requested — activate app first to ensure click hits correct window
             if (clickAfter && info.center) {
+              await activateApp(app);
               const c = info.center as { x: number; y: number };
               await execCommand("cliclick", [`c:${c.x},${c.y}`]);
               info.clicked = true;
