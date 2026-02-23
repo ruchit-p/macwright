@@ -12,16 +12,24 @@ export function registerNotificationTools(server: McpServer) {
       inputSchema: z.object({
         title: z.string().describe("Notification title"),
         message: z.string().describe("Notification body text"),
+        subtitle: z.string().optional().describe("Notification subtitle (shown between title and message)"),
         sound: z
           .boolean()
           .optional()
           .default(false)
           .describe("Play the default notification sound"),
+        soundName: z.string().optional()
+          .describe("Play a specific notification sound (e.g. 'Basso', 'Blow', 'Bottle', 'Frog', 'Funk', 'Glass', 'Hero', 'Morse', 'Ping', 'Pop', 'Purr', 'Sosumi', 'Submarine', 'Tink'). Overrides 'sound' param."),
       }),
     },
-    async ({ title, message, sound }) => {
+    async ({ title, message, subtitle, sound, soundName }) => {
       let script = `display notification ${JSON.stringify(message)} with title ${JSON.stringify(title)}`;
-      if (sound) {
+      if (subtitle) {
+        script += ` subtitle ${JSON.stringify(subtitle)}`;
+      }
+      if (soundName) {
+        script += ` sound name ${JSON.stringify(soundName)}`;
+      } else if (sound) {
         script += ' sound name "default"';
       }
       const result = await execCommand("/usr/bin/osascript", ["-e", script], {
