@@ -6,10 +6,11 @@ import { afterAction } from "../utils/capture.js";
 
 function runCommand(
   command: string,
-  opts: { cwd?: string; timeout: number; input?: string; env?: Record<string, string> }
+  opts: { cwd?: string; timeout: number; input?: string; env?: Record<string, string>; shell?: string }
 ): Promise<{ stdout: string; stderr: string; exitCode: number; timedOut: boolean }> {
   return new Promise((resolve) => {
-    const child = spawn("/bin/zsh", ["-c", command], {
+    const shellBin = opts.shell || "/bin/zsh";
+    const child = spawn(shellBin, ["-c", command], {
       cwd: opts.cwd,
       env: opts.env ? { ...process.env, ...opts.env } : process.env,
     });
@@ -50,7 +51,9 @@ export function registerShellTools(server: McpServer) {
       inputSchema: z.object({
         command: z
           .string()
-          .describe("Shell command to execute (runs via /bin/zsh -c)"),
+          .describe("Shell command to execute (runs via /bin/zsh -c by default)"),
+        shell: z.string().optional()
+          .describe("Shell to use (e.g. '/bin/bash', '/bin/zsh', '/usr/local/bin/fish'). Defaults to /bin/zsh."),
         cwd: z
           .string()
           .optional()
@@ -86,10 +89,11 @@ export function registerShellTools(server: McpServer) {
           .describe("If true, capture a screenshot after the command completes."),
       }),
     },
-    async ({ command, cwd, timeout, input, env, background, maxOutput, tail, retries, wait, notify, screenshot }) => {
+    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, retries, wait, notify, screenshot }) => {
+      const shellBin = shellPath || "/bin/zsh";
       // Background mode: start process detached and return PID immediately
       if (background) {
-        const child = spawn("/bin/zsh", ["-c", command], {
+        const child = spawn(shellBin, ["-c", command], {
           cwd,
           env: env ? { ...process.env, ...env } : process.env,
           detached: true,
@@ -107,12 +111,13 @@ export function registerShellTools(server: McpServer) {
         timeout: timeout ?? 30000,
         input,
         env,
+        shell: shellBin,
       });
       // Retry on non-zero exit if retries specified
       if (retries && result.exitCode !== 0 && !result.timedOut) {
         for (let r = 0; r < retries; r++) {
           await new Promise(resolve => setTimeout(resolve, 2000));
-          result = await runCommand(command, { cwd, timeout: timeout ?? 30000, input, env });
+          result = await runCommand(command, { cwd, timeout: timeout ?? 30000, input, env, shell: shellBin });
           if (result.exitCode === 0 || result.timedOut) break;
         }
       }
