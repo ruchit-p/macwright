@@ -146,10 +146,12 @@ export function registerScreenshotTools(server: McpServer) {
         width: z.number().optional().describe("Region capture: width in pixels"),
         height: z.number().optional().describe("Region capture: height in pixels"),
         cursor: z.boolean().optional().describe("If true, include the mouse cursor in the screenshot. By default, cursor is hidden."),
+        quality: z.number().int().min(1).max(100).optional()
+          .describe("JPEG quality (1-100). Lower = smaller file, higher = better quality. Only applies to jpg format. Default: system default (~75)."),
         delay: z.number().optional().describe("Milliseconds to wait before capturing. Useful for animations/transitions to complete."),
       }),
     },
-    async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, cursor, delay }) => {
+    async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, cursor, quality, delay }) => {
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
@@ -210,6 +212,11 @@ export function registerScreenshotTools(server: McpServer) {
               { timeout: 10000 }
             );
           }
+        }
+
+        // Apply JPEG quality if specified
+        if (quality && ext === "jpg") {
+          await execCommand("/usr/bin/sips", ["-s", "formatOptions", String(quality), tmpFile], { timeout: 5000 });
         }
 
         // Get final dimensions for reporting
