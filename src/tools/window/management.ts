@@ -219,8 +219,8 @@ end tell`], { timeout: 5000 });
         ], { timeout: 5000 });
       }
 
-      const extra = await afterAction(wait, screenshot);
-      const winInfo = await getWindowInfo(app);
+      // Parallelize: screenshot capture + window info read (both read-only after modifications)
+      const [extra, winInfo] = await Promise.all([afterAction(wait, screenshot), getWindowInfo(app)]);
       const info: Record<string, unknown> = { focused: app, ...winInfo, ...(hideOthers ? { hidOthers: true } : {}) };
       return textResult(JSON.stringify(info), ...extra);
     }
