@@ -632,15 +632,21 @@ end if`;
   }): string {
     const { processLine, text, roleFilter, index, mode, actionLine, group } = opts;
     const roleCheck = buildAXRoleFilter(roleFilter);
+    const enabledCheck = `set elEnabled to "1"
+try
+if not (enabled of el) then set elEnabled to "0"
+end try`;
     const onFound = mode === "click"
       ? `set p to position of el
 set s to size of el
 set cx to (item 1 of p) + ((item 1 of s) div 2)
 set cy to (item 2 of p) + ((item 2 of s) div 2)
-return "FOUND" & lb & elText & lb & (cx as string) & lb & (cy as string) & lb & (item 1 of p as string) & lb & (item 2 of p as string) & lb & (item 1 of s as string) & lb & (item 2 of s as string) & lb & r`
+${enabledCheck}
+return "FOUND" & lb & elText & lb & (cx as string) & lb & (cy as string) & lb & (item 1 of p as string) & lb & (item 2 of p as string) & lb & (item 1 of s as string) & lb & (item 2 of s as string) & lb & r & lb & elEnabled`
       : `set targetEl to el
+${enabledCheck}
 ${actionLine || ""}
-return "OK" & lb & elText & lb & r`;
+return "OK" & lb & elText & lb & r & lb & elEnabled`;
     const trackSamples = `set matchCount to matchCount + 1
 if (length of matchTexts) < 500 then
 set matchTexts to matchTexts & r & ": " & elText & lb
@@ -766,7 +772,7 @@ end tell`;
         };
       }
 
-      if (lines[0] !== "FOUND" || lines.length < 9) {
+      if (lines[0] !== "FOUND" || lines.length < 10) {
         return {
           content: [{ type: "text", text: `Unexpected response: ${r.output}` }],
           isError: true,
@@ -781,6 +787,7 @@ end tell`;
       const ew = parseInt(lines[6], 10);
       const eh = parseInt(lines[7], 10);
       const axRole = lines[8];
+      const elEnabled = lines[9] !== "0";
 
       // Ensure the app is frontmost before clicking
       if (app) {
@@ -811,6 +818,7 @@ end tell`;
               role: axRole,
               center: { x: cx, y: cy },
               bounds: { x: ex, y: ey, width: ew, height: eh },
+              ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
             }),
           },
           ...extra,
@@ -883,7 +891,7 @@ end tell`;
           isError: true,
         };
       }
-      if (lines[0] !== "OK" || lines.length < 3) {
+      if (lines[0] !== "OK" || lines.length < 4) {
         return {
           content: [{ type: "text", text: `Unexpected response: ${r.output}` }],
           isError: true,
@@ -892,6 +900,7 @@ end tell`;
 
       const elText = lines[1];
       const axRole = lines[2];
+      const elEnabled = lines[3] !== "0";
       const extra = await afterAction(wait, screenshot);
       return {
         content: [
@@ -902,6 +911,7 @@ end tell`;
               element: elText,
               role: axRole,
               ...(isSetValue ? { value } : {}),
+              ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
             }),
           },
           ...extra,

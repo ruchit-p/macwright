@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 288
+## Current Iteration: 293
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1097,6 +1097,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 286 | window.ts | **IMPROVE**: ax_action gains match diagnostics — when index out of range, shows found matches (role: text). Both modes of `buildAXFindScript` now track samples consistently. Eliminates silent NOTFOUND when element exists but wrong index | ✓ |
 | 287 | window.ts | **IMPROVE**: read_ui `group:'list'` now shows position, size, and first sample text per group. Finder: "AXSplitGroup (Recents)" immediately identifies content area. Helps pick correct group without trial-and-error | ✓ |
 | 287 | finding | **CONFIRMED**: System Settings SwiftUI General sub-items (About, Storage, etc.) have NO AX text labels — buttons have generic `description:"button"`. Only visual perception (screenshot/screen_parse) can identify them | Known gap |
+| 288 | window.ts | **REFACTOR**: wait_for_ui uses shared `axRoleMap` instead of local `roleCodes` duplicate. Uses `JSON.stringify(text)` instead of manual escaping. Net -12 lines | ✓ |
+| 289 | window.ts | **FEAT**: ax_click and ax_action gain `group` param — scopes AX tree search to toolbar/sidebar/content/custom group. Faster for complex apps. Consistent with read_ui's group param | ✓ |
+| 290 | window.ts | **REFACTOR**: extracted `resolveGroupPath()` shared helper — replaces 3 duplicate toolbar/sidebar/content mappings. wait_for_ui also gains `group` param | ✓ |
+| 291 | window.ts | **REFACTOR**: read_ui and dismiss_sheet now use shared `buildAXProcessLine()`. open_spotlight uses `JSON.stringify` for query escaping. Net -11 lines | ✓ |
+| 292 | window.ts | **FEAT**: read_ui reports `enabled:false` for disabled interactive controls (buttons, checkboxes, inputs, popups, sliders, radios, menus). Helps detect non-clickable controls | ✓ |
 
 ## Session Summary (loops 10-25)
 
