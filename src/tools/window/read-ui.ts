@@ -202,16 +202,22 @@ end tell`;
           const extra = await afterAction(undefined, screenshot);
           return textResult(JSON.stringify({ app: app || "frontmost", focused: null }), ...extra);
         }
+        // Format: appName\trole\ttext[\tx\ty\tw\th]\tenabled\tvalue
+        // With coords: 9 parts (enabled at 7, value at 8)
+        // Without coords: 5 parts (enabled at 3, value at 4)
         const parts = focResult.stdout.trimEnd().split("\t");
         const info: Record<string, unknown> = { app: parts[0], role: parts[1], text: parts[2] };
-        if (parts.length >= 7) {
+        const hasCoords = parts.length >= 7;
+        if (hasCoords) {
           info.x = parseInt(parts[3], 10); info.y = parseInt(parts[4], 10);
           info.width = parseInt(parts[5], 10); info.height = parseInt(parts[6], 10);
           info.cx = info.x as number + Math.round((info.width as number) / 2);
           info.cy = info.y as number + Math.round((info.height as number) / 2);
         }
-        if (parts.length >= 8 && parts[7] === "0") info.enabled = false;
-        if (parts.length >= 9 && parts[8]) info.value = parts[8];
+        const enabledIdx = hasCoords ? 7 : 3;
+        const valIdx = hasCoords ? 8 : 4;
+        if (parts[enabledIdx] === "0") info.enabled = false;
+        if (parts[valIdx]) info.value = parts[valIdx];
         const extra = await afterAction(undefined, screenshot);
         return textResult(JSON.stringify({ focused: info }), ...extra);
       }
