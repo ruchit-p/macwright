@@ -251,23 +251,34 @@ export function registerMouseTools(server: McpServer) {
         endY: z.number().optional().describe("Ending Y coordinate (absolute). Omit if using dx/dy."),
         dx: z.number().optional().describe("Relative horizontal offset from startX (alternative to endX). Positive = right."),
         dy: z.number().optional().describe("Relative vertical offset from startY (alternative to endY). Positive = down."),
+        steps: z.number().int().min(2).max(50).optional()
+          .describe("Number of intermediate mouse-move steps during drag. More steps = smoother drag. Useful for sliders, drawing, and drag-sensitive UIs. Default: instant (no intermediate steps)."),
         modifiers: modifiersSchema,
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ startX, startY, endX, endY, dx, dy, modifiers, app, wait, screenshot }) => {
+    async ({ startX, startY, endX, endY, dx, dy, steps, modifiers, app, wait, screenshot }) => {
       await activateApp(app);
       const displays = await getAllDisplayBounds();
       // Resolve end coordinates from absolute or relative
       const finalEndX = endX ?? (startX + (dx ?? 0));
       const finalEndY = endY ?? (startY + (dy ?? 0));
-      // Build drag with modifiers: kd:mod, dd:start, du:end, ku:mod
+      // Build drag with modifiers: kd:mod, dd:start, [dm:mid...], du:end, ku:mod
       const args: string[] = [];
       if (modifiers && modifiers.length > 0) {
         for (const mod of modifiers) args.push(`kd:${CLICLICK_MOD_MAP[mod] || mod}`);
       }
-      args.push(`dd:${startX},${startY}`, `du:${finalEndX},${finalEndY}`);
+      args.push(`dd:${startX},${startY}`);
+      if (steps && steps > 1) {
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          const mx = Math.round(startX + (finalEndX - startX) * t);
+          const my = Math.round(startY + (finalEndY - startY) * t);
+          args.push(`dm:${mx},${my}`);
+        }
+      }
+      args.push(`du:${finalEndX},${finalEndY}`);
       if (modifiers && modifiers.length > 0) {
         for (const mod of [...modifiers].reverse()) args.push(`ku:${CLICLICK_MOD_MAP[mod] || mod}`);
       }
