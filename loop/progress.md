@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 594
+## Current Iteration: 600
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -452,6 +452,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 592 | management.ts | **FEAT**: wait/screenshot on minimize_window + quit_app, extract buildSaveDialogScript | Phase 5 |
 | 593 | management.ts | **REFACTOR**: extract buildWindowActionScript — DRY close/minimize/fullscreen (net -60 lines) | Phase 5 |
 | 594 | progress | **DOCS**: progress update for iterations 588-593 | Phase 5 |
+| 595 | native-ui.ts → read-ui.ts | **REFACTOR**: extract read_ui to own file — native-ui.ts 1549 → 727 lines | Phase 5 |
+| 596 | management.ts → window-actions.ts | **REFACTOR**: extract close/minimize/fullscreen/quit + helpers — management.ts 860 → 610 lines | Phase 5 |
+| 597 | system.ts | **REFACTOR**: extract axReadShortcutAS shared constant (DRY 3 copies). Also fixes missing modVal 3,5 in click/shortcutOnly modes | Phase 5 |
+| 598 | system.ts | **REFACTOR**: extract buildMenuItemRef helper (DRY 2 copies). system.ts 808 → 761 lines | Phase 5 |
+| 599 | navigation.ts | **FEAT**: auto-dismiss blocker (Escape+retry) on navigate_back/forward/reload. Better error messages | Phase 4 |
+| 600 | progress | **DOCS**: progress update for iterations 595-599 | Phase 5 |
 
 ## Key Lessons
 
