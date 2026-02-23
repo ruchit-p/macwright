@@ -1,0 +1,326 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
+import { afterAction } from "../../utils/capture.js";
+
+// Shared AppleScript block to read keyboard shortcut from a menu item (variable `mi`).
+// Sets `shortcut` to e.g. "Cmd+S" or "" if none. Handles all modifier bit flags.
+const axReadShortcutAS = `set shortcut to ""
+try
+set accel to value of attribute "AXMenuItemCmdChar" of mi
+if accel is not missing value and accel is not "" then
+set mods to ""
+try
+set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
+if modVal is missing value then set modVal to 0
+if modVal is 0 then
+set mods to "Cmd+"
+else if modVal is 1 then
+set mods to "Shift+Cmd+"
+else if modVal is 2 then
+set mods to "Opt+Cmd+"
+else if modVal is 3 then
+set mods to "Shift+Opt+Cmd+"
+else if modVal is 4 then
+set mods to "Ctrl+Cmd+"
+else if modVal is 5 then
+set mods to "Shift+Ctrl+Cmd+"
+else
+set mods to "Cmd+"
+end if
+end try
+set shortcut to mods & accel
+end if
+end try`;
+
+function buildListScript(processLine: string, menuPath: string[]): string {
+  const topMenu = JSON.stringify(menuPath[0]);
+  // Build the submenu navigation chain
+  let menuRef = `menu ${topMenu} of menu bar 1`;
+  for (let i = 1; i < menuPath.length; i++) {
+    const name = JSON.stringify(menuPath[i]);
+    menuRef = `menu ${name} of menu item ${name} of ${menuRef}`;
+  }
+
+  return `tell application "System Events"
+${processLine}
+tell process targetProc
+set allItems to every menu item of ${menuRef}
+set output to ""
+set lb to ASCII character 10
+repeat with mi in allItems
+try
+set miName to name of mi
+if miName is missing value then
+set output to output & "---" & lb
+else
+set miEnabled to enabled of mi
+set hasSub to false
+try
+set subCount to count of (menu items of menu miName of mi)
+if subCount > 0 then set hasSub to true
+end try
+${axReadShortcutAS}
+if shortcut is not "" then set shortcut to " [" & shortcut & "]"
+set line_ to miName
+if not miEnabled then set line_ to line_ & " (disabled)"
+if hasSub then set line_ to line_ & " ▸"
+set output to output & line_ & shortcut & lb
+end if
+end try
+end repeat
+return output
+end tell
+end tell`;
+}
+
+// Build AppleScript reference to a specific menu item by path.
+// Returns e.g. "menu item \"Save\" of menu \"File\" of menu bar 1"
+function buildMenuItemRef(menuPath: string[]): string {
+  const topMenu = JSON.stringify(menuPath[0]);
+  let ref = `menu item ${JSON.stringify(menuPath[menuPath.length - 1])}`;
+  for (let i = menuPath.length - 2; i >= 1; i--) {
+    const name = JSON.stringify(menuPath[i]);
+    ref = `${ref} of menu ${name} of menu item ${name}`;
+  }
+  return `${ref} of menu ${topMenu} of menu bar 1`;
+}
+
+function buildClickScript(processLine: string, menuPath: string[]): string {
+  const ref = buildMenuItemRef(menuPath);
+
+  return `tell application "System Events"
+${processLine}
+tell process targetProc
+set mi to ${ref}
+${axReadShortcutAS}
+click mi
+return shortcut
+end tell
+end tell`;
+}
+
+export function registerMenuTools(server: McpServer) {
+  server.registerTool(
+    "click_menu_item",
+    {
+      title: "Click Menu Item",
+      description:
+        "Click a native macOS menu bar item by path, or list available menu items. " +
+        "Use menuPath like ['File', 'Save'] to click, or ['File'] with list:true to see available items. " +
+        "Use list:true with empty menuPath [] to see all top-level menus (File, Edit, View, etc.). " +
+        "Supports submenus: ['File', 'Open Recent', 'filename']. " +
+        "Works with any native macOS app's menu bar via System Events Accessibility API.",
+      inputSchema: z.object({
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Application name (e.g. 'Finder', 'Safari'). If omitted, uses frontmost app."
+          ),
+        menuPath: z
+          .array(z.string())
+          .describe(
+            "Menu path to click. First element is the top-level menu (e.g. 'File'), subsequent elements navigate submenus. Example: ['File', 'Save'] or ['Edit', 'Find', 'Find…']. Use empty array [] with list:true to see all top-level menus."
+          ),
+        list: z
+          .boolean()
+          .optional()
+          .describe(
+            "If true, list available items at this menu level instead of clicking. Use with empty menuPath [] to discover all top-level menus."
+          ),
+        shortcutOnly: z
+          .boolean()
+          .optional()
+          .describe(
+            "If true, read the keyboard shortcut for the menu item WITHOUT clicking it. Returns the shortcut (e.g. 'Cmd+S') so you can use press_key instead."
+          ),
+        search: z
+          .string()
+          .optional()
+          .describe("Search for a menu item by name across ALL menus (case-insensitive substring). Returns the full path and clicks it. Overrides menuPath. Example: search:'Zoom' finds 'Window > Zoom' without knowing the menu."),
+        timeout: z
+          .number()
+          .optional()
+          .describe("Retry timeout in ms. If menu item not found, retries every 500ms until timeout. Useful after app activation when menus aren't ready yet."),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after clicking."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after the action."),
+      }),
+    },
+    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot }) => {
+      // Activate target app to ensure menu bar is accessible
+      const appWarn = await activateApp(app);
+      if (app) await new Promise(r => setTimeout(r, 100));
+      const processLine = app
+        ? `set targetProc to ${JSON.stringify(app)}`
+        : `set targetProc to name of first application process whose frontmost is true`;
+
+      // Search mode: find menu item by text across all menus
+      if (search) {
+        const searchScript = `tell application "System Events"
+${processLine}
+tell process targetProc
+set searchStr to ${JSON.stringify(search)}
+set allMenuBarItems to every menu bar item of menu bar 1
+set lb to ASCII character 10
+repeat with mbi in allMenuBarItems
+try
+set menuName to name of mbi
+set menuItems to every menu item of menu menuName of mbi
+repeat with mi in menuItems
+try
+set miName to name of mi
+if miName is not missing value then
+ignoring case
+if miName contains searchStr then
+${axReadShortcutAS}
+click mi
+return menuName & lb & miName & lb & shortcut
+end if
+end ignoring
+end if
+end try
+end repeat
+end try
+end repeat
+return "NOT_FOUND"
+end tell
+end tell`;
+        const searchResult = await execCommand("/usr/bin/osascript", ["-e", searchScript], { timeout: 10000 });
+        if (searchResult.exitCode !== 0) {
+          return errorResult(`Menu search failed: ${searchResult.stderr}${appWarn}`);
+        }
+        const output = searchResult.stdout.trimEnd();
+        if (output === "NOT_FOUND") {
+          const extra = await afterAction(undefined, screenshot);
+          return errorResult(`No menu item matching "${search}" found`, ...extra);
+        }
+        const parts = output.split("\n");
+        const foundMenu = parts[0];
+        const foundItem = parts[1];
+        const foundShortcut = parts[2] || "";
+        const extra = await afterAction(wait, screenshot);
+        const info: Record<string, unknown> = { clicked: foundItem, menu: foundMenu, path: [foundMenu, foundItem] };
+        if (foundShortcut) info.shortcut = foundShortcut;
+        return textResult(JSON.stringify(info), ...extra);
+      }
+
+      if (listMode) {
+        // List top-level menus if menuPath is empty
+        if (menuPath.length === 0) {
+          const topScript = `tell application "System Events"
+${processLine}
+tell process targetProc
+set allMenus to every menu bar item of menu bar 1
+set output to ""
+set lb to ASCII character 10
+repeat with m in allMenus
+try
+set mName to name of m
+if mName is not missing value then set output to output & mName & lb
+end try
+end repeat
+return output
+end tell
+end tell`;
+          const topResult = await execCommand("/usr/bin/osascript", ["-e", topScript], { timeout: 10000 });
+          if (topResult.exitCode !== 0) {
+            return errorResult(`Failed to list top-level menus: ${topResult.stderr}`);
+          }
+          return textResult(topResult.stdout.trimEnd());
+        }
+        // List mode: return items at the specified menu level
+        const script = buildListScript(processLine, menuPath);
+        const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+          timeout: 10000,
+        });
+        if (result.exitCode !== 0) {
+          return errorResult(`Failed to list menu items: ${result.stderr}`);
+        }
+        return textResult(result.stdout.trimEnd());
+      }
+
+      // Shortcut-only mode: read shortcut without clicking
+      if (shortcutOnly) {
+        if (menuPath.length < 2) {
+          return errorResult("menuPath needs at least 2 elements for shortcutOnly (e.g. ['File', 'Save']).");
+        }
+        const ref = buildMenuItemRef(menuPath);
+        const shortcutScript = `tell application "System Events"
+${processLine}
+tell process targetProc
+set mi to ${ref}
+${axReadShortcutAS}
+set isEnabled to true
+try
+set isEnabled to enabled of mi
+end try
+return shortcut & "|" & (isEnabled as string)
+end tell
+end tell`;
+        const scResult = await execCommand("/usr/bin/osascript", ["-e", shortcutScript], { timeout: 10000 });
+        if (scResult.exitCode !== 0) {
+          return errorResult(`Failed to read shortcut for [${menuPath.join(" > ")}]: ${scResult.stderr}`);
+        }
+        const [sc, en] = scResult.stdout.trim().split("|");
+        const info: Record<string, unknown> = { menuItem: menuPath.join(" > ") };
+        if (sc) info.shortcut = sc;
+        else info.shortcut = null;
+        if (en === "false") info.enabled = false;
+        return textResult(JSON.stringify(info));
+      }
+
+      // Click mode: navigate and click the final item
+      if (menuPath.length < 2) {
+        return errorResult("menuPath needs at least 2 elements to click (e.g. ['File', 'Save']). Use list:true with 1 element to see available items.");
+      }
+
+      const script = buildClickScript(processLine, menuPath);
+      const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
+      let result: { stdout: string; stderr: string; exitCode: number };
+      while (true) {
+        result = await execCommand("/usr/bin/osascript", ["-e", script], {
+          timeout: 10000,
+        });
+        if (result.exitCode === 0) break;
+        if (deadline && Date.now() < deadline) {
+          await new Promise(r => setTimeout(r, 500));
+          continue;
+        }
+        // Error diagnostics: list available items at the parent menu level
+        let diagnostic = "";
+        try {
+          const parentPath = menuPath.slice(0, -1);
+          const diagScript = buildListScript(processLine, parentPath);
+          const diagResult = await execCommand(
+            "/usr/bin/osascript",
+            ["-e", diagScript],
+            { timeout: 10000 }
+          );
+          if (diagResult.exitCode === 0 && diagResult.stdout.trim()) {
+            const items = diagResult.stdout
+              .trim()
+              .split("\n")
+              .filter((l: string) => l && l !== "---");
+            diagnostic = `\n\nAvailable items in [${parentPath.join(" > ")}]:\n${items.join("\n")}`;
+          }
+        } catch {
+          // Diagnostic failed — just show original error
+        }
+        return errorResult(`Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}${diagnostic}${appWarn}`);
+      }
+
+      const extra = await afterAction(wait, screenshot);
+      const shortcut = result.stdout.trim();
+      const info: Record<string, string> = { clicked: menuPath.join(" > ") };
+      if (shortcut) info.shortcut = shortcut;
+      return textResult(JSON.stringify(info), ...extra);
+    }
+  );
+}
