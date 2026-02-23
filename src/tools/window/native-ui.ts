@@ -30,11 +30,13 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Maximum number of elements to return. Useful for performance on complex apps."),
         group: z.string().optional()
           .describe("Scope to a specific top-level UI group: 'toolbar', 'sidebar' (split group 1), 'content' (split group 2), or an AX role like 'scroll area'. Use 'list' to see available top-level groups. Reduces query time and output noise."),
+        timeout: z.number().optional()
+          .describe("Retry timeout in ms. If no elements found (app still loading), retries every 500ms until timeout. Useful after open_app or focus_window."),
         screenshot: z.boolean().optional()
           .describe("If true, include a screenshot alongside the AX data for visual context."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, maxResults, group: groupScope, screenshot }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, maxResults, group: groupScope, timeout: retryTimeout, screenshot }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -281,18 +283,28 @@ return appName & dlm & wTitle & dlm & (elCount as string) & dlm & sheetInfo & dl
 end tell
 end tell`;
 
-      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
-        timeout: 15000,
-      });
-      if (result.exitCode !== 0) {
-        return {
-          content: [{ type: "text", text: `read_ui failed: ${result.stderr}` }],
-          isError: true,
-        };
+      const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
+      let result: { stdout: string; stderr: string; exitCode: number };
+      let lines: string[];
+      while (true) {
+        result = await execCommand("/usr/bin/osascript", ["-e", script], {
+          timeout: 15000,
+        });
+        if (result.exitCode !== 0) {
+          if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
+          return {
+            content: [{ type: "text", text: `read_ui failed: ${result.stderr}` }],
+            isError: true,
+          };
+        }
+        lines = result.stdout.trimEnd().split("\n");
+        // Retry if no elements found and timeout is set (app still loading)
+        if (lines.length <= 1 && deadline && Date.now() < deadline) {
+          await new Promise(r => setTimeout(r, 500));
+          continue;
+        }
+        break;
       }
-
-      // Parse the tab-delimited output
-      const lines = result.stdout.trimEnd().split("\n");
       if (lines.length === 0) {
         return {
           content: [{ type: "text", text: "No UI elements found" }],
