@@ -43,9 +43,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Sort elements by position: 'position' = top-to-bottom then left-to-right (row order), 'position-x' = left-to-right then top-to-bottom (column order). Default: AX tree order."),
         compact: z.boolean().optional()
           .describe("If true, return elements as compact strings instead of objects. Format: 'type:text@x,y,w,h' (e.g. 'button:Save@100,200,50,30'). Much smaller output for large UIs."),
+        countOnly: z.boolean().optional()
+          .describe("If true, return only element counts per role type instead of full element list. Much faster for checking app state or choosing which role to filter by."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -596,6 +598,17 @@ end tell`;
       if (maxResults && filtered.length > maxResults) {
         truncated = true;
         filtered = filtered.slice(0, maxResults);
+      }
+      // Count-only mode: return role counts instead of element list
+      if (countOnly) {
+        const counts: Record<string, number> = {};
+        for (const el of filtered) {
+          counts[el.type] = (counts[el.type] || 0) + 1;
+        }
+        const extra = await afterAction(undefined, screenshot);
+        return {
+          content: [{ type: "text", text: JSON.stringify({ app: appName, counts, total: filtered.length }) }, ...extra],
+        };
       }
       // Compact mode: convert elements to short strings
       const outputElements: unknown = compact
