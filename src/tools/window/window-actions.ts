@@ -6,9 +6,10 @@ import { afterAction } from "../../utils/capture.js";
 // Build AppleScript to perform an action on a window (by title or index).
 // Returns window name on success, "NOT_FOUND" if title doesn't match.
 function buildWindowActionScript(app: string, actionLine: string, title?: string, windowIndex?: number): string {
+  const appJson = JSON.stringify(app);
   if (title) {
     return `tell application "System Events"
-tell process ${JSON.stringify(app)}
+tell process ${appJson}
 set allWins to every window
 repeat with w in allWins
 set wName to ""
@@ -28,7 +29,7 @@ end tell`;
   }
   const winIdx = windowIndex ?? 1;
   return `tell application "System Events"
-tell process ${JSON.stringify(app)}
+tell process ${appJson}
 set w to window ${winIdx}
 set wName to ""
 try
@@ -42,7 +43,8 @@ end tell`;
 
 // Build AppleScript to click a button in a save-changes sheet
 function buildSaveDialogScript(app: string, btnName: string): string {
-  return `tell application "System Events"\ntry\ntell process ${JSON.stringify(app)}\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${JSON.stringify(btnName)} then\nclick b\nreturn "clicked"\nend if\nend repeat\nend tell\nend try\nreturn "none"\nend tell`;
+  const appJson = JSON.stringify(app);
+  return `tell application "System Events"\ntry\ntell process ${appJson}\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${JSON.stringify(btnName)} then\nclick b\nreturn "clicked"\nend if\nend repeat\nend tell\nend try\nreturn "none"\nend tell`;
 }
 
 // Shared: execute window action script, handle NOT_FOUND and exit errors
@@ -197,8 +199,9 @@ end tell`;
     },
     async ({ app, force, save, wait: waitMs, screenshot }) => {
       if (force) {
+        const appJson = JSON.stringify(app);
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
-          `var app=Application(${JSON.stringify(app)});app.includeStandardAdditions=true;var se=Application('System Events');var procs=se.processes.whose({name:${JSON.stringify(app)}});if(procs.length>0){var pid=procs[0].unixId();ObjC.import('signal');$.kill(pid,9);'killed'}else{'not running'}`
+          `var app=Application(${appJson});app.includeStandardAdditions=true;var se=Application('System Events');var procs=se.processes.whose({name:${appJson}});if(procs.length>0){var pid=procs[0].unixId();ObjC.import('signal');$.kill(pid,9);'killed'}else{'not running'}`
         ], { timeout: 5000 });
         if (result.exitCode !== 0) {
           return errorResult(`Force quit failed: ${result.stderr}`);
