@@ -418,12 +418,19 @@ set line_ to "M" & dlm & (t as string)
 end if
 end if
 if (length of line_) > 0 then
+-- Check enabled state for interactive elements (not text/image)
+set enStr to ""
+if r is not "AXStaticText" and r is not "AXImage" then
+try
+if not (enabled of el) then set enStr to dlm & "D"
+end try
+end if
 try
 set p to position of el
 set s to size of el
 set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
 end try
-set output to output & line_ & posStr & lb
+set output to output & line_ & posStr & enStr & lb
 end if
 end try
 end repeat
@@ -459,6 +466,7 @@ end tell`;
       type UIElement = {
         type: string; text: string; checked?: boolean;
         x?: number; y?: number; width?: number; height?: number;
+        enabled?: boolean;
       };
       const roleMap: Record<string, string> = {
         T: "text", B: "button", C: "checkbox", I: "input",
@@ -478,7 +486,7 @@ end tell`;
         if (hasChecked && parts.length >= 3) {
           el.checked = parts[2] === "1";
         }
-        // Coords are last 4 fields: x, y, w, h
+        // Coords are next 4 fields: x, y, w, h. Optional "D" flag for disabled after.
         const coordStart = hasChecked ? 3 : 2;
         if (parts.length >= coordStart + 4) {
           el.x = parseInt(parts[coordStart], 10);
@@ -486,6 +494,8 @@ end tell`;
           el.width = parseInt(parts[coordStart + 2], 10);
           el.height = parseInt(parts[coordStart + 3], 10);
         }
+        // "D" flag means disabled (only for interactive elements)
+        if (parts.includes("D")) el.enabled = false;
         elements.push(el);
       }
 
