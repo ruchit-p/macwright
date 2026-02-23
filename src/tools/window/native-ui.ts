@@ -52,9 +52,15 @@ export function registerNativeUITools(server: McpServer) {
           height: z.number(),
         }).optional()
           .describe("Filter to elements within this bounding rectangle (logical screen pixels). Only elements whose center falls inside bounds are returned. Useful for spatial queries like 'what elements are in this area'."),
+        near: z.object({
+          x: z.number().describe("X coordinate (logical pixels)"),
+          y: z.number().describe("Y coordinate (logical pixels)"),
+          radius: z.number().optional().describe("Max distance in pixels (default 200)"),
+        }).optional()
+          .describe("Find elements near a screen coordinate, sorted by distance from the point. Only returns elements whose center is within radius pixels. Useful for 'what's near this point?' queries."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter }) => {
       // Build AX scope reference for group parameter
       const buildScopeRef = resolveGroupPath;
 
@@ -591,6 +597,18 @@ end tell`;
           if (e.cx === undefined || e.cy === undefined) return false;
           return e.cx >= bx && e.cx <= bx2 && e.cy >= by && e.cy <= by2;
         });
+      }
+
+      // Filter by proximity to a point and sort by distance
+      if (nearFilter) {
+        const nx = nearFilter.x, ny = nearFilter.y;
+        const maxDist = nearFilter.radius ?? 200;
+        const withDist = filtered
+          .filter(e => e.cx !== undefined && e.cy !== undefined)
+          .map(e => ({ el: e, dist: Math.sqrt((e.cx! - nx) ** 2 + (e.cy! - ny) ** 2) }))
+          .filter(d => d.dist <= maxDist)
+          .sort((a, b) => a.dist - b.dist);
+        filtered = withDist.map(d => d.el);
       }
 
       // Sort by visual position if requested
