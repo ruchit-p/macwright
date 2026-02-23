@@ -680,6 +680,8 @@ end tell`;
           .describe("Vertical offset from element center in pixels. Positive = down, negative = up."),
         timeout: z.number().optional()
           .describe("Auto-retry timeout in ms. If element not found, retries every 500ms until timeout. Useful for elements that appear after UI transitions."),
+        scrollToVisible: z.boolean().optional()
+          .describe("If true, perform AXScrollToVisible before clicking. Scrolls the parent scroll area to reveal off-screen elements. Essential for long lists in Finder, System Settings, etc."),
         verify: z.boolean().optional()
           .describe("If true, re-check the element after clicking and report its new state. Useful for verifying checkbox toggles, button presses."),
         wait: z.number().optional()
@@ -688,7 +690,7 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, verify, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, timeout: retryTimeout, wait, screenshot }) => {
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text, roleFilter, index, mode: "click", group, window: windowIndex, exact,
@@ -718,14 +720,39 @@ end tell`;
       }
 
       const elText = lines[1];
-      const cx = parseInt(lines[2], 10) + (offsetX ?? 0);
-      const cy = parseInt(lines[3], 10) + (offsetY ?? 0);
-      const ex = parseInt(lines[4], 10);
-      const ey = parseInt(lines[5], 10);
-      const ew = parseInt(lines[6], 10);
-      const eh = parseInt(lines[7], 10);
+      let cx = parseInt(lines[2], 10) + (offsetX ?? 0);
+      let cy = parseInt(lines[3], 10) + (offsetY ?? 0);
+      let ex = parseInt(lines[4], 10);
+      let ey = parseInt(lines[5], 10);
+      let ew = parseInt(lines[6], 10);
+      let eh = parseInt(lines[7], 10);
       const axRole = lines[8];
       const elEnabled = lines[9] !== "0";
+
+      // Scroll to visible if requested, then re-read coordinates
+      if (scrollToVisible) {
+        const scrollScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text, roleFilter, index, mode: "action",
+          actionLine: "perform action \"AXScrollToVisible\" of targetEl",
+          group, window: windowIndex, exact,
+        });
+        await execCommand("/usr/bin/osascript", ["-e", scrollScript], { timeout: 5000 });
+        await new Promise(r => setTimeout(r, 200)); // let UI settle after scroll
+        // Re-query coords after scroll
+        const requery = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+        if (requery.exitCode === 0) {
+          const rl = requery.stdout.trimEnd().split("\n");
+          if (rl[0] === "FOUND" && rl.length >= 10) {
+            cx = parseInt(rl[2], 10) + (offsetX ?? 0);
+            cy = parseInt(rl[3], 10) + (offsetY ?? 0);
+            ex = parseInt(rl[4], 10);
+            ey = parseInt(rl[5], 10);
+            ew = parseInt(rl[6], 10);
+            eh = parseInt(rl[7], 10);
+          }
+        }
+      }
 
       // Ensure the app is frontmost before clicking
       if (app) {
