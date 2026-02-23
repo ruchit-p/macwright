@@ -1773,8 +1773,10 @@ end tell`;
       // Wait for element to APPEAR — combined check+text in single JS call to avoid extra round-trip
       const needCount = minCount && minCount > 1;
       const checkAndTextJS = needCount
-        // minCount mode: count all matching elements
-        ? `(function(){${findElStmt}var _mc=_els.length;if(_mc<${minCount})return"count:"+_mc;return"found:"+_mc})()`
+        // minCount mode: count matching elements (optionally filtered by visibility)
+        ? visible
+          ? `(function(){${findElStmt}var _mc=_els.filter(function(e){var s=getComputedStyle(e);return s.display!=="none"&&s.visibility!=="hidden"&&parseFloat(s.opacity)>0&&(e.offsetParent!==null||s.position==="fixed"||s.position==="sticky")}).length;if(_mc<${minCount})return"count:"+_mc;return"found:"+_mc})()`
+          : `(function(){${findElStmt}var _mc=_els.length;if(_mc<${minCount})return"count:"+_mc;return"found:"+_mc})()`
         : visible
         ? `(function(){${findElStmt}if(!el)return"not found";var s=getComputedStyle(el);if(s.display==="none"||s.visibility==="hidden"||parseFloat(s.opacity)===0)return"hidden";if(!el.offsetParent&&s.position!=="fixed"&&s.position!=="sticky")return"hidden";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`
         : `(function(){${findElStmt}if(!el)return"not found";return"found:"+(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100)})()`;
