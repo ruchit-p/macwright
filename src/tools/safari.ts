@@ -2373,7 +2373,7 @@ end tell`;
   if (container === el && el.parentElement && el.parentElement.tagName === "SECTION" && el === el.parentElement.firstElementChild) {
     _secParent = el.parentElement;
     var _sc = el.nextElementSibling;
-    while (_sc) { var t = _gt(_sc); if (t) texts.push(t); _sc = _sc.nextElementSibling; }
+    while (_sc) { if (!/^(STYLE|SCRIPT|NOSCRIPT)$/.test(_sc.tagName)) { var t = _gt(_sc); if (t) texts.push(t); } _sc = _sc.nextElementSibling; }
   }
   var sib = _secParent ? _secParent.nextElementSibling : container.nextElementSibling;
   function _gt(e){var _ss=[];e.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var t=(e.innerText||"").trim();_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});return t;}
