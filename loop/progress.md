@@ -629,4 +629,31 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - Phase B (Real Workflows): COMPLETE
 - Phase C (Improve Based on Usage): COMPLETE
 - Phase D (Advanced): COMPLETE
-- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 365)
+- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 738)
+
+## Iterations 734-738
+
+### Iteration 734
+- **Task**: Add try/catch error handling to Safari JS code in page_snapshot, get_page_info, scroll_page
+- **Result**: Wrapped JS expressions in try/catch blocks to return error messages instead of crashing
+- **Commit**: `[loop-734] fix: add try/catch error handling to page_snapshot, get_page_info, scroll_page JS code`
+
+### Iteration 735
+- **Task**: Optimize ax_click scrollToVisible to use single AX walk instead of 3 separate osascript calls
+- **Result**: Combined find + scroll + re-read coords into one AppleScript execution
+- **Commit**: `[loop-735] perf: ax_click scrollToVisible in single AX walk instead of 3`
+
+### Iteration 736
+- **Task**: Add screenshot to error paths in menu.ts/dialog.ts, fix async Promise anti-pattern
+- **Result**: Error paths now include screenshots when requested; fixed Promise.resolve(undefined) pattern
+- **Commit**: `[loop-736] fix: add screenshot to error paths in menu.ts/dialog.ts, fix async Promise anti-pattern`
+
+### Iteration 737
+- **Task**: Parallelize fill_form error paths, improve wait_for_element minCount diagnostic
+- **Result**: fill_form error paths now run getCurrentPageUrl() and screenshot in parallel; wait_for_element minCount timeout shows actual count found
+- **Commit**: `[loop-737] perf: parallelize fill_form error paths, improve wait_for_element minCount diagnostic`
+
+### Iteration 738
+- **Task**: Fix ax_action pick mode bug with regex text resolution
+- **Result**: pickScript used original `text` and `exact` instead of resolved `searchText` and `useExact` when regex mode was active. Fixed to use correct resolved variables.
+- **Commit**: `[loop-738] fix: ax_action pick mode uses resolved searchText/useExact for regex compatibility`

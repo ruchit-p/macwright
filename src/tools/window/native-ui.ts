@@ -349,7 +349,7 @@ set elText to (v as string)
 end try
 set matched to false
 ignoring case
-if elText ${exact ? "is" : "contains"} ${JSON.stringify(text)} then set matched to true
+if elText ${useExact ? "is" : "contains"} ${JSON.stringify(searchText)} then set matched to true
 end ignoring
 if matched then
 try
