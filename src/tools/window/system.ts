@@ -4,6 +4,13 @@ import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { axRoleMap, axTextExtractAS, resolveGroupPath } from "./ax-helpers.js";
 
+// Static JXA scripts (hoisted — no template vars, avoids string reconstruction per call)
+const jxaFrontmostName = `var se=Application('System Events');se.applicationProcesses.whose({frontmost:true})[0].name()`;
+const jxaFrontmostInfo = `var se=Application('System Events');var p=se.applicationProcesses.whose({frontmost:true})[0];` +
+  `var o={app:p.name()};try{o.pid=p.unixId()}catch(e){}` +
+  `try{var w=p.windows[0];o.title=w.name();var pos=w.position();var sz=w.size();` +
+  `o.bounds={x:pos[0],y:pos[1],width:sz[0],height:sz[1]}}catch(e){}JSON.stringify(o)`;
+
 export function registerSystemTools(server: McpServer) {
   server.registerTool(
     "open_spotlight",
@@ -58,21 +65,16 @@ end tell`;
         const appDeadline = Date.now() + (waitTimeout ?? 5000);
         while (Date.now() < appDeadline) {
           try {
-            const checkScript = `var se=Application('System Events');se.applicationProcesses.whose({frontmost:true})[0].name()`;
-            const checkR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", checkScript], { timeout: 2000 });
+            const checkR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", jxaFrontmostName], { timeout: 2000 });
             if (checkR.exitCode === 0 && checkR.stdout.trim().toLowerCase().includes(waitForApp.toLowerCase())) break;
           } catch { /* continue */ }
           await new Promise(r => setTimeout(r, 300));
         }
       }
       // Parallelize: afterAction (wait+screenshot) + frontmostApp info query (both read-only)
-      const fmScript = `var se=Application('System Events');var p=se.applicationProcesses.whose({frontmost:true})[0];` +
-        `var o={app:p.name()};try{o.pid=p.unixId()}catch(e){}` +
-        `try{var w=p.windows[0];o.title=w.name();var pos=w.position();var sz=w.size();` +
-        `o.bounds={x:pos[0],y:pos[1],width:sz[0],height:sz[1]}}catch(e){}JSON.stringify(o)`;
       const [extra, fmResult] = await Promise.all([
         afterAction(waitMs, screenshot),
-        execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", fmScript], { timeout: 3000 }).catch(() => null),
+        execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", jxaFrontmostInfo], { timeout: 3000 }).catch(() => null),
       ]);
       const info: Record<string, unknown> = { spotlight: query };
       try {
