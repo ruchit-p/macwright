@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 527
+## Current Iteration: 537
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -385,6 +385,16 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 525 | shell.ts | **FEAT**: run_shell `notify` param sends macOS notification on completion | Phase 5 |
 | 526 | management.ts | **FEAT**: resize_window `third` param snaps window to screen thirds | Phase 5 |
 | 527 | progress/MEMORY | **DOCS**: progress update for iterations 520-526 | Phase 5 |
+| 528 | management.ts | **FEAT**: resize_window `maximize` param fills visible screen area | Phase 5 |
+| 529 | management.ts | **FEAT**: get_frontmost_app `clipboard` param includes clipboard text | Phase 5 |
+| 530 | clipboard.ts | **FEAT**: set_clipboard `image` param copies image data to clipboard | Phase 5 |
+| 531 | management.ts | **FEAT**: resize_window `quarter` param snaps to screen quadrants | Phase 5 |
+| 532 | management.ts | **REFACTOR**: resize_window `display` param + DRY screen queries | Phase 5 |
+| 533 | management.ts | **FEAT**: resize_window `half` adds top/bottom for vertical stacking | Phase 5 |
+| 534 | screen.ts | **FEAT**: get_screen_size reports Dock position, autohide, tile size | Phase 5 |
+| 535 | keyboard.ts | **FEAT**: press_key `sequence` param for multi-step keyboard combos | Phase 5 |
+| 536 | applescript.ts | **FEAT**: run_applescript `notify` param + elapsed time in output | Phase 5 |
+| 537 | progress/MEMORY | **DOCS**: progress update for iterations 528-536 | Phase 5 |
 
 ## Key Lessons
 
