@@ -4,6 +4,17 @@ import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { buildAXProcessLine } from "./ax-helpers.js";
 
+// Parse dismiss_sheet output lines into buttons and texts arrays
+function parseDismissOutput(lines: string[]): { buttons: string[]; texts: string[] } {
+  const buttons: string[] = [];
+  const texts: string[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i].startsWith("TEXT:")) texts.push(lines[i].slice(5));
+    else if (lines[i].length > 0) buttons.push(lines[i]);
+  }
+  return { buttons, texts };
+}
+
 export function registerDialogTools(server: McpServer) {
   server.registerTool(
     "dismiss_sheet",
@@ -150,12 +161,7 @@ end tell`;
             return textResult(JSON.stringify({ sheet: false, dialog: false, message: `No sheet/dialog found${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}` }));
           }
           const dLines = output.split("\n");
-          const texts: string[] = [];
-          const buttons: string[] = [];
-          for (let i = 1; i < dLines.length; i++) {
-            if (dLines[i].startsWith("TEXT:")) texts.push(dLines[i].slice(5));
-            else if (dLines[i].length > 0) buttons.push(dLines[i]);
-          }
+          const { buttons, texts } = parseDismissOutput(dLines);
           if (dLines[0].startsWith("CLICKED")) {
             const extra = await afterAction(waitMs, screenshot);
             return textResult(JSON.stringify({ dismissed: true, button, sheetTexts: texts }), ...extra);
@@ -205,12 +211,7 @@ end tell`;
 
       const dLines = detectOutput.split("\n");
       const isDialog = detectOutput.startsWith("DIALOG");
-      const buttons: string[] = [];
-      const texts: string[] = [];
-      for (let i = 1; i < dLines.length; i++) {
-        if (dLines[i].startsWith("TEXT:")) texts.push(dLines[i].slice(5));
-        else if (dLines[i].length > 0) buttons.push(dLines[i]);
-      }
+      const { buttons, texts } = parseDismissOutput(dLines);
 
       // Escape key dismissal (activate + key code 53 in one script)
       if (useEscape) {
