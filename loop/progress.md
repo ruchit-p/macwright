@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 393
+## Current Iteration: 399
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -251,6 +251,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 391 | management.ts | **FEAT**: close_window `title` param — close window by title substring match | Phase 5 |
 | 392 | management.ts | **FEAT**: minimize_window and fullscreen_window `title` params — target by title substring | Phase 5 |
 | 393 | progress/MEMORY | **DOCS**: progress update for iterations 388-392 | Phase 5 |
+| 394 | native-ui.ts | **FEAT**: read_ui detects AXDialog windows (modal alerts, permission prompts) with buttons and message | Phase 4 |
+| 395 | native-ui.ts | **FEAT**: dismiss_sheet also detects and dismisses AXDialog windows | Phase 4 |
+| 396 | management.ts | **FEAT**: list_windows shows minimized and fullscreen state per window | Phase 5 |
+| 397 | system.ts | **FEAT**: open_spotlight `waitForApp` param — poll until target app is frontmost | Phase 4 |
+| 398 | system.ts | **FEAT**: click_menu_item `shortcutOnly` — read keyboard shortcut without clicking | Phase 5 |
+| 399 | progress/MEMORY | **DOCS**: progress update for iterations 394-398 | Phase 5 |
 
 ## Key Lessons
 
