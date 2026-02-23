@@ -386,11 +386,13 @@ end tell`;
         waitForApp: z.string().optional().describe("App name to wait for after launching. Polls until this app is frontmost (up to waitTimeout). More reliable than fixed 'wait'."),
         waitTimeout: z.number().int().min(1000).max(30000).optional()
           .describe("Max time in ms to wait for waitForApp. Default 5000ms. Increase for slow-launching apps (e.g. 15000 for Xcode)."),
+        noEnter: z.boolean().optional()
+          .describe("If true, type query but do NOT press Enter. Spotlight stays open showing results. Use with screenshot:true to preview search results before selecting. Follow up with press_key('return') to confirm."),
         wait: z.number().optional().describe("Milliseconds to wait after pressing Enter (for app to launch)."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after the app launches."),
       }),
     },
-    async ({ query, index: resultIndex, delay, waitForApp, waitTimeout, wait: waitMs, screenshot }) => {
+    async ({ query, index: resultIndex, delay, waitForApp, waitTimeout, noEnter, wait: waitMs, screenshot }) => {
       // Cmd+Space to open Spotlight
       const openResult = await execCommand("/usr/bin/osascript", [
         "-e", `tell application "System Events" to key code 49 using command down`,
@@ -418,6 +420,14 @@ end tell`;
 
       // Wait for search results to populate
       await new Promise(r => setTimeout(r, delay));
+
+      if (noEnter) {
+        // Just show results, don't press Enter
+        const extra = await afterAction(waitMs, screenshot);
+        return {
+          content: [{ type: "text", text: JSON.stringify({ spotlight: query, status: "showing results (noEnter)" }) }, ...extra],
+        };
+      }
 
       // Navigate to Nth result if index > 0
       if (resultIndex && resultIndex > 0) {
