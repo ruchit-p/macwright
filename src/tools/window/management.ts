@@ -344,13 +344,15 @@ JSON.stringify(result);
         height: z.number().optional().describe("Window height in pixels. Omit to keep current size."),
         center: z.boolean().optional()
           .describe("If true, center the window on the main display. Keeps current size unless width/height specified."),
+        half: z.enum(["left", "right"]).optional()
+          .describe("Snap window to fill left or right half of the screen. Overrides x/y/width/height. Like macOS window snapping."),
         screenshot: z
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after resizing."),
       }),
     },
-    async ({ app, window: windowIndex, x, y, width, height, center, screenshot }) => {
+    async ({ app, window: windowIndex, x, y, width, height, center, half, screenshot }) => {
       const winIdx = windowIndex ?? 1;
       // Get current bounds if any param is omitted
       let cx = x ?? 0, cy = y ?? 0, cw = width ?? 800, ch = height ?? 600;
@@ -371,8 +373,24 @@ JSON.stringify(result);
       if (y !== undefined) cy = y;
       if (width !== undefined) cw = width;
       if (height !== undefined) ch = height;
+      // Snap to half screen if requested
+      if (half) {
+        try {
+          const screenScript = `ObjC.import('AppKit');var v=$.NSScreen.mainScreen.visibleFrame;JSON.stringify({x:v.origin.x,y:v.origin.y,w:v.size.width,h:v.size.height,totalH:$.NSScreen.mainScreen.frame.size.height})`;
+          const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
+          if (sr.exitCode === 0) {
+            const screen = JSON.parse(sr.stdout.trim());
+            const halfW = Math.floor(screen.w / 2);
+            const menuBarH = Math.round(screen.totalH - screen.h - screen.y);
+            cx = half === "left" ? Math.round(screen.x) : Math.round(screen.x + halfW);
+            cy = menuBarH;
+            cw = halfW;
+            ch = Math.round(screen.h);
+          }
+        } catch { /* use defaults */ }
+      }
       // Center on screen if requested
-      if (center) {
+      if (center && !half) {
         try {
           const screenScript = `ObjC.import('AppKit');var s=$.NSScreen.mainScreen.frame;JSON.stringify({w:s.size.width,h:s.size.height,menuBar:$.NSScreen.mainScreen.visibleFrame.origin.y})`;
           const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", screenScript], { timeout: 3000 });
