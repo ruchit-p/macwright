@@ -138,6 +138,14 @@ export function registerScreenshotTools(server: McpServer) {
       }),
     },
     async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, cursor, quality, grayscale, delay, tag }) => {
+      // Validate partial region
+      const regionParams = [x !== undefined, y !== undefined, width !== undefined, height !== undefined];
+      if (regionParams.some(Boolean) && !regionParams.every(Boolean)) {
+        return errorResult("Region capture requires all of x, y, width, and height. Provide all four or none.");
+      }
+      if (app && display) {
+        return errorResult("Cannot combine app and display — app auto-captures its window, display captures an entire screen.");
+      }
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
       try {
@@ -264,6 +272,14 @@ export function registerScreenshotTools(server: McpServer) {
       }),
     },
     async ({ app, window: windowIndex, display, x, y, width, height, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout }) => {
+      // Validate partial region — all 4 params must be provided together
+      const regionParams = [x !== undefined, y !== undefined, width !== undefined, height !== undefined];
+      if (regionParams.some(Boolean) && !regionParams.every(Boolean)) {
+        return errorResult("Region capture requires all of x, y, width, and height. Provide all four or none.");
+      }
+      if (app && display) {
+        return errorResult("Cannot combine app and display — app auto-captures its window, display captures an entire screen.");
+      }
       const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
       try {
         // Start OmniParser health check early (overlaps with screenshot capture)
