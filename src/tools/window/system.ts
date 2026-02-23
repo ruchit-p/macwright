@@ -383,12 +383,14 @@ end tell`;
         query: z.string().describe("What to search for in Spotlight (e.g. 'Safari', 'System Settings', 'Wi-Fi')"),
         index: z.number().int().min(0).optional().describe("0-based index of result to select. Default 0 (first/top result). Presses arrow-down N times before Enter."),
         delay: z.number().optional().default(500).describe("Milliseconds to wait after typing before pressing Enter. Default 500ms. Increase for slower Macs or complex searches."),
-        waitForApp: z.string().optional().describe("App name to wait for after launching. Polls until this app is frontmost (up to 5s). More reliable than fixed 'wait'."),
+        waitForApp: z.string().optional().describe("App name to wait for after launching. Polls until this app is frontmost (up to waitTimeout). More reliable than fixed 'wait'."),
+        waitTimeout: z.number().int().min(1000).max(30000).optional()
+          .describe("Max time in ms to wait for waitForApp. Default 5000ms. Increase for slow-launching apps (e.g. 15000 for Xcode)."),
         wait: z.number().optional().describe("Milliseconds to wait after pressing Enter (for app to launch)."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after the app launches."),
       }),
     },
-    async ({ query, index: resultIndex, delay, waitForApp, wait: waitMs, screenshot }) => {
+    async ({ query, index: resultIndex, delay, waitForApp, waitTimeout, wait: waitMs, screenshot }) => {
       // Cmd+Space to open Spotlight
       const openResult = await execCommand("/usr/bin/osascript", [
         "-e", `tell application "System Events" to key code 49 using command down`,
@@ -440,7 +442,7 @@ end tell`;
 
       // Wait for specific app to become frontmost
       if (waitForApp) {
-        const appDeadline = Date.now() + 5000;
+        const appDeadline = Date.now() + (waitTimeout ?? 5000);
         while (Date.now() < appDeadline) {
           try {
             const checkScript = `var se=Application('System Events');se.applicationProcesses.whose({frontmost:true})[0].name()`;
