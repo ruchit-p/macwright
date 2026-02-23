@@ -25,6 +25,11 @@ function parseFoundCoords(rl: string[], offX = 0, offY = 0) {
   };
 }
 
+// Build center+bounds result object from parsed coordinates
+function coordResult(cx: number, cy: number, ex: number, ey: number, ew: number, eh: number) {
+  return { center: { x: cx, y: cy }, bounds: { x: ex, y: ey, width: ew, height: eh } };
+}
+
 // Handle SKIPPED (index out of range) result from AX find scripts
 function axSkippedResult(lines: string[], index: number | undefined, text: string) {
   const count = parseInt(lines[1], 10);
@@ -178,8 +183,7 @@ export function registerNativeUITools(server: McpServer) {
         return textResult(JSON.stringify({
           hovered: elText,
           role: axRole,
-          center: { x: cx, y: cy },
-          bounds: { x: ex, y: ey, width: ew, height: eh },
+          ...coordResult(cx, cy, ex, ey, ew, eh),
           ...(!elEnabled ? { enabled: false } : {}),
         }), ...extra);
       }
@@ -236,8 +240,7 @@ export function registerNativeUITools(server: McpServer) {
       return textResult(JSON.stringify({
         clicked: elText,
         role: axRole,
-        center: { x: cx, y: cy },
-        bounds: { x: ex, y: ey, width: ew, height: eh },
+        ...coordResult(cx, cy, ex, ey, ew, eh),
         ...(totalClicks > 1 ? { count: totalClicks } : {}),
         ...(modifiers?.length ? { modifiers } : {}),
         ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
@@ -440,10 +443,11 @@ end tell`;
         role: axRole,
         ...(isSetValue ? { value } : {}),
         ...resultValue,
-        ...(hasCoordsLines ? {
-          center: { x: parseInt(lines[5], 10), y: parseInt(lines[6], 10) },
-          bounds: { x: parseInt(lines[7], 10), y: parseInt(lines[8], 10), width: parseInt(lines[9], 10), height: parseInt(lines[10], 10) },
-        } : {}),
+        ...(hasCoordsLines ? coordResult(
+          parseInt(lines[5], 10), parseInt(lines[6], 10),
+          parseInt(lines[7], 10), parseInt(lines[8], 10),
+          parseInt(lines[9], 10), parseInt(lines[10], 10),
+        ) : {}),
         ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
