@@ -231,18 +231,34 @@ export function registerMouseTools(server: McpServer) {
     {
       title: "Move Mouse",
       description:
-        "Move the mouse cursor to the specified screen coordinates without clicking.",
+        "Move the mouse cursor to the specified screen coordinates without clicking. " +
+        "Use dx/dy for relative movement from current position.",
       inputSchema: z.object({
-        x: z.number().describe("X coordinate in screen pixels"),
-        y: z.number().describe("Y coordinate in screen pixels"),
+        x: z.number().optional().describe("Absolute X coordinate. Omit if using dx/dy."),
+        y: z.number().optional().describe("Absolute Y coordinate. Omit if using dx/dy."),
+        dx: z.number().optional().describe("Relative horizontal movement from current position. Positive = right."),
+        dy: z.number().optional().describe("Relative vertical movement from current position. Positive = down."),
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, app, wait, screenshot }) => {
+    async ({ x, y, dx, dy, app, wait, screenshot }) => {
       await activateApp(app);
       const displays = await getAllDisplayBounds();
-      const result = await execCommand("cliclick", [`m:${x},${y}`]);
+      let finalX = x ?? 0;
+      let finalY = y ?? 0;
+      // Relative movement: get current position and add offsets
+      if (dx !== undefined || dy !== undefined) {
+        const posResult = await execCommand("cliclick", ["p:"]);
+        if (posResult.exitCode === 0) {
+          const match = posResult.stdout.match(/(\d+),(\d+)/);
+          if (match) {
+            finalX = parseInt(match[1], 10) + (dx ?? 0);
+            finalY = parseInt(match[2], 10) + (dy ?? 0);
+          }
+        }
+      }
+      const result = await execCommand("cliclick", [`m:${finalX},${finalY}`]);
       if (result.exitCode !== 0) {
         return {
           content: [
@@ -252,9 +268,10 @@ export function registerMouseTools(server: McpServer) {
         };
       }
       const extra = await afterAction(wait, screenshot);
-      const warn = coordWarning(x, y, displays);
+      const warn = coordWarning(finalX, finalY, displays);
+      const relNote = (dx !== undefined || dy !== undefined) ? ` (relative: dx=${dx ?? 0}, dy=${dy ?? 0})` : "";
       return {
-        content: [{ type: "text", text: `Moved mouse to (${x}, ${y})${warn}` }, ...extra],
+        content: [{ type: "text", text: `Moved mouse to (${finalX}, ${finalY})${relNote}${warn}` }, ...extra],
       };
     }
   );
