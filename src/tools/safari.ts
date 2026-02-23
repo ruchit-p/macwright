@@ -2640,13 +2640,16 @@ end tell`;
       }),
     },
     async ({ selector, attribute, text: textFilter, href: hrefFilter, index, all }) => {
+      const selectorJson = JSON.stringify(selector);
       const textFilterJS = textFilter ? `${buildTextMatchJS(textFilter)}els=Array.from(els).filter(_tm);` : "";
       const hrefFilterJS = hrefFilter ? `els=Array.from(els).filter(function(el){return el.href&&el.href.includes(${JSON.stringify(hrefFilter)})});` : "";
+      const { code: errDiag, ref: errDiagRef } = buildErrDiagJS(selectorJson, textFilter, hrefFilter);
       if (all) {
-        const jsCode = `(function() {
-  var els = document.querySelectorAll(${JSON.stringify(selector)});
-  if (!els.length) return JSON.stringify({found: false, count: 0, selector: ${JSON.stringify(selector)}, url: location.href});
-  ${textFilterJS}${hrefFilterJS}
+        const jsCode = `(function() {try{
+  var els = document.querySelectorAll(${selectorJson});
+  if (!els.length) return JSON.stringify({found: false, count: 0, selector: ${selectorJson}, url: location.href});
+  var _ub=els;${textFilterJS}${hrefFilterJS}
+  if (!els.length) {${errDiag}return JSON.stringify({found: false, count: 0, selector: ${selectorJson}, note: "no match after filter"${errDiagRef}, url: location.href});}
   var attr = ${JSON.stringify(attribute)};
   var items = Array.from(els).slice(0, 100).map(function(el) {
     var val;
@@ -2657,20 +2660,23 @@ end tell`;
     return val === undefined ? null : val;
   });
   return JSON.stringify({found: true, count: items.length, total: els.length, values: items});
+  }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}
 })()`;
         const result = await runSafariJS(jsCode);
         if (result.exitCode !== 0) return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
-        return { content: [{ type: "text", text: result.stdout.trim() }] };
+        const output = result.stdout.trim();
+        try { const d = JSON.parse(output); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
+        return { content: [{ type: "text", text: output }] };
       }
 
       const idx = index ?? 0;
-      const jsCode = `(function() {
-  var els = document.querySelectorAll(${JSON.stringify(selector)});
-  if (!els.length) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, url: location.href});
-  ${textFilterJS}${hrefFilterJS}
-  if (!els.length) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "no match after filter", url: location.href});
+      const jsCode = `(function() {try{
+  var els = document.querySelectorAll(${selectorJson});
+  if (!els.length) return JSON.stringify({found: false, selector: ${selectorJson}, url: location.href});
+  var _ub=els;${textFilterJS}${hrefFilterJS}
+  if (!els.length) {${errDiag}return JSON.stringify({found: false, selector: ${selectorJson}, note: "no match after filter"${errDiagRef}, url: location.href});}
   var el = els[${idx}];
-  if (!el) return JSON.stringify({found: false, selector: ${JSON.stringify(selector)}, note: "index ${idx} out of range ("+els.length+" matches)", url: location.href});
+  if (!el) return JSON.stringify({found: false, selector: ${selectorJson}, note: "index ${idx} out of range ("+els.length+" matches)", url: location.href});
   var attr = ${JSON.stringify(attribute)};
   var val;
   if (attr.startsWith("style.")) { val = getComputedStyle(el)[attr.slice(6)]; }
@@ -2680,12 +2686,15 @@ end tell`;
   var o = {found: true, value: val === undefined ? null : val};
   if (els.length > 1) o.total = els.length;
   return JSON.stringify(o);
+  }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}
 })()`;
       const result = await runSafariJS(jsCode);
       if (result.exitCode !== 0) {
         return { content: [{ type: "text", text: `JS error: ${result.stderr}` }], isError: true };
       }
-      return { content: [{ type: "text", text: result.stdout.trim() }] };
+      const output = result.stdout.trim();
+      try { const d = JSON.parse(output); if (d.error) return { content: [{ type: "text", text: d.error }], isError: true }; } catch {}
+      return { content: [{ type: "text", text: output }] };
     }
   );
 
