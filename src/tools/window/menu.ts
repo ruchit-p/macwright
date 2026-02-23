@@ -149,6 +149,12 @@ export function registerMenuTools(server: McpServer) {
       }),
     },
     async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot }) => {
+      // Validate mutually exclusive modes
+      const modes = [search && "search", listMode && "list", shortcutOnly && "shortcutOnly"].filter(Boolean);
+      if (modes.length > 1) {
+        return errorResult(`Cannot combine ${modes.join(" and ")} — they are mutually exclusive modes.`);
+      }
+
       // Activate target app to ensure menu bar is accessible
       const appWarn = await activateApp(app);
       if (app) await new Promise(r => setTimeout(r, 100));

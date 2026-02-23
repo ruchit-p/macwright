@@ -164,6 +164,14 @@ export function registerKeyboardTools(server: McpServer) {
       }),
     },
     async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, at, wait, paste, verify, returnValue, screenshot }) => {
+      // Validate conflicting params
+      if (charDelay !== undefined && !slowly) {
+        return errorResult("charDelay requires slowly:true — it controls the delay between individual character keystrokes.");
+      }
+      if (verify && submit) {
+        return errorResult("Cannot combine verify and submit — verify uses Cmd+A/Cmd+C which would affect form state after submission.");
+      }
+
       // Focus target app if specified
       const appWarn = await activateApp(app);
 
@@ -391,6 +399,11 @@ export function registerKeyboardTools(server: McpServer) {
         appWarn = await activateApp(app);
         await execCommand("cliclick", [`c:${at.x},${at.y}`]);
         await new Promise(r => setTimeout(r, 100));
+      }
+
+      // Validate conflicting params
+      if (sequence && sequence.length > 0 && rawKey) {
+        return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
       }
 
       // Sequence mode: batch all key combos into single AppleScript call
