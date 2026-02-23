@@ -319,9 +319,13 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after the keypress and include it in the response."),
+        clipboard: z
+          .boolean()
+          .optional()
+          .describe("If true, read and return clipboard content after the keypress. Useful after Cmd+C to get copied text in one call."),
       }),
     },
-    async ({ key, modifiers, app, count, wait, screenshot }) => {
+    async ({ key, modifiers, app, count, wait, screenshot, clipboard }) => {
       // Focus target app if specified
       if (app) {
         await execCommand("/usr/bin/osascript", ["-e",
@@ -377,10 +381,19 @@ export function registerKeyboardTools(server: McpServer) {
         }
       }
 
+      // Read clipboard if requested (e.g. after Cmd+C)
+      let clipboardText = "";
+      if (clipboard) {
+        await new Promise(r => setTimeout(r, 100)); // clipboard needs time to update
+        const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
+        clipboardText = clipResult.stdout;
+      }
+
       const extra = await afterAction(wait, screenshot);
       const countStr = repeat > 1 ? ` (×${repeat})` : "";
+      const clipStr = clipboard ? `\nClipboard (${clipboardText.length} chars): ${clipboardText.length > 500 ? clipboardText.slice(0, 500) + "..." : clipboardText}` : "";
       return {
-        content: [{ type: "text", text: `Pressed: ${desc}${countStr}` }, ...extra],
+        content: [{ type: "text", text: `Pressed: ${desc}${countStr}${clipStr}` }, ...extra],
       };
     }
   );
