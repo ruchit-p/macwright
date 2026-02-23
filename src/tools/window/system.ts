@@ -204,8 +204,31 @@ set miName to name of mi
 if miName is not missing value then
 ignoring case
 if miName contains searchStr then
+set shortcut to ""
+try
+set accel to value of attribute "AXMenuItemCmdChar" of mi
+if accel is not missing value and accel is not "" then
+set mods to ""
+try
+set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
+if modVal is missing value then set modVal to 0
+if modVal is 0 then
+set mods to "Cmd+"
+else if modVal is 1 then
+set mods to "Shift+Cmd+"
+else if modVal is 2 then
+set mods to "Opt+Cmd+"
+else if modVal is 4 then
+set mods to "Ctrl+Cmd+"
+else
+set mods to "Cmd+"
+end if
+end try
+set shortcut to mods & accel
+end if
+end try
 click mi
-return menuName & lb & miName
+return menuName & lb & miName & lb & shortcut
 end if
 end ignoring
 end if
@@ -225,10 +248,15 @@ end tell`;
           const extra = await afterAction(undefined, screenshot);
           return { content: [{ type: "text", text: `No menu item matching "${search}" found` }, ...extra], isError: true };
         }
-        const [foundMenu, foundItem] = output.split("\n");
+        const parts = output.split("\n");
+        const foundMenu = parts[0];
+        const foundItem = parts[1];
+        const foundShortcut = parts[2] || "";
         const extra = await afterAction(wait, screenshot);
+        const info: Record<string, unknown> = { clicked: foundItem, menu: foundMenu, path: [foundMenu, foundItem] };
+        if (foundShortcut) info.shortcut = foundShortcut;
         return {
-          content: [{ type: "text", text: JSON.stringify({ clicked: foundItem, menu: foundMenu, path: [foundMenu, foundItem] }) }, ...extra],
+          content: [{ type: "text", text: JSON.stringify(info) }, ...extra],
         };
       }
 
