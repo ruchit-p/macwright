@@ -150,6 +150,12 @@ export function registerSystemTools(server: McpServer) {
           .describe(
             "If true, list available items at this menu level instead of clicking. Use with empty menuPath [] to discover all top-level menus."
           ),
+        shortcutOnly: z
+          .boolean()
+          .optional()
+          .describe(
+            "If true, read the keyboard shortcut for the menu item WITHOUT clicking it. Returns the shortcut (e.g. 'Cmd+S') so you can use press_key instead."
+          ),
         timeout: z
           .number()
           .optional()
@@ -164,7 +170,7 @@ export function registerSystemTools(server: McpServer) {
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, menuPath, list: listMode, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, menuPath, list: listMode, shortcutOnly, timeout: retryTimeout, wait, screenshot }) => {
       const processLine = app
         ? `set targetProc to ${JSON.stringify(app)}`
         : `set targetProc to name of first application process whose frontmost is true`;
@@ -216,6 +222,73 @@ end tell`;
         }
         return {
           content: [{ type: "text", text: result.stdout.trimEnd() }],
+        };
+      }
+
+      // Shortcut-only mode: read shortcut without clicking
+      if (shortcutOnly) {
+        if (menuPath.length < 2) {
+          return {
+            content: [{ type: "text", text: "menuPath needs at least 2 elements for shortcutOnly (e.g. ['File', 'Save'])." }],
+            isError: true,
+          };
+        }
+        // Build a script that reads the shortcut without clicking
+        const topMenu = JSON.stringify(menuPath[0]);
+        let ref = `menu item ${JSON.stringify(menuPath[menuPath.length - 1])}`;
+        for (let i = menuPath.length - 2; i >= 1; i--) {
+          const name = JSON.stringify(menuPath[i]);
+          ref = `${ref} of menu ${name} of menu item ${name}`;
+        }
+        ref = `${ref} of menu ${topMenu} of menu bar 1`;
+        const shortcutScript = `tell application "System Events"
+${processLine}
+tell process targetProc
+set mi to ${ref}
+set shortcut to ""
+try
+set accel to value of attribute "AXMenuItemCmdChar" of mi
+if accel is not missing value and accel is not "" then
+set mods to ""
+try
+set modVal to value of attribute "AXMenuItemCmdModifiers" of mi
+if modVal is missing value then set modVal to 0
+if modVal is 0 then
+set mods to "Cmd+"
+else if modVal is 1 then
+set mods to "Shift+Cmd+"
+else if modVal is 2 then
+set mods to "Opt+Cmd+"
+else if modVal is 4 then
+set mods to "Ctrl+Cmd+"
+else
+set mods to "Cmd+"
+end if
+end try
+set shortcut to mods & accel
+end if
+end try
+set isEnabled to true
+try
+set isEnabled to enabled of mi
+end try
+return shortcut & "|" & (isEnabled as string)
+end tell
+end tell`;
+        const scResult = await execCommand("/usr/bin/osascript", ["-e", shortcutScript], { timeout: 10000 });
+        if (scResult.exitCode !== 0) {
+          return {
+            content: [{ type: "text", text: `Failed to read shortcut for [${menuPath.join(" > ")}]: ${scResult.stderr}` }],
+            isError: true,
+          };
+        }
+        const [sc, en] = scResult.stdout.trim().split("|");
+        const info: Record<string, unknown> = { menuItem: menuPath.join(" > ") };
+        if (sc) info.shortcut = sc;
+        else info.shortcut = null;
+        if (en === "false") info.enabled = false;
+        return {
+          content: [{ type: "text", text: JSON.stringify(info) }],
         };
       }
 
