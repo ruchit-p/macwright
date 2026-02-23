@@ -108,17 +108,19 @@ end tell`;
       const r = await runWindowAction(app, `click (first button of w whose subrole is "AXCloseButton")`, "close window", title, windowIndex);
       if (!("winTitle" in r)) return r;
       // Handle save-changes dialog if requested
-      let saveNote = "";
+      let saveClicked: string | undefined;
       if (save) {
         const btnName = save === "yes" ? "Save" : "Don't Save";
         await new Promise(r => setTimeout(r, 300)); // let sheet appear
         const br = await execCommand("/usr/bin/osascript", ["-e", buildSaveDialogScript(app, btnName)], { timeout: 3000 });
         if (br.exitCode === 0 && br.stdout.trim() === "clicked") {
-          saveNote = `, saveDialog: clicked ${btnName}`;
+          saveClicked = btnName;
         }
       }
       const extra = await afterAction(wait, screenshot);
-      return textResult(JSON.stringify({ closed: r.winTitle, app }) + saveNote, ...extra);
+      const info: Record<string, unknown> = { closed: r.winTitle, app };
+      if (saveClicked) info.saveDialog = `clicked ${saveClicked}`;
+      return textResult(JSON.stringify(info), ...extra);
     }
   );
 
