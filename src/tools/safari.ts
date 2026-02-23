@@ -756,11 +756,13 @@ end tell`;
       let scrollX = 0, scrollY = 0, pageHeight = 0, viewportHeight = 0, scrolledY = 0;
       let visibleText = "";
       let currentHeading = "";
+      let nextHeading = "";
       try {
         const d = JSON.parse(result.stdout.trim());
         scrollX = d.x; scrollY = d.y; pageHeight = d.ph; viewportHeight = d.vh; scrolledY = d.scrolledY ?? 0;
         visibleText = d.visibleText || "";
         currentHeading = d.currentHeading || "";
+        nextHeading = d.nextHeading || "";
       } catch {
         // Fallback for old format
         [scrollX, scrollY] = result.stdout.trim().split(",").map(Number);
@@ -773,8 +775,7 @@ end tell`;
       const py = pages !== undefined ? scrolledY : (y ?? 0);
       const pagesNote = pages !== undefined ? ` (${pages} page${Math.abs(pages) !== 1 ? "s" : ""} = ${scrolledY}px)` : "";
       const headingNote = currentHeading ? `\nSection: ${currentHeading}` : "";
-      let nextHeadingNote = "";
-      try { const d = JSON.parse(result.stdout.trim()); if (d.nextHeading) nextHeadingNote = `\nNext: ${d.nextHeading}`; } catch {}
+      const nextHeadingNote = nextHeading ? `\nNext: ${nextHeading}` : "";
       const textNote = visibleText ? `\nVisible: ${visibleText}` : "";
       const totalPages = viewportHeight > 0 ? Math.ceil(pageHeight / viewportHeight) : 1;
       const currentPage = viewportHeight > 0 ? Math.floor(scrollY / viewportHeight) + 1 : 1;
