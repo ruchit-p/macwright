@@ -4,15 +4,21 @@ import { execCommand, activateApp } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 
 // Cache all display bounds for coordinate validation (logical pixels)
+// Refreshes every 30s to handle monitor connect/disconnect during session
 type DisplayBounds = { x: number; y: number; w: number; h: number };
 let _allDisplays: DisplayBounds[] | null = null;
+let _displaysTs = 0;
+const DISPLAY_CACHE_TTL = 30_000;
 async function getAllDisplayBounds(): Promise<DisplayBounds[]> {
-  if (_allDisplays) return _allDisplays;
+  if (_allDisplays && Date.now() - _displaysTs < DISPLAY_CACHE_TTL) return _allDisplays;
   try {
     const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
       `ObjC.import('AppKit');var ss=$.NSScreen.screens;var r=[];var mh=ss.objectAtIndex(0).frame.size.height;for(var i=0;i<ss.count;i++){var f=ss.objectAtIndex(i).frame;r.push({x:f.origin.x,y:mh-f.origin.y-f.size.height,w:f.size.width,h:f.size.height})}JSON.stringify(r)`
     ], { timeout: 3000 });
-    if (r.exitCode === 0) _allDisplays = JSON.parse(r.stdout.trim());
+    if (r.exitCode === 0) {
+      _allDisplays = JSON.parse(r.stdout.trim());
+      _displaysTs = Date.now();
+    }
   } catch { /* ignore */ }
   return _allDisplays || [{ x: 0, y: 0, w: 1728, h: 952 }];
 }
@@ -580,21 +586,8 @@ export function registerMouseTools(server: McpServer) {
       }),
     },
     async ({ x: rawX, y: rawY, parent, children, allAttributes, app, windowRelative, screenshot }) => {
-      // Activate target app if specified
       await activateApp(app);
-      // Convert window-relative coords to screen coords
-      let x = rawX, y = rawY;
-      if (windowRelative && app) {
-        const winScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to get position of window 1`;
-        const wr = await execCommand("/usr/bin/osascript", ["-e", winScript], { timeout: 3000 });
-        if (wr.exitCode === 0) {
-          const nums = wr.stdout.match(/-?\d+/g)?.map(Number);
-          if (nums && nums.length >= 2) {
-            x = nums[0] + rawX;
-            y = nums[1] + rawY;
-          }
-        }
-      }
+      const [x, y] = await resolveWindowRelative(rawX, rawY, app, windowRelative);
       const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
         `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
         `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +
