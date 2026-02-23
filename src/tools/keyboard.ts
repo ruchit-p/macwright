@@ -45,6 +45,20 @@ const CLICLICK_NAMED_KEYS = new Set([
   "volume-down", "volume-up",
 ]);
 
+const VALID_MODS = new Set(["cmd", "ctrl", "alt", "shift", "fn"]);
+
+// Parse combo notation like "cmd+shift+s" into key + modifiers
+function parseComboKey(combo: string): { key: string; modifiers?: string[] } {
+  if (!combo.includes("+")) return { key: combo };
+  const parts = combo.split("+");
+  const mods = parts.slice(0, -1).filter(p => VALID_MODS.has(p.toLowerCase()));
+  const lastPart = parts[parts.length - 1];
+  if (mods.length > 0 && lastPart) {
+    return { key: lastPart, modifiers: mods.map(m => m.toLowerCase()) };
+  }
+  return { key: combo };
+}
+
 async function pressKeyAppleScript(
   key: string,
   modifiers?: string[]
@@ -423,18 +437,7 @@ export function registerKeyboardTools(server: McpServer) {
         const pressed: string[] = [];
         for (let i = 0; i < sequence.length; i++) {
           if (i > 0) await new Promise(r => setTimeout(r, stepDelay));
-          let sk = sequence[i];
-          let sm: string[] | undefined;
-          const validModsS = new Set(["cmd", "ctrl", "alt", "shift", "fn"]);
-          if (sk.includes("+")) {
-            const parts = sk.split("+");
-            const mods = parts.slice(0, -1).filter(p => validModsS.has(p.toLowerCase()));
-            const lastPart = parts[parts.length - 1];
-            if (mods.length > 0 && lastPart) {
-              sk = lastPart;
-              sm = mods.map(m => m.toLowerCase());
-            }
-          }
+          const { key: sk, modifiers: sm } = parseComboKey(sequence[i]);
           const as = await pressKeyAppleScript(sk, sm);
           if (!as.success) {
             const cli = await pressKeyCliclick(sk, sm);
@@ -459,18 +462,9 @@ export function registerKeyboardTools(server: McpServer) {
       }
 
       // Parse combo notation like "cmd+shift+s"
-      let key = rawKey;
-      let modifiers = rawModifiers;
-      const validMods = new Set(["cmd", "ctrl", "alt", "shift", "fn"]);
-      if (key.includes("+")) {
-        const parts = key.split("+");
-        const mods = parts.slice(0, -1).filter(p => validMods.has(p.toLowerCase()));
-        const lastPart = parts[parts.length - 1];
-        if (mods.length > 0 && lastPart) {
-          key = lastPart;
-          modifiers = mods.map(m => m.toLowerCase()) as typeof modifiers;
-        }
-      }
+      const parsed = parseComboKey(rawKey);
+      const key = parsed.key;
+      const modifiers = parsed.modifiers ?? rawModifiers;
 
       // Focus target app if specified
       if (!appWarn) appWarn = await activateApp(app);
