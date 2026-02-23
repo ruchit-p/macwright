@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 688
+## Current Iteration: 694
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -541,6 +541,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 686 | menu.ts | **DRY**: Extracted wrapTellProcess helper — DRY'd 5 identical tell-block wrappers (-20 lines) | Phase 5 |
 | 687 | exec.ts, keyboard.ts, management.ts | **DRY**: Extracted formatClipboard helper — DRY'd 3 identical clipboard formatting patterns | Phase 5 |
 | 688 | helpers.ts, elements.ts, page-reading.ts | **DRY**: Extracted buildTimeoutError helper — DRY'd 6 identical timeout+diagnostic blocks in safari tools | Phase 5 |
+| 689 | helpers.ts, scrolling.ts, page-reading.ts | **DRY**: Extended buildTimeoutError to 4 more timeout blocks in scrolling.ts + page-reading.ts | Phase 5 |
+| 690 | read-ui.ts | **DRY**: Extracted asTitleFallback constant — DRY'd 7 identical title→description AppleScript fallback blocks (-21 lines) | Phase 5 |
+| 691 | helpers.ts, elements.ts, page-reading.ts, scrolling.ts | **DRY**: Extracted awaitElement helper — DRY'd 10 timeout+poll+error blocks (buildElementCheckJS + pollForElement + buildTimeoutError) | Phase 5 |
+| 692 | elements.ts, management.ts | **CLEANUP**: Removed 3 unused variables (selectorJson, right, bottom) found by --noUnusedLocals | Phase 5 |
+| 693 | helpers.ts | **CLEANUP**: Un-exported runTimeoutDiag + buildTimeoutError — now internal to helpers.ts (only used via awaitElement) | Phase 5 |
+| 694 | helpers.ts, elements.ts | **DRY**: Extracted buildErrSuffix + added suffix to buildErrDiagJS return — DRY'd 4 identical filter suffix computations | Phase 5 |
 
 ## Key Lessons
 

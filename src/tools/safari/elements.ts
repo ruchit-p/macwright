@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, screenshotError } from "../../utils/capture.js";
 import { isScreenLocked } from "../../utils/screen-lock.js";
-import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildErrSuffix, buildErrDiagJS, awaitElement, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, applyNavInfo, findElementScreenCoords, waitForPageReady, type ClickData } from "./helpers.js";
+import { runSafariJS, pollForElement, getCurrentPageUrl, buildFindElJS, buildErrSuffix, buildErrDiagJS, awaitElement, buildTextMatchJS, buildMouseEventModStr, buildCliclickArgs, buildClickResultObj, buildVisibleTextJS, viewportOffsetJS, applyNavInfo, findElementScreenCoords, waitForPageReady, type ClickData } from "./helpers.js";
 
 export function registerSafariElementTools(server: McpServer) {
   server.registerTool(
@@ -72,8 +72,7 @@ export function registerSafariElementTools(server: McpServer) {
   ${elPropsFn}
   ${textFilter}var els = Array.from(document.querySelectorAll(${selJson}))${textCheck};
   if (!els.length) {${diagCode}return JSON.stringify({error: "No elements found for selector: " + ${selJson}${errSuffix} + _diag + " (on " + location.href + ")"});}
-  var vl = window.screenX + (window.outerWidth - window.innerWidth);
-  var vt = window.screenY + (window.outerHeight - window.innerHeight);
+  ${viewportOffsetJS}
   var total = els.length;
   var _origin=location.origin;
   var _skip=${elemOffset || 0};
@@ -91,8 +90,7 @@ export function registerSafariElementTools(server: McpServer) {
   var el = els[${index ?? 0}];
   if (!el) {${diagCode}return JSON.stringify({error: "No element found for selector: " + ${selJson}${errSuffix} + _diag + " (on " + location.href + ")"});}
   var r = el.getBoundingClientRect();
-  var vl = window.screenX + (window.outerWidth - window.innerWidth);
-  var vt = window.screenY + (window.outerHeight - window.innerHeight);
+  ${viewportOffsetJS}
   var _origin=location.origin;
   var _t=(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,100);if(!_t){var _img=el.querySelector("img");if(_img&&_img.alt)_t="[img: "+_img.alt.trim().slice(0,80)+"]"}var o={x:Math.round(vl+r.left+r.width/2),y:Math.round(vt+r.top+r.height/2),tag:el.tagName.toLowerCase(),text:_t};if(r.width===0&&r.height===0)o.hidden=true;_ep(el,o,_origin);if(els.length>1){o.total=els.length;o.matches=els.slice(0,3).map(function(e){var _et=(e.innerText||e.textContent||"").replace(/\\s+/g," ").trim().slice(0,30);if(!_et){var _eimg=e.querySelector("img");if(_eimg&&_eimg.alt)_et="[img: "+_eimg.alt.trim().slice(0,20)+"]"}return e.tagName.toLowerCase()+":"+_et})}return JSON.stringify(o);
   }catch(e){return JSON.stringify({error:"find_element error: "+e.message+" (on "+location.href+")"});}
@@ -441,8 +439,7 @@ export function registerSafariElementTools(server: McpServer) {
   var hit = document.elementFromPoint(cx, cy);
   var _obscured=null;
   if (hit && !el.contains(hit) && hit !== el) { cx = r.left + Math.min(r.width/4, 20); cy = r.top + Math.min(r.height/4, 10); var hit2=document.elementFromPoint(cx,cy); if(hit2&&!el.contains(hit2)&&hit2!==el){var _ot=hit.tagName.toLowerCase()+(hit.id?"#"+hit.id:hit.className?"."+hit.className.split(" ")[0]:"");_obscured=_ot;} }
-  var vl = window.screenX + (window.outerWidth - window.innerWidth);
-  var vt = window.screenY + (window.outerHeight - window.innerHeight);
+  ${viewportOffsetJS}
   var _origin=location.origin;var _id=el.id||undefined;var _rawH=el.tagName.toLowerCase()==="a"?el.href:"";var _href=_rawH?(_rawH.startsWith(_origin+"/")?_rawH.slice(_origin.length):_rawH===_origin?"/":_rawH):undefined;var _tgt=(el.target&&el.target!=="_self")?el.target:undefined;var _al=el.getAttribute("aria-label")||undefined;var _rl=el.getAttribute("role")||undefined;var _ti2=el.title;var _title=(_ti2&&_ti2!==(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50))?_ti2.slice(0,120):undefined;
   var _o={x:Math.round(vl+cx), y:Math.round(vt+cy), text: (el.innerText||el.textContent||"").replace(/\\s+/g," ").trim().slice(0,50), tag: el.tagName.toLowerCase(), id:_id, title:_title, href:_href, target:_tgt, ariaLabel:_al, role:_rl, total:_total, matches:_matches, _u:location.href};if(r.width===0&&r.height===0)_o.hidden=true;if(_obscured)_o.obscuredBy=_obscured;return JSON.stringify(_o);`}
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"});}})()`;
