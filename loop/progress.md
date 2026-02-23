@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 503
+## Current Iteration: 510
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -361,6 +361,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 501 | management.ts | **FEAT**: focus_window `hide` param makes app invisible without quitting | Phase 5 |
 | 502 | management.ts | **FEAT**: list_windows `allApps` param includes hidden/background apps | Phase 5 |
 | 503 | progress/MEMORY | **DOCS**: progress update for iterations 496-502 | Phase 5 |
+| 504 | mouse.ts | **FEAT**: click `windowRelative` param — window-local coordinates via shared helper | Phase 5 |
+| 505 | mouse.ts | **FEAT**: windowRelative on double_click, right_click, triple_click | Phase 5 |
+| 506 | mouse.ts | **FEAT**: windowRelative on move_mouse and drag | Phase 5 |
+| 507 | mouse.ts | **FEAT**: hover_and_wait windowRelative param | Phase 5 |
+| 508 | mouse.ts | **FEAT**: get_mouse_position `app` param returns window-relative coords | Phase 5 |
+| 509 | screen.ts | **FEAT**: get_screen_size reports `darkMode` when system in dark mode | Phase 5 |
+| 510 | progress/MEMORY | **DOCS**: progress update for iterations 503-509 | Phase 5 |
 
 ## Key Lessons
 
