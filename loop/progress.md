@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 399
+## Current Iteration: 402
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -257,6 +257,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 397 | system.ts | **FEAT**: open_spotlight `waitForApp` param — poll until target app is frontmost | Phase 4 |
 | 398 | system.ts | **FEAT**: click_menu_item `shortcutOnly` — read keyboard shortcut without clicking | Phase 5 |
 | 399 | progress/MEMORY | **DOCS**: progress update for iterations 394-398 | Phase 5 |
+| 400 | system.ts | **FEAT**: wait_for_ui `value` param — wait for element to have specific value (checkbox checked, slider position) | Phase 5 |
+| 401 | screenshot.ts | **FEAT**: screenshot `cursor` param — include mouse cursor in capture (`-C` flag) | Phase 5 |
+| 402 | progress/MEMORY | **DOCS**: progress update for iterations 400-402 | Phase 5 |
 
 ## Key Lessons
 
