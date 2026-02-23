@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 483
+## Current Iteration: 490
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -340,6 +340,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 480 | shell.ts | **FEAT**: run_shell `tail` param — return only last N lines of stdout | Phase 5 |
 | 481 | keyboard.ts | **FEAT**: press_key accepts combo notation (`cmd+shift+s`) with auto-extracted modifiers | Phase 5 |
 | 482 | shell.ts | **FEAT**: run_shell `retries` param — retry on non-zero exit with 2s delay | Phase 5 |
+| 483 | progress/MEMORY | **DOCS**: progress update for iterations 476-482 | Phase 5 |
+| 484 | clipboard.ts | **FEAT**: get_clipboard `types` format lists all available clipboard types | Phase 5 |
+| 485 | clipboard.ts | **FEAT**: set_clipboard `file` param copies file reference for Finder paste | Phase 5 |
+| 486 | system.ts | **FEAT**: click_menu_item `search` param — find and click item across all menus | Phase 5 |
+| 487 | system.ts | **FEAT**: click_menu_item `search` returns keyboard shortcut in response | Phase 5 |
+| 488 | system.ts | **FEAT**: wait_for_ui `notify` param — macOS notification on found/timeout | Phase 5 |
+| 489 | system.ts | **FEAT**: wait_for_ui `clickAfter` param — auto-click element center when found | Phase 5 |
 
 ## Key Lessons
 
