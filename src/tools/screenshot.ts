@@ -71,6 +71,92 @@ async function getAppWindowBounds(app: string, winIdx = 1): Promise<{ x: number;
   return { x: nums[0], y: nums[1], width: nums[2], height: nums[3] };
 }
 
+// Query AX elements with positions in a screen region — for annotating screen_parse results.
+// Returns text labels with center coordinates for cross-referencing with OmniParser output.
+async function queryAXElementsWithPositions(
+  app: string | undefined,
+  regionX: number,
+  regionY: number,
+  regionW: number,
+  regionH: number,
+  timeoutMs: number
+): Promise<Array<{ text: string; cx: number; cy: number; role: string }>> {
+  try {
+    const processLine = app ? `tell process ${JSON.stringify(app)}` : `set fp to name of first application process whose frontmost is true\ntell process fp`;
+    // Tab-separated fields per line: role TAB text TAB cx TAB cy
+    const script = `tell application "System Events"
+${processLine}
+set w to window 1
+set rX to ${regionX}
+set rY to ${regionY}
+set rX2 to ${regionX + regionW}
+set rY2 to ${regionY + regionH}
+set nl to ASCII character 10
+set tab to ASCII character 9
+set output to ""
+set allEls to entire contents of w
+repeat with el in allEls
+try
+set r to role of el
+set elText to ""
+if r is "AXStaticText" then
+try
+set elText to value of el
+end try
+else if r is "AXButton" or r is "AXMenuButton" then
+try
+set elText to title of el
+if elText is "" or elText is missing value then set elText to description of el
+end try
+else if r is "AXTextField" or r is "AXTextArea" then
+try
+set elText to value of el
+if elText is "" or elText is missing value then set elText to value of attribute "AXPlaceholderValue" of el as string
+if elText is "" or elText is missing value then set elText to description of el
+end try
+else if r is "AXPopUpButton" or r is "AXComboBox" then
+try
+set elText to value of el
+end try
+else if r is "AXCheckBox" or r is "AXRadioButton" then
+try
+set elText to title of el
+if elText is "" or elText is missing value then set elText to description of el
+end try
+else if r is "AXLink" then
+try
+set elText to title of el
+if elText is "" or elText is missing value then set elText to description of el
+if elText is "" or elText is missing value then set elText to value of el
+end try
+end if
+if elText is not "" and elText is not missing value then
+set p to position of el
+set s to size of el
+set cx to (item 1 of p) + ((item 1 of s) div 2)
+set cy to (item 2 of p) + ((item 2 of s) div 2)
+if cx >= rX and cx <= rX2 and cy >= rY and cy <= rY2 then
+set output to output & r & tab & elText & tab & (cx as string) & tab & (cy as string) & nl
+end if
+end if
+end try
+end repeat
+return output
+end tell
+end tell`;
+
+    const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: timeoutMs });
+    if (result.exitCode === 0 && result.stdout.trim()) {
+      return result.stdout.trimEnd().split("\n").filter(l => l.length > 0).map(line => {
+        const parts = line.split("\t");
+        if (parts.length < 4) return null;
+        return { role: parts[0], text: parts[1], cx: parseInt(parts[2], 10), cy: parseInt(parts[3], 10) };
+      }).filter((e): e is { text: string; cx: number; cy: number; role: string } => e !== null && !isNaN(e.cx) && !isNaN(e.cy));
+    }
+  } catch { /* ignore — best-effort annotation */ }
+  return [];
+}
+
 function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elements: Array<{ id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean }>; imageSize: number[]; elapsed: number; annotatedImage?: string }> {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify({ image: imageBase64 });
@@ -251,7 +337,8 @@ export function registerScreenshotTools(server: McpServer) {
         "Requires OmniParser server running on port 8650. " +
         "Text elements have 'label' (OCR). Icon elements have 'caption' (Florence-2 AI description — often accurate for UI buttons/labels like 'About', 'Storage') and 'nearbyText' (closest OCR text). " +
         "Use 'app' param to auto-capture a specific app's window (avoids edge-bleed from other windows). " +
-        "Use 'text' filter to search across labels, captions, and nearbyText. Use minTextLength to filter OCR noise.",
+        "Use 'text' filter to search across labels, captions, nearbyText, and axLabel. Use minTextLength to filter OCR noise. " +
+        "Use 'axAnnotate:true' to cross-reference visual elements with Accessibility API labels — adds 'axLabel' field to elements near an AX label (within 60px). Useful for SwiftUI controls that are visually detected but lack AX metadata.",
       inputSchema: z.object({
         app: z.string().optional().describe("App name to capture (e.g. 'System Settings'). Auto-detects window bounds — no manual x/y/width/height needed."),
         window: z.number().int().min(1).optional()
@@ -269,9 +356,11 @@ export function registerScreenshotTools(server: McpServer) {
         screenshot: z.boolean().optional().describe("If true, include the captured screenshot alongside parsed elements for visual context."),
         tag: z.string().optional().describe("Label for this parse result (e.g. 'before', 'after', 'step-3'). Included in output for identification in multi-parse workflows."),
         timeout: z.number().optional().default(60000).describe("Max wait time for OmniParser in ms (default 60s)"),
+        axAnnotate: z.boolean().optional()
+          .describe("If true, cross-reference visual elements with nearby AX (Accessibility API) labels. Adds 'axLabel' field to elements that have a matching AX label within 60px. Useful for SwiftUI controls that show up visually but lack AX labels."),
       }),
     },
-    async ({ app, window: windowIndex, display, x, y, width, height, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout }) => {
+    async ({ app, window: windowIndex, display, x, y, width, height, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate }) => {
       // Validate partial region — all 4 params must be provided together
       const regionParams = [x !== undefined, y !== undefined, width !== undefined, height !== undefined];
       if (regionParams.some(Boolean) && !regionParams.every(Boolean)) {
@@ -377,6 +466,29 @@ export function registerScreenshotTools(server: McpServer) {
           }
         }
 
+        // AX annotation: cross-reference visual elements with AX API labels
+        if (axAnnotate) {
+          const axEls = await queryAXElementsWithPositions(
+            app, regionX, regionY, regionW, regionH, 8000
+          );
+          if (axEls.length > 0) {
+            const axRadius = 60; // pixels — match AX elements within 60px of OmniParser element
+            for (const el of elements) {
+              const ex = el.x as number, ey = el.y as number;
+              let bestDist = Infinity;
+              let bestAx: { text: string; role: string } | null = null;
+              for (const ax of axEls) {
+                const dist = Math.sqrt((ax.cx - ex) ** 2 + (ax.cy - ey) ** 2);
+                if (dist < axRadius && dist < bestDist) {
+                  bestDist = dist;
+                  bestAx = ax;
+                }
+              }
+              if (bestAx) el.axLabel = bestAx.text;
+            }
+          }
+        }
+
         // Apply filters
         const totalBefore = elements.length;
         if (filter === "text") elements = elements.filter((e) => e.type === "text");
@@ -391,9 +503,11 @@ export function registerScreenshotTools(server: McpServer) {
             const label = (e.label as string)?.toLowerCase();
             const caption = (e.caption as string)?.toLowerCase();
             const nearby = (e.nearbyText as string)?.toLowerCase();
+            const axLabel = (e.axLabel as string)?.toLowerCase();
             return (label && label.includes(textFilterLower)) ||
               (caption && caption.includes(textFilterLower)) ||
-              (nearby && nearby.includes(textFilterLower));
+              (nearby && nearby.includes(textFilterLower)) ||
+              (axLabel && axLabel.includes(textFilterLower));
           });
         }
 

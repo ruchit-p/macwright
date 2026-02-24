@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 733
+## Current Iteration: 741
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -629,7 +629,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - Phase B (Real Workflows): COMPLETE
 - Phase C (Improve Based on Usage): COMPLETE
 - Phase D (Advanced): COMPLETE
-- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 738)
+- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 742)
 
 ## Iterations 734-738
 
@@ -657,3 +657,19 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Task**: Fix ax_action pick mode bug with regex text resolution
 - **Result**: pickScript used original `text` and `exact` instead of resolved `searchText` and `useExact` when regex mode was active. Fixed to use correct resolved variables.
 - **Commit**: `[loop-738] fix: ax_action pick mode uses resolved searchText/useExact for regex compatibility`
+
+### Iteration 739
+- **Task**: Fix close_window save dialog info format — was appended as text, now included in JSON
+- **Result**: Save dialog info now part of structured JSON output instead of appended string
+- **Commit**: `[loop-739] fix: close_window save dialog info now in JSON instead of appended text`
+
+### Iteration 740
+- **Task**: Systematic codebase audit — wrap last unwrapped JSON.parse in inspect_element
+- **Result**: Found one unwrapped JSON.parse in mouse.ts:512 (inspect_element tool). All other ~20 JSON.parse calls were already in try-catch. JXA output could be malformed, causing unhandled exception. Wrapped with descriptive error message.
+- **Commit**: `[loop-740] fix: wrap JSON.parse in inspect_element with try-catch for crash safety`
+
+### Iteration 741
+- **Task**: Phase 1 improvement — Annotate screen_parse elements with nearby AX labels
+- **Approach**: Added `queryAXElementsWithPositions` helper to screenshot.ts that queries AX tree for labeled elements in a screen region. Added `axAnnotate:true` param to screen_parse tool that cross-references OmniParser visual elements with AX API labels (within 60px radius). Adds `axLabel` field to matching elements. Text filter now also searches `axLabel`.
+- **Result**: screen_parse can now bridge visual detection (OmniParser) with native AX metadata. Useful for SwiftUI controls that show visually but lack AX labels — can now identify them via surrounding AX labels. `text` filter works on `axLabel` too.
+- **Commit**: `[loop-741] feat: screen_parse axAnnotate param — cross-reference visual elements with AX labels`
