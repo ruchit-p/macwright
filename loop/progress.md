@@ -588,8 +588,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 733-748 | multiple | **FIX/FEAT**: smooth scroll bug, try/catch in page tools, ax_click scrollToVisible perf, menu/dialog screenshot errors, ax_action pick regex fix, close_window JSON save info, JSON.parse try-catch (clipboard, inspect_element), screen_parse axAnnotate param, scroll output message, inspect_element cx/cy, ax_action waitEnabled, read_ui disabled flag + link/progress/disclosure doc, AXTab support (ax_click/ax_action/read_ui/wait_for_ui/screen_parse), read_ui focusedOnly role-aware extraction | Phase 4/5 |
 | 749 | native-ui.ts, system.ts | **FIX**: add AXTab to checked-state role lists in ax_click verify, ax_action result, and wait_for_ui — tab selected state now returns checked:bool instead of value:"1"/"0" | Phase 4 |
 | 750 | screenshot.ts | **FIX**: screen_parse axAnnotate adds AXSlider, AXImage, AXProgressIndicator, AXDisclosureTriangle — queryAXElementsWithPositions now matches axTextExtractAS coverage | Phase 4 |
+| 751 | read-ui.ts | **FIX**: read_ui focusedOnly path interprets AXCheckBox/AXRadioButton/AXDisclosureTriangle/AXTab value as checked:bool — was setting info.value with raw "0"/"1" | Phase 4 |
+| 752 | read-ui.ts | **FIX**: read_ui valueFilter now handles 'tab' type — read_ui(role:"tab", valueFilter:"1") finds selected tab | Phase 4 |
+| 753 | read-ui.ts | **DOCS**: update read_ui descriptions to mention tab selected state in checked param and valueFilter | Phase 5 |
+| 754 | scroll.ts | **IMPROVE**: scroll output shows "to top"/"down 2 pages"/"to right edge" instead of misleading "up 9999 lines"/"down 40 lines" | Phase 5 |
+| 755 | native-ui.ts | **FIX**: ax_click waitEnabled returns error on timeout — was silently clicking disabled button; now consistent with ax_action | Phase 4 |
 
-## Current Iteration: 750
+## Current Iteration: 755
 
 ## Key Lessons
 
