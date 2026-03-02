@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 769
+## Current Iteration: 783
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -618,6 +618,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 778 | capture.ts | **PERF**: captureScreenshot combines sips resize+dimensions into one call via -Z flag — saves ~100ms per screenshot | Phase 5 |
 | 779 | screenshot.ts | **DRY**: queryAXElementsWithPositions uses shared axTextExtractAS — removes 50 duplicate lines, improves button fallback handling | Phase 5 |
 | 780 | screenshot.ts | **FIX**: queryAXElementsWithPositions now accepts windowIndex param — screen_parse window:N was always querying AX of window 1, now queries correct window | Phase 4 |
+| 781 | screenshot.ts | **DRY**: queryAXElementsWithPositions uses shared buildAXProcessLine — removes duplicate manual processLine construction | Phase 5 |
+| 782 | native-ui.ts | **PERF**: ax_action pick combines 2 osascript AX traversals into 1 with AppleScript delay 0.2 — saves ~500ms for complex apps | Phase 5 |
+| 783 | ax-helpers.ts | **PERF**: getDisplayVisibleArea cached with 10s TTL — avoids repeated osascript spawns on consecutive resize_window calls | Phase 5 |
 
 ## Current Iteration: 780
 

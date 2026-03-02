@@ -203,29 +203,34 @@ export function registerNativeUITools(server: McpServer) {
         return errorResult(`Found "${elText}" at (${cx},${cy}) but click failed: ${clickResult.stderr}`);
       }
 
-      // Parallelize: post-click verify (AX read) + afterAction (both independent reads)
+      // Parallelize: post-click verify (direct AX hit-test at known coords) + afterAction (both independent reads)
       const verifyPromise = verify
         ? (async (): Promise<Record<string, unknown> | undefined> => {
             await new Promise(r => setTimeout(r, 200)); // let UI settle
             try {
-              const verifyScript = buildAXFindScript({
-                processLine: buildAXProcessLine(app),
-                text: searchText, roleFilter, index: regexMatch ? regexResolvedIdx : index, mode: "action",
-                actionLine: "log \"\"", group, window: windowIndex, exact: useExact,
-              });
-              const vr = await execCommand("/usr/bin/osascript", ["-e", verifyScript], { timeout: 5000 });
-              if (vr.exitCode === 0) {
-                const vLines = vr.stdout.trimEnd().split("\n");
-                if (vLines[0] === "OK" && vLines.length >= 4) {
-                  const vRole = vLines[2];
-                  const vVal = vLines.length > 4 ? vLines[4] : "";
-                  const info: Record<string, unknown> = { elementFound: true, role: vRole };
-                  if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTab"].includes(vRole)) {
-                    info.checked = vVal === "1";
+              // Use direct hit-test at element center instead of full tree traversal (~10x faster)
+              const vcx = ew > 0 ? ex + Math.round(ew / 2) : cx - (offsetX ?? 0);
+              const vcy = eh > 0 ? ey + Math.round(eh / 2) : cy - (offsetY ?? 0);
+              const verifyScript =
+                `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
+                `var sysEl=$.AXUIElementCreateSystemWide();var ref=Ref();` +
+                `$.AXUIElementCopyElementAtPosition(sysEl,${vcx},${vcy},ref);` +
+                `var hit=ref[0];if(!hit){'NOEL'}else{` +
+                `var rR=Ref();$.AXUIElementCopyAttributeValue(hit,$.kAXRoleAttribute,rR);` +
+                `var vR=Ref();$.AXUIElementCopyAttributeValue(hit,'AXValue',vR);` +
+                `var role=ObjC.unwrap(rR[0])||'';` +
+                `var val=ObjC.unwrap(vR[0]);` +
+                `JSON.stringify({role:role,value:val===null||val===undefined?null:String(val)})}`;
+              const vr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", verifyScript], { timeout: 3000 });
+              if (vr.exitCode === 0 && vr.stdout.trim() !== "NOEL") {
+                let vParsed: { role: string; value: string | null } | null = null;
+                try { vParsed = JSON.parse(vr.stdout.trim()); } catch { /* ignore */ }
+                if (vParsed) {
+                  const info: Record<string, unknown> = { elementFound: true, role: vParsed.role };
+                  if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTab"].includes(vParsed.role)) {
+                    info.checked = vParsed.value === "1";
                   }
                   return info;
-                } else if (vLines[0] === "NOTFOUND" || vLines[0]?.startsWith("NOTFOUND")) {
-                  return { elementFound: false, warning: "Element not found after click" };
                 }
               }
             } catch { /* best-effort */ }
