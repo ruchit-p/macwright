@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 785
+## Current Iteration: 786
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -623,6 +623,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 783 | ax-helpers.ts | **PERF**: getDisplayVisibleArea cached with 10s TTL — avoids repeated osascript spawns on consecutive resize_window calls | Phase 5 |
 | 784 | native-ui.ts | **PERF**: ax_click verify uses direct JXA AX hit-test at known coords — replaces full tree traversal (~10x faster, ~50ms vs ~500ms) | Phase 5 |
 | 785 | exec.ts | **PERF**: getWindowBounds cached with 1s TTL — avoids repeated osascript spawns for windowRelative tool sequences (click, type, scroll, etc.) | Phase 5 |
+| 786 | ax-helpers.ts + native-ui.ts | **PERF**: ax_action waitEnabled merges pre-check into action script — saves 1 AX traversal in happy path (~500ms). ACTION_ERROR now includes elEnabled for disabled-state detection | Phase 5 |
 
 ## Current Iteration: 780
 

@@ -1,6 +1,3 @@
-import { writeFile, unlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../utils/exec.js";
@@ -36,27 +33,10 @@ export function registerAppleScriptTools(server: McpServer) {
     async ({ script, language, timeout, wait, notify, screenshot }) => {
       const langFlag = language === "JavaScript" ? "JavaScript" : "AppleScript";
       const t0 = Date.now();
-      let result: { stdout: string; stderr: string; exitCode: number };
-
-      if (script.includes("\n")) {
-        // Multi-line: write to temp file to avoid shell escaping issues
-        const tmpFile = join(
-          tmpdir(),
-          `macwright-script-${Date.now()}.${langFlag === "JavaScript" ? "js" : "scpt"}`
-        );
-        try {
-          await writeFile(tmpFile, script);
-          result = await execCommand("/usr/bin/osascript", ["-l", langFlag, tmpFile], { timeout });
-        } finally {
-          await unlink(tmpFile).catch(() => {});
-        }
-      } else {
-        // Single-line: use -e for simplicity
-        const args = langFlag === "JavaScript"
-          ? ["-l", "JavaScript", "-e", script]
-          : ["-e", script];
-        result = await execCommand("/usr/bin/osascript", args, { timeout });
-      }
+      // execFile (no shell) — safe to pass multi-line scripts directly via -e
+      // All other tools in the codebase pass multi-line AppleScript via -e without issues
+      const args = langFlag === "JavaScript" ? ["-l", "JavaScript", "-e", script] : ["-e", script];
+      const result = await execCommand("/usr/bin/osascript", args, { timeout });
 
       const elapsed = Date.now() - t0;
       if (result.exitCode !== 0) {
