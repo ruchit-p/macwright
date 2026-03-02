@@ -381,6 +381,7 @@ end ignoring
 if matched then
 try
 set allItems to menu items of menu 1 of el
+set availTitles to ""
 repeat with mi in allItems
 try
 set miTitle to title of mi
@@ -394,8 +395,10 @@ end try
 return "PICKED" & lb & elText & lb & miTitle & lb & newVal
 end if
 end ignoring
+if miTitle is not "" then set availTitles to availTitles & miTitle & lb
 end try
 end repeat
+return "NOTFOUND_ITEMS" & lb & availTitles
 end try
 end if
 end if
@@ -405,8 +408,13 @@ return "NOTFOUND"
 end tell
 end tell`;
         const pickR = await execCommand("/usr/bin/osascript", ["-e", pickScript], { timeout: 10000 });
-        if (pickR.exitCode !== 0 || pickR.stdout.trimEnd() === "NOTFOUND") {
-          return errorResult(`Could not pick "${value}" from popup "${text}": ${pickR.stderr || "menu item not found"}`);
+        const pickOut = pickR.stdout.trimEnd();
+        if (pickR.exitCode !== 0 || pickOut === "NOTFOUND") {
+          return errorResult(`Could not pick "${value}" from popup "${text}": ${pickR.stderr || "popup or menu items not found"}`);
+        }
+        if (pickOut.startsWith("NOTFOUND_ITEMS\n")) {
+          const availItems = pickOut.slice("NOTFOUND_ITEMS\n".length).split("\n").filter(l => l.length > 0);
+          return errorResult(`Could not pick "${value}" from popup "${text}": item not found.\nAvailable options: ${availItems.map(i => `"${i}"`).join(", ")}`);
         }
         const pLines = pickR.stdout.trimEnd().split("\n");
         const extra = await afterAction(wait, screenshot);
