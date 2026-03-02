@@ -828,7 +828,7 @@ end tell`;
         const dButtons = colonIdx2 > 0 ? buttonPart.slice(colonIdx2 + 1).split(", ").filter(b => b.length > 0) : [];
         output.dialog = { detected: true, buttons: dButtons, ...(textPart ? { message: textPart } : {}) };
       }
-      if (roleFilter || textFilter) output.totalUnfiltered = elements.length;
+      if (roleFilter || textFilter || checkedFilter !== undefined || enabledFilter !== undefined || valueFilter || boundsFilter || nearFilter || interactiveOnly) output.totalUnfiltered = elements.length;
       const elapsed = Date.now() - t0;
       if (elapsed >= 500) output.elapsed = `${(elapsed / 1000).toFixed(1)}s`;
 
