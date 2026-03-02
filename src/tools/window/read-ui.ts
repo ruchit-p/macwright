@@ -318,7 +318,10 @@ set focT to title of focEl as string
 end try
 if focT is "" or focT is missing value then
 try
+-- Skip value for roles where it is binary state (0/1), not text
+if focR is not "AXCheckBox" and focR is not "AXRadioButton" and focR is not "AXDisclosureTriangle" and focR is not "AXTab" then
 set focT to value of focEl as string
+end if
 end try
 end if
 if focT is "" or focT is missing value then
