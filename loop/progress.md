@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 745
+## Current Iteration: 746
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -629,7 +629,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - Phase B (Real Workflows): COMPLETE
 - Phase C (Improve Based on Usage): COMPLETE
 - Phase D (Advanced): COMPLETE
-- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 745)
+- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 746)
 
 ## Iterations 734-738
 
@@ -696,3 +696,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Approach**: (1) Fixed `parts.includes("D")` bug in read-ui.ts — this incorrectly marked elements as disabled whenever ANY field in the tab-delimited line was "D" (e.g., a button titled "D"). Fixed by computing specific expected index: `coordStart + (parts.length >= coordStart + 4 ? 4 : 0)`. (2) Updated role description in ax_click and ax_action to include 'link', 'progress', 'disclosure' which were already supported by axRoleMap but undocumented.
 - **Result**: Elements whose text is literally "D" no longer get falsely marked as disabled. Role filter docs are complete.
 - **Commit**: `[loop-745] fix: read_ui disabled flag checks position not includes + document link/progress/disclosure roles`
+
+### Iteration 746
+- **Task**: Add AXTab support to ax_click, ax_action, and read_ui
+- **Problem**: AXTab elements (tabs in tabbed interfaces — Finder prefs, app preferences, System Settings tabs, etc.) were completely invisible. axTextExtractAS didn't handle AXTab, so tab elements were skipped (elText=""), making it impossible to find/click tabs by name.
+- **Fix**: (1) Added AXTab handling to axTextExtractAS in ax-helpers.ts (title→description fallback). (2) Added `tab: ["AXTab"]` to axRoleMap. (3) Added AXTab handling to read_ui AppleScript (code "A") with selected state (value=1/0). (4) Updated roleMap A→"tab", added "tab" to interactiveOnly. (5) Updated role descriptions in read_ui and ax_click/ax_action.
+- **Commit**: `[loop-746] feat: add AXTab support to ax_click, ax_action, and read_ui`
