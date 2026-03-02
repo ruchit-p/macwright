@@ -73,6 +73,7 @@ export const axRoleMap: Record<string, string[]> = {
   link: ["AXLink"],
   progress: ["AXProgressIndicator"],
   disclosure: ["AXDisclosureTriangle"],
+  tab: ["AXTab"],
 };
 
 export function buildAXProcessLine(app?: string): string {
@@ -162,6 +163,15 @@ set elText to (value of el) as string
 end try
 end if
 else if r is "AXDisclosureTriangle" then
+try
+set elText to title of el
+end try
+if elText is "" or elText is missing value then
+try
+set elText to description of el
+end try
+end if
+else if r is "AXTab" then
 try
 set elText to title of el
 end try
