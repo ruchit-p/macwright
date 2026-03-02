@@ -235,7 +235,7 @@ repeat with a in acts
 set actNames to actNames & a & ", "
 end repeat
 end try
-return "ACTION_ERROR" & lb & errMsg & lb & actNames
+return "ACTION_ERROR" & lb & errMsg & lb & actNames & lb & elEnabled
 end try
 set newVal to ""
 try

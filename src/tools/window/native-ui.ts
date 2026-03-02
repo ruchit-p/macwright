@@ -326,27 +326,6 @@ export function registerNativeUITools(server: McpServer) {
         useExact = true;
         resolvedIndex = resolved.sameTextIndex;
       }
-      // waitEnabled: check enabled state before performing action (skip for pick/getValue/scrollToVisible)
-      if (waitEnabled && action !== "pick" && action !== "getValue" && action !== "scrollToVisible") {
-        const checkScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: searchText, roleFilter, index: resolvedIndex, mode: "click", group, window: windowIndex, exact: useExact,
-        });
-        const enableDeadline = Date.now() + waitEnabled;
-        while (true) {
-          const cr = await execCommand("/usr/bin/osascript", ["-e", checkScript], { timeout: 5000 });
-          if (cr.exitCode === 0) {
-            const cl = cr.stdout.trimEnd().split("\n");
-            // FOUND\telText\tcx\tcy\tx\ty\tw\th\trole\tenabled — enabled at index 9
-            if (cl[0] === "FOUND" && cl.length >= 10 && cl[9] !== "0") break;
-          }
-          if (Date.now() >= enableDeadline) {
-            const extra2 = screenshot ? await afterAction(undefined, true) : [];
-            return errorResult(`Element "${text}" still disabled after ${waitEnabled}ms`, ...extra2);
-          }
-          await new Promise(r => setTimeout(r, 500));
-        }
-      }
       // Pick mode: open popup menu and select option by title
       // Single script: find popup → AXShowMenu → delay 0.2 → find and click menu item (1 AX traversal instead of 2)
       if (action === "pick") {
@@ -457,10 +436,25 @@ end tell`;
         text: searchText, roleFilter, index: resolvedIndex, mode: "action", actionLine, group, window: windowIndex, exact: useExact,
       });
 
-      const r = await axRetryLoop(script, "ax_action", { text: searchText, roleFilter, app, retryTimeout });
-      if ("error" in r) return axErrorWithScreenshot(r, screenshot);
+      // waitEnabled: run action directly and retry if element is disabled — avoids 2 AX traversals in happy path
+      // (ACTION_ERROR output now includes elEnabled at lines[3] so we can detect disabled vs real errors)
+      const enableDeadline = (waitEnabled && action !== "getValue" && action !== "scrollToVisible")
+        ? Date.now() + waitEnabled : 0;
+      let r: Awaited<ReturnType<typeof axRetryLoop>>;
+      while (true) {
+        r = await axRetryLoop(script, "ax_action", { text: searchText, roleFilter, app, retryTimeout });
+        if ("error" in r) return axErrorWithScreenshot(r, screenshot);
+        const rLines = r.output.split("\n");
+        // ACTION_ERROR with elEnabled="0" (lines[3]) → element disabled, action rejected → retry within deadline
+        if (enableDeadline && rLines[0] === "ACTION_ERROR" && rLines[3] === "0") {
+          if (Date.now() < enableDeadline) { await new Promise(res => setTimeout(res, 500)); continue; }
+          const extra2 = screenshot ? await afterAction(undefined, true) : [];
+          return errorResult(`Element "${text}" still disabled after ${waitEnabled}ms`, ...extra2);
+        }
+        break;
+      }
 
-      const lines = r.output.split("\n");
+      const lines = r!.output.split("\n");
       if (lines[0] === "SKIPPED") return axSkippedResult(lines, index, text);
       if (lines[0] === "ACTION_ERROR") {
         const errMsg = lines[1] || "unknown error";
