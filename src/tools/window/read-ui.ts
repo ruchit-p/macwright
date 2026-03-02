@@ -20,7 +20,7 @@ export function registerReadUITool(server: McpServer) {
         "Read UI elements from a native macOS app via Accessibility API. Uses 'entire contents' for fast bulk traversal. " +
         "Returns labels (text), buttons, text fields (input), checkboxes, popups, sliders, radio buttons, images, links, progress indicators, and disclosure triangles — each with " +
         "screen coordinates (x, y, width, height) plus center (cx, cy) ready for click(). Coordinates are logical pixels. " +
-        "Input fields include placeholder and label. Sliders include min/max range. Checkboxes/radios/disclosures show checked state. " +
+        "Input fields include placeholder and label. Sliders include min/max range. Checkboxes/radios/disclosures/tabs show checked/selected state. " +
         "Use 'role' filter to narrow results. Use 'text' filter for case-insensitive match (searches text, placeholder, and label). " +
         "Use 'sort' to order by visual position. Use 'group' to scope to toolbar/sidebar/content. " +
         "Detects open sheets/dialogs and focused element. Great for native app automation without screenshots.",
@@ -68,11 +68,11 @@ export function registerReadUITool(server: McpServer) {
         }).optional()
           .describe("Find elements near a screen coordinate, sorted by distance from the point. Only returns elements whose center is within radius pixels. Useful for 'what's near this point?' queries."),
         checked: z.boolean().optional()
-          .describe("Filter checkboxes/radios/disclosures by checked state. true = only checked, false = only unchecked."),
+          .describe("Filter checkboxes/radios/disclosures/tabs by checked/selected state. true = only checked/selected, false = only unchecked/unselected."),
         enabled: z.boolean().optional()
           .describe("Filter by enabled state. true = only enabled elements, false = only disabled elements. Useful for finding greyed-out controls."),
         valueFilter: z.string().optional()
-          .describe("Filter elements by their value (case-insensitive substring). For inputs: text content. For popups: selected option. For sliders: current value. For checkboxes: '1' or '0'. Complements 'text' which filters by label/title."),
+          .describe("Filter elements by their value (case-insensitive substring). For inputs: text content. For popups: selected option. For sliders: current value. For checkboxes/radios/disclosures/tabs: '1'/'true' (checked/selected) or '0'/'false' (unchecked). Complements 'text' which filters by label/title."),
         focusedOnly: z.boolean().optional()
           .describe("If true, return ONLY the currently focused element. Much faster than full traversal — skips entire contents scan. Returns role, text, value, position, enabled state."),
         windowRelative: z.boolean().optional()
