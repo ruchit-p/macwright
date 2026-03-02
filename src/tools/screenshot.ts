@@ -363,7 +363,7 @@ export function registerScreenshotTools(server: McpServer) {
         "Text elements have 'label' (OCR). Icon elements have 'caption' (Florence-2 AI description — often accurate for UI buttons/labels like 'About', 'Storage') and 'nearbyText' (closest OCR text). " +
         "Use 'app' param to auto-capture a specific app's window (avoids edge-bleed from other windows). " +
         "Use 'text' filter to search across labels, captions, nearbyText, and axLabel. Use minTextLength to filter OCR noise. " +
-        "Use 'axAnnotate:true' to cross-reference visual elements with Accessibility API labels — adds 'axLabel' field to elements near an AX label (within 60px). Useful for SwiftUI controls that are visually detected but lack AX metadata.",
+        "Use 'axAnnotate:true' to cross-reference visual elements with Accessibility API labels — adds 'axLabel' and 'axRole' fields to elements near an AX label (within 60px). Useful for SwiftUI controls that are visually detected but lack AX metadata.",
       inputSchema: z.object({
         app: z.string().optional().describe("App name to capture (e.g. 'System Settings'). Auto-detects window bounds — no manual x/y/width/height needed."),
         window: z.number().int().min(1).optional()
@@ -509,7 +509,10 @@ export function registerScreenshotTools(server: McpServer) {
                   bestAx = ax;
                 }
               }
-              if (bestAx) el.axLabel = bestAx.text;
+              if (bestAx) {
+                el.axLabel = bestAx.text;
+                el.axRole = bestAx.role;
+              }
             }
           }
         }
