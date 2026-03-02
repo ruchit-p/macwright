@@ -7,7 +7,7 @@ import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult, getAllDisplayBounds } from "../utils/exec.js";
-import { axTextExtractAS } from "./window/ax-helpers.js";
+import { axTextExtractAS, buildAXProcessLine } from "./window/ax-helpers.js";
 import { wakeDisplay } from "../utils/capture.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
 
@@ -84,10 +84,9 @@ async function queryAXElementsWithPositions(
   windowIndex?: number
 ): Promise<Array<{ text: string; cx: number; cy: number; role: string }>> {
   try {
-    const processLine = app ? `tell process ${JSON.stringify(app)}` : `set fp to name of first application process whose frontmost is true\ntell process fp`;
     // Tab-separated fields per line: role TAB text TAB cx TAB cy
     const script = `tell application "System Events"
-${processLine}
+${buildAXProcessLine(app)}
 set w to window ${windowIndex ?? 1}
 set rX to ${regionX}
 set rY to ${regionY}
