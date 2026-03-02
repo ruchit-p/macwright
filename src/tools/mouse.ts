@@ -505,7 +505,11 @@ export function registerMouseTools(server: McpServer) {
           `try{var cv=Ref();$.AXUIElementCopyAttributeValue(kid,'AXValue',cv);var cvv=ObjC.unwrap(cv[0]);if(cvv!==null&&cvv!==undefined)co.value=cvv}catch(e){}` +
           `o.children.push(co)}if(kids.length>20)o.childrenTruncated=kids.length}}catch(e){}` : "") +
         `JSON.stringify(o)}`;
-      const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 5000 });
+      // Parallelize: AX inspection + screenshot (both read-only — inspect doesn't change state)
+      const [result, extra] = await Promise.all([
+        execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", axScript], { timeout: 5000 }),
+        afterAction(undefined, screenshot),
+      ]);
       if (result.exitCode !== 0) return errorResult(`Inspect failed: ${result.stderr}`);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let parsed: any;
@@ -525,7 +529,6 @@ export function registerMouseTools(server: McpServer) {
         parsed.cx = Math.round(parsed.Position.x + parsed.Size.width / 2);
         parsed.cy = Math.round(parsed.Position.y + parsed.Size.height / 2);
       }
-      const extra = await afterAction(undefined, screenshot);
       return textResult(`${JSON.stringify(parsed)}${appWarn}`, ...extra);
     }
   );
