@@ -61,15 +61,27 @@ export function buildCliclickArgs(cmds: string | string[], modifiers?: string[])
 
 // Get an app's window position + size via AX API. Returns null on failure.
 // If app is undefined, queries frontmost app. windowIndex is 1-based.
+// Cached per "app:windowIndex" with 1s TTL — windows rarely move between rapid tool calls.
+const _windowBoundsCache = new Map<string, { result: { x: number; y: number; width: number; height: number } | null; ts: number }>();
 export async function getWindowBounds(app?: string, windowIndex = 1): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  if (app) {
+    const key = `${app}:${windowIndex}`;
+    const cached = _windowBoundsCache.get(key);
+    if (cached && Date.now() - cached.ts < 1_000) return cached.result;
+  }
   const script = app
     ? `tell application "System Events" to tell process ${JSON.stringify(app)} to get {position, size} of window ${windowIndex}`
     : `tell application "System Events"\nset fp to first application process whose frontmost is true\ntell fp\nreturn {position, size} of window ${windowIndex}\nend tell\nend tell`;
   const r = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 3000 });
-  if (r.exitCode !== 0) return null;
+  if (r.exitCode !== 0) {
+    if (app) _windowBoundsCache.set(`${app}:${windowIndex}`, { result: null, ts: Date.now() });
+    return null;
+  }
   const nums = r.stdout.match(/-?\d+/g)?.map(Number);
   if (!nums || nums.length < 4) return null;
-  return { x: nums[0], y: nums[1], width: nums[2], height: nums[3] };
+  const result = { x: nums[0], y: nums[1], width: nums[2], height: nums[3] };
+  if (app) _windowBoundsCache.set(`${app}:${windowIndex}`, { result, ts: Date.now() });
+  return result;
 }
 
 // Resolve window-relative coordinates to absolute screen coords
