@@ -385,11 +385,12 @@ end tell`;
               info.clicked = true;
             }
             // Parallelize: notify + afterAction (both independent post-find reads)
+            // Use 300ms post-click delay when clickAfter+screenshot — let UI react before capture
             const [, extra] = await Promise.all([
               notify ? execCommand("/usr/bin/osascript", ["-e",
                 `display notification "Found: ${foundText.replace(/"/g, '\\"')}" with title "wait_for_ui"`
               ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
-              afterAction(undefined, screenshot),
+              afterAction(clickAfter && screenshot ? 300 : undefined, screenshot),
             ]);
             return textResult(JSON.stringify(info), ...extra);
           }
