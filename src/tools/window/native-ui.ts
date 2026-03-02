@@ -354,7 +354,7 @@ export function registerNativeUITools(server: McpServer) {
           text: searchText, roleFilter: roleFilter || "popup", index: resolvedIndex, mode: "action", actionLine: showMenuAction, group, window: windowIndex, exact: useExact,
         });
         const showR = await axRetryLoop(showScript, "ax_action", { text, roleFilter: roleFilter || "popup", app, retryTimeout });
-        if ("error" in showR) return showR.error;
+        if ("error" in showR) return axErrorWithScreenshot(showR, screenshot);
         if (!showR.output.startsWith("OK")) {
           return errorResult(`Failed to open popup menu: ${showR.output}`);
         }

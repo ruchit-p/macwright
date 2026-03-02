@@ -600,8 +600,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 760 | read-ui.ts | **FIX**: read_ui header focusInfo skips value for binary-state roles (AXCheckBox/AXRadioButton/AXDisclosureTriangle/AXTab) — avoids showing "1"/"0" as focused element text | Phase 4 |
 | 761 | read-ui.ts | **FIX**: read_ui focusedOnly now applies windowRelative coordinate adjustment — was silently ignoring windowRelative:true in focusedOnly mode | Phase 4 |
 | 762 | keyboard.ts | **FIX**: press_key sequence path now supports focusedElement param — was silently ignored; now parallelizes clipboard+focusedElement+afterAction like single-key path | Phase 4 |
+| 763 | native-ui.ts | **FIX**: ax_action pick mode showMenu error uses axErrorWithScreenshot — was returning error without screenshot even when screenshot:true requested | Phase 4 |
 
-## Current Iteration: 762
+## Current Iteration: 763
 
 ## Key Lessons
 
@@ -749,3 +750,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Problem**: The sequence path (lines 413-448) handled clipboard but not focusedElement. The single-key path correctly parallelizes clipboard+focusedElement+afterAction, but sequence path did not. Calling press_key(sequence:[...], focusedElement:true) would silently return without the focused element info.
 - **Fix**: Replaced sequential clipboard-then-afterAction with parallel Promise.all([seqClipPromise, seqFePromise, afterAction]) — same pattern as single-key path. Added focusStr to output string.
 - **Commit**: `[loop-762] fix: press_key sequence path now supports focusedElement param`
+
+### Iteration 763
+- **Task**: Fix ax_action pick mode error path missing screenshot
+- **Problem**: ax_action pick mode uses showR.error directly when the initial AXShowMenu fails, bypassing `axErrorWithScreenshot`. All other error paths in ax_click and ax_action use `axErrorWithScreenshot(r, screenshot)` to include screenshot in errors. Pick mode was inconsistent.
+- **Fix**: Changed `return showR.error` to `return axErrorWithScreenshot(showR, screenshot)` in pick mode error path.
+- **Commit**: `[loop-763] fix: ax_action pick mode showMenu error uses axErrorWithScreenshot for consistent screenshot behavior`
