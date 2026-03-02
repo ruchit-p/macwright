@@ -439,8 +439,8 @@ export function registerMouseTools(server: McpServer) {
       title: "Inspect Element at Coordinates",
       description:
         "Get detailed Accessibility info about the native UI element at specific screen coordinates. " +
-        "Returns app name, element role, title, value, enabled state, position, size, and available actions. " +
-        "Useful for understanding what's at a specific point on screen before clicking.",
+        "Returns app name, element role, title, value, enabled state, position, size, center (cx/cy), and available actions. " +
+        "cx/cy are ready-to-use center coordinates for click(). Useful for understanding what's at a specific point on screen before clicking.",
       inputSchema: z.object({
         x: z.number().describe("X coordinate in logical screen pixels"),
         y: z.number().describe("Y coordinate in logical screen pixels"),
@@ -521,6 +521,11 @@ export function registerMouseTools(server: McpServer) {
       if (parsed.Size?._) {
         const nums = String(parsed.Size._).match(/[-\d.]+/g);
         if (nums && nums.length >= 2) parsed.Size = { width: +nums[0], height: +nums[1] };
+      }
+      // Add center coordinates (cx, cy) for direct use with click() — consistent with read_ui output
+      if (typeof parsed.Position?.x === "number" && typeof parsed.Size?.width === "number") {
+        parsed.cx = Math.round(parsed.Position.x + parsed.Size.width / 2);
+        parsed.cy = Math.round(parsed.Position.y + parsed.Size.height / 2);
       }
       const extra = await afterAction(undefined, screenshot);
       return textResult(`${JSON.stringify(parsed)}${appWarn}`, ...extra);
