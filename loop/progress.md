@@ -593,8 +593,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 753 | read-ui.ts | **DOCS**: update read_ui descriptions to mention tab selected state in checked param and valueFilter | Phase 5 |
 | 754 | scroll.ts | **IMPROVE**: scroll output shows "to top"/"down 2 pages"/"to right edge" instead of misleading "up 9999 lines"/"down 40 lines" | Phase 5 |
 | 755 | native-ui.ts | **FIX**: ax_click waitEnabled returns error on timeout — was silently clicking disabled button; now consistent with ax_action | Phase 4 |
+| 756 | screenshot.ts | **FEAT**: screen_parse axAnnotate adds axRole field alongside axLabel — OmniParser elements now get both AX role and label for SwiftUI control identification | Phase 5 |
 
-## Current Iteration: 755
+## Current Iteration: 756
 
 ## Key Lessons
 

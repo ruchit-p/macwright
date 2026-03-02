@@ -210,7 +210,7 @@ export function registerNativeUITools(server: McpServer) {
             try {
               const verifyScript = buildAXFindScript({
                 processLine: buildAXProcessLine(app),
-                text: searchText, roleFilter, index: regexMatch ? 0 : index, mode: "action",
+                text: searchText, roleFilter, index: regexMatch ? regexResolvedIdx : index, mode: "action",
                 actionLine: "log \"\"", group, window: windowIndex, exact: useExact,
               });
               const vr = await execCommand("/usr/bin/osascript", ["-e", verifyScript], { timeout: 5000 });
