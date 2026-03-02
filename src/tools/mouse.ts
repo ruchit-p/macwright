@@ -129,16 +129,17 @@ export function registerMouseTools(server: McpServer) {
         const result = await execCommand("cliclick", args);
         if (result.exitCode !== 0) return errorResult(`Click failed: ${result.stderr}`);
       }
-      const extra = await afterAction(wait, screenshot);
+      // Parallelize: afterAction (wait+screenshot) + hitTest (both are read-only post-click queries)
+      const [extra, hitData] = await Promise.all([
+        afterAction(wait, screenshot),
+        hitTest ? axHitTest(x, y) : Promise.resolve(null),
+      ]);
       const warn = coordWarning(x, y, displays);
       const modStr = formatModifiers(modifiers);
       let hitInfo = "";
-      if (hitTest) {
-        const info = await axHitTest(x, y);
-        if (info) {
-          const label = info.title || info.description || info.value || "";
-          hitInfo = ` — hit: ${info.role}${label ? ` "${label}"` : ""} in ${info.app}`;
-        }
+      if (hitData) {
+        const label = hitData.title || hitData.description || hitData.value || "";
+        hitInfo = ` — hit: ${hitData.role}${label ? ` "${label}"` : ""} in ${hitData.app}`;
       }
       return textResult(`Clicked${totalClicks > 1 ? ` ${totalClicks}x` : ""} at (${x}, ${y})${modStr}${hitInfo}${warn}${appWarn}`, ...extra);
     }

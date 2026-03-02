@@ -602,8 +602,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 762 | keyboard.ts | **FIX**: press_key sequence path now supports focusedElement param — was silently ignored; now parallelizes clipboard+focusedElement+afterAction like single-key path | Phase 4 |
 | 763 | native-ui.ts | **FIX**: ax_action pick mode showMenu error uses axErrorWithScreenshot — was returning error without screenshot even when screenshot:true requested | Phase 4 |
 | 764 | system.ts | **FIX**: wait_for_ui expectedValue double-increment bug — when targetIdx element had wrong value, matchIdx jumped by 2 (once inside checkVal block, once by outer increment), skipping the next element. Fixed by removing inner increment and flipping condition to `is` instead of `is not`. | Phase 4 |
+| 765 | mouse.ts | **PERF**: parallelize click hitTest + afterAction — hitTest AX query now runs concurrently with screenshot/wait instead of sequentially after | Phase 5 |
 
-## Current Iteration: 764
+## Current Iteration: 765
 
 ## Key Lessons
 
@@ -757,6 +758,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Problem**: ax_action pick mode uses showR.error directly when the initial AXShowMenu fails, bypassing `axErrorWithScreenshot`. All other error paths in ax_click and ax_action use `axErrorWithScreenshot(r, screenshot)` to include screenshot in errors. Pick mode was inconsistent.
 - **Fix**: Changed `return showR.error` to `return axErrorWithScreenshot(showR, screenshot)` in pick mode error path.
 - **Commit**: `[loop-763] fix: ax_action pick mode showMenu error uses axErrorWithScreenshot for consistent screenshot behavior`
+
+### Iteration 765
+- **Task**: Parallelize click hitTest with afterAction
+- **Problem**: `click` with `hitTest: true` ran the AX hit-test query sequentially after `afterAction` (wait+screenshot). This was unnecessary since both are read-only post-click operations. Roughly 200-400ms extra latency when using `hitTest: true, screenshot: true`.
+- **Fix**: Wrapped `afterAction` and `axHitTest` in `Promise.all` — same pattern used elsewhere in the codebase (open_app, get_frontmost_app, etc.).
+- **Commit**: `[loop-765] perf: parallelize click hitTest + afterAction — concurrent AX query + screenshot`
 
 ### Iteration 764
 - **Task**: Fix wait_for_ui expectedValue double-increment bug
