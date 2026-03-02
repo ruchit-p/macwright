@@ -129,6 +129,26 @@ set elText to title of el
 if elText is "" or elText is missing value then set elText to description of el
 if elText is "" or elText is missing value then set elText to value of el
 end try
+else if r is "AXSlider" then
+try
+set v to value of el
+set elText to (v as string)
+end try
+else if r is "AXImage" then
+try
+set elText to title of el
+if elText is "" or elText is missing value then set elText to description of el
+end try
+else if r is "AXProgressIndicator" then
+try
+set elText to description of el
+if elText is "" or elText is missing value then set elText to (value of el) as string
+end try
+else if r is "AXDisclosureTriangle" then
+try
+set elText to title of el
+if elText is "" or elText is missing value then set elText to description of el
+end try
 else if r is "AXTab" then
 try
 set elText to title of el
