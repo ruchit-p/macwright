@@ -19,7 +19,11 @@ JSON.stringify(o);`;
 
 // Get a display's visible area in screen coordinates (top-left origin).
 // Returns {x, y, w, h} where y accounts for menu bar. Returns null on failure.
+// Cached with 10s TTL — screen layout changes rarely (Dock position/autohide changes clear on next expiry).
+const _visibleAreaCache = new Map<number, { result: { x: number; y: number; w: number; h: number } | null; ts: number }>();
 export async function getDisplayVisibleArea(display: number): Promise<{ x: number; y: number; w: number; h: number } | null> {
+  const cached = _visibleAreaCache.get(display);
+  if (cached && Date.now() - cached.ts < 10_000) return cached.result;
   try {
     const dispIdx = display - 1;
     const script = `ObjC.import('AppKit');var screens=$.NSScreen.screens;` +
@@ -27,8 +31,9 @@ export async function getDisplayVisibleArea(display: number): Promise<{ x: numbe
       `var v=s.visibleFrame;var mh=screens.objectAtIndex(0).frame.size.height;` +
       `JSON.stringify({x:v.origin.x,y:mh-v.origin.y-v.size.height,w:v.size.width,h:v.size.height})`;
     const sr = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 3000 });
-    if (sr.exitCode !== 0) return null;
-    return JSON.parse(sr.stdout.trim());
+    const result = sr.exitCode === 0 ? JSON.parse(sr.stdout.trim()) as { x: number; y: number; w: number; h: number } : null;
+    _visibleAreaCache.set(display, { result, ts: Date.now() });
+    return result;
   } catch { return null; }
 }
 
