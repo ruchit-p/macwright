@@ -121,8 +121,15 @@ $.CGEventPost($.kCGHIDEventTap, event);
       const extra = await afterAction(wait, screenshot);
       const modStr = formatModifiers(modifiers);
       const parts: string[] = [];
-      if (amount !== 0) parts.push(`${amount > 0 ? "down" : "up"} ${Math.abs(amount)} lines`);
-      if (hAmount !== 0) parts.push(`${hAmount > 0 ? "right" : "left"} ${Math.abs(hAmount)} lines`);
+      if (toTop) parts.push("to top");
+      else if (toBottom) parts.push("to bottom");
+      else if (amount !== 0) {
+        const dir = amount > 0 ? "down" : "up";
+        parts.push(pages ? `${dir} ${Math.abs(pages)} page${Math.abs(pages) !== 1 ? "s" : ""}` : `${dir} ${Math.abs(amount)} lines`);
+      }
+      if (toLeft) parts.push("to left edge");
+      else if (toRight) parts.push("to right edge");
+      else if (hAmount !== 0) parts.push(`${hAmount > 0 ? "right" : "left"} ${Math.abs(hAmount)} lines`);
       const scrollDesc = parts.length ? parts.join(", ") : "0 lines";
       return textResult(`Scrolled ${scrollDesc} at (${x}, ${y})${modStr}${appWarn}`, ...extra);
     }
