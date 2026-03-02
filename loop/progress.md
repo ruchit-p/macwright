@@ -604,8 +604,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 764 | system.ts | **FIX**: wait_for_ui expectedValue double-increment bug — when targetIdx element had wrong value, matchIdx jumped by 2 (once inside checkVal block, once by outer increment), skipping the next element. Fixed by removing inner increment and flipping condition to `is` instead of `is not`. | Phase 4 |
 | 765 | mouse.ts | **PERF**: parallelize click hitTest + afterAction — hitTest AX query now runs concurrently with screenshot/wait instead of sequentially after | Phase 5 |
 | 766 | mouse.ts | **PERF**: parallelize hover_and_wait axHitTest + screenshot — both read-only post-hover, can run concurrently | Phase 5 |
+| 767 | dialog.ts | **PERF**: parallelize get_selected_text clipboard fallback — pbpaste (with 100ms settle) + screenshot now run concurrently | Phase 5 |
 
-## Current Iteration: 766
+## Current Iteration: 767
 
 ## Key Lessons
 
@@ -759,6 +760,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Problem**: ax_action pick mode uses showR.error directly when the initial AXShowMenu fails, bypassing `axErrorWithScreenshot`. All other error paths in ax_click and ax_action use `axErrorWithScreenshot(r, screenshot)` to include screenshot in errors. Pick mode was inconsistent.
 - **Fix**: Changed `return showR.error` to `return axErrorWithScreenshot(showR, screenshot)` in pick mode error path.
 - **Commit**: `[loop-763] fix: ax_action pick mode showMenu error uses axErrorWithScreenshot for consistent screenshot behavior`
+
+### Iteration 767
+- **Task**: Parallelize get_selected_text clipboard fallback
+- **Problem**: Clipboard fallback path in get_selected_text ran pbpaste (with 100ms settle wait) then screenshot sequentially. Both are independent read-only operations.
+- **Fix**: Moved the 100ms wait+pbpaste into a promise, then `Promise.all` with afterAction — saves ~100ms+screenshot overlap time.
+- **Commit**: `[loop-767] perf: parallelize get_selected_text clipboard fallback — pbpaste+screenshot concurrent`
 
 ### Iteration 766
 - **Task**: Parallelize hover_and_wait axHitTest + screenshot

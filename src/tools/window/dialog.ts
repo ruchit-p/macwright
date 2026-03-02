@@ -292,10 +292,11 @@ end tell`;
       await execCommand("/usr/bin/osascript", ["-e",
         `tell application "System Events" to keystroke "c" using command down`
       ], { timeout: 3000 });
-      await new Promise(r => setTimeout(r, 100)); // clipboard needs time
-      const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
-      const clipboard = clipResult.stdout;
-      const extra = await afterAction(undefined, screenshot);
+      // Parallelize: clipboard read (after 100ms settle) + screenshot (both read-only)
+      const clipPromise = new Promise<string>(r => setTimeout(r, 100)).then(() =>
+        execCommand("/usr/bin/pbpaste", [], { timeout: 3000 }).then(cr => cr.stdout)
+      );
+      const [clipboard, extra] = await Promise.all([clipPromise, afterAction(undefined, screenshot)]);
       return textResult(JSON.stringify({ selectedText: clipboard, source: "clipboard", length: clipboard.length }), ...extra);
     }
   );
