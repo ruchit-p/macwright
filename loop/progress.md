@@ -614,8 +614,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 774 | system.ts | **FIX**: wait_for_ui clickAfter+screenshot adds 300ms post-click delay — lets UI react before capture | Phase 4 |
 | 775 | native-ui.ts | **FIX**: ax_action pick uses case-insensitive menu item matching (was case-sensitive via 'menu item X', now iterates with ignoring case) | Phase 4 |
 | 776 | native-ui.ts | **IMPROVE**: ax_action pick lists available menu options on mismatch — better diagnostics when value not found | Phase 4 |
+| 777 | ax-helpers.ts | **PERF**: hoist searchStr assignment outside loop in buildAXFindScript — was redundantly set on every element iteration | Phase 5 |
+| 778 | capture.ts | **PERF**: captureScreenshot combines sips resize+dimensions into one call via -Z flag — saves ~100ms per screenshot | Phase 5 |
+| 779 | screenshot.ts | **DRY**: queryAXElementsWithPositions uses shared axTextExtractAS — removes 50 duplicate lines, improves button fallback handling | Phase 5 |
+| 780 | screenshot.ts | **FIX**: queryAXElementsWithPositions now accepts windowIndex param — screen_parse window:N was always querying AX of window 1, now queries correct window | Phase 4 |
 
-## Current Iteration: 776
+## Current Iteration: 780
 
 ## Key Lessons
 

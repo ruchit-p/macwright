@@ -80,14 +80,15 @@ async function queryAXElementsWithPositions(
   regionY: number,
   regionW: number,
   regionH: number,
-  timeoutMs: number
+  timeoutMs: number,
+  windowIndex?: number
 ): Promise<Array<{ text: string; cx: number; cy: number; role: string }>> {
   try {
     const processLine = app ? `tell process ${JSON.stringify(app)}` : `set fp to name of first application process whose frontmost is true\ntell process fp`;
     // Tab-separated fields per line: role TAB text TAB cx TAB cy
     const script = `tell application "System Events"
 ${processLine}
-set w to window 1
+set w to window ${windowIndex ?? 1}
 set rX to ${regionX}
 set rY to ${regionY}
 set rX2 to ${regionX + regionW}
@@ -389,7 +390,7 @@ export function registerScreenshotTools(server: McpServer) {
         // Parallelize: OmniParser request + AX annotation query (both independent — AX takes ~1-2s, OmniParser ~9s)
         const [result, axEls] = await Promise.all([
           omniParserRequest(imageBase64, timeout),
-          axAnnotate ? queryAXElementsWithPositions(app, regionX, regionY, regionW, regionH, 8000) : Promise.resolve(null),
+          axAnnotate ? queryAXElementsWithPositions(app, regionX, regionY, regionW, regionH, 8000, windowIndex) : Promise.resolve(null),
         ]);
 
         const textFilterLower = textFilter?.toLowerCase();
