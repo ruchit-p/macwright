@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 741
+## Current Iteration: 743
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -629,7 +629,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - Phase B (Real Workflows): COMPLETE
 - Phase C (Improve Based on Usage): COMPLETE
 - Phase D (Advanced): COMPLETE
-- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 742)
+- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 743)
 
 ## Iterations 734-738
 
@@ -669,7 +669,18 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Commit**: `[loop-740] fix: wrap JSON.parse in inspect_element with try-catch for crash safety`
 
 ### Iteration 741
-- **Task**: Phase 1 improvement — Annotate screen_parse elements with nearby AX labels
-- **Approach**: Added `queryAXElementsWithPositions` helper to screenshot.ts that queries AX tree for labeled elements in a screen region. Added `axAnnotate:true` param to screen_parse tool that cross-references OmniParser visual elements with AX API labels (within 60px radius). Adds `axLabel` field to matching elements. Text filter now also searches `axLabel`.
-- **Result**: screen_parse can now bridge visual detection (OmniParser) with native AX metadata. Useful for SwiftUI controls that show visually but lack AX labels — can now identify them via surrounding AX labels. `text` filter works on `axLabel` too.
-- **Commit**: `[loop-741] feat: screen_parse axAnnotate param — cross-reference visual elements with AX labels`
+- **Task**: Phase 1 improvement — Annotate screen_parse elements with nearby AX labels; fix unwrapped JSON.parse in clipboard.ts
+- **Approach**: Added `queryAXElementsWithPositions` helper to screenshot.ts that queries AX tree for labeled elements in a screen region. Added `axAnnotate:true` param to screen_parse tool that cross-references OmniParser visual elements with AX API labels (within 60px radius). Adds `axLabel` field to matching elements. Text filter now also searches `axLabel`. Also wrapped 4 unwrapped JSON.parse calls in clipboard.ts with try-catch for crash safety.
+- **Result**: screen_parse can now bridge visual detection (OmniParser) with native AX metadata. Clipboard tool protected from malformed JSON.
+- **Commits**: `[loop-741] feat: screen_parse axAnnotate param`, `[loop-741] fix: wrap 4 unwrapped JSON.parse calls in clipboard.ts`
+
+### Iteration 742
+- **Task**: Fix scroll output message for horizontal-only scrolling
+- **Result**: Scroll output no longer shows misleading "down 0 lines" when only horizontal scroll was performed. Parts array is built conditionally: only add vertical desc if amount≠0, only add horizontal desc if hAmount≠0.
+- **Commit**: `[loop-742] fix: scroll output message handles horizontal-only scrolling without misleading "down 0 lines"`
+
+### Iteration 743
+- **Task**: Add center coordinates (cx/cy) to inspect_element output
+- **Approach**: After Position and Size are post-processed from JXA string format to `{x,y}` and `{width,height}`, compute `cx = Position.x + Size.width/2` and `cy = Position.y + Size.height/2`. Add to parsed output.
+- **Result**: `inspect_element` now returns `cx` and `cy` alongside `Position` and `Size`, making it directly usable for `click()` without manual computation. Consistent with `read_ui` element format. Updated description to mention cx/cy.
+- **Commit**: `[loop-743] feat: inspect_element adds cx/cy center coordinates to output`
