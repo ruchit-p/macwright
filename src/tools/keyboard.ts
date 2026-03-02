@@ -437,14 +437,15 @@ export function registerKeyboardTools(server: McpServer) {
             }
           }
         }
-        let clipStr = "";
-        if (clipboard) {
-          await new Promise(r => setTimeout(r, 100));
-          const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
-          clipStr = formatClipboard(clipResult.stdout);
-        }
-        const extra = await afterAction(wait, screenshot);
-        return textResult(`Pressed sequence: ${pressed.join(" → ")}${clipStr}${appWarn}`, ...extra);
+        // Parallelize: clipboard read, focused element read, afterAction (all independent post-sequence reads)
+        const seqClipPromise = clipboard
+          ? new Promise<string>(r => setTimeout(r, 100)).then(() => execCommand("/usr/bin/pbpaste", [], { timeout: 3000 })).then(cr => cr.stdout)
+          : Promise.resolve("");
+        const seqFePromise = focusedElement ? readFocusedElement(app) : Promise.resolve(null);
+        const [seqClipText, seqFe, extra] = await Promise.all([seqClipPromise, seqFePromise, afterAction(wait, screenshot)]);
+        const clipStr = clipboard ? formatClipboard(seqClipText) : "";
+        const focusStr = seqFe ? `\nFocused: ${JSON.stringify(seqFe)}` : "";
+        return textResult(`Pressed sequence: ${pressed.join(" → ")}${clipStr}${focusStr}${appWarn}`, ...extra);
       }
 
       // Parse combo notation like "cmd+shift+s"

@@ -594,8 +594,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 754 | scroll.ts | **IMPROVE**: scroll output shows "to top"/"down 2 pages"/"to right edge" instead of misleading "up 9999 lines"/"down 40 lines" | Phase 5 |
 | 755 | native-ui.ts | **FIX**: ax_click waitEnabled returns error on timeout — was silently clicking disabled button; now consistent with ax_action | Phase 4 |
 | 756 | screenshot.ts | **FEAT**: screen_parse axAnnotate adds axRole field alongside axLabel — OmniParser elements now get both AX role and label for SwiftUI control identification | Phase 5 |
+| 757 | native-ui.ts | **FIX**: ax_click verify uses regexResolvedIdx not 0 — correctly re-checks Nth duplicate when regex matched non-first occurrence | Phase 4 |
+| 758 | native-ui.ts | **DOCS**: update ax_click/ax_action descriptions — mention tabs, sliders, verify reports checked/selected state, returns value hint | Phase 5 |
+| 759 | read-ui.ts | **FIX**: read_ui totalUnfiltered shown for all active filters (checkedFilter/enabledFilter/valueFilter/boundsFilter/nearFilter/interactiveOnly) | Phase 4 |
+| 760 | read-ui.ts | **FIX**: read_ui header focusInfo skips value for binary-state roles (AXCheckBox/AXRadioButton/AXDisclosureTriangle/AXTab) — avoids showing "1"/"0" as focused element text | Phase 4 |
+| 761 | read-ui.ts | **FIX**: read_ui focusedOnly now applies windowRelative coordinate adjustment — was silently ignoring windowRelative:true in focusedOnly mode | Phase 4 |
+| 762 | keyboard.ts | **FIX**: press_key sequence path now supports focusedElement param — was silently ignored; now parallelizes clipboard+focusedElement+afterAction like single-key path | Phase 4 |
 
-## Current Iteration: 756
+## Current Iteration: 762
 
 ## Key Lessons
 
@@ -725,3 +731,21 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Problem**: focusedOnly extracted text using value→title→description order. For AXTab, AXButton, AXCheckBox, the `value` is 0/1 (selected/checked), not the label. A focused tab "General" would return text "1" instead of "General".
 - **Fix**: Use shared `axTextExtractAS` (role-aware text extraction) in focusedOnly path. Add `set el to focEl` so axTextExtractAS can reference `el`. Keep title/description fallbacks for roles not covered by axTextExtractAS (AXScrollArea, AXCell, etc.).
 - **Commit**: `[loop-748] fix: read_ui focusedOnly uses role-aware text extraction via axTextExtractAS`
+
+### Iteration 760
+- **Task**: Fix read_ui main scan focusInfo showing "1"/"0" for focused tabs/checkboxes
+- **Problem**: Header focusInfo detection in main scan used `title → value → description` fallback order. For AXTab/AXCheckBox/AXRadioButton/AXDisclosureTriangle, `value` is binary 0/1 (state), not text label. Same bug had already been fixed for focusedOnly path in iteration 748.
+- **Fix**: Added role-specific guard in AppleScript to skip value fallback for binary-state roles in the main scan header detection block.
+- **Commit**: `[loop-760] fix: read_ui header focusInfo skips value for AXCheckBox/AXRadioButton/AXDisclosureTriangle/AXTab`
+
+### Iteration 761
+- **Task**: Fix read_ui focusedOnly silently ignoring windowRelative
+- **Problem**: The focusedOnly path returns early before the windowRelative coordinate adjustment block runs (at bottom of function). So focusedOnly+windowRelative always returned screen-absolute coordinates.
+- **Fix**: Added getWindowBounds call in parallel with afterAction in focusedOnly return path, then applied window offset subtraction to x, y and recalculated cx, cy.
+- **Commit**: `[loop-761] fix: read_ui focusedOnly now applies windowRelative coordinate adjustment`
+
+### Iteration 762
+- **Task**: Fix press_key sequence path silently ignoring focusedElement param
+- **Problem**: The sequence path (lines 413-448) handled clipboard but not focusedElement. The single-key path correctly parallelizes clipboard+focusedElement+afterAction, but sequence path did not. Calling press_key(sequence:[...], focusedElement:true) would silently return without the focused element info.
+- **Fix**: Replaced sequential clipboard-then-afterAction with parallel Promise.all([seqClipPromise, seqFePromise, afterAction]) — same pattern as single-key path. Added focusStr to output string.
+- **Commit**: `[loop-762] fix: press_key sequence path now supports focusedElement param`
