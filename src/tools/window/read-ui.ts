@@ -704,8 +704,8 @@ end tell`;
           if (e.type === "input" || e.type === "popup" || e.type === "slider") {
             return e.text.toLowerCase().includes(vLower);
           }
-          // For checkboxes/radios/disclosures, match "1"/"0" or "true"/"false"
-          if (e.type === "checkbox" || e.type === "radio" || e.type === "disclosure") {
+          // For checkboxes/radios/disclosures/tabs, match "1"/"0" or "true"/"false"
+          if (e.type === "checkbox" || e.type === "radio" || e.type === "disclosure" || e.type === "tab") {
             const cStr = e.checked ? "1" : "0";
             const cBool = e.checked ? "true" : "false";
             return cStr === vLower || cBool === vLower;
