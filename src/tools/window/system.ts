@@ -317,12 +317,13 @@ end tell`;
         if (gone) {
           // Wait for element to disappear
           if (output === "NOTFOUND" || result.exitCode !== 0) {
-            if (notify) {
-              await execCommand("/usr/bin/osascript", ["-e",
+            // Parallelize: notify + afterAction (both independent post-detection reads)
+            const [, extra] = await Promise.all([
+              notify ? execCommand("/usr/bin/osascript", ["-e",
                 `display notification "Gone: ${text.replace(/"/g, '\\"')}" with title "wait_for_ui"`
-              ], { timeout: 3000 }).catch(() => {});
-            }
-            const extra = await afterAction(undefined, screenshot);
+              ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
+              afterAction(undefined, screenshot),
+            ]);
             return textResult(`Element "${text}" is gone${app ? ` from ${app}` : ""}`, ...extra);
           }
         } else {
@@ -383,24 +384,26 @@ end tell`;
               await execCommand("cliclick", [`c:${c.x},${c.y}`]);
               info.clicked = true;
             }
-            if (notify) {
-              await execCommand("/usr/bin/osascript", ["-e",
+            // Parallelize: notify + afterAction (both independent post-find reads)
+            const [, extra] = await Promise.all([
+              notify ? execCommand("/usr/bin/osascript", ["-e",
                 `display notification "Found: ${foundText.replace(/"/g, '\\"')}" with title "wait_for_ui"`
-              ], { timeout: 3000 }).catch(() => {});
-            }
-            const extra = await afterAction(undefined, screenshot);
+              ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
+              afterAction(undefined, screenshot),
+            ]);
             return textResult(JSON.stringify(info), ...extra);
           }
         }
 
         if (Date.now() >= deadline) {
           const action = gone ? "disappear" : "appear";
-          if (notify) {
-            await execCommand("/usr/bin/osascript", ["-e",
+          // Parallelize: notify + afterAction (both independent post-timeout reads)
+          const [, timeoutExtra] = await Promise.all([
+            notify ? execCommand("/usr/bin/osascript", ["-e",
               `display notification "Timed out waiting for: ${text.replace(/"/g, '\\"')}" with title "wait_for_ui"`
-            ], { timeout: 3000 }).catch(() => {});
-          }
-          const timeoutExtra = screenshot ? await afterAction(undefined, true) : [];
+            ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
+            screenshot ? afterAction(undefined, true) : Promise.resolve([]),
+          ]);
           return errorResult(`Timed out after ${timeoutMs}ms waiting for "${text}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}`, ...timeoutExtra);
         }
 
