@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 743
+## Current Iteration: 744
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -629,7 +629,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - Phase B (Real Workflows): COMPLETE
 - Phase C (Improve Based on Usage): COMPLETE
 - Phase D (Advanced): COMPLETE
-- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 743)
+- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 744)
 
 ## Iterations 734-738
 
@@ -684,3 +684,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Approach**: After Position and Size are post-processed from JXA string format to `{x,y}` and `{width,height}`, compute `cx = Position.x + Size.width/2` and `cy = Position.y + Size.height/2`. Add to parsed output.
 - **Result**: `inspect_element` now returns `cx` and `cy` alongside `Position` and `Size`, making it directly usable for `click()` without manual computation. Consistent with `read_ui` element format. Updated description to mention cx/cy.
 - **Commit**: `[loop-743] feat: inspect_element adds cx/cy center coordinates to output`
+
+### Iteration 744
+- **Task**: Add `waitEnabled` to `ax_action` — mirrors ax_click capability
+- **Approach**: Before performing the action (for press/confirm/showMenu/increment/decrement/setValue/focus), run a mode:"click" find script to check enabled state. If disabled and waitEnabled is set, retry every 500ms until enabled or timeout. Once enabled, proceed with action script normally.
+- **Result**: `ax_action` now supports `waitEnabled` param, enabling workflows where a button becomes pressable after form completion or loading. Skip for pick/getValue/scrollToVisible (not action-performing operations).
+- **Commit**: `[loop-744] feat: ax_action adds waitEnabled param — retry until enabled before action`
