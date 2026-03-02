@@ -162,6 +162,10 @@ export function registerNativeUITools(server: McpServer) {
             }
           }
         }
+        if (!elEnabled) {
+          const extra2 = screenshot ? await afterAction(undefined, true) : [];
+          return errorResult(`Element "${text}" still disabled after ${waitEnabled}ms`, ...extra2);
+        }
       }
 
       // Ensure the app is frontmost before interacting
