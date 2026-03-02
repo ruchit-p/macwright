@@ -267,13 +267,13 @@ set matchIdx to 0
 set targetIdx to ${index ?? 0}
 ${extraVars}
 set lb to ASCII character 10
+set searchStr to ${JSON.stringify(text)}
 repeat with el in allEls
 try
 set r to role of el
 set elText to ""
 ${axTextExtractAS}
 if elText is not "" and elText is not missing value then
-set searchStr to ${JSON.stringify(text)}
 set matched to false
 ignoring case
 if elText ${exact ? "is" : "contains"} searchStr then set matched to true

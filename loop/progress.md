@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 750
+## Current Iteration: 769
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -605,8 +605,17 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 765 | mouse.ts | **PERF**: parallelize click hitTest + afterAction — hitTest AX query now runs concurrently with screenshot/wait instead of sequentially after | Phase 5 |
 | 766 | mouse.ts | **PERF**: parallelize hover_and_wait axHitTest + screenshot — both read-only post-hover, can run concurrently | Phase 5 |
 | 767 | dialog.ts | **PERF**: parallelize get_selected_text clipboard fallback — pbpaste (with 100ms settle) + screenshot now run concurrently | Phase 5 |
+| 768 | screenshot.ts | **PERF**: screen_parse axAnnotate AX query now runs parallel with OmniParser request — saves ~1-2s per call | Phase 5 |
+| 769 | system.ts | **PERF**: parallelize wait_for_ui notify+afterAction in found/gone/timeout paths — saves ~100-200ms when notify+screenshot both used | Phase 5 |
+| 770 | screenshot.ts | **PERF**: combine all sips ops (resize+quality+grayscale) into one call — saves up to 2 process spawns per screenshot | Phase 5 |
+| 771 | read-ui.ts | **PERF**: parallelize afterAction+getWindowBounds — saves ~100ms when windowRelative+screenshot both used | Phase 5 |
+| 772 | mouse.ts | **PERF**: parallelize inspect_element AX query+screenshot — saves ~200ms when screenshot:true | Phase 5 |
+| 773 | keyboard.ts | **FIX**: type_text slowly timeout scales with charDelay (was hardcoded 100ms/char, causing timeout when charDelay>100ms) | Phase 4 |
+| 774 | system.ts | **FIX**: wait_for_ui clickAfter+screenshot adds 300ms post-click delay — lets UI react before capture | Phase 4 |
+| 775 | native-ui.ts | **FIX**: ax_action pick uses case-insensitive menu item matching (was case-sensitive via 'menu item X', now iterates with ignoring case) | Phase 4 |
+| 776 | native-ui.ts | **IMPROVE**: ax_action pick lists available menu options on mismatch — better diagnostics when value not found | Phase 4 |
 
-## Current Iteration: 767
+## Current Iteration: 776
 
 ## Key Lessons
 
@@ -784,3 +793,15 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Problem**: When `expectedValue` was set and the element at `targetIdx` had the wrong value, `matchIdx` was incremented twice: once inside `if checkVal is not expectedValue then set matchIdx to matchIdx + 1`, and once by the outer `set matchIdx to matchIdx + 1`. This caused matchIdx to jump by 2, skipping the next potential text match entirely. Net effect: if two elements match text and the first has wrong value but the second has right value, it'd never be found.
 - **Fix**: Removed the inner increment and flipped the condition from `if checkVal is not expectedValue then ... else [return]` to `if checkVal is expectedValue then [return]`. The outer increment now handles all cases correctly.
 - **Commit**: `[loop-764] fix: wait_for_ui expectedValue double-increment — matchIdx jumped by 2 when target had wrong value, skipping next element`
+
+### Iteration 768
+- **Task**: Parallelize screen_parse axAnnotate AX query with OmniParser request
+- **Problem**: When `axAnnotate: true`, the AX accessibility query (`queryAXElementsWithPositions`) ran sequentially AFTER the OmniParser request completed. OmniParser takes ~9s; AX query takes ~1-2s. Since both are independent (AX query only needs regionX/Y/W/H which are computable before OmniParser returns), they were wasting up to 2s of avoidable latency.
+- **Fix**: Moved `regionX/Y/W/H` computation to before the OmniParser call (they only depend on `displayBounds` and `hasRegion/x/y/width/height`, available earlier). Then wrapped `omniParserRequest` and `queryAXElementsWithPositions` in `Promise.all` so both run concurrently. Changed `if (axAnnotate) { const axEls = await ... }` to use the pre-resolved `axEls` from Promise.all.
+- **Commit**: `[loop-768] perf: screen_parse axAnnotate AX query now runs parallel with OmniParser request — saves ~1-2s per call`
+
+### Iteration 769
+- **Task**: Parallelize wait_for_ui notify+afterAction in found/gone/timeout paths
+- **Problem**: In all three exit paths of wait_for_ui (element found, element gone, timeout), the `notify` osascript call (sends a macOS notification) ran sequentially before `afterAction` (screenshot). Both are independent read-only post-detection operations.
+- **Fix**: Wrapped `notify` execCommand + `afterAction` in `Promise.all` in all three paths. When both `notify: true` and `screenshot: true` are used, saves ~100-200ms per call. Pattern: `const [, extra] = await Promise.all([notifyPromise, afterAction(...)])`.
+- **Commit**: `[loop-769] perf: wait_for_ui parallelize notify+afterAction in found/gone/timeout paths — saves ~100-200ms when notify+screenshot both used`
