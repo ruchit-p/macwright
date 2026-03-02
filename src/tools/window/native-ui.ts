@@ -343,28 +343,18 @@ export function registerNativeUITools(server: McpServer) {
         }
       }
       // Pick mode: open popup menu and select option by title
+      // Single script: find popup → AXShowMenu → delay 0.2 → find and click menu item (1 AX traversal instead of 2)
       if (action === "pick") {
         if (!value) {
           return errorResult("'pick' action requires 'value' param with the option title to select");
         }
-        // Step 1: find popup and perform AXShowMenu
-        const showMenuAction = `perform action "AXShowMenu" of targetEl`;
-        const showScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: searchText, roleFilter: roleFilter || "popup", index: resolvedIndex, mode: "action", actionLine: showMenuAction, group, window: windowIndex, exact: useExact,
-        });
-        const showR = await axRetryLoop(showScript, "ax_action", { text, roleFilter: roleFilter || "popup", app, retryTimeout });
-        if ("error" in showR) return axErrorWithScreenshot(showR, screenshot);
-        if (!showR.output.startsWith("OK")) {
-          return errorResult(`Failed to open popup menu: ${showR.output}`);
-        }
-        // Step 2: wait briefly for menu to appear, then click the target menu item
-        await new Promise(r => setTimeout(r, 200));
         const pickScript = `tell application "System Events"
 ${buildAXProcessLine(app)}
 set w to window ${windowIndex ?? 1}
 set allEls to entire contents of ${group ? `${resolveGroupPath(group)} of w` : "w"}
 set lb to ASCII character 10
+set searchStr to ${JSON.stringify(searchText)}
+set targetValue to ${JSON.stringify(value)}
 repeat with el in allEls
 try
 set r to role of el
@@ -376,9 +366,11 @@ set elText to (v as string)
 end try
 set matched to false
 ignoring case
-if elText ${useExact ? "is" : "contains"} ${JSON.stringify(searchText)} then set matched to true
+if elText ${useExact ? "is" : "contains"} searchStr then set matched to true
 end ignoring
 if matched then
+perform action "AXShowMenu" of el
+delay 0.2
 try
 set allItems to menu items of menu 1 of el
 set availTitles to ""
@@ -386,7 +378,7 @@ repeat with mi in allItems
 try
 set miTitle to title of mi
 ignoring case
-if miTitle is ${JSON.stringify(value)} then
+if miTitle is targetValue then
 perform action "AXPress" of mi
 set newVal to ""
 try
@@ -407,16 +399,25 @@ end repeat
 return "NOTFOUND"
 end tell
 end tell`;
-        const pickR = await execCommand("/usr/bin/osascript", ["-e", pickScript], { timeout: 10000 });
-        const pickOut = pickR.stdout.trimEnd();
-        if (pickR.exitCode !== 0 || pickOut === "NOTFOUND") {
-          return errorResult(`Could not pick "${value}" from popup "${text}": ${pickR.stderr || "popup or menu items not found"}`);
+        const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
+        let pickR: { stdout: string; stderr: string; exitCode: number };
+        while (true) {
+          pickR = await execCommand("/usr/bin/osascript", ["-e", pickScript], { timeout: 15000 });
+          const pickOut = pickR.stdout.trimEnd();
+          if (pickR.exitCode === 0 && pickOut !== "NOTFOUND") break;
+          if (deadline && Date.now() < deadline) { await new Promise(r => setTimeout(r, 500)); continue; }
+          break;
+        }
+        const pickOut = pickR!.stdout.trimEnd();
+        if (pickR!.exitCode !== 0 || pickOut === "NOTFOUND") {
+          const extra2 = screenshot ? await afterAction(undefined, true) : [];
+          return errorResult(`Could not pick "${value}" from popup "${text}": ${pickR!.stderr || "popup or menu items not found"}`, ...extra2);
         }
         if (pickOut.startsWith("NOTFOUND_ITEMS\n")) {
           const availItems = pickOut.slice("NOTFOUND_ITEMS\n".length).split("\n").filter(l => l.length > 0);
           return errorResult(`Could not pick "${value}" from popup "${text}": item not found.\nAvailable options: ${availItems.map(i => `"${i}"`).join(", ")}`);
         }
-        const pLines = pickR.stdout.trimEnd().split("\n");
+        const pLines = pickOut.split("\n");
         const extra = await afterAction(wait, screenshot);
         return textResult(JSON.stringify({
           action: "pick",
