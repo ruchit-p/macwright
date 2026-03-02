@@ -303,22 +303,18 @@ export function registerScreenshotTools(server: McpServer) {
           if (hm) imgHeight = parseInt(hm[1], 10);
         } catch { /* ignore */ }
 
-        // Downscale if wider than maxWidth (default 1280px, 0 to disable)
+        // Combine all sips operations into one call (resize + quality + grayscale)
+        const sipsArgs: string[] = [];
         if (maxWidth && maxWidth > 0 && imgWidth > maxWidth) {
           const origW = imgWidth;
-          await execCommand("/usr/bin/sips", ["--resampleWidth", String(maxWidth), tmpFile], { timeout: 10000 });
+          sipsArgs.push("--resampleWidth", String(maxWidth));
           imgHeight = origW > 0 ? Math.round(imgHeight * maxWidth / origW) : 0;
           imgWidth = maxWidth;
         }
-
-        // Apply JPEG quality if specified
-        if (quality && ext === "jpg") {
-          await execCommand("/usr/bin/sips", ["-s", "formatOptions", String(quality), tmpFile], { timeout: 5000 });
-        }
-
-        // Convert to grayscale if requested (sips color profile approach)
-        if (grayscale) {
-          await execCommand("/usr/bin/sips", ["-m", "/System/Library/ColorSync/Profiles/Generic Gray Gamma 2.2 Profile.icc", tmpFile], { timeout: 5000 });
+        if (quality && ext === "jpg") sipsArgs.push("-s", "formatOptions", String(quality));
+        if (grayscale) sipsArgs.push("-m", "/System/Library/ColorSync/Profiles/Generic Gray Gamma 2.2 Profile.icc");
+        if (sipsArgs.length > 0) {
+          await execCommand("/usr/bin/sips", [...sipsArgs, tmpFile], { timeout: 10000 });
         }
 
         const dimStr = imgWidth > 0 && imgHeight > 0 ? ` ${imgWidth}×${imgHeight}` : "";
