@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult, getWindowBounds } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { resolveGroupPath, buildAXProcessLine } from "./ax-helpers.js";
+import { resolveGroupPath, buildAXProcessLine, axTextExtractAS } from "./ax-helpers.js";
 
 // Shared AppleScript: fallback from title to description (used 7+ times in read_ui script)
 const asTitleFallback = `if t is missing value or (length of (t as string)) is 0 then
@@ -166,18 +166,18 @@ set focEl to value of attribute "AXFocusedUIElement"
 if focEl is missing value then return "NOFOCUS"
 set dlm to ASCII character 9
 set r to role of focEl as string
+set el to focEl
 set elText to ""
-try
-set elText to value of focEl as string
-end try
+${axTextExtractAS}
+-- Generic fallback for roles not in axTextExtractAS (AXScrollArea, AXCell, etc.)
 if elText is "" or elText is missing value then
 try
-set elText to title of focEl as string
+set elText to title of el as string
 end try
 end if
 if elText is "" or elText is missing value then
 try
-set elText to description of focEl as string
+set elText to description of el as string
 end try
 end if
 set posStr to ""
