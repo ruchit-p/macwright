@@ -217,7 +217,15 @@ end tell`;
         const enabledIdx = hasCoords ? 7 : 3;
         const valIdx = hasCoords ? 8 : 4;
         if (parts[enabledIdx] === "0") info.enabled = false;
-        if (parts[valIdx]) info.value = parts[valIdx];
+        const rawVal = parts[valIdx];
+        if (rawVal !== undefined && rawVal !== "") {
+          const role = parts[1];
+          if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTab"].includes(role)) {
+            info.checked = rawVal === "1";
+          } else {
+            info.value = rawVal;
+          }
+        }
         const extra = await afterAction(undefined, screenshot);
         return textResult(JSON.stringify({ focused: info }), ...extra);
       }
