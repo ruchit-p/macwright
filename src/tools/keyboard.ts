@@ -289,11 +289,11 @@ export function registerKeyboardTools(server: McpServer) {
       let verifyNote = "";
       if (verify) {
         await new Promise(r => setTimeout(r, 100)); // let UI settle
-        // Single osascript: Cmd+A, delay, Cmd+C, delay, right-arrow (deselect)
+        // Single osascript: Cmd+A, delay, Cmd+C, delay (clipboard populates during this), right-arrow (deselect)
+        // The delay 0.1 inside AppleScript ensures clipboard is populated before script returns — no extra JS wait needed
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events"\nkeystroke "a" using command down\ndelay 0.05\nkeystroke "c" using command down\ndelay 0.1\nkey code 124\nend tell`
         ], { timeout: 5000 });
-        await new Promise(r => setTimeout(r, 50)); // clipboard needs time
         const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
         const clipboard = clipResult.stdout;
         if (clipboard === text) {
