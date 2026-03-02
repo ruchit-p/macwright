@@ -236,7 +236,7 @@ export function registerKeyboardTools(server: McpServer) {
         lines.push(`end tell`);
         const script = lines.join("\n");
         const result = await execCommand("/usr/bin/osascript", ["-e", script], {
-          timeout: Math.max(10000, text.length * 100),
+          timeout: Math.max(10000, text.length * (charDelay ?? 50) * 1.5),
         });
         if (result.exitCode !== 0) return errorResult(`Slow type failed: ${result.stderr}`);
       } else if (usePaste) {
