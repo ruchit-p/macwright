@@ -364,7 +364,6 @@ export function registerNativeUITools(server: McpServer) {
 ${buildAXProcessLine(app)}
 set w to window ${windowIndex ?? 1}
 set allEls to entire contents of ${group ? `${resolveGroupPath(group)} of w` : "w"}
-set pickTarget to ${JSON.stringify(value)}
 set lb to ASCII character 10
 repeat with el in allEls
 try
@@ -381,13 +380,22 @@ if elText ${useExact ? "is" : "contains"} ${JSON.stringify(searchText)} then set
 end ignoring
 if matched then
 try
-set mi to menu item pickTarget of menu 1 of el
+set allItems to menu items of menu 1 of el
+repeat with mi in allItems
+try
+set miTitle to title of mi
+ignoring case
+if miTitle is ${JSON.stringify(value)} then
 perform action "AXPress" of mi
 set newVal to ""
 try
 set newVal to (value of el) as string
 end try
-return "PICKED" & lb & elText & lb & pickTarget & lb & newVal
+return "PICKED" & lb & elText & lb & miTitle & lb & newVal
+end if
+end ignoring
+end try
+end repeat
 end try
 end if
 end if
