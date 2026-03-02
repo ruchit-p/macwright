@@ -263,9 +263,7 @@ ${expectedValue ? `set checkVal to ""
 try
 set checkVal to value of el as string
 end try
-if checkVal is not ${JSON.stringify(expectedValue)} then
-set matchIdx to matchIdx + 1
-else` : ""}
+if checkVal is ${JSON.stringify(expectedValue)} then` : ""}
 ${axElPropsAS}
 return "FOUND" & dlm & elText & dlm & r & posStr & dlm & elVal & dlm & elEn
 ${expectedValue ? "end if" : ""}

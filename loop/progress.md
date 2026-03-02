@@ -601,8 +601,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 761 | read-ui.ts | **FIX**: read_ui focusedOnly now applies windowRelative coordinate adjustment — was silently ignoring windowRelative:true in focusedOnly mode | Phase 4 |
 | 762 | keyboard.ts | **FIX**: press_key sequence path now supports focusedElement param — was silently ignored; now parallelizes clipboard+focusedElement+afterAction like single-key path | Phase 4 |
 | 763 | native-ui.ts | **FIX**: ax_action pick mode showMenu error uses axErrorWithScreenshot — was returning error without screenshot even when screenshot:true requested | Phase 4 |
+| 764 | system.ts | **FIX**: wait_for_ui expectedValue double-increment bug — when targetIdx element had wrong value, matchIdx jumped by 2 (once inside checkVal block, once by outer increment), skipping the next element. Fixed by removing inner increment and flipping condition to `is` instead of `is not`. | Phase 4 |
 
-## Current Iteration: 763
+## Current Iteration: 764
 
 ## Key Lessons
 
@@ -756,3 +757,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Problem**: ax_action pick mode uses showR.error directly when the initial AXShowMenu fails, bypassing `axErrorWithScreenshot`. All other error paths in ax_click and ax_action use `axErrorWithScreenshot(r, screenshot)` to include screenshot in errors. Pick mode was inconsistent.
 - **Fix**: Changed `return showR.error` to `return axErrorWithScreenshot(showR, screenshot)` in pick mode error path.
 - **Commit**: `[loop-763] fix: ax_action pick mode showMenu error uses axErrorWithScreenshot for consistent screenshot behavior`
+
+### Iteration 764
+- **Task**: Fix wait_for_ui expectedValue double-increment bug
+- **Problem**: When `expectedValue` was set and the element at `targetIdx` had the wrong value, `matchIdx` was incremented twice: once inside `if checkVal is not expectedValue then set matchIdx to matchIdx + 1`, and once by the outer `set matchIdx to matchIdx + 1`. This caused matchIdx to jump by 2, skipping the next potential text match entirely. Net effect: if two elements match text and the first has wrong value but the second has right value, it'd never be found.
+- **Fix**: Removed the inner increment and flipped the condition from `if checkVal is not expectedValue then ... else [return]` to `if checkVal is expectedValue then [return]`. The outer increment now handles all cases correctly.
+- **Commit**: `[loop-764] fix: wait_for_ui expectedValue double-increment — matchIdx jumped by 2 when target had wrong value, skipping next element`
