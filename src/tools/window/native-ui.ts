@@ -282,13 +282,15 @@ export function registerNativeUITools(server: McpServer) {
           .describe("0-based index when multiple elements match (default: 0)"),
         timeout: z.number().optional()
           .describe("Auto-retry timeout in ms. If element not found, retries every 500ms until timeout."),
+        waitEnabled: z.number().optional()
+          .describe("If element is found but disabled, retry every 500ms up to this timeout (ms) before performing the action. Useful for buttons that become enabled after form completion or loading."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after action."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, wait, screenshot }) => {
       // Validate action-specific params
       if (value !== undefined && action !== "setValue" && action !== "pick") {
         return errorResult(`'value' param is only for setValue and pick actions, not '${action}'.`);
@@ -313,6 +315,27 @@ export function registerNativeUITools(server: McpServer) {
         searchText = resolved.text;
         useExact = true;
         resolvedIndex = resolved.sameTextIndex;
+      }
+      // waitEnabled: check enabled state before performing action (skip for pick/getValue/scrollToVisible)
+      if (waitEnabled && action !== "pick" && action !== "getValue" && action !== "scrollToVisible") {
+        const checkScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: searchText, roleFilter, index: resolvedIndex, mode: "click", group, window: windowIndex, exact: useExact,
+        });
+        const enableDeadline = Date.now() + waitEnabled;
+        while (true) {
+          const cr = await execCommand("/usr/bin/osascript", ["-e", checkScript], { timeout: 5000 });
+          if (cr.exitCode === 0) {
+            const cl = cr.stdout.trimEnd().split("\n");
+            // FOUND\telText\tcx\tcy\tx\ty\tw\th\trole\tenabled — enabled at index 9
+            if (cl[0] === "FOUND" && cl.length >= 10 && cl[9] !== "0") break;
+          }
+          if (Date.now() >= enableDeadline) {
+            const extra2 = screenshot ? await afterAction(undefined, true) : [];
+            return errorResult(`Element "${text}" still disabled after ${waitEnabled}ms`, ...extra2);
+          }
+          await new Promise(r => setTimeout(r, 500));
+        }
       }
       // Pick mode: open popup menu and select option by title
       if (action === "pick") {
