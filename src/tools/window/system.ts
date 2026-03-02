@@ -369,7 +369,7 @@ end tell`;
             const valIdx = parts.length >= 7 ? 7 : 3;
             const rawVal = parts[valIdx] || "";
             if (rawVal !== "") {
-              if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle"].includes(foundRole)) {
+              if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTab"].includes(foundRole)) {
                 info.checked = rawVal === "1";
               } else if (foundRole === "AXSlider") {
                 const num = parseFloat(rawVal);

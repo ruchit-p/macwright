@@ -11,7 +11,7 @@ echo ""
 
 cd "$(dirname "$0")/.." || exit 1
 
-claude --dangerously-skip-permissions --model Qwen/Qwen3-Coder-Next-FP8 "/ralph-loop:ralph-loop \"You are running the MacWright native-interaction improvement loop.
+claude --dangerously-skip-permissions "/ralph-loop:ralph-loop \"You are running the MacWright native-interaction improvement loop.
 
 MISSION: Make yourself (Claude) able to use a Mac with human-like accuracy through
 screen, mouse, and keyboard. Scripting (AppleScript, safari_js) is a backup —

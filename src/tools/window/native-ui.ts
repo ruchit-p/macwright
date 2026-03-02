@@ -216,7 +216,7 @@ export function registerNativeUITools(server: McpServer) {
                   const vRole = vLines[2];
                   const vVal = vLines.length > 4 ? vLines[4] : "";
                   const info: Record<string, unknown> = { elementFound: true, role: vRole };
-                  if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle"].includes(vRole)) {
+                  if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTab"].includes(vRole)) {
                     info.checked = vVal === "1";
                   }
                   return info;
@@ -454,7 +454,7 @@ end tell`;
       // Build result value based on element type and action
       const resultValue: Record<string, unknown> = {};
       if (newVal !== undefined && newVal !== "") {
-        if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle"].includes(axRole)) {
+        if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTab"].includes(axRole)) {
           resultValue.checked = newVal === "1";
         } else if (axRole === "AXSlider") {
           const num = parseFloat(newVal);
