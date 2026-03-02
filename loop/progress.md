@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 748
+## Current Iteration: 750
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -585,6 +585,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 730 | safari | **PERF**: parallelized drag_element awaitElement + checkDraggable with Promise.all. Combined get_page_info fallback from 2 osascript calls to 1 | Phase 5 |
 | 731 | system.ts | **FIX**: wait_for_ui regexParseBulk value filter was checking enabled field (index 7/3) instead of value (index 6/2) — bulk lines have no FOUND prefix | Phase 4 |
 | 732 | read-ui.ts | **FIX**: read_ui focusedOnly mode missing enabled/value when no coords — was checking parts[7]/[8] unconditionally, now computes index from hasCoords | Phase 4 |
+| 733-748 | multiple | **FIX/FEAT**: smooth scroll bug, try/catch in page tools, ax_click scrollToVisible perf, menu/dialog screenshot errors, ax_action pick regex fix, close_window JSON save info, JSON.parse try-catch (clipboard, inspect_element), screen_parse axAnnotate param, scroll output message, inspect_element cx/cy, ax_action waitEnabled, read_ui disabled flag + link/progress/disclosure doc, AXTab support (ax_click/ax_action/read_ui/wait_for_ui/screen_parse), read_ui focusedOnly role-aware extraction | Phase 4/5 |
+| 749 | native-ui.ts, system.ts | **FIX**: add AXTab to checked-state role lists in ax_click verify, ax_action result, and wait_for_ui — tab selected state now returns checked:bool instead of value:"1"/"0" | Phase 4 |
+| 750 | screenshot.ts | **FIX**: screen_parse axAnnotate adds AXSlider, AXImage, AXProgressIndicator, AXDisclosureTriangle — queryAXElementsWithPositions now matches axTextExtractAS coverage | Phase 4 |
+
+## Current Iteration: 750
 
 ## Key Lessons
 
