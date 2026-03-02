@@ -53,21 +53,13 @@ async function captureScreenshot(): Promise<
     if (result.exitCode !== 0) {
       return [{ type: "text", text: `(screenshot failed: ${result.stderr})` }];
     }
-    // Get dimensions and downscale to 1280px width if needed
+    // Single sips call: resize to max 1280px (no upscaling via -Z) + read final dimensions
+    // -Z resizes so neither dimension exceeds 1280 without upscaling — saves 1 sips spawn (~100ms)
     let dimStr = "";
-    const info = await execCommand("/usr/bin/sips", ["-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 5000 });
+    const info = await execCommand("/usr/bin/sips", ["-Z", "1280", "-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 10000 });
     const wm = info.stdout.match(/pixelWidth:\s*(\d+)/);
     const hm = info.stdout.match(/pixelHeight:\s*(\d+)/);
-    if (wm && hm) {
-      const origW = parseInt(wm[1], 10);
-      if (origW > 1280) {
-        await execCommand("/usr/bin/sips", ["--resampleWidth", "1280", tmpFile], { timeout: 10000 });
-        const newH = Math.round(parseInt(hm[1], 10) * 1280 / origW);
-        dimStr = ` 1280×${newH}`;
-      } else {
-        dimStr = ` ${wm[1]}×${hm[1]}`;
-      }
-    }
+    if (wm && hm) dimStr = ` ${wm[1]}×${hm[1]}`;
     // Parallelize: file read + lock check (independent)
     const [imageBuffer, locked] = await Promise.all([readFile(tmpFile), isScreenLocked()]);
     const sizeKB = Math.round(imageBuffer.length / 1024);
