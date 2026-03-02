@@ -771,14 +771,16 @@ end tell`;
         truncated = true;
         filtered = filtered.slice(0, maxResults);
       }
+      // Parallelize: afterAction + optional getWindowBounds (both independent reads)
+      const [extra, wb] = await Promise.all([
+        afterAction(undefined, screenshot),
+        windowRelative ? getWindowBounds(app, windowIndex ?? 1) : Promise.resolve(null),
+      ]);
       // Convert to window-relative coordinates if requested
-      if (windowRelative) {
-        const wb = await getWindowBounds(app, windowIndex ?? 1);
-        if (wb) {
-          for (const el of filtered) {
-            if (el.x !== undefined) { el.x -= wb.x; el.cx = el.x + Math.round((el.width || 0) / 2); }
-            if (el.y !== undefined) { el.y -= wb.y; el.cy = el.y + Math.round((el.height || 0) / 2); }
-          }
+      if (windowRelative && wb) {
+        for (const el of filtered) {
+          if (el.x !== undefined) { el.x -= wb.x; el.cx = el.x + Math.round((el.width || 0) / 2); }
+          if (el.y !== undefined) { el.y -= wb.y; el.cy = el.y + Math.round((el.height || 0) / 2); }
         }
       }
 
@@ -788,7 +790,6 @@ end tell`;
         for (const el of filtered) {
           counts[el.type] = (counts[el.type] || 0) + 1;
         }
-        const extra = await afterAction(undefined, screenshot);
         return textResult(JSON.stringify({ app: appName, counts, total: filtered.length }), ...extra);
       }
       // Compact mode: convert elements to short strings
@@ -845,7 +846,6 @@ end tell`;
       const elapsed = Date.now() - t0;
       if (elapsed >= 500) output.elapsed = `${(elapsed / 1000).toFixed(1)}s`;
 
-      const extra = await afterAction(undefined, screenshot);
       return textResult(JSON.stringify(output, null, 2), ...extra);
     }
   );
