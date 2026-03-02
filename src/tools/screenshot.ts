@@ -129,6 +129,11 @@ set elText to title of el
 if elText is "" or elText is missing value then set elText to description of el
 if elText is "" or elText is missing value then set elText to value of el
 end try
+else if r is "AXTab" then
+try
+set elText to title of el
+if elText is "" or elText is missing value then set elText to description of el
+end try
 end if
 if elText is not "" and elText is not missing value then
 set p to position of el
