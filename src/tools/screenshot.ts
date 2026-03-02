@@ -7,6 +7,7 @@ import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult, getAllDisplayBounds } from "../utils/exec.js";
+import { axTextExtractAS } from "./window/ax-helpers.js";
 import { wakeDisplay } from "../utils/capture.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
 
@@ -99,62 +100,7 @@ repeat with el in allEls
 try
 set r to role of el
 set elText to ""
-if r is "AXStaticText" then
-try
-set elText to value of el
-end try
-else if r is "AXButton" or r is "AXMenuButton" then
-try
-set elText to title of el
-if elText is "" or elText is missing value then set elText to description of el
-end try
-else if r is "AXTextField" or r is "AXTextArea" then
-try
-set elText to value of el
-if elText is "" or elText is missing value then set elText to value of attribute "AXPlaceholderValue" of el as string
-if elText is "" or elText is missing value then set elText to description of el
-end try
-else if r is "AXPopUpButton" or r is "AXComboBox" then
-try
-set elText to value of el
-end try
-else if r is "AXCheckBox" or r is "AXRadioButton" then
-try
-set elText to title of el
-if elText is "" or elText is missing value then set elText to description of el
-end try
-else if r is "AXLink" then
-try
-set elText to title of el
-if elText is "" or elText is missing value then set elText to description of el
-if elText is "" or elText is missing value then set elText to value of el
-end try
-else if r is "AXSlider" then
-try
-set v to value of el
-set elText to (v as string)
-end try
-else if r is "AXImage" then
-try
-set elText to title of el
-if elText is "" or elText is missing value then set elText to description of el
-end try
-else if r is "AXProgressIndicator" then
-try
-set elText to description of el
-if elText is "" or elText is missing value then set elText to (value of el) as string
-end try
-else if r is "AXDisclosureTriangle" then
-try
-set elText to title of el
-if elText is "" or elText is missing value then set elText to description of el
-end try
-else if r is "AXTab" then
-try
-set elText to title of el
-if elText is "" or elText is missing value then set elText to description of el
-end try
-end if
+${axTextExtractAS}
 if elText is not "" and elText is not missing value then
 set p to position of el
 set s to size of el
