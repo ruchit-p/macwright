@@ -434,18 +434,21 @@ export function registerScreenshotTools(server: McpServer) {
         const [screenW, screenH] = screenSize;
         const imageBase64 = imageBuffer.toString("base64");
 
-        // Ensure OmniParser is ready before sending request
-        await omniReady;
-
-        // Send to OmniParser
-        const result = await omniParserRequest(imageBase64, timeout);
-
-        // Convert ratio coordinates to screen pixels
+        // Convert ratio coordinates to screen pixels (computable before OmniParser returns)
         // When display is specified, use that display's bounds for coordinate mapping
         const regionX = hasRegion ? x! : (displayBounds?.x ?? 0);
         const regionY = hasRegion ? y! : (displayBounds?.y ?? 0);
         const regionW = hasRegion ? width! : (displayBounds?.width ?? screenW);
         const regionH = hasRegion ? height! : (displayBounds?.height ?? screenH);
+
+        // Ensure OmniParser is ready before sending request
+        await omniReady;
+
+        // Parallelize: OmniParser request + AX annotation query (both independent — AX takes ~1-2s, OmniParser ~9s)
+        const [result, axEls] = await Promise.all([
+          omniParserRequest(imageBase64, timeout),
+          axAnnotate ? queryAXElementsWithPositions(app, regionX, regionY, regionW, regionH, 8000) : Promise.resolve(null),
+        ]);
 
         const textFilterLower = textFilter?.toLowerCase();
         let elements = result.elements.map((el) => {
@@ -491,28 +494,23 @@ export function registerScreenshotTools(server: McpServer) {
           }
         }
 
-        // AX annotation: cross-reference visual elements with AX API labels
-        if (axAnnotate) {
-          const axEls = await queryAXElementsWithPositions(
-            app, regionX, regionY, regionW, regionH, 8000
-          );
-          if (axEls.length > 0) {
-            const axRadius = 60; // pixels — match AX elements within 60px of OmniParser element
-            for (const el of elements) {
-              const ex = el.x as number, ey = el.y as number;
-              let bestDist = Infinity;
-              let bestAx: { text: string; role: string } | null = null;
-              for (const ax of axEls) {
-                const dist = Math.sqrt((ax.cx - ex) ** 2 + (ax.cy - ey) ** 2);
-                if (dist < axRadius && dist < bestDist) {
-                  bestDist = dist;
-                  bestAx = ax;
-                }
+        // AX annotation: cross-reference visual elements with AX API labels (result pre-fetched in parallel)
+        if (axAnnotate && axEls && axEls.length > 0) {
+          const axRadius = 60; // pixels — match AX elements within 60px of OmniParser element
+          for (const el of elements) {
+            const ex = el.x as number, ey = el.y as number;
+            let bestDist = Infinity;
+            let bestAx: { text: string; role: string } | null = null;
+            for (const ax of axEls) {
+              const dist = Math.sqrt((ax.cx - ex) ** 2 + (ax.cy - ey) ** 2);
+              if (dist < axRadius && dist < bestDist) {
+                bestDist = dist;
+                bestAx = ax;
               }
-              if (bestAx) {
-                el.axLabel = bestAx.text;
-                el.axRole = bestAx.role;
-              }
+            }
+            if (bestAx) {
+              el.axLabel = bestAx.text;
+              el.axRole = bestAx.role;
             }
           }
         }
