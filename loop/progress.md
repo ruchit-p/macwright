@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 747
+## Current Iteration: 748
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -629,7 +629,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - Phase B (Real Workflows): COMPLETE
 - Phase C (Improve Based on Usage): COMPLETE
 - Phase D (Advanced): COMPLETE
-- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 747)
+- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 748)
 
 ## Iterations 734-738
 
@@ -708,3 +708,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Problem**: wait_for_ui used a strict `z.enum()` for role that didn't include "tab". screen_parse's `queryAXElementsWithPositions` (for axAnnotate) had its own inline role-extraction script that also didn't handle AXTab.
 - **Fix**: Added "tab" to wait_for_ui role enum. Added AXTab handling to queryAXElementsWithPositions in screenshot.ts.
 - **Commit**: `[loop-747] fix: add 'tab' to wait_for_ui role enum, add AXTab to screen_parse axAnnotate script`
+
+### Iteration 748
+- **Task**: Fix read_ui focusedOnly returning wrong text for AXTab/AXButton/AXCheckBox
+- **Problem**: focusedOnly extracted text using value→title→description order. For AXTab, AXButton, AXCheckBox, the `value` is 0/1 (selected/checked), not the label. A focused tab "General" would return text "1" instead of "General".
+- **Fix**: Use shared `axTextExtractAS` (role-aware text extraction) in focusedOnly path. Add `set el to focEl` so axTextExtractAS can reference `el`. Keep title/description fallbacks for roles not covered by axTextExtractAS (AXScrollArea, AXCell, etc.).
+- **Commit**: `[loop-748] fix: read_ui focusedOnly uses role-aware text extraction via axTextExtractAS`
