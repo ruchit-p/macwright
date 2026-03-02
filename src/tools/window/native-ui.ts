@@ -60,7 +60,7 @@ export function registerNativeUITools(server: McpServer) {
         regex: z.boolean().optional()
           .describe("If true, text is treated as a regex pattern (case-insensitive). Overrides 'exact'. Use for complex matching like 'Save.*As' or '\\\\d+ items'."),
         role: z.string().optional()
-          .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu'"),
+          .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu', 'link', 'progress', 'disclosure'"),
         group: z.string().optional()
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
         window: z.number().int().min(1).optional()
@@ -273,7 +273,7 @@ export function registerNativeUITools(server: McpServer) {
         count: z.number().int().min(1).max(100).optional()
           .describe("Repeat increment/decrement this many times (default 1). Only for increment/decrement actions."),
         role: z.string().optional()
-          .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu'"),
+          .describe("Filter by role: 'button', 'checkbox', 'input', 'popup', 'slider', 'radio', 'text', 'image', 'menu', 'link', 'progress', 'disclosure'"),
         group: z.string().optional()
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
         window: z.number().int().min(1).optional()

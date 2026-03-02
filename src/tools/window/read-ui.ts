@@ -619,8 +619,10 @@ end tell`;
           el.cx = el.x + Math.round(el.width / 2);
           el.cy = el.y + Math.round(el.height / 2);
         }
-        // "D" flag means disabled (only for interactive elements)
-        if (parts.includes("D")) el.enabled = false;
+        // "D" flag means disabled — check specific expected position, not includes() which
+        // would incorrectly match elements whose text field is literally "D"
+        const disabledIdx = coordStart + (parts.length >= coordStart + 4 ? 4 : 0);
+        if (parts[disabledIdx] === "D") el.enabled = false;
         // Mark element as focused if its position matches the focused element
         if (focusPos && el.x === focusPos.x && el.y === focusPos.y &&
             el.width === focusPos.w && el.height === focusPos.h) {

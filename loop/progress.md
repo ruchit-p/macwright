@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 744
+## Current Iteration: 745
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -629,7 +629,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - Phase B (Real Workflows): COMPLETE
 - Phase C (Improve Based on Usage): COMPLETE
 - Phase D (Advanced): COMPLETE
-- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 744)
+- Phase 4-5 (Resilience + Polish): ACTIVE (iteration 745)
 
 ## Iterations 734-738
 
@@ -690,3 +690,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Approach**: Before performing the action (for press/confirm/showMenu/increment/decrement/setValue/focus), run a mode:"click" find script to check enabled state. If disabled and waitEnabled is set, retry every 500ms until enabled or timeout. Once enabled, proceed with action script normally.
 - **Result**: `ax_action` now supports `waitEnabled` param, enabling workflows where a button becomes pressable after form completion or loading. Skip for pick/getValue/scrollToVisible (not action-performing operations).
 - **Commit**: `[loop-744] feat: ax_action adds waitEnabled param — retry until enabled before action`
+
+### Iteration 745
+- **Task**: Fix read_ui disabled flag detection + document missing roles in ax_click/ax_action
+- **Approach**: (1) Fixed `parts.includes("D")` bug in read-ui.ts — this incorrectly marked elements as disabled whenever ANY field in the tab-delimited line was "D" (e.g., a button titled "D"). Fixed by computing specific expected index: `coordStart + (parts.length >= coordStart + 4 ? 4 : 0)`. (2) Updated role description in ax_click and ax_action to include 'link', 'progress', 'disclosure' which were already supported by axRoleMap but undocumented.
+- **Result**: Elements whose text is literally "D" no longer get falsely marked as disabled. Role filter docs are complete.
+- **Commit**: `[loop-745] fix: read_ui disabled flag checks position not includes + document link/progress/disclosure roles`
