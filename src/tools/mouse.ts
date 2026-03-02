@@ -420,15 +420,12 @@ export function registerMouseTools(server: McpServer) {
       // Wait for tooltip/popover to appear
       await new Promise(r => setTimeout(r, hoverDelay));
 
-      // Read AX element at hover position if requested
-      let axInfo = "";
-      if (axRead) {
-        const hit = await axHitTest(x, y);
-        if (hit) axInfo = `\nElement: ${JSON.stringify(hit)}`;
-      }
-
-      // Take screenshot to capture tooltip
-      const extra = await afterAction(undefined, true);
+      // Parallelize: axHitTest (if requested) + screenshot (both are read-only post-hover queries)
+      const [hitData, extra] = await Promise.all([
+        axRead ? axHitTest(x, y) : Promise.resolve(null),
+        afterAction(undefined, true),
+      ]);
+      const axInfo = hitData ? `\nElement: ${JSON.stringify(hitData)}` : "";
       const warn = coordWarning(x, y, displays);
       return textResult(`Hovered at (${x}, ${y}) and waited ${hoverDelay}ms${warn}${axInfo}${appWarn}`, ...extra);
     }
