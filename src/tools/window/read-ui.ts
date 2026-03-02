@@ -226,7 +226,17 @@ end tell`;
             info.value = rawVal;
           }
         }
-        const extra = await afterAction(undefined, screenshot);
+        // Parallelize: screenshot + optional window bounds for windowRelative (both read-only)
+        const [extra, wb] = await Promise.all([
+          afterAction(undefined, screenshot),
+          windowRelative && hasCoords ? getWindowBounds(app, windowIndex ?? 1) : Promise.resolve(null),
+        ]);
+        if (wb && hasCoords) {
+          info.x = (info.x as number) - wb.x;
+          info.y = (info.y as number) - wb.y;
+          info.cx = (info.x as number) + Math.round((info.width as number) / 2);
+          info.cy = (info.y as number) + Math.round((info.height as number) / 2);
+        }
         return textResult(JSON.stringify({ focused: info }), ...extra);
       }
 
