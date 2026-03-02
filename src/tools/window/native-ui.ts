@@ -44,11 +44,11 @@ export function registerNativeUITools(server: McpServer) {
       title: "Click UI Element by Label",
       description:
         "Find a native macOS UI element by its label text and click its center. " +
-        "Searches the Accessibility tree for buttons, text fields, checkboxes, popups, radio buttons, links, and static text. " +
+        "Searches the Accessibility tree for buttons, text fields, checkboxes, popups, radio buttons, tabs, links, sliders, and static text. " +
         "For empty text fields, also matches placeholder and description. " +
         "Uses case-insensitive substring matching (use 'exact' for exact match). " +
         "Use modifiers for Cmd-click, Shift-click, etc. Use offsetX/offsetY to click relative to center. " +
-        "Use 'verify' to re-check element state after clicking (checkbox toggle verification). " +
+        "Use 'verify' to re-check element state after clicking (checkbox/tab toggle verification — reports checked/selected state). " +
         "Use 'group' to scope search to toolbar/sidebar/content (faster for complex apps).",
       inputSchema: z.object({
         app: z.string().optional()
@@ -255,11 +255,12 @@ export function registerNativeUITools(server: McpServer) {
       title: "Perform AX Action on UI Element",
       description:
         "Perform an Accessibility action on a native macOS UI element found by text. " +
-        "Actions: 'press' (click buttons), 'confirm' (confirm dialogs), 'showMenu' (open popup menus), " +
+        "Actions: 'press' (click buttons/tabs), 'confirm' (confirm dialogs), 'showMenu' (open popup menus), " +
         "'increment'/'decrement' (sliders), 'setValue' (set text field value directly via AX API), " +
         "'scrollToVisible' (scroll parent container to make element visible — useful for off-screen items in long lists). " +
         "For setValue, provide the 'value' param. This is more reliable than type_text for native apps " +
         "because it sets the value directly without keystroke timing issues. " +
+        "Returns element value after action — for checkboxes/tabs returns checked:bool, for sliders returns numeric value. " +
         "Use 'group' to scope search to a UI region (faster for complex apps).",
       inputSchema: z.object({
         app: z.string().optional()
