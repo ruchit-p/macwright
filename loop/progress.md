@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 979
+## Current Iteration: 996
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -820,7 +820,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 978 | system.ts | **FEAT**: wait_for_ui `optional` — return `{exists:false, timedOutMs, element}` instead of error on timeout. Cannot combine with gone. Adds `exists:true` to normal found result when optional:true for consistent field | Phase 5 |
 | 979 | native-ui.ts | **FEAT**: ax_read_table `asMarkdown` — format rows as markdown table string. Uses headers[] for header row, falls back to Col1/Col2/... Handles both plain-array and coord-enriched rows. Includes pagination note when more rows exist | Phase 5 |
 
-## Current Iteration: 979
+## Current Iteration: 996
 
 ## Key Lessons
 
@@ -1146,3 +1146,39 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Approach**: Added `thenPress: string` to wait_for_ui schema. Added `buildPressKeyAS` export in native-ui.ts and imported it in system.ts. Added conflict validations (thenPress+typeAfter, thenPress+clickAfter). Added thenPress execution in both "element gone" (NOTFOUND) and "element found" paths, before afterAction. Result includes `thenPressed` in info for found path, appends `(pressed X)` for gone path.
 - **Result**: Build succeeded. Enables wait_for_ui(text:'Error dialog', thenPress:'esc') to dismiss dialogs, or wait_for_ui(text:'Ready', role:'button', thenPress:'return') to activate a button without clicking.
 - **Commit**: `[loop-954] feat: wait_for_ui thenPress — press named key after element found/gone`
+
+### Iteration 984
+- **Task**: click_menu_item allShortcuts — scan all menus and return keyboard shortcuts
+- **Approach**: Added `readShortcutForVar` helper (regex-replaces `mi` with custom var name). Added `allShortcuts: boolean` schema param. AppleScript iterates all menu bar items 2 levels deep, outputs `menu|path|item|shortcut` lines. TypeScript parses into JSON array `[{menu,path,item,shortcut}]`.
+- **Result**: Build succeeded.
+- **Commit**: `[loop-984] feat: click_menu_item allShortcuts — scan all menus, return every keyboard shortcut`
+
+### Iteration 985-986-987
+- **Task**: ax_drag + ax_click ifExists + ax_action ifExists
+- **Approach**: Added ax_drag tool; added ifExists param to ax_click and ax_action (returns `{exists:false}` instead of error when element not found).
+- **Commits**: `[loop-985]` ax_drag, `[loop-986]` ax_click ifExists, `[loop-987]` ax_action ifExists
+
+### Iteration 988
+- **Task**: read_ui asTable — format results as markdown table
+- **Approach**: Added `asTable: boolean` to read_ui schema. Formats elements as markdown table with Role | Text | cx,cy | State columns.
+- **Commit**: `[loop-988] feat: read_ui asTable — format results as compact markdown table`
+
+### Iteration 989-990
+- **Task**: clipboard file support — get_clipboard files format + set_clipboard files array
+- **Approach**: Added `files` to get_clipboard format enum (JXA NSURLs). Added `files: string[]` to set_clipboard (JXA NSMutableArray + NSURLs).
+- **Commits**: `[loop-989]`, `[loop-990]`
+
+### Iteration 991
+- **Task**: navigate_system_pref — open System Settings section by name
+- **Approach**: New tool: opens System Settings app, waits, then uses AppleScript Cmd+F to search for section name and presses Return. Returns `{navigated:true, section}`.
+- **Commit**: `[loop-991] feat: navigate_system_pref — open System Settings and search for a section`
+
+### Iteration 992
+- **Task**: click_menu_item confirmText — verify action triggered expected response
+- **Approach**: Added `confirmText` + `confirmTextTimeout` to click_menu_item. After successful click, polls AX tree every 300ms for specified text to appear. Returns `{confirmInfo:{confirmed,confirmedAfterMs,confirmedText}}`.
+- **Commit**: `[loop-992] feat: click_menu_item confirmText — verify action triggered expected response`
+
+### Iteration 993-996
+- **Task**: ax_drag improvements
+- **Approach**: 993: Added `fromRole/toRole/fromGroup/toGroup` to second (duplicate) ax_drag. 994: Added `timeout` retry. 995: **Fixed duplicate ax_drag registration** — removed duplicate, merged all improvements (fromRole/toRole/fromGroup/toGroup) into canonical tool. 996: Added `fromOffsetX/fromOffsetY/toOffsetX/toOffsetY` pixel offsets from element centers.
+- **Commits**: `[loop-993]`, `[loop-994]`, `[loop-995] fix: remove duplicate ax_drag`, `[loop-996]`
