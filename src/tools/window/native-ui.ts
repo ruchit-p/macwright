@@ -523,4 +523,107 @@ end tell`;
       }), ...extra);
     }
   );
+
+  server.registerTool(
+    "ax_drag",
+    {
+      title: "Drag Between AX Elements",
+      description:
+        "Find two native UI elements by label text and drag from the first to the second. " +
+        "Useful for drag-and-drop operations: rearranging list items, moving files in Finder, " +
+        "resizing panels, or any interaction requiring drag from one labeled element to another. " +
+        "Looks up both elements in the Accessibility tree to get their center coordinates, " +
+        "then performs the drag. Uses cached positions when available (2s TTL).",
+      inputSchema: z.object({
+        app: z.string().optional()
+          .describe("App name. If omitted, uses frontmost app."),
+        from: z.string()
+          .describe("Text label of the source element to drag from (case-insensitive substring match)."),
+        to: z.string()
+          .describe("Text label of the target element to drag to (case-insensitive substring match)."),
+        fromExact: z.boolean().optional().describe("Exact match for 'from' text."),
+        toExact: z.boolean().optional().describe("Exact match for 'to' text."),
+        steps: z.number().int().min(2).max(50).optional()
+          .describe("Smooth drag steps. More steps = smoother drag. Default: 10 for element drag."),
+        duration: z.number().int().min(50).max(5000).optional()
+          .describe("Total drag duration in ms. Default 300ms."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based). Defaults to 1."),
+        wait: z.number().optional().describe("Milliseconds to wait after dragging."),
+        screenshot: z.boolean().optional().describe("If true, capture screenshot after dragging."),
+      }),
+    },
+    async ({ app, from: fromText, to: toText, fromExact, toExact, steps, duration, window: windowIndex, wait, screenshot }) => {
+      const t0 = Date.now();
+      const appWarn = await activateApp(app);
+
+      // Look up both elements in parallel (independent AX tree lookups)
+      const processLine = buildAXProcessLine(app);
+      const fromCk = axClickCacheKey(app, fromText, fromExact, undefined, windowIndex, undefined, undefined);
+      const toCk = axClickCacheKey(app, toText, toExact, undefined, windowIndex, undefined, undefined);
+      const fromCached = getAXCacheEntry(fromCk);
+      const toCached = getAXCacheEntry(toCk);
+
+      let fromCx: number, fromCy: number, toCx: number, toCy: number;
+      let fromLabel: string, toLabel: string;
+
+      // Build scripts for uncached elements, run in parallel
+      const fromScript = fromCached ? null : buildAXFindScript({
+        processLine, text: fromText, mode: "click", window: windowIndex, exact: fromExact,
+      });
+      const toScript = toCached ? null : buildAXFindScript({
+        processLine, text: toText, mode: "click", window: windowIndex, exact: toExact,
+      });
+
+      const [fromResult, toResult] = await Promise.all([
+        fromScript ? axRetryLoop(fromScript, "ax_drag", { text: fromText, app }) : Promise.resolve(null),
+        toScript ? axRetryLoop(toScript, "ax_drag", { text: toText, app }) : Promise.resolve(null),
+      ]);
+
+      // Resolve from element
+      if (fromCached) {
+        fromCx = fromCached.rawCx; fromCy = fromCached.rawCy; fromLabel = fromCached.elText;
+      } else {
+        if (!fromResult || "error" in fromResult) return (fromResult as { error: ReturnType<typeof errorResult> })?.error ?? errorResult(`Element "${fromText}" not found`);
+        const fl = fromResult.output.split("\n");
+        if (fl[0] !== "FOUND" || fl.length < 4) return errorResult(`Element "${fromText}" not found`);
+        fromCx = parseInt(fl[2], 10); fromCy = parseInt(fl[3], 10); fromLabel = fl[1];
+        if (fl.length >= 10) setAXCacheEntry(fromCk, { rawCx: fromCx, rawCy: fromCy, ex: parseInt(fl[4], 10), ey: parseInt(fl[5], 10), ew: parseInt(fl[6], 10), eh: parseInt(fl[7], 10), role: fl[8], enabled: fl[9] !== "0", elText: fl[1], ts: Date.now() });
+      }
+
+      // Resolve to element
+      if (toCached) {
+        toCx = toCached.rawCx; toCy = toCached.rawCy; toLabel = toCached.elText;
+      } else {
+        if (!toResult || "error" in toResult) return (toResult as { error: ReturnType<typeof errorResult> })?.error ?? errorResult(`Element "${toText}" not found`);
+        const tl = toResult.output.split("\n");
+        if (tl[0] !== "FOUND" || tl.length < 4) return errorResult(`Element "${toText}" not found`);
+        toCx = parseInt(tl[2], 10); toCy = parseInt(tl[3], 10); toLabel = tl[1];
+        if (tl.length >= 10) setAXCacheEntry(toCk, { rawCx: toCx, rawCy: toCy, ex: parseInt(tl[4], 10), ey: parseInt(tl[5], 10), ew: parseInt(tl[6], 10), eh: parseInt(tl[7], 10), role: tl[8], enabled: tl[9] !== "0", elText: tl[1], ts: Date.now() });
+      }
+
+      // Build smooth drag with intermediate steps
+      const numSteps = steps ?? 10;
+      const stepDelay = Math.max(1, Math.floor((duration ?? 300) / numSteps));
+      const cmds: string[] = [`dd:${fromCx},${fromCy}`];
+      for (let i = 1; i <= numSteps; i++) {
+        const t = i / numSteps;
+        cmds.push(`m:${Math.round(fromCx + (toCx - fromCx) * t)},${Math.round(fromCy + (toCy - fromCy) * t)}`);
+        if (i < numSteps) cmds.push(`w:${stepDelay}`);
+      }
+      cmds.push(`du:${toCx},${toCy}`);
+      const dragResult = await execCommand("cliclick", cmds, { timeout: Math.max(5000, (duration ?? 300) + 2000) });
+      if (dragResult.exitCode !== 0) return errorResult(`Drag failed: ${dragResult.stderr}`);
+
+      const extra = await afterAction(wait, screenshot);
+      const elapsed = Date.now() - t0;
+      return textResult(JSON.stringify({
+        dragged: { from: fromLabel, to: toLabel },
+        fromCenter: { x: fromCx, y: fromCy },
+        toCenter: { x: toCx, y: toCy },
+        ...(appWarn ? { appWarning: appWarn.trim() } : {}),
+        ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
+      }), ...extra);
+    }
+  );
 }
