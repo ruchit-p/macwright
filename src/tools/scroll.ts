@@ -73,6 +73,9 @@ export function registerScrollTools(server: McpServer) {
       if (smooth && (toLeft || toRight)) {
         return errorResult("Cannot combine smooth with toLeft/toRight — horizontal destination scrolls use a single CGEvent; smooth only applies to vertical lines and would be silently skipped. Use toLeft/toRight without smooth.");
       }
+      if (smooth && horizontalAmount !== undefined) {
+        return errorResult("Cannot combine smooth with horizontalAmount — smooth scroll only distributes vertical lines across incremental steps; the horizontalAmount would only fire on the first step, making horizontal movement abrupt. Use smooth for vertical-only scrolling, or omit smooth for combined scroll.");
+      }
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       const needsBounds = app && (rawX === undefined || rawY === undefined);
       const needsResolve = !screenshotCoords && windowRelative && rawX !== undefined && rawY !== undefined;
