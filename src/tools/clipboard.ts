@@ -18,6 +18,9 @@ export function registerClipboardTools(server: McpServer) {
       }),
     },
     async ({ format, maxLength }) => {
+      if (maxLength !== undefined && (format === "clear" || format === "types" || format === "image")) {
+        return errorResult(`maxLength only applies to text/html formats — '${format}' does not produce truncatable text output. Remove maxLength, or use format:'text' or format:'html'.`);
+      }
       if (format === "clear") {
         const script = `ObjC.import('AppKit');$.NSPasteboard.generalPasteboard.clearContents;'cleared'`;
         await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 3000 });
