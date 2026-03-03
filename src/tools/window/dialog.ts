@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { buildAXProcessLine } from "./ax-helpers.js";
+import { buildAXProcessLine, pollAXConfirmText, pollAXConfirmGoneText } from "./ax-helpers.js";
 import { pbcopyText } from "../../utils/pbcopy.js";
 
 // Parse dismiss_sheet output lines into buttons and texts arrays
@@ -41,11 +41,27 @@ export function registerDialogTools(server: McpServer) {
           .describe("Milliseconds to wait after dismissing."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after dismissing."),
+        confirmText: z.string().optional()
+          .describe("After dismissing, poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?}. Useful to verify the dismissal had an effect (e.g. wait for 'Saved' after clicking Save)."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText to appear (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After dismissing, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful to verify dialog content is gone."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the app param or frontmost app."),
       }),
     },
-    async ({ app, window: windowIndex, button, escape: useEscape, timeout: retryTimeout, wait: waitMs, screenshot }) => {
+    async ({ app, window: windowIndex, button, escape: useEscape, timeout: retryTimeout, wait: waitMs, screenshot, confirmText: dsConfirmText, confirmTextTimeout: dsConfirmTextTimeout, confirmGoneText: dsConfirmGoneText, confirmGoneTextTimeout: dsConfirmGoneTextTimeout, confirmApp }) => {
       if (button && useEscape) {
         return errorResult("Cannot combine button and escape — use one dismissal method. 'button' clicks a specific button, 'escape' presses the Escape key.");
+      }
+      if (dsConfirmTextTimeout !== undefined && dsConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText.");
+      }
+      if (dsConfirmGoneTextTimeout !== undefined && dsConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
       }
       const winIdx = windowIndex ?? 1;
       const processLine = buildAXProcessLine(app);
@@ -168,7 +184,17 @@ end tell`;
           const { buttons, texts } = parseDismissOutput(dLines);
           if (dLines[0].startsWith("CLICKED")) {
             const extra = await afterAction(waitMs, screenshot);
-            return textResult(JSON.stringify({ dismissed: true, button, sheetTexts: texts }), ...extra);
+            const dsConfirmInfo = dsConfirmText !== undefined
+              ? await pollAXConfirmText(dsConfirmText, { app: confirmApp ?? app, timeoutMs: dsConfirmTextTimeout })
+              : undefined;
+            const dsConfirmGoneInfo = dsConfirmGoneText !== undefined
+              ? await pollAXConfirmGoneText(dsConfirmGoneText, { app: confirmApp ?? app, timeoutMs: dsConfirmGoneTextTimeout })
+              : undefined;
+            return textResult(JSON.stringify({
+              dismissed: true, button, sheetTexts: texts,
+              ...(dsConfirmInfo ? { confirmText: dsConfirmInfo } : {}),
+              ...(dsConfirmGoneInfo ? { confirmGoneText: dsConfirmGoneInfo } : {}),
+            }), ...extra);
           }
           // Sheet/dialog found but button not found
           const extra = await afterAction(undefined, screenshot);
@@ -225,7 +251,17 @@ end tell`;
           : `tell application "System Events" to key code 53`;
         await execCommand("/usr/bin/osascript", ["-e", escScript], { timeout: 3000 });
         const extra = await afterAction(waitMs, screenshot);
-        return textResult(JSON.stringify({ dismissed: true, method: "escape", sheetTexts: texts }), ...extra);
+        const escConfirmInfo = dsConfirmText !== undefined
+          ? await pollAXConfirmText(dsConfirmText, { app: confirmApp ?? app, timeoutMs: dsConfirmTextTimeout })
+          : undefined;
+        const escConfirmGoneInfo = dsConfirmGoneText !== undefined
+          ? await pollAXConfirmGoneText(dsConfirmGoneText, { app: confirmApp ?? app, timeoutMs: dsConfirmGoneTextTimeout })
+          : undefined;
+        return textResult(JSON.stringify({
+          dismissed: true, method: "escape", sheetTexts: texts,
+          ...(escConfirmInfo ? { confirmText: escConfirmInfo } : {}),
+          ...(escConfirmGoneInfo ? { confirmGoneText: escConfirmGoneInfo } : {}),
+        }), ...extra);
       }
 
       // No button specified — just report (screenshot/wait still honored)
@@ -265,9 +301,23 @@ end tell`;
           .describe("Milliseconds to wait after navigating. Useful for slow file systems."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after navigating to verify the result."),
+        confirmText: z.string().optional()
+          .describe("After navigating, poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?}. Useful to verify the dialog navigated to the right location (e.g. wait for the directory name to appear in the dialog)."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText to appear (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After navigating, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
       }),
     },
-    async ({ path: filePath, app, filename, confirm: doConfirm = true, submit: doSubmit, wait: waitMs, screenshot }) => {
+    async ({ path: filePath, app, filename, confirm: doConfirm = true, submit: doSubmit, wait: waitMs, screenshot, confirmText: nfdConfirmText, confirmTextTimeout: nfdConfirmTextTimeout, confirmGoneText: nfdConfirmGoneText, confirmGoneTextTimeout: nfdConfirmGoneTextTimeout }) => {
+      if (nfdConfirmTextTimeout !== undefined && nfdConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText.");
+      }
+      if (nfdConfirmGoneTextTimeout !== undefined && nfdConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
+      }
       // Expand ~ in path
       const expandedPath = filePath.startsWith("~")
         ? filePath.replace("~", process.env.HOME ?? "/Users/" + process.env.USER)
@@ -330,12 +380,20 @@ end tell`;
       }
 
       const extra = await afterAction(waitMs, screenshot);
+      const nfdConfirmInfo = nfdConfirmText !== undefined
+        ? await pollAXConfirmText(nfdConfirmText, { app, timeoutMs: nfdConfirmTextTimeout })
+        : undefined;
+      const nfdConfirmGoneInfo = nfdConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(nfdConfirmGoneText, { app, timeoutMs: nfdConfirmGoneTextTimeout })
+        : undefined;
       return textResult(JSON.stringify({
         navigated: true,
         path: expandedPath,
         ...(filename && filenameTyped ? { filename } : {}),
         confirmed: doConfirm,
         ...(doSubmit ? { submitted: true } : {}),
+        ...(nfdConfirmInfo ? { confirmText: nfdConfirmInfo } : {}),
+        ...(nfdConfirmGoneInfo ? { confirmGoneText: nfdConfirmGoneInfo } : {}),
       }), ...extra);
     }
   );
