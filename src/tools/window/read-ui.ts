@@ -88,8 +88,8 @@ export function registerReadUITool(server: McpServer) {
       if (exactMatch && regexMatch) {
         return errorResult("Cannot combine exact and regex — regex already does pattern matching.");
       }
-      if (focusedOnly && (roleFilter || textFilter || exactMatch || regexMatch || groupScope || boundsFilter || nearFilter || interactiveOnly || countOnly)) {
-        return errorResult("focusedOnly returns only the focused element — cannot combine with role, text, exact, regex, group, bounds, near, interactiveOnly, or countOnly filters.");
+      if (focusedOnly && (roleFilter || textFilter || exactMatch || regexMatch || groupScope || boundsFilter || nearFilter || interactiveOnly || countOnly || valueFilter || checkedFilter !== undefined || enabledFilter !== undefined)) {
+        return errorResult("focusedOnly returns only the focused element — cannot combine with role, text, exact, regex, group, bounds, near, interactiveOnly, countOnly, valueFilter, checked, or enabled filters.");
       }
       if (countOnly && (sort || offset !== undefined || compact)) {
         return errorResult("countOnly returns element counts only — cannot combine with sort, offset, or compact.");
