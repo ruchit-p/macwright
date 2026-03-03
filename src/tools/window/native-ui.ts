@@ -1132,6 +1132,10 @@ end tell`;
           .describe("After performing the action, poll the AX tree until this text APPEARS — confirms the action triggered the expected response. Returns {confirmed:bool, confirmedAfterMs:N}. Useful for press/confirm actions that trigger UI changes."),
         confirmTextTimeout: z.number().optional()
           .describe("Timeout in ms for confirmText polling (default 3000ms)."),
+        confirmGoneText: z.string().optional()
+          .describe("After performing the action, poll the AX tree until this text DISAPPEARS — confirms the action dismissed/cleared a UI element. Inverse of confirmText. Returns {confirmGone:bool, confirmGoneAfterMs?:N}. Cannot combine with waitForGone."),
+        confirmGoneTextTimeout: z.number().optional()
+          .describe("Timeout in ms for confirmGoneText polling (default 3000ms)."),
         ifExists: z.boolean().optional()
           .describe("If true, return {exists:false} instead of an error when the element is not found. Useful for conditional actions: perform an action only if the element is currently present. On success, result includes exists:true."),
         thenClickText: z.string().optional()
@@ -1146,7 +1150,7 @@ end tell`;
           .describe("After performing the action, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after pressing a disclosure triangle (scroll to see new items)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, region: axRegion, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenPressKeys: axThenPressKeys, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, valueMode, thenReadAttr: axThenReadAttr, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, region: axRegion, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenPressKeys: axThenPressKeys, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, valueMode, thenReadAttr: axThenReadAttr, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, confirmGoneText: axConfirmGoneText, confirmGoneTextTimeout: axConfirmGoneTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -1267,6 +1271,12 @@ end tell`;
       }
       if (axConfirmTextTimeout !== undefined && axConfirmText === undefined) {
         return errorResult("confirmTextTimeout requires confirmText — provide the text to wait for after the action.");
+      }
+      if (axConfirmGoneText !== undefined && axActionWaitForGone !== undefined) {
+        return errorResult("Cannot combine confirmGoneText and waitForGone in ax_action — both wait for element disappearance. Use waitForGone to watch the ACTED-ON element disappear, or confirmGoneText to watch a DIFFERENT element disappear.");
+      }
+      if (axConfirmGoneTextTimeout !== undefined && axConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText — provide the text to wait for disappearance after the action.");
       }
       if (waitEnabled && (action === "getValue" || action === "scrollToVisible")) {
         return errorResult(`waitEnabled is not applicable to action '${action}' — it only retries when the element is disabled before performing destructive actions (press/setValue/etc). '${action}' works on disabled elements as-is.`);
@@ -2133,6 +2143,26 @@ end tell`;
         if (!axConfirmInfo) axConfirmInfo = { confirmed: false };
       }
 
+      // confirmGoneText: poll until a DIFFERENT element DISAPPEARS from the AX tree (post-action verification)
+      let axConfirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } | undefined;
+      if (axConfirmGoneText !== undefined) {
+        const confirmGoneScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: axConfirmGoneText, mode: "click", window: windowIndex, group,
+        });
+        const confirmGoneDeadline = Date.now() + (axConfirmGoneTextTimeout ?? 3000);
+        const confirmGoneMs = Date.now();
+        while (Date.now() < confirmGoneDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
+          if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
+            axConfirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
+            break;
+          }
+        }
+        if (!axConfirmGoneInfo) axConfirmGoneInfo = { confirmGone: false };
+      }
+
       // parseAXVal: convert raw AX string value to typed JS value based on role
       const parseAXVal = (raw: string | undefined): unknown => {
         if (raw === undefined || raw === "") return null;
@@ -2294,6 +2324,7 @@ end tell`;
         ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
         ...(axActionGoneInfo ? { waitForGone: axActionGoneInfo } : {}),
         ...(axConfirmInfo ? { confirmText: axConfirmInfo } : {}),
+        ...(axConfirmGoneInfo ? { confirmGoneText: axConfirmGoneInfo } : {}),
         ...(beforeVal !== undefined && waitForChangeResult === undefined ? {
           beforeValue: parseAXVal(beforeVal),
           afterValue: parseAXVal(newVal),

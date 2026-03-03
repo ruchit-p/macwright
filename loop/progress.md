@@ -878,8 +878,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1051 | mouse.ts | **FIX**: click/double_click/right_click/triple_click `window` param for screenshotCoords — specify which window's bounds to use for screenshot→screen coordinate scaling. Previously always used window 1. simpleClickHandler gains windowIndex param. Fixes accuracy when screenshot was taken of non-frontmost window | Phase 4 |
 | 1052 | mouse.ts + scroll.ts | **FIX**: move_mouse/drag/inspect_element/scroll `window` param for screenshotCoords — consistent window index support across all coordinate-based tools. All 8 tools now support window:N for accurate screenshotCoords scaling of non-frontmost windows | Phase 4 |
 | 1053 | keyboard.ts | **FIX**: type_text/press_key at-coords screenshotCoords now respects `window` index — `getWindowBounds(app, windowIndexRaw ?? 1)` in at-coord scaling paths. Both batch fields mode and single at mode fixed. Press_key at also fixed | Phase 4 |
+| 1054 | mouse.ts + native-ui.ts | **FIX+FEAT**: hover_and_wait exact default changed to substring-by-default (was exact-by-default, inconsistent with ax_click). ax_click `confirmGoneText`/`confirmGoneTextTimeout` — after clicking, poll AX tree until specified text DISAPPEARS. Inverse of confirmText. Returns {confirmGone:bool, confirmGoneAfterMs?:N} | Phase 4+5 |
 
-## Current Iteration: 1053
+## Current Iteration: 1054
 
 ## Key Lessons
 
