@@ -901,8 +901,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1070 | applescript.ts | **FEAT**: run_applescript `confirmText`/`confirmGoneText` — after script completes, poll AX tree until text APPEARS or DISAPPEARS. Completes confirmText/confirmGoneText coverage across ALL major interaction tools (AppleScript can trigger any UI change) |
 | 1071 | shell.ts | **FEAT**: run_shell `confirmText`/`confirmGoneText` — after command completes, poll AX tree until text APPEARS or DISAPPEARS. confirmApp targets specific app's AX tree. Completes confirmText/confirmGoneText across all shell+script tools |
 | 1072 | dialog.ts | **NEW TOOL**: `navigate_file_dialog` — navigate macOS file open/save dialogs to a path. Cmd+Shift+G → type path via clipboard → Return. Optional filename param for Save dialogs. Fills genuine gap: no tool previously handled file picker navigation |
+| 1073 | wait.ts | **FEAT**: wait_for_change `screenshotCoords` param — scale region coordinates from screenshot pixels to screen pixels via getAllDisplayBounds+getScreenshotScale. Conflict validations: screenshotCoords without region, screenshotCoords+app. Completes screenshotCoords coverage across all coordinate-accepting monitoring tools |
 
-## Current Iteration: 1072
+## Current Iteration: 1073
 
 ## Key Lessons
 

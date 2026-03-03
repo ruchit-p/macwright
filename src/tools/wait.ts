@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 const execFileP = promisify(execFile);
 import { z } from "zod";
-import { activateApp, textResult, errorResult, getWindowBounds } from "../utils/exec.js";
+import { activateApp, textResult, errorResult, getWindowBounds, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 export function registerWaitTools(server: McpServer) {
@@ -66,11 +66,19 @@ export function registerWaitTools(server: McpServer) {
           .describe("If true, wait until the screen STOPS changing rather than until it changes. Polls until two consecutive screenshots are identical, confirming animation/loading has settled."),
         screenshot: z.boolean().optional()
           .describe("If true, include a screenshot in the result when change is detected."),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, treat region x/y/width/height as screenshot pixel coordinates and scale to screen coordinates. Requires region. Cannot combine with app."),
       }),
     },
-    async ({ app, region, timeout = 10000, interval = 500, stable, screenshot }) => {
+    async ({ app, region, timeout = 10000, interval = 500, stable, screenshot, screenshotCoords }) => {
       if (app && region) {
         return errorResult("Cannot combine app and region — app captures the app's window bounds, region specifies explicit coordinates. Use one or the other.");
+      }
+      if (screenshotCoords && !region) {
+        return errorResult("screenshotCoords requires region — it scales screenshot pixel coordinates to screen coordinates. Without region, there are no coordinates to scale.");
+      }
+      if (screenshotCoords && app) {
+        return errorResult("Cannot combine screenshotCoords with app — screenshotCoords scales explicit region coordinates; app auto-computes window bounds. Use one or the other.");
       }
 
       // Resolve capture region: app window bounds or explicit region
@@ -79,7 +87,19 @@ export function registerWaitTools(server: McpServer) {
         captureRegion = await getWindowBounds(app);
         if (!captureRegion) return errorResult(`Could not find window for app "${app}"`);
       } else if (region) {
-        captureRegion = region;
+        if (screenshotCoords) {
+          // Scale screenshot pixel coordinates to screen coordinates
+          const displays = await getAllDisplayBounds();
+          const scale = getScreenshotScale(displays);
+          captureRegion = {
+            x: Math.round(region.x * scale),
+            y: Math.round(region.y * scale),
+            width: Math.round(region.width * scale),
+            height: Math.round(region.height * scale),
+          };
+        } else {
+          captureRegion = region;
+        }
       }
 
       // Take a screencapture and return its MD5 hash (detects any pixel change)
