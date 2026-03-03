@@ -795,6 +795,7 @@ end tell`;
           );
         }
         const fl = fromResult.output.split("\n");
+        if (fl[0] === "SKIPPED") return axSkippedResult(fl, fromIndex, fromText);
         if (fl[0] !== "FOUND" || fl.length < 4) return errorResult(`Element "${fromText}" not found — unexpected AX response`);
         fromCx = parseInt(fl[2], 10); fromCy = parseInt(fl[3], 10); fromLabel = fl[1];
         if (fl.length >= 10) setAXCacheEntry(fromCk, { rawCx: fromCx, rawCy: fromCy, ex: parseInt(fl[4], 10), ey: parseInt(fl[5], 10), ew: parseInt(fl[6], 10), eh: parseInt(fl[7], 10), role: fl[8], enabled: fl[9] !== "0", elText: fl[1], ts: Date.now() });
@@ -811,6 +812,7 @@ end tell`;
           );
         }
         const tl = toResult.output.split("\n");
+        if (tl[0] === "SKIPPED") return axSkippedResult(tl, toIndex, toText);
         if (tl[0] !== "FOUND" || tl.length < 4) return errorResult(`Element "${toText}" not found — unexpected AX response`);
         toCx = parseInt(tl[2], 10); toCy = parseInt(tl[3], 10); toLabel = tl[1];
         if (tl.length >= 10) setAXCacheEntry(toCk, { rawCx: toCx, rawCy: toCy, ex: parseInt(tl[4], 10), ey: parseInt(tl[5], 10), ew: parseInt(tl[6], 10), eh: parseInt(tl[7], 10), role: tl[8], enabled: tl[9] !== "0", elText: tl[1], ts: Date.now() });
