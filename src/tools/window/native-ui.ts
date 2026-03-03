@@ -805,9 +805,11 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
         thenPress: z.string().optional()
           .describe("After performing the action, press this named key. Named keys: return, tab, space, delete, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, enter. Single characters also work. Useful for: press Return after setValue to confirm, press Escape to dismiss after a toggle, press Tab to advance focus after filling a field."),
+        ensureValue: z.boolean().optional()
+          .describe("For setValue only: read current value first; if it already matches 'value', skip the action and return {alreadyCorrect:true}. Prevents unnecessary AX value changes that may trigger events or animations. Uses a quick getValue call before the setValue."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, ensureValue }) => {
       const text = textParam ?? "";
       // Validate action-specific params
       if (!text && regexMatch) {
@@ -830,6 +832,12 @@ end tell`;
       }
       if (action === "setValue" && value === undefined) {
         return errorResult("'setValue' action requires a 'value' param — the string to set on the element. Without value, the field would be silently cleared (set to empty string).");
+      }
+      if (ensureValue && action !== "setValue") {
+        return errorResult(`ensureValue is only for setValue action — it reads current value before setting to skip if already matching. Not applicable to '${action}'.`);
+      }
+      if (ensureValue && value === undefined) {
+        return errorResult("ensureValue requires 'value' to compare against — provide the target value string.");
       }
       if (count !== undefined && action !== "increment" && action !== "decrement") {
         return errorResult(`'count' param is only for increment/decrement actions, not '${action}'.`);
@@ -1164,11 +1172,13 @@ end tell`;
         const optLines = optOut.split("\n");
         const currentValue = optLines[1] || "";
         const options = optLines.slice(2).filter(l => l.length > 0);
+        const selectedIndex = options.findIndex(opt => opt.toLowerCase() === currentValue.toLowerCase());
         const extra = await afterAction(wait, screenshot);
         return textResult(JSON.stringify({
           action: "listOptions",
           element: text,
           currentValue,
+          selectedIndex,
           options,
           count: options.length,
         }), ...extra);
@@ -1193,6 +1203,32 @@ end tell`;
       const actionLine = repeatCount > 1
         ? `repeat ${repeatCount} times\n${singleAction}\nend repeat`
         : singleAction;
+
+      // ensureValue: read current value before setValue — skip action if already correct
+      if (ensureValue && isSetValue) {
+        const getValScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: searchText, roleFilter, index: resolvedIndex, mode: "action",
+          actionLine: `log ""`, // no-op (getValue equivalent)
+          group, window: windowIndex, exact: useExact,
+        });
+        const gvResult = await axRetryLoop(getValScript, "ax_action ensureValue", { text: searchText, roleFilter, app, retryTimeout });
+        if (!("error" in gvResult)) {
+          const gvLines = gvResult.output.split("\n");
+          if (gvLines[0] === "OK") {
+            const currentVal = gvLines[4] || "";
+            const intendedVal = value || "";
+            if (currentVal === intendedVal) {
+              const extra = await afterAction(wait, screenshot);
+              return textResult(JSON.stringify({
+                alreadyCorrect: true,
+                element: gvLines[1], role: gvLines[2],
+                value: currentVal,
+              }), ...extra);
+            }
+          }
+        }
+      }
 
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
