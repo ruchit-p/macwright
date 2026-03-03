@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 894
+## Current Iteration: 898
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -734,6 +734,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 892 | read-ui.ts | **IMPROVE**: read_ui `hint` field when filters return 0 results — role-only: "No 'button' elements. Available: text(12), button(5)"; text filter: "No buttons matching 'Submit'. Available: 'Save', 'Cancel'"; empty AX tree: suggests screen_parse | Phase 5 |
 | 893 | native-ui.ts | **FEAT**: ax_click `waitForGone` param — after clicking, polls AX tree every 300ms until element disappears. Returns {gone:true, goneAfterMs:N}. Confirms click triggered navigation/modal-close/deletion. Phase 4 verify_action pattern. | Phase 4 |
 | 894 | native-ui.ts | **FEAT**: ax_action `waitForGone` param — same as ax_click, for press/confirm actions. Validates only applies to press/confirm (not setValue/pick/etc.) | Phase 4 |
+| 895 | native-ui.ts | **FEAT**: ax_drag `toX`/`toY` params — drag from AX element to specific screen coords. Alternative to `to` when destination has no AX label (canvas, drawing surfaces). Supports `screenshotCoords` for window-based scaling. | Phase 2 |
+| 896 | keyboard.ts | **FEAT**: type_text `fieldIndex` param — target the Nth matching input field (0-based) when multiple fields share the same label. Passes through to buildAXFindScript index + axClickCacheKey. | Phase 2 |
+| 897 | keyboard.ts | **FEAT**: type_text `fields` batch mode — fill multiple named AX input fields in one call [{field, value, fieldIndex?, clear?, tab?, paste?}]. Reduces 3-10 type_text calls for form filling to one. text made optional. | Phase 3 |
+| 898 | native-ui.ts | **FEAT**: new `ax_read_table` tool — reads AXTable or AXOutline row data as structured arrays. Supports Finder list view, Settings device lists, Mail lists, etc. Returns headers + rows with column values. | Phase 3 |
 
 ## Key Lessons
 
