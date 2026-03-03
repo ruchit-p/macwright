@@ -174,6 +174,8 @@ export function registerKeyboardTools(server: McpServer) {
           fieldIndex: z.number().optional().describe("0-based index when multiple fields share the same label"),
           clear: z.boolean().optional().describe("Clear this field before typing (Cmd+A). Overrides the global clear param for this field."),
           tab: z.boolean().optional().describe("Press Tab after this field to advance to the next. Overrides the global tab param for this field."),
+          submit: z.boolean().optional().describe("Press Return (Enter) after typing this field. Useful when a specific field triggers a search or action while others do not."),
+          escape: z.boolean().optional().describe("Press Escape after typing this field. Dismisses autocomplete popups before moving to next field."),
           paste: z.boolean().optional().describe("Use clipboard paste for this field instead of keystrokes. Overrides global paste param."),
         })).optional()
           .describe("Batch field filling: array of {field|at, value} objects. Each entry either finds a named AX input (field:'Label') or clicks screen coords (at:{x,y}), then types the value. Much faster than repeated type_text calls for multi-field forms."),
@@ -297,14 +299,23 @@ export function registerKeyboardTools(server: McpServer) {
               await execCommand("/usr/bin/osascript", ["-e", fScript.join("\n")], { timeout: 10000 });
             }
           }
-          // Tab to advance (per-field overrides global)
-          if (f.tab ?? tab) {
+          // Tab / submit / escape after field (per-field overrides global; mutually exclusive with each other)
+          if (f.escape) {
+            await execCommand("cliclick", ["kp:escape"]);
+            await new Promise(r => setTimeout(r, 30));
+          } else if (f.submit) {
+            await execCommand("/usr/bin/osascript", ["-e",
+              'tell application "System Events" to key code 36',
+            ], { timeout: 3000 });
+            await new Promise(r => setTimeout(r, 80));
+          } else if (f.tab ?? tab) {
             await execCommand("cliclick", ["kp:tab"]);
             await new Promise(r => setTimeout(r, 30));
           }
           const preview = f.value.length > 40 ? f.value.slice(0, 40) + "…" : f.value;
           const fieldId = f.field ?? `(${fcx},${fcy})`;
-          results.push(`"${fieldId}": "${preview}"`);
+          const fieldSuffix = f.submit ? " (submitted)" : f.tab ? " (tabbed)" : f.escape ? " (escaped)" : "";
+          results.push(`"${fieldId}": "${preview}"${fieldSuffix}`);
         }
         if (submit) {
           await execCommand("/usr/bin/osascript", ["-e",
