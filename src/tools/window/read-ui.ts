@@ -79,9 +79,15 @@ export function registerReadUITool(server: McpServer) {
           .describe("If true, report element coordinates as window-relative (0,0 = top-left of window). Use these coords directly with click(windowRelative:true, app:'...')."),
         screenshotCoords: z.boolean().optional()
           .describe("If true, the 'bounds' and 'near' filter coordinates are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280). Useful when filtering AX elements by a region from a screenshot."),
+        collectAll: z.boolean().optional()
+          .describe("If true, scroll the app window and collect ALL unique elements across all scroll positions. Useful for enumerating complete lists that extend beyond the visible area (e.g. System Settings sidebar, Finder file list). Requires 'app'. Returns merged unique elements. Incompatible with focusedOnly/countOnly."),
+        collectAllStep: z.number().int().min(1).max(100).optional()
+          .describe("Lines to scroll per step when collectAll:true. Default: 5. Increase for faster collection on long lists, decrease for precision."),
+        collectAllMaxSteps: z.number().int().min(1).max(100).optional()
+          .describe("Max scroll steps for collectAll. Default: 20 (stops earlier if no new elements found). Total scroll ≈ collectAllStep × collectAllMaxSteps lines."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps }) => {
       const t0 = Date.now();
 
       // Validate conflicting params
@@ -96,6 +102,15 @@ export function registerReadUITool(server: McpServer) {
       }
       if (screenshotCoords && !boundsFilter && !nearFilter) {
         return errorResult("screenshotCoords requires 'bounds' or 'near' filter — it scales spatial filter coordinates from screenshot pixels to screen pixels. Provide bounds:{} or near:{} with screenshotCoords:true.");
+      }
+      if (collectAll && !app) {
+        return errorResult("collectAll requires 'app' — needs app window bounds to scroll.");
+      }
+      if (collectAll && (focusedOnly || countOnly)) {
+        return errorResult("collectAll cannot combine with focusedOnly or countOnly.");
+      }
+      if ((collectAllStep !== undefined || collectAllMaxSteps !== undefined) && !collectAll) {
+        return errorResult("collectAllStep/collectAllMaxSteps require collectAll:true.");
       }
 
       // Scale bounds/near coords from screenshot pixels to screen pixels if requested
@@ -638,72 +653,104 @@ end tell`;
         P: "popup", S: "slider", R: "radio", G: "image", M: "menu", L: "link", W: "progress", D: "disclosure", A: "tab",
       };
 
-      const elements: UIElement[] = [];
-      for (let i = 1; i < lines.length; i++) {
-        const parts = lines[i].split("\t");
-        if (parts.length < 2) continue;
-        const code = parts[0];
-        const type = roleMap[code] || code;
-        const text = parts[1];
-        const el: UIElement = { type, text };
-        // Checked value for checkboxes/radios (3rd field)
-        const hasChecked = code === "C" || code === "R" || code === "D" || code === "A";
-        if (hasChecked && parts.length >= 3) {
-          el.checked = parts[2] === "1";
-        }
-        // Input fields: parse optional placeholder and L:label before coords
-        let extraFields = 0;
-        if (code === "I") {
-          let idx = 2;
-          // Placeholder: non-numeric, non-L: prefixed field
-          if (parts.length > idx && parts[idx] !== "" && !/^-?\d+$/.test(parts[idx]) && !parts[idx].startsWith("L:")) {
-            el.placeholder = parts[idx];
-            extraFields++;
-            idx++;
+      // Parse AX output lines into UIElement objects (inner helper, reused for collectAll)
+      function parseElementLines(rawLines: string[], fp?: typeof focusPos): UIElement[] {
+        const elems: UIElement[] = [];
+        for (let i = 1; i < rawLines.length; i++) {
+          const parts = rawLines[i].split("\t");
+          if (parts.length < 2) continue;
+          const code = parts[0];
+          const type = roleMap[code] || code;
+          const text = parts[1];
+          const el: UIElement = { type, text };
+          const hasChecked = code === "C" || code === "R" || code === "D" || code === "A";
+          if (hasChecked && parts.length >= 3) {
+            el.checked = parts[2] === "1";
           }
-          // Label: L: prefixed field
-          if (parts.length > idx && parts[idx].startsWith("L:")) {
-            el.label = parts[idx].slice(2);
-            extraFields++;
+          let extraFields = 0;
+          if (code === "I") {
+            let idx = 2;
+            if (parts.length > idx && parts[idx] !== "" && !/^-?\d+$/.test(parts[idx]) && !parts[idx].startsWith("L:")) {
+              el.placeholder = parts[idx];
+              extraFields++;
+              idx++;
+            }
+            if (parts.length > idx && parts[idx].startsWith("L:")) {
+              el.label = parts[idx].slice(2);
+              extraFields++;
+            }
+          }
+          if (code === "P") {
+            const idx = 2;
+            if (parts.length > idx && parts[idx].startsWith("O:")) {
+              el.options = parts[idx].slice(2).split("|");
+              extraFields++;
+            }
+          }
+          if (code === "S") {
+            const nonDParts = parts.filter(p => p !== "D").length;
+            if (nonDParts >= 8) {
+              el.min = parseFloat(parts[2]);
+              el.max = parseFloat(parts[3]);
+              extraFields = 2;
+            }
+          }
+          const coordStart = (hasChecked ? 3 : 2) + extraFields;
+          if (parts.length >= coordStart + 4) {
+            el.x = parseInt(parts[coordStart], 10);
+            el.y = parseInt(parts[coordStart + 1], 10);
+            el.width = parseInt(parts[coordStart + 2], 10);
+            el.height = parseInt(parts[coordStart + 3], 10);
+            el.cx = el.x + Math.round(el.width / 2);
+            el.cy = el.y + Math.round(el.height / 2);
+          }
+          const disabledIdx = coordStart + (parts.length >= coordStart + 4 ? 4 : 0);
+          if (parts[disabledIdx] === "D") el.enabled = false;
+          if (fp && el.x === fp.x && el.y === fp.y && el.width === fp.w && el.height === fp.h) {
+            el.focused = true;
+          }
+          elems.push(el);
+        }
+        return elems;
+      }
+
+      const elements: UIElement[] = parseElementLines(lines, focusPos);
+
+      // collectAll: scroll window and merge unique elements across all scroll positions
+      let collectAllStepsUsed = 0;
+      if (collectAll && app) {
+        const wb = await getWindowBounds(app, windowIndex ?? 1);
+        if (wb) {
+          const scrollCx = Math.round(wb.x + wb.width / 2);
+          const scrollCy = Math.round(wb.y + wb.height / 2);
+          const lineAmt = collectAllStep ?? 5;
+          const maxSteps = collectAllMaxSteps ?? 20;
+          // Build seen set from initial elements (type+text key)
+          const seen = new Set<string>(elements.map(e => `${e.type}\x00${e.text}`));
+          for (let step = 0; step < maxSteps; step++) {
+            // Scroll down
+            await execCommand("cliclick", [`m:${scrollCx},${scrollCy}`]);
+            const scrollScr = `ObjC.import('CoreGraphics');var ev=$.CGEventCreateScrollWheelEvent(null,1,2,${-lineAmt},0);$.CGEventPost($.kCGHIDEventTap,ev);`;
+            await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", scrollScr], { timeout: 3000 });
+            await new Promise(r => setTimeout(r, 200));
+            // Re-run the AX script
+            const stepResult = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+            if (stepResult.exitCode !== 0) break;
+            const stepLines = stepResult.stdout.trimEnd().split("\n");
+            const stepElems = parseElementLines(stepLines);
+            let newCount = 0;
+            for (const el of stepElems) {
+              const key = `${el.type}\x00${el.text}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                elements.push(el);
+                newCount++;
+              }
+            }
+            collectAllStepsUsed = step + 1;
+            if (newCount === 0) break; // No new elements found — reached end of list
           }
         }
-        // Popup options: O: prefixed field
-        if (code === "P") {
-          const idx = 2;
-          if (parts.length > idx && parts[idx].startsWith("O:")) {
-            el.options = parts[idx].slice(2).split("|");
-            extraFields++;
-          }
-        }
-        // Slider min/max: present when >=8 fields (S, value, min, max, x, y, w, h [,D])
-        if (code === "S") {
-          const nonDParts = parts.filter(p => p !== "D").length;
-          if (nonDParts >= 8) {
-            el.min = parseFloat(parts[2]);
-            el.max = parseFloat(parts[3]);
-            extraFields = 2;
-          }
-        }
-        // Coords are next 4 fields: x, y, w, h. Optional "D" flag for disabled after.
-        const coordStart = (hasChecked ? 3 : 2) + extraFields;
-        if (parts.length >= coordStart + 4) {
-          el.x = parseInt(parts[coordStart], 10);
-          el.y = parseInt(parts[coordStart + 1], 10);
-          el.width = parseInt(parts[coordStart + 2], 10);
-          el.height = parseInt(parts[coordStart + 3], 10);
-          el.cx = el.x + Math.round(el.width / 2);
-          el.cy = el.y + Math.round(el.height / 2);
-        }
-        // "D" flag means disabled — check specific expected position, not includes() which
-        // would incorrectly match elements whose text field is literally "D"
-        const disabledIdx = coordStart + (parts.length >= coordStart + 4 ? 4 : 0);
-        if (parts[disabledIdx] === "D") el.enabled = false;
-        // Mark element as focused if its position matches the focused element
-        if (focusPos && el.x === focusPos.x && el.y === focusPos.y &&
-            el.width === focusPos.w && el.height === focusPos.h) {
-          el.focused = true;
-        }
-        elements.push(el);
       }
 
       // Apply filters
@@ -858,6 +905,7 @@ end tell`;
       if (offset || truncated) output.totalMatched = totalBeforePaging;
       if (offset) output.offset = offset;
       if (truncated) output.truncated = true;
+      if (collectAllStepsUsed > 0) output.collectAllScrollSteps = collectAllStepsUsed;
       if (sheetInfo) {
         // Parse sheet info: "sheet:Button1, Button2, |message text" or "sheet:Button1, " or just "sheet"
         const sheetParts = sheetInfo.split(":");
