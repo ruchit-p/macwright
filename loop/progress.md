@@ -917,8 +917,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1086 | shell.ts | **FIX**: run_shell `cwd` tilde expansion — Node spawn() does not expand `~` in cwd. '~/path' now correctly resolves to $HOME/path. Also fixes background mode spawn. Was a silent bug (process would fail to start with "no such file"). |
 | 1087 | management.ts | **FIX**: open_app `path` tilde expansion — execFile does not expand `~` in args. '~/Documents/file.txt' would fail. Added manual tilde expansion for path param. |
 | 1088 | mouse.ts + keyboard.ts + scroll.ts | **FEAT**: `confirmApp` param for click, double_click, right_click, triple_click, drag, type_text, press_key, scroll — poll a DIFFERENT app's AX tree for confirmText/confirmGoneText. Previously polled the same app as action target. Enables cross-app confirmation: drag file→confirm receipt in destination app, type search→confirm results in separate panel, click overlay→confirm change in background app. Completes confirmApp coverage across all major action tools. |
+| 1089 | native-ui.ts | **FEAT**: ax_drag `confirmText`/`confirmGoneText`/`confirmApp` + ax_read_table `confirmApp` — after AX element drag, poll for text APPEARS/DISAPPEARS. ax_read_table confirmApp allows polling a different app's AX tree. Completes confirmText/confirmApp coverage across all AX interaction tools. |
+| 1090 | mouse.ts + dialog.ts + management.ts | **FEAT**: `confirmApp` for hover_and_wait, navigate_file_dialog, focus_window. Completes the confirmApp sweep across ALL tools with confirmText/confirmGoneText — every tool now supports cross-app AX polling. |
+| 1091 | keyboard.ts | **FIX**: type_text `confirmText`/`confirmGoneText` now works with `fields` batch mode — fires after all fields filled. Removes the restriction that prevented combining confirmText with fields[]. Updated descriptions. |
+| 1092 | management.ts | **FEAT**: open_app `confirmGoneText`/`confirmApp` — wait for loading indicator to DISAPPEAR after launch. Completes the picture: open_app had `waitForElement` (appear) but not `confirmGoneText` (disappear). Default 5s timeout for startup. |
 
-## Current Iteration: 1088
+## Current Iteration: 1092
 
 ## Key Lessons
 

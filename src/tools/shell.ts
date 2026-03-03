@@ -109,9 +109,11 @@ export function registerShellTools(server: McpServer) {
           .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to frontmost app."),
         parseJSON: z.boolean().optional()
           .describe("If true, try to parse stdout as JSON and return it as pretty-printed JSON. Useful for commands that output JSON (jq, system_profiler -json, npm ls --json, etc.). On parse failure, returns raw stdout instead with a parse error note. Conflicts with tail/head/outputFilter (those truncate/filter the JSON)."),
+        parseTable: z.boolean().optional()
+          .describe("If true, parse stdout as a whitespace-aligned table (first line = headers, rest = data rows). Returns {columns:[...], rows:[{...}], count:N} as pretty-printed JSON. Uses column-position alignment so last columns with spaces (like COMMAND in 'ps aux') are captured correctly. Useful for: ps aux, df -h, ls -la, netstat, top -l1, system_profiler. Cannot combine with parseJSON, tail, head, or outputFilter."),
       }),
     },
-    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, head, outputFilter, filterStderr, retries, wait, notify, screenshot, verifyChange, confirmText: shellConfirmText, confirmTextTimeout: shellConfirmTextTimeout, confirmGoneText: shellConfirmGoneText, confirmGoneTextTimeout: shellConfirmGoneTextTimeout, confirmApp, parseJSON }) => {
+    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, head, outputFilter, filterStderr, retries, wait, notify, screenshot, verifyChange, confirmText: shellConfirmText, confirmTextTimeout: shellConfirmTextTimeout, confirmGoneText: shellConfirmGoneText, confirmGoneTextTimeout: shellConfirmGoneTextTimeout, confirmApp, parseJSON, parseTable }) => {
       if (shellConfirmTextTimeout !== undefined && shellConfirmText === undefined) {
         return errorResult("confirmTextTimeout requires confirmText.");
       }
@@ -123,6 +125,12 @@ export function registerShellTools(server: McpServer) {
       }
       if (head !== undefined && tail !== undefined) {
         return errorResult("Cannot combine head and tail — both limit the returned lines. Use head for first N lines, tail for last N lines.");
+      }
+      if (parseTable && parseJSON) {
+        return errorResult("Cannot combine parseTable and parseJSON — both try to parse stdout as structured data. Use parseTable for whitespace-aligned columns, parseJSON for JSON output.");
+      }
+      if (parseTable && (tail || head || outputFilter)) {
+        return errorResult("Cannot combine parseTable with tail/head/outputFilter — those modify the raw output before parsing, which would corrupt column alignment. Run command without those params and use parseTable.");
       }
       // Validate background mode conflicts
       if (background) {
@@ -208,6 +216,40 @@ export function registerShellTools(server: McpServer) {
           result.stdout = JSON.stringify(parsed, null, 2);
         } catch (e) {
           result.stdout = result.stdout + `\n(parseJSON: failed to parse — ${(e as Error).message})`;
+        }
+      }
+
+      // parseTable: parse whitespace-aligned table using column-position alignment from header
+      if (parseTable && result.stdout.trim() && !result.timedOut) {
+        const rawLines = result.stdout.trimEnd().split("\n").filter(l => l.trim().length > 0);
+        if (rawLines.length >= 2) {
+          const headerLine = rawLines[0];
+          const headers: string[] = [];
+          const positions: number[] = [];
+          const headerRe = /\S+/g;
+          let m: RegExpExecArray | null;
+          while ((m = headerRe.exec(headerLine)) !== null) {
+            headers.push(m[0]);
+            positions.push(m.index);
+          }
+          if (headers.length >= 2) {
+            const rows = rawLines.slice(1).map(line => {
+              const obj: Record<string, string> = {};
+              for (let i = 0; i < headers.length; i++) {
+                const start = positions[i];
+                const end = i < headers.length - 1 ? positions[i + 1] : undefined;
+                // trim() handles right-aligned columns (leading spaces) and trailing spaces
+                const cell = (end !== undefined ? line.slice(start, end) : line.slice(start)).trim();
+                obj[headers[i]] = cell;
+              }
+              return obj;
+            });
+            result.stdout = JSON.stringify({ columns: headers, rows, count: rows.length }, null, 2);
+          } else {
+            result.stdout = result.stdout + "\n(parseTable: header had fewer than 2 columns — raw output returned)";
+          }
+        } else {
+          result.stdout = result.stdout + "\n(parseTable: need at least 2 lines (header + data) — raw output returned)";
         }
       }
 
