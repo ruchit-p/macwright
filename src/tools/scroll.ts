@@ -67,6 +67,15 @@ export function registerScrollTools(server: McpServer) {
       }
       if (toTop && toBottom) return errorResult("Cannot use both toTop and toBottom.");
       if (toLeft && toRight) return errorResult("Cannot use both toLeft and toRight.");
+      if ((toTop || toBottom) && rawAmount !== undefined) {
+        return errorResult(`Cannot combine ${toTop ? "toTop" : "toBottom"} with amount — they are contradictory: ${toTop ? "toTop" : "toBottom"} scrolls 9999 lines ${toTop ? "up" : "down"} (destination scroll), amount specifies a precise line count. Use one or the other.`);
+      }
+      if ((toTop || toBottom) && pages !== undefined) {
+        return errorResult(`Cannot combine ${toTop ? "toTop" : "toBottom"} with pages — they are contradictory: ${toTop ? "toTop" : "toBottom"} scrolls to the ${toTop ? "top" : "bottom"} (destination scroll), pages specifies a relative scroll amount. Use one or the other.`);
+      }
+      if ((toLeft || toRight) && horizontalAmount !== undefined) {
+        return errorResult(`Cannot combine ${toLeft ? "toLeft" : "toRight"} with horizontalAmount — they are contradictory: ${toLeft ? "toLeft" : "toRight"} scrolls to the ${toLeft ? "left" : "right"} edge, horizontalAmount specifies a precise line count. Use one or the other.`);
+      }
       if (pages !== undefined && rawAmount !== undefined) {
         return errorResult("Cannot combine amount and pages — use one or the other (pages is silently ignored when amount is provided).");
       }

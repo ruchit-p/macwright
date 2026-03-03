@@ -933,3 +933,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Problem 2**: `get_element_attr` with `all:true` + `index` silently ignored `index` — `all` branch ran first.
 - **Fix**: Added errorResult for both cases with clear explanations of what params work together.
 - **Commit**: `[loop-879] fix: get_page_text text without selector silently ignored; get_element_attr all+index silently ignored index`
+
+### Iteration 881
+- **Task**: Fix scroll tool toTop/toBottom + amount/pages and toLeft/toRight + horizontalAmount silent failures
+- **Problem**: `toTop/toBottom` silently overrides `amount`/`pages` when both are provided (documented as "overrides" but still contradictory). Same for `toLeft/toRight + horizontalAmount`. Users who provide both intend different things and get silently incorrect behavior.
+- **Fix**: Added validation for `(toTop || toBottom) + amount`, `(toTop || toBottom) + pages`, and `(toLeft || toRight) + horizontalAmount` — all now errorResult with clear explanation.
+- **Commit**: `[loop-881] fix: scroll toTop/toBottom+amount/pages and toLeft/toRight+horizontalAmount silently ignored — now errors`
