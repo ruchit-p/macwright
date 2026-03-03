@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 970
+## Current Iteration: 971
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -809,6 +809,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 967 | read-ui.ts | **FEAT**: read_ui `roles[]` array filter — filter to multiple role types at once. roles:['button','checkbox'] returns both without two separate calls. Conflict validation with role/focusedOnly/group:list. Hint output shows role descriptions for multi-role zero-results | Phase 5 |
 | 968 | native-ui.ts | **FEAT**: ax_read_table `columnName` — find findRow target column by header name substring instead of numeric index. AppleScript scans column headers, resolves to targetCol. Returns COLNOTFOUND when header not found. Cannot combine with findRowColumn | Phase 5 |
 | 969 | native-ui.ts | **FEAT**: ax_click `texts[]` — click first found from array of candidate texts. texts:['OK','Confirm','Accept'] tries each in order, first FOUND wins. Resolves text then uses existing normal click path. Conflict validations: texts+text, texts+regex, texts+near/nearText | Phase 5 |
+| 970 | native-ui.ts | **FEAT**: ax_action `texts[]` — symmetric with ax_click texts[]. Perform action on first found from array of candidates. Same implementation: try each with single AX query, first FOUND wins. Same conflict validations | Phase 5 |
 
 ## Key Lessons
 

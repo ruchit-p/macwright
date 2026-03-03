@@ -173,9 +173,11 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
         thenPress: z.string().optional()
           .describe("After wait condition is met (element found or gone), press this named key. Named keys: return, tab, space, delete, esc, escape, arrow-up, arrow-down, arrow-left, arrow-right, enter. Single chars also work. Use 'esc' to dismiss a dialog after waiting for it to appear, 'return' to confirm, 'space' to toggle. Cannot combine with typeAfter or clickAfter."),
+        allRequired: z.boolean().optional()
+          .describe("When texts[] is provided: wait until ALL of the candidate texts are present in the AX tree (not just any one). Use for form-load verification or multi-step confirmation (e.g. texts:['Name','Email','Submit']). Returns {allFound:true, foundTexts:[...]}. Cannot combine with gone, near, nearText, or scrollUntilFound."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -262,6 +264,12 @@ end tell`;
       }
       if (thenPress !== undefined && clickAfter) {
         return errorResult("Cannot combine thenPress and clickAfter — clickAfter clicks the element, thenPress presses a key. If you need both, use clickAfter then a separate press_key call.");
+      }
+      if (allRequired) {
+        if (!texts?.length) return errorResult("allRequired requires texts[] — provide multiple candidate texts to wait for all of them at once.");
+        if (gone) return errorResult("Cannot combine allRequired and gone — allRequired waits for all texts to appear, gone waits for disappearance.");
+        if (near || nearText) return errorResult("Cannot combine allRequired with near/nearText — proximity mode requires a single resolved text.");
+        if (scrollUntilFound) return errorResult("Cannot combine allRequired and scrollUntilFound — allRequired checks all texts in parallel and does not support progressive scrolling.");
       }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
@@ -503,6 +511,25 @@ end tell`;
 
       const elementDesc = text || (role ? `(${role})` : "(any element)");
       while (true) {
+        // allRequired mode: wait until ALL texts in texts[] are found simultaneously
+        if (allRequired && texts && texts.length > 0) {
+          const checks = await Promise.all(texts.map(async (t) => {
+            const s = buildAXFindScript({ processLine: buildAXProcessLine(app), text: t, exact, group, window: windowIndex, mode: "click" });
+            const r = await execCommand("/usr/bin/osascript", ["-e", s], { timeout: 10000 });
+            return r.exitCode === 0 && r.stdout.trimEnd().split("\n")[0] === "FOUND";
+          }));
+          if (checks.every(ok => ok)) {
+            const extra = await afterAction(undefined, screenshot);
+            return textResult(JSON.stringify({ allFound: true, foundTexts: texts }), ...extra);
+          }
+          if (Date.now() >= deadline) {
+            const missingTexts = texts.filter((_, i) => !checks[i]);
+            const extra = screenshot ? await afterAction(undefined, true) : [];
+            return errorResult(`Timed out after ${timeoutMs}ms — still missing in ${app ?? "frontmost app"}: ${missingTexts.map(t => `"${t}"`).join(", ")}`, ...extra);
+          }
+          await new Promise(r => setTimeout(r, pollInterval ?? 500));
+          continue;
+        }
         const activeScript = regexMatch ? bulkScript : hasNear ? nearScript : isRoleOnly ? roleOnlyScript : script;
         const result = await execCommand("/usr/bin/osascript", ["-e", activeScript], { timeout: 10000 });
         let output = result.stdout.trimEnd();
