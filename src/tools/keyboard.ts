@@ -666,9 +666,11 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("Click at these screen coordinates before pressing the key. Useful for focusing a specific element before sending a keypress. Ignored if field is also provided."),
         screenshotCoords: z.boolean().optional()
           .describe("If true, the 'at' x/y coordinates are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
+        thenReadAttr: z.string().optional()
+          .describe("After pressing the key, read the named AX attribute from the currently focused element (AXFocusedUIElement). E.g. 'AXTitle' to read selected item name after arrow-down, 'AXPlaceholderValue' to identify the next field after Tab. Returns {thenReadAttr, thenReadAttrValue} in result. Cannot combine with focusedElement."),
       }),
     },
-    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords }) => {
+    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, thenReadAttr }) => {
       // Validate conflicting params before any side effects
       if (sequence && sequence.length > 0 && rawKey) {
         return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
@@ -699,6 +701,9 @@ export function registerKeyboardTools(server: McpServer) {
       }
       if ((windowIndexRaw !== undefined || windowTitle !== undefined) && !field) {
         return errorResult("window/windowTitle requires field — window targeting only applies to AX field lookup.");
+      }
+      if (thenReadAttr !== undefined && focusedElement) {
+        return errorResult("Cannot combine thenReadAttr and focusedElement — both read from the focused element after keypress. Use thenReadAttr for a specific attribute, or focusedElement for role/title/value summary.");
       }
 
       // Resolve windowTitle → numeric index
@@ -862,7 +867,19 @@ export function registerKeyboardTools(server: McpServer) {
       const focusStr = fe ? `\nFocused: ${JSON.stringify(fe)}` : "";
       const countStr = repeat > 1 ? ` (×${repeat})` : "";
       const clipStr = clipboard ? formatClipboard(clipboardText) : "";
-      return textResult(`Pressed: ${desc}${countStr}${clipStr}${focusStr}${appWarn}`, ...extra);
+      // thenReadAttr: read named AX attribute from globally focused element after keypress
+      let pkReadNote = "";
+      if (thenReadAttr !== undefined) {
+        const traName = JSON.stringify(thenReadAttr);
+        const traScript = `ObjC.import('ApplicationServices');var s=$.AXUIElementCreateSystemWide();var fR=Ref();var c=$.AXUIElementCopyAttributeValue(s,'AXFocusedUIElement',fR);if(c!==0){'NONE'}else{var focused=fR[0];if(!focused){'NONE'}else{var vR=Ref();var c2=$.AXUIElementCopyAttributeValue(focused,${traName},vR);if(c2!==0){'ERR:'+c2}else{var v=ObjC.unwrap(vR[0]);v===null||v===undefined?'NULL':String(v)}}}`;
+        const traR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", traScript], { timeout: 3000 });
+        const raw = traR.stdout.trim();
+        const thenReadAttrValue = raw === "NULL" ? null : (raw.startsWith("ERR:") || raw === "NONE" || raw === "") ? undefined : raw;
+        if (thenReadAttrValue !== undefined) {
+          pkReadNote = `\n${thenReadAttr}: ${thenReadAttrValue}`;
+        }
+      }
+      return textResult(`Pressed: ${desc}${countStr}${clipStr}${focusStr}${pkReadNote}${appWarn}`, ...extra);
     }
   );
 }
