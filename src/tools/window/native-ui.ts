@@ -960,9 +960,11 @@ end tell`;
           .describe("If true, thenClickText uses exact case-insensitive match. Default: substring."),
         thenClickTimeout: z.number().optional()
           .describe("Retry timeout in ms for thenClickText lookup (default: 2000ms)."),
+        verifyChange: z.boolean().optional()
+          .describe("If true, take a screenshot before and after the action and compare them. Returns {screenChanged:bool} indicating whether any visual change was detected. Adds ~400ms overhead."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -1521,6 +1523,22 @@ end tell`;
       // (ACTION_ERROR output now includes elEnabled at lines[3] so we can detect disabled vs real errors)
       const enableDeadline = (waitEnabled && action !== "getValue" && action !== "scrollToVisible")
         ? Date.now() + waitEnabled : 0;
+
+      // verifyChange: capture screen hash before action
+      const axSnapHash = async (): Promise<string> => {
+        const tmpF = join(tmpdir(), `macwright-avc-${Date.now()}.jpg`);
+        try {
+          await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpF], { timeout: 5000 });
+          const buf = await readFile(tmpF);
+          let h = buf.length;
+          const step = Math.max(1, Math.floor(buf.length / 256));
+          for (let i = 0; i < buf.length; i += step) h = (h * 31 + buf[i]) >>> 0;
+          return String(h);
+        } catch { return ""; }
+        finally { await unlink(tmpF).catch(() => {}); }
+      };
+      const axBeforeHash = axVerifyChange ? await axSnapHash() : "";
+
       let r: Awaited<ReturnType<typeof axRetryLoop>>;
       let axActionScrollSteps = 0;
       let axActionScrolled = false;
@@ -1611,6 +1629,14 @@ end tell`;
       const hasCoordsLines = lines.length >= 11;
       // trackChange/waitForChange: beforeVal is appended as lines[11] when readBeforeAction was set
       const beforeVal = (effectiveTrackChange && lines.length > 11) ? lines[11] : undefined;
+
+      // verifyChange: take after screenshot and compare hashes
+      let axScreenChanged: boolean | undefined;
+      if (axVerifyChange && axBeforeHash) {
+        await new Promise(r => setTimeout(r, 300));
+        const axAfterHash = await axSnapHash();
+        axScreenChanged = axAfterHash !== "" && axAfterHash !== axBeforeHash;
+      }
 
       // waitForGone: poll until element disappears from AX tree (confirms action caused removal)
       let axActionGoneInfo: { gone: boolean; goneAfterMs?: number } | undefined;
@@ -1779,6 +1805,7 @@ end tell`;
         ...(thenPressed !== undefined ? { thenPressed } : {}),
         ...(axThenTyped !== undefined ? { thenTyped: axThenTyped, submitted: axThenTypeSubmit === true } : {}),
         ...(axThenClicked !== undefined ? { thenClicked: axThenClicked } : {}),
+        ...(axScreenChanged !== undefined ? { screenChanged: axScreenChanged } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
     }
