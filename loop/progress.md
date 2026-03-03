@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 1008
+## Current Iteration: 1075
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -903,6 +903,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1072 | dialog.ts | **NEW TOOL**: `navigate_file_dialog` — navigate macOS file open/save dialogs to a path. Cmd+Shift+G → type path via clipboard → Return. Optional filename param for Save dialogs. Fills genuine gap: no tool previously handled file picker navigation |
 | 1073 | wait.ts | **FEAT**: wait_for_change `screenshotCoords` param — scale region coordinates from screenshot pixels to screen pixels via getAllDisplayBounds+getScreenshotScale. Conflict validations: screenshotCoords without region, screenshotCoords+app. Completes screenshotCoords coverage across all coordinate-accepting monitoring tools |
 | 1074 | dialog.ts | **IMPROVE**: navigate_file_dialog `submit` param — press Return after navigating to confirm the main Save/Open dialog button. Complete workflow: path+filename+submit:true does directory navigation + filename entry + dialog confirm in one call |
+| 1075 | native-ui.ts | **FIX**: ax_action stepTo overshoot bug — added pre-check (ensureValue pattern) that reads current value BEFORE any action and returns `{alreadyAtTarget:true,stepsUsed:0}` if already at/past target. Previous code had dead `alreadyAtTarget` check reading from `lines[11]` which was never populated (readBeforeAction only set for trackChange, which conflicts with stepTo). Cleaned up the dead code in the stepTo loop. |
 
 ## Current Iteration: 1074
 

@@ -1917,6 +1917,36 @@ end tell`;
         }
       }
 
+      // stepTo: read current value BEFORE performing any action — return early if already at target
+      if (stepTo !== undefined) {
+        const stValScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: searchText, roleFilter, index: resolvedIndex, mode: "action",
+          actionLine: `log ""`, // no-op to read current value without changing it
+          group, window: windowIndex, exact: useExact,
+        });
+        const stValResult = await axRetryLoop(stValScript, "ax_action stepTo pre-check", { text: searchText, roleFilter, app, retryTimeout });
+        if (!("error" in stValResult)) {
+          const stValLines = stValResult.output.split("\n");
+          if (stValLines[0] === "OK") {
+            const currentVal = stValLines[4] || "";
+            const numCurrent = parseFloat(currentVal);
+            const numTarget = parseFloat(stepTo);
+            const alreadyAtTarget = currentVal === stepTo || (!isNaN(numTarget) && !isNaN(numCurrent) && (
+              (action === "increment" && numCurrent >= numTarget) ||
+              (action === "decrement" && numCurrent <= numTarget)
+            ));
+            if (alreadyAtTarget) {
+              const extra = await afterAction(wait, screenshot);
+              return textResult(JSON.stringify({
+                alreadyAtTarget: true, value: currentVal, stepsUsed: 0,
+                element: stValLines[1], role: stValLines[2],
+              }), ...extra);
+            }
+          }
+        }
+      }
+
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text: searchText, roleFilter, index: resolvedIndex, mode: "action", actionLine, group, window: windowIndex, exact: useExact,
@@ -2029,10 +2059,11 @@ end tell`;
       const beforeVal = (effectiveTrackChange && lines.length > 11) ? lines[11] : undefined;
 
       // stepTo: keep stepping until target value reached (max 200 steps)
+      // Pre-check (alreadyAtTarget) already returned early above; first action was performed above
       let stepsUsed: number | undefined;
       if (stepTo !== undefined && stepScript) {
         const numTarget = parseFloat(stepTo);
-        stepsUsed = 1; // first action already done above
+        stepsUsed = 1; // first action already done by the main script above
         const maxSteps = 200;
         while (stepsUsed < maxSteps) {
           // Check if target reached (exact string match or numeric comparison)
