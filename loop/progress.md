@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 1087
+## Current Iteration: 1088
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -916,8 +916,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1085 | shell.ts | **FEAT**: run_shell `parseJSON` — automatically parse stdout as JSON and return pretty-printed result. On parse failure returns raw stdout with error note. Useful for jq, system_profiler -json, npm ls --json, etc. |
 | 1086 | shell.ts | **FIX**: run_shell `cwd` tilde expansion — Node spawn() does not expand `~` in cwd. '~/path' now correctly resolves to $HOME/path. Also fixes background mode spawn. Was a silent bug (process would fail to start with "no such file"). |
 | 1087 | management.ts | **FIX**: open_app `path` tilde expansion — execFile does not expand `~` in args. '~/Documents/file.txt' would fail. Added manual tilde expansion for path param. |
+| 1088 | mouse.ts + keyboard.ts + scroll.ts | **FEAT**: `confirmApp` param for click, double_click, right_click, triple_click, drag, type_text, press_key, scroll — poll a DIFFERENT app's AX tree for confirmText/confirmGoneText. Previously polled the same app as action target. Enables cross-app confirmation: drag file→confirm receipt in destination app, type search→confirm results in separate panel, click overlay→confirm change in background app. Completes confirmApp coverage across all major action tools. |
 
-## Current Iteration: 1078
+## Current Iteration: 1088
 
 ## Key Lessons
 
