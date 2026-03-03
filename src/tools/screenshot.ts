@@ -195,9 +195,13 @@ export function registerScreenshotTools(server: McpServer) {
           .describe("If true, convert to grayscale. Reduces file size when color information isn't needed."),
         delay: z.number().optional().describe("Milliseconds to wait before capturing. Useful for animations/transitions to complete."),
         tag: z.string().optional().describe("Label for this screenshot (e.g. 'before', 'after', 'step-3'). Included in response text for identification in multi-screenshot workflows."),
+        cropToElement: z.string().optional()
+          .describe("Crop the screenshot to the AX bounds of an element found by this label text. Quick AX lookup to get bounding box, then captures just that region. Cannot combine with x/y/width/height. Use cropPadding to add margin around the element."),
+        cropPadding: z.number().int().min(0).optional()
+          .describe("Pixels of padding to add around the cropToElement bounds. Default 20px."),
       }),
     },
-    async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, screenshotCoords, cursor, quality, grayscale, delay, tag }) => {
+    async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, screenshotCoords, cursor, quality, grayscale, delay, tag, cropToElement, cropPadding }) => {
       // Validate partial region
       const regionParams = [x !== undefined, y !== undefined, width !== undefined, height !== undefined];
       if (regionParams.some(Boolean) && !regionParams.every(Boolean)) {
@@ -220,6 +224,38 @@ export function registerScreenshotTools(server: McpServer) {
       }
       if (screenshotCoords && x === undefined) {
         return errorResult("screenshotCoords requires x/y/width/height region params — it scales screenshot pixel coords to screen coords for region capture.");
+      }
+      if (cropToElement !== undefined && x !== undefined) {
+        return errorResult("Cannot combine cropToElement with x/y/width/height region — cropToElement auto-sets the region from the AX element's bounds. Use one or the other.");
+      }
+      if (cropToElement !== undefined && display !== undefined) {
+        return errorResult("Cannot combine cropToElement with display — cropToElement captures the element's area, not a whole display.");
+      }
+      // cropToElement: find element via AX, use its bounds as region
+      if (cropToElement !== undefined) {
+        if (app) await activateApp(app);
+        const findScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: cropToElement,
+          mode: "click",
+        });
+        const findResult = await execCommand("/usr/bin/osascript", ["-e", findScript], { timeout: 5000 });
+        if (findResult.exitCode !== 0 || !findResult.stdout.startsWith("FOUND")) {
+          return errorResult(`cropToElement: element "${cropToElement}" not found in ${app ?? "frontmost app"}.`);
+        }
+        const cLines = findResult.stdout.trimEnd().split("\n");
+        const ex = parseInt(cLines[3], 10), ey = parseInt(cLines[4], 10);
+        const ew = parseInt(cLines[5], 10), eh = parseInt(cLines[6], 10);
+        if (isNaN(ex) || isNaN(ey) || isNaN(ew) || isNaN(eh)) {
+          return errorResult(`cropToElement: element "${cropToElement}" found but coordinates missing.`);
+        }
+        const pad = cropPadding ?? 20;
+        const displays = await getAllDisplayBounds();
+        const mainDisplay = displays[0] ?? { x: 0, y: 0, width: 1728, height: 952 };
+        x = Math.max(mainDisplay.x, ex - pad);
+        y = Math.max(mainDisplay.y, ey - pad);
+        width = Math.min(ew + pad * 2, mainDisplay.width - (x - mainDisplay.x));
+        height = Math.min(eh + pad * 2, mainDisplay.height - (y - mainDisplay.y));
       }
       // Scale screenshot pixel coords to screen coords if requested
       if (screenshotCoords && x !== undefined && y !== undefined && width !== undefined && height !== undefined) {
