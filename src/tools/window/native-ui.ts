@@ -231,9 +231,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Retry timeout in ms for thenClickText element lookup (default: 2000ms). Use when the second element appears after a brief delay."),
         verifyChange: z.boolean().optional()
           .describe("If true, take a screenshot before and after clicking and compare them. Returns {screenChanged:bool} indicating whether any visual change was detected. Uses pixel sampling — detects animations, redraws, popups, or state changes. Adds ~400ms overhead (two screencaptures + comparison)."),
+        thenScroll: z.number().optional()
+          .describe("After clicking, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after clicking an expand toggle (scroll down to see new items) or after selecting a row (scroll to center it). Fires a CGEvent scroll at the element center."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, ifExists, thenClickText, thenClickExact, thenClickTimeout, verifyChange }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, ifExists, thenClickText, thenClickExact, thenClickTimeout, verifyChange, thenScroll }) => {
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -795,6 +797,17 @@ end tell`;
         await new Promise(r => setTimeout(r, 80));
       }
 
+      // thenScroll: scroll at element center after clicking (expand-then-scroll patterns)
+      let thenScrolled: number | undefined;
+      if (thenScroll !== undefined) {
+        await new Promise(r => setTimeout(r, 80));
+        const scrollAmt = -thenScroll; // positive = down → negative CG delta
+        const scrollScr = `ObjC.import('CoreGraphics');var ev=$.CGEventCreateScrollWheelEvent(null,1,2,${scrollAmt},0);$.CGEventPost($.kCGHIDEventTap,ev);`;
+        await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", scrollScr], { timeout: 3000 });
+        thenScrolled = thenScroll;
+        await new Promise(r => setTimeout(r, 80));
+      }
+
       // verifyChange: take after screenshot and compare hashes
       let screenChanged: boolean | undefined;
       if (verifyChange && beforeHash) {
@@ -856,6 +869,7 @@ end tell`;
         ...(thenTyped !== undefined ? { thenTyped, submitted: thenTypeSubmit === true } : {}),
         ...(thenPressed !== undefined ? { thenPressed } : {}),
         ...(thenClicked !== undefined ? { thenClicked } : {}),
+        ...(thenScrolled !== undefined ? { thenScrolled } : {}),
         ...(screenChanged !== undefined ? { screenChanged } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
