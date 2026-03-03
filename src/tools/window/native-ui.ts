@@ -1189,7 +1189,28 @@ end tell`;
       if (lines[0] === "ACTION_ERROR") {
         const errMsg = lines[1] || "unknown error";
         const availableActions = lines[2] ? lines[2].replace(/, $/, "") : "";
-        return errorResult(`Action "${action}" failed on "${text}": ${errMsg}${availableActions ? `\nAvailable actions: ${availableActions}` : ""}`);
+        // Append human-readable hint for known AX error codes
+        const axErrorHints: Record<string, string> = {
+          "-25200": "AX API failed (general failure)",
+          "-25201": "illegal argument to AX function",
+          "-25202": "invalid/stale UI element — re-find element and retry",
+          "-25203": "invalid UI element observer",
+          "-25204": "cannot complete action (element may be busy or unresponsive)",
+          "-25205": "attribute unsupported on this element",
+          "-25206": "action not supported on this element — check available actions",
+          "-25207": "notification not supported",
+          "-25208": "not implemented",
+          "-25209": "notification already registered",
+          "-25210": "notification not registered",
+          "-25211": "AX API disabled — enable accessibility in System Settings > Privacy",
+          "-25212": "no value available for this attribute",
+          "-25213": "parameterized attribute not supported",
+          "-25214": "not enough precision",
+        };
+        const codeMatch = errMsg.match(/-\d{5}/);
+        const hint = codeMatch ? axErrorHints[codeMatch[0]] : undefined;
+        const hintSuffix = hint ? ` (${hint})` : "";
+        return errorResult(`Action "${action}" failed on "${text}": ${errMsg}${hintSuffix}${availableActions ? `\nAvailable actions: ${availableActions}` : ""}`);
       }
       if (lines[0] !== "OK" || lines.length < 4) {
         return errorResult(`Unexpected response: ${r.output}`);
