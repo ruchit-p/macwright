@@ -208,9 +208,13 @@ end tell`;
           .describe("After the element is found, poll the AX tree until this DIFFERENT text DISAPPEARS — confirms discovery triggered a UI element dismissal. Inverse of confirmText. Returns {confirmGoneText:{confirmGone:bool, confirmGoneAfterMs?:N}}. Cannot combine with gone."),
         confirmGoneTextTimeout: z.number().optional()
           .describe("Timeout in ms for confirmGoneText polling (default 3000ms)."),
+        minCount: z.number().int().min(1).optional()
+          .describe("Wait until at least this many elements match the criteria (text/role). Useful for waiting for list items to load: minCount:3 waits until 3+ matches exist. Returns matchCount in result. Cannot combine with gone, near, nearText, region, index, or scrollUntilFound."),
+        maxCount: z.number().int().min(0).optional()
+          .describe("Wait until fewer than this many elements match (or zero). Useful for batch-delete confirmation: maxCount:0 waits until no matches remain. Returns matchCount in result. Cannot combine with near, nearText, region, or scrollUntilFound. When used alone (without text/role counting), acts as 'gone' for multiple elements."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr, thenScroll, thenPressKeys, verifyChange, region: wfuRegion, confirmText: wfuConfirmText, confirmTextTimeout: wfuConfirmTextTimeout, confirmGoneText: wfuConfirmGoneText, confirmGoneTextTimeout: wfuConfirmGoneTextTimeout }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr, thenScroll, thenPressKeys, verifyChange, region: wfuRegion, confirmText: wfuConfirmText, confirmTextTimeout: wfuConfirmTextTimeout, confirmGoneText: wfuConfirmGoneText, confirmGoneTextTimeout: wfuConfirmGoneTextTimeout, minCount: wfuMinCount, maxCount: wfuMaxCount }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -364,6 +368,19 @@ end tell`;
       }
       if (wfuConfirmGoneTextTimeout !== undefined && wfuConfirmGoneText === undefined) {
         return errorResult("confirmGoneTextTimeout requires confirmGoneText — provide the text to wait for disappearance after the element is found.");
+      }
+      if (wfuMinCount !== undefined) {
+        if (gone) return errorResult("Cannot combine minCount and gone — minCount waits for N elements to APPEAR; gone waits for disappearance. Use one or the other.");
+        if (near || nearText) return errorResult("Cannot combine minCount with near/nearText — minCount counts all matches; near/nearText picks by proximity.");
+        if (wfuRegion) return errorResult("Cannot combine minCount with region — minCount counts all matches; region limits spatial scope. Use minCount with a broad search.");
+        if (matchIndex !== undefined) return errorResult("Cannot combine minCount and index — minCount waits for N matches; index selects the Nth match once found. Use one or the other.");
+        if (scrollUntilFound) return errorResult("Cannot combine minCount and scrollUntilFound — minCount counts all visible matches; scrollUntilFound progressively reveals elements.");
+      }
+      if (wfuMaxCount !== undefined) {
+        if (near || nearText) return errorResult("Cannot combine maxCount with near/nearText — maxCount counts all matches; near/nearText picks by proximity.");
+        if (wfuRegion) return errorResult("Cannot combine maxCount with region — maxCount counts all matches; region limits spatial scope.");
+        if (scrollUntilFound) return errorResult("Cannot combine maxCount and scrollUntilFound — maxCount waits for element count to drop; scrollUntilFound progressively reveals elements.");
+        if (wfuMinCount !== undefined) return errorResult("Cannot combine minCount and maxCount — they are contradictory: minCount waits for at least N, maxCount waits for fewer than N. Use one or the other.");
       }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
@@ -637,8 +654,44 @@ end tell`;
         scrollWinBounds = await getWindowBounds(app);
       }
 
+      // countScript: used for minCount/maxCount modes — collects ALL matching elements
+      const hasCountMode = wfuMinCount !== undefined || wfuMaxCount !== undefined;
+      const countScript = hasCountMode ? buildAXFindAllScript({
+        processLine: buildAXProcessLine(app),
+        text,
+        roleFilter,
+        group,
+        window: windowIndex,
+        exact,
+        maxItems: 200,
+      }) : "";
+
       const elementDesc = text || (role ? `(${role})` : "(any element)");
       while (true) {
+        // minCount/maxCount mode: count ALL matching elements, wait until threshold met
+        if (hasCountMode) {
+          const cr = await execCommand("/usr/bin/osascript", ["-e", countScript], { timeout: 10000 });
+          const countOut = cr.stdout.trimEnd();
+          const matchCount = cr.exitCode === 0 && countOut !== "NOTFOUND"
+            ? countOut.split("M\n").filter(t => t.trim()).length
+            : 0;
+          const minMet = wfuMinCount === undefined || matchCount >= wfuMinCount;
+          const maxMet = wfuMaxCount === undefined || matchCount <= wfuMaxCount;
+          if (minMet && maxMet) {
+            const extra = await afterAction(undefined, screenshot);
+            const result: Record<string, unknown> = { matchCount };
+            if (wfuMinCount !== undefined) result.minCount = wfuMinCount;
+            if (wfuMaxCount !== undefined) result.maxCount = wfuMaxCount;
+            return textResult(JSON.stringify(result), ...extra);
+          }
+          if (Date.now() >= deadline) {
+            const extra = screenshot ? await afterAction(undefined, true) : [];
+            const cond = wfuMinCount !== undefined ? `at least ${wfuMinCount}` : `no more than ${wfuMaxCount}`;
+            return errorResult(`Timed out after ${timeoutMs}ms waiting for ${cond} matches of "${elementDesc}" in ${app ?? "frontmost app"} (currently: ${matchCount})`, ...extra);
+          }
+          await new Promise(r => setTimeout(r, pollInterval ?? 500));
+          continue;
+        }
         // allRequired mode: wait until ALL texts in texts[] are found simultaneously
         if (allRequired && texts && texts.length > 0) {
           const checks = await Promise.all(texts.map(async (t) => {
