@@ -1,8 +1,12 @@
+import { readFile, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry, buildAXFindAllScript, buildAXProcessLine, axScanDiagnostic } from "./ax-helpers.js";
+import { ensureOmniParser, omniParserRequest } from "../screenshot.js";
 
 // Static JXA scripts (hoisted — no template vars, avoids string reconstruction per call)
 const jxaFrontmostName = `var se=Application('System Events');se.applicationProcesses.whose({frontmost:true})[0].name()`;
@@ -602,13 +606,14 @@ end tell`;
         "Examples: 'Wi-Fi', 'Display', 'Notifications', 'Battery', 'Privacy & Security', 'Software Update'. " +
         "Returns the section name that was clicked and a screenshot of the result.",
       inputSchema: z.object({
-        section: z.string().describe("System Settings section to open (e.g. 'Wi-Fi', 'Display', 'Battery', 'Bluetooth'). Case-insensitive."),
+        section: z.string().describe("System Settings section to open (e.g. 'Wi-Fi', 'Display', 'Battery', 'Bluetooth', 'Privacy & Security'). Case-insensitive."),
+        subsection: z.string().optional().describe("After navigating to section, click a sub-item in the content pane (e.g. 'Location Services' within 'Privacy & Security'). Uses OmniParser visual detection since content pane is not AX-accessible."),
         screenshot: z.boolean().optional().describe("If true (default), capture a screenshot after navigating. Set false to skip."),
         timeout: z.number().int().min(1000).max(30000).optional().default(8000)
           .describe("Max time in ms to wait for the section to open (default 8000ms)."),
       }),
     },
-    async ({ section, screenshot: includeScreenshot = true, timeout: timeoutMs }) => {
+    async ({ section, subsection, screenshot: includeScreenshot = true, timeout: timeoutMs }) => {
       // Step 1: activate System Settings (launch if needed)
       const openResult = await execCommand("/usr/bin/open", ["-a", "System Settings"], { timeout: 10000 });
       if (openResult.exitCode !== 0) return errorResult(`Failed to open System Settings: ${openResult.stderr}`);
@@ -753,9 +758,53 @@ end tell`;
         `tell application "System Events"\ntell process "System Settings"\nkeystroke "f" using command down\ndelay 0.15\nkey code 53\nend tell\nend tell`
       ], { timeout: 3000 });
       await new Promise(r => setTimeout(r, 300));
+
+      // Subsection navigation: use OmniParser to visually find and click sub-item in content pane
+      let subClicked: string | undefined;
+      if (subsection) {
+        const tmpFile = join(tmpdir(), `macwright-nav-sub-${Date.now()}.jpg`);
+        try {
+          // Get window bounds for coordinate mapping
+          const bounds = await getWindowBounds("System Settings");
+          if (bounds) {
+            // Capture System Settings window
+            await execCommand("/usr/sbin/screencapture", [
+              "-x", "-t", "jpg",
+              "-R", `${bounds.x},${bounds.y},${bounds.width},${bounds.height}`,
+              tmpFile,
+            ], { timeout: 5000 });
+            const imageBuffer = await readFile(tmpFile);
+            const imageBase64 = imageBuffer.toString("base64");
+            await ensureOmniParser();
+            const parseResult = await omniParserRequest(imageBase64, 30000);
+            // Find best matching element by label (case-insensitive substring)
+            const needle = subsection.toLowerCase();
+            let bestEl: { center: number[]; label: string } | null = null;
+            let bestScore = Infinity;
+            for (const el of parseResult.elements) {
+              const label = (el.label ?? "").toLowerCase();
+              if (label.includes(needle)) {
+                const score = label === needle ? 0 : label.length - needle.length;
+                if (score < bestScore) { bestScore = score; bestEl = el; }
+              }
+            }
+            if (bestEl) {
+              const cx = Math.round(bounds.x + bestEl.center[0] * bounds.width);
+              const cy = Math.round(bounds.y + bestEl.center[1] * bounds.height);
+              await execCommand("cliclick", [`c:${cx},${cy}`]);
+              subClicked = bestEl.label;
+              await new Promise(r => setTimeout(r, 500));
+            }
+          }
+        } catch { /* OmniParser may not be running — subsection navigation skipped */ }
+        finally { await unlink(tmpFile).catch(() => {}); }
+      }
+
       const extra = await afterAction(undefined, includeScreenshot);
       return textResult(JSON.stringify({
         opened: clickedText,
+        ...(subClicked ? { subsection: subClicked } : {}),
+        ...(subsection && !subClicked ? { subsectionWarning: `Could not find "${subsection}" — OmniParser may not be running or element not visible` } : {}),
         app: "System Settings",
       }), ...extra);
     }

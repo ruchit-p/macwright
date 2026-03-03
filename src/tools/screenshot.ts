@@ -28,7 +28,7 @@ function omniHealthCheck(): Promise<boolean> {
   });
 }
 
-function ensureOmniParser(): Promise<void> {
+export function ensureOmniParser(): Promise<void> {
   if (_omniStarting) return _omniStarting;
   _omniStarting = (async () => {
     if (await omniHealthCheck()) return;
@@ -128,7 +128,8 @@ end tell`;
   return [];
 }
 
-function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elements: Array<{ id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean }>; imageSize: number[]; elapsed: number; annotatedImage?: string }> {
+export type OmniElement = { id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean };
+export function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elements: Array<OmniElement>; imageSize: number[]; elapsed: number; annotatedImage?: string }> {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify({ image: imageBase64 });
     const url = new URL(OMNIPARSER_URL + "/parse");
