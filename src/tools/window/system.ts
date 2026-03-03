@@ -36,9 +36,21 @@ export function registerSystemTools(server: McpServer) {
           .describe("If true, type query but do NOT press Enter. Spotlight stays open showing results. Use with screenshot:true to preview search results before selecting. Follow up with press_key('return') to confirm."),
         wait: z.number().optional().describe("Milliseconds to wait after pressing Enter (for app to launch)."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after the app launches."),
+        confirmText: z.string().optional()
+          .describe("After launching, poll the AX tree until this text APPEARS — confirms a specific UI element loaded (e.g. 'General' in System Settings). More targeted than waitForApp. Returns confirmText:{confirmed,confirmedAfterMs?}."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText (default 3000). Requires confirmText."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText. Defaults to frontmost app after launch."),
       }),
     },
-    async ({ query, index: resultIndex, delay, waitForApp, waitTimeout, noEnter, wait: waitMs, screenshot }) => {
+    async ({ query, index: resultIndex, delay, waitForApp, waitTimeout, noEnter, wait: waitMs, screenshot, confirmText: spotConfirmText, confirmTextTimeout: spotConfirmTextTimeout, confirmApp: spotConfirmApp }) => {
+      if (spotConfirmTextTimeout !== undefined && spotConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText.");
+      }
+      if (noEnter && spotConfirmText !== undefined) {
+        return errorResult("confirmText requires Enter to be pressed (noEnter:true prevents this). Remove noEnter or confirmText.");
+      }
       if (noEnter && waitForApp) {
         return errorResult("noEnter:true prevents Enter from being pressed, so waitForApp would always timeout. Remove one of them.");
       }
@@ -97,6 +109,11 @@ end tell`;
           if (parsed.bounds) info.bounds = parsed.bounds;
         }
       } catch { /* best-effort */ }
+      // confirmText: poll AX tree until specified text appears after spotlight launch
+      const spotConfirmInfo = spotConfirmText !== undefined
+        ? await pollAXConfirmText(spotConfirmText, { app: spotConfirmApp, timeoutMs: spotConfirmTextTimeout })
+        : undefined;
+      if (spotConfirmInfo) info.confirmText = spotConfirmInfo;
       return textResult(JSON.stringify(info), ...extra);
     }
   );

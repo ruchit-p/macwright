@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult, formatClipboard } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { getWindowInfo, moveWindowToDisplay, getDisplayVisibleArea, buildAXFindScript, buildAXProcessLine, axRetryLoop } from "./ax-helpers.js";
+import { getWindowInfo, moveWindowToDisplay, getDisplayVisibleArea, buildAXFindScript, buildAXProcessLine, axRetryLoop, pollAXConfirmText, pollAXConfirmGoneText } from "./ax-helpers.js";
 
 // Shared JXA preamble: compute screen bounds array (_sb) and whichDisplay helper (_wd).
 // Converts Cocoa bottom-left origin to screen top-left origin for all displays.
@@ -158,9 +158,23 @@ export function registerWindowManagementTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after focusing and include it in the response."),
+        confirmText: z.string().optional()
+          .describe("After focusing, poll the AX tree until this text APPEARS — confirms the focused window has the expected content loaded. Returns confirmText:{confirmed,confirmedAfterMs?}."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After focusing, poll the AX tree until this text DISAPPEARS — confirms a loading element cleared. Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText (default 3000). Requires confirmGoneText."),
       }),
     },
-    async ({ app, pid, window: windowIndex, title, bounds, display, hide, hideOthers, wait, screenshot }) => {
+    async ({ app, pid, window: windowIndex, title, bounds, display, hide, hideOthers, wait, screenshot, confirmText: fwConfirmText, confirmTextTimeout: fwConfirmTextTimeout, confirmGoneText: fwConfirmGoneText, confirmGoneTextTimeout: fwConfirmGoneTextTimeout }) => {
+      if (fwConfirmTextTimeout !== undefined && fwConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText.");
+      }
+      if (fwConfirmGoneTextTimeout !== undefined && fwConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
+      }
       if (hide) {
         const ignored = [bounds && "bounds", title && "title", windowIndex && "window", display && "display", hideOthers && "hideOthers"].filter(Boolean);
         if (ignored.length) {
@@ -272,7 +286,18 @@ end tell`], { timeout: 5000 });
 
       // Parallelize: screenshot capture + window info read (both read-only after modifications)
       const [extra, winInfo] = await Promise.all([afterAction(wait, screenshot), getWindowInfo(app)]);
-      const info: Record<string, unknown> = { focused: app, ...winInfo, ...(hideOthers ? { hidOthers: true } : {}) };
+      const fwConfirmInfo = fwConfirmText !== undefined
+        ? await pollAXConfirmText(fwConfirmText, { app, timeoutMs: fwConfirmTextTimeout })
+        : undefined;
+      const fwConfirmGoneInfo = fwConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(fwConfirmGoneText, { app, timeoutMs: fwConfirmGoneTextTimeout })
+        : undefined;
+      const info: Record<string, unknown> = {
+        focused: app, ...winInfo,
+        ...(hideOthers ? { hidOthers: true } : {}),
+        ...(fwConfirmInfo ? { confirmText: fwConfirmInfo } : {}),
+        ...(fwConfirmGoneInfo ? { confirmGoneText: fwConfirmGoneInfo } : {}),
+      };
       return textResult(JSON.stringify(info), ...extra);
     }
   );
