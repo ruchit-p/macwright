@@ -830,8 +830,17 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1006 | native-ui.ts | **FEAT**: ax_click `thenScroll` — scroll N lines at element's screen coords after clicking (CGEvent scroll). Positive=down, negative=up. Returns thenScrolled:N. 80ms settle before+after | Phase 4 |
 | 1007 | native-ui.ts | **FEAT**: ax_action `thenScroll` — same as ax_click thenScroll but uses element center from action result lines[5/6]. Moves mouse to element first (cliclick m:) | Phase 4 |
 | 1008 | native-ui.ts | **FEAT**: ax_action `stepTo` — for increment/decrement sliders, keep stepping until value matches target. Numeric comparison (>=/<= for inc/dec). Max 200 steps. 30ms delay between. stepScript = singleAction. Conflict: count, trackChange, waitForChange | Phase 4 |
+| 1009 | progress.md + MEMORY.md | **DOCS**: update progress.md + MEMORY.md with iterations 998-1008 (thenClickText/thenScroll/stepTo/verifyChange/fieldRole/valueContains) | Docs |
+| 1010 | native-ui.ts | **FEAT**: ax_action `readAttr` action — read any named AX attribute (AXURL, AXDocument, AXFilename, etc.) via JXA hit-test at element coords. Returns {element, role, attr, value}. AX error codes mapped to human-readable hints | Phase 5 |
+| 1011 | read-ui.ts | **FEAT**: read_ui `minWidth`/`minHeight` — filter out elements below a size threshold. Removes zero-size invisible elements from results | Phase 5 |
+| 1012 | native-ui.ts + menu.ts | **FEAT**: confirmText adds `confirmedAt:{cx,cy}` — extracts element center coords from FOUND response (lines[2]/[3]). Updated ax_click, ax_action, and click_menu_item confirmText blocks | Phase 5 |
+| 1013 | native-ui.ts | **FEAT**: ax_click `thenPressKeys` — press sequence of named keys after click (['tab','tab','return']). Uses buildPressKeyAS with 80ms delays. Conflict: thenPress | Phase 3 |
+| 1014 | native-ui.ts | **FEAT**: ax_action `thenPressKeys` — same as ax_click thenPressKeys but for ax_action. Same conflict validation and execution pattern | Phase 3 |
+| 1015 | native-ui.ts | **FEAT**: ax_action `readAll` action — reads ALL AX attributes via JXA hit-test at element coords. Returns {attributes:Record<string,string>} with values truncated to 100 chars. Useful for debugging unknown elements | Phase 5 |
+| 1016 | native-ui.ts | **FEAT**: ax_action `getActions` action — lists all AX action names supported by element via AXUIElementCopyActionNames. Returns {actions:string[]} for discovery (e.g. AXPress, AXConfirm, AXShowMenu) | Phase 5 |
+| 1017 | native-ui.ts | **FEAT**: ax_read_table `columns` — filter returned cells to specific 0-based column indices. Applied to headers, rows, findRow cells, and markdown output. No AppleScript changes needed — TypeScript post-processing | Phase 5 |
 
-## Current Iteration: 1008
+## Current Iteration: 1017
 
 ## Key Lessons
 
