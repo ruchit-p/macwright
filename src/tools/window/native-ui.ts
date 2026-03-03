@@ -139,6 +139,8 @@ export function registerNativeUITools(server: McpServer) {
           .describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
         text: z.string().optional()
           .describe("Text to search for (case-insensitive substring match on element label/value/description). Omit when using 'near' + 'role' to click the closest element of that role regardless of label."),
+        texts: z.array(z.string()).optional()
+          .describe("Array of candidate texts to try in order — clicks the first one found in the AX tree. Use when button text varies by state, locale, or dialog type (e.g. texts:['OK','Confirm','Accept']). Cannot combine with text, regex, near, or nearText."),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring. Avoids matching 'Save As' when searching for 'Save'."),
         regex: z.boolean().optional()
@@ -221,8 +223,8 @@ export function registerNativeUITools(server: McpServer) {
           .describe("After clicking, press this named key. Named keys: return, tab, space, delete, backspace, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, enter. Single characters also work (e.g. 'a'). Use 'space' to toggle checkboxes/selections, 'delete' to remove selected items, 'return' to confirm. Cannot combine with thenType (use thenTypeSubmit instead for Return after typing)."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress }) => {
-      const text = textParam ?? "";
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress }) => {
+      let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
         return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
@@ -233,9 +235,28 @@ export function registerNativeUITools(server: McpServer) {
         if (resolved === null) return errorResult(`No window with title containing "${windowTitle}" found in ${app ?? "frontmost app"}.`);
         windowIndex = resolved;
       }
-      // Validate: must provide text OR (near+role) to identify target element
+      // Validate texts[] conflicts
+      if (texts && texts.length > 0) {
+        if (textParam !== undefined) return errorResult("Cannot combine text and texts — use one or the other. texts[] tries each candidate in order; text matches a single label.");
+        if (regexMatch) return errorResult("Cannot combine texts and regex — regex applies to a single text pattern. Use text+regex for pattern matching.");
+        if (near || nearText) return errorResult("Cannot combine texts with near/nearText — proximity disambiguation requires a single resolved text. Resolve texts[] first, then use near if needed.");
+      }
+      // texts[]: try each candidate, use first found
+      if (texts && texts.length > 0) {
+        let resolved: string | null = null;
+        for (const t of texts) {
+          const s = buildAXFindScript({ processLine: buildAXProcessLine(app), text: t, roleFilter, group, window: windowIndex, mode: "click" });
+          const r = await execCommand("/usr/bin/osascript", ["-e", s], { timeout: 10000 });
+          if (r.exitCode === 0 && r.stdout.trimEnd().split("\n")[0] === "FOUND") { resolved = t; break; }
+        }
+        if (resolved === null) {
+          return errorResult(`None of the candidate texts were found in ${app ?? "frontmost app"}: ${texts.map(t => `"${t}"`).join(", ")}`);
+        }
+        text = resolved;
+      }
+      // Validate: must provide text OR texts[] OR (near+role) to identify target element
       if (!text && !near && !nearText) {
-        return errorResult("Provide 'text' to identify the element, 'near' + 'role' to click the closest element of that role near a screen position, or 'nearText' to click an element near a labeled anchor.");
+        return errorResult("Provide 'text' to identify the element, 'texts' with candidate labels, 'near' + 'role' to click the closest element of that role near a screen position, or 'nearText' to click an element near a labeled anchor.");
       }
       // Validate mutually exclusive click types
       const clickTypes = [doubleClick && "doubleClick", rightClick && "rightClick", tripleClick && "tripleClick", holdDuration && "holdDuration", hoverOnly && "hoverOnly"].filter(Boolean);

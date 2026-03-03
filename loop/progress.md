@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 968
+## Current Iteration: 969
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -807,6 +807,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 965 | MEMORY.md | **DOCS**: complete MEMORY.md update for loops 961-964: windowTitle on read_ui/wait_for_ui/ax_read_table, includeHelp on read_ui, confirmText on ax_action | Phase 5 |
 | 966 | keyboard.ts | **FEAT**: type_text + press_key `window`+`windowTitle` params for field/fields mode — target specific window when app has multiple windows with same-label fields. Consistent with windowTitle coverage in loops 962-963. Cache key updated to include windowIndex | Phase 5 |
 | 967 | read-ui.ts | **FEAT**: read_ui `roles[]` array filter — filter to multiple role types at once. roles:['button','checkbox'] returns both without two separate calls. Conflict validation with role/focusedOnly/group:list. Hint output shows role descriptions for multi-role zero-results | Phase 5 |
+| 968 | native-ui.ts | **FEAT**: ax_read_table `columnName` — find findRow target column by header name substring instead of numeric index. AppleScript scans column headers, resolves to targetCol. Returns COLNOTFOUND when header not found. Cannot combine with findRowColumn | Phase 5 |
 
 ## Key Lessons
 
