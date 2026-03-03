@@ -179,9 +179,11 @@ end tell`;
           .describe("When texts[] is provided: wait until ALL of the candidate texts are present in the AX tree (not just any one). Use for form-load verification or multi-step confirmation (e.g. texts:['Name','Email','Submit']). Returns {allFound:true, foundTexts:[...]}. Cannot combine with gone, near, nearText, or scrollUntilFound."),
         thenGone: z.number().optional()
           .describe("After the element is found (or thenPress fires), continue polling until it DISAPPEARS — confirms a loading spinner settled, a dialog was dismissed, or a status message cleared. Value is the second-phase timeout in ms. Returns {found:..., thenGone:{gone:bool, goneAfterMs:N}}. Use with role:'progress' to monitor loading: wait for spinner to appear then disappear. Cannot combine with gone, clickAfter, typeAfter, or thenClickText."),
+        optional: z.boolean().optional()
+          .describe("If true, return {exists:false} instead of an error when the element is not found on timeout. Useful for non-blocking 'does this element exist?' checks: wait_for_ui(text:'Premium', timeout:500, optional:true) returns {exists:false} if not found. Cannot combine with gone (use gone without optional — absence IS the expected state)."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -288,6 +290,9 @@ end tell`;
         if (clickAfter) return errorResult("Cannot combine thenGone and clickAfter — after clicking, the element may or may not disappear; use waitForGone in ax_click for click-triggered removal instead.");
         if (typeAfter !== undefined) return errorResult("Cannot combine thenGone and typeAfter — typeAfter interacts with the element; thenGone watches it disappear. These actions conflict.");
         if (thenClickText) return errorResult("Cannot combine thenGone and thenClickText — thenClickText clicks a different element after the wait, making thenGone's disappearance tracking ambiguous.");
+      }
+      if (isOptional && gone) {
+        return errorResult("Cannot combine optional and gone — gone already succeeds when the element disappears. optional only changes timeout behavior (returns {exists:false} instead of error); for gone mode, timeout means element never disappeared which IS an error.");
       }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
@@ -648,7 +653,7 @@ end tell`;
               await new Promise(r => setTimeout(r, pollInterval ?? 500));
               continue;
             }
-            const info: Record<string, unknown> = { found: foundText, role: foundRole };
+            const info: Record<string, unknown> = { ...(isOptional ? { exists: true } : {}), found: foundText, role: foundRole };
             if (app) info.app = app;
             if (!isEnabled) info.enabled = false;
             // When multiple texts searched, report which search term matched
@@ -801,6 +806,9 @@ end tell`;
             screenshot ? afterAction(undefined, true) : Promise.resolve([]),
             !gone ? axScanDiagnostic({ app, windowIndex, group, searchText: text || undefined }) : Promise.resolve(null),
           ]);
+          if (isOptional && !gone) {
+            return textResult(JSON.stringify({ exists: false, timedOutMs: timeoutMs, element: elementDesc, ...(app ? { app } : {}), ...(role ? { role } : {}) }), ...timeoutExtra);
+          }
           return errorResult(`Timed out after ${timeoutMs}ms waiting for "${elementDesc}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}${diagSuffix ?? ""}`, ...timeoutExtra);
         }
 
