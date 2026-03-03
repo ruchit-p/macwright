@@ -635,4 +635,55 @@ JSON.stringify(o);
     }
   );
 
+  server.registerTool(
+    "navigate_system_pref",
+    {
+      title: "Navigate System Settings",
+      description:
+        "Open System Settings and navigate to a specific section by typing in the search field. " +
+        "Activates System Settings, focuses the search field (Cmd+F), clears it, types the section name, " +
+        "then presses Return to navigate to the first result. " +
+        "Works for top-level sections like 'Wi-Fi', 'Bluetooth', 'Displays', 'Battery', 'Privacy & Security', " +
+        "'Software Update', 'Network', 'Notifications', 'Sound', 'Appearance', 'Accessibility', etc. " +
+        "Use screenshot:true to verify the result. Convenience wrapper around open_app + type_text + press_key.",
+      inputSchema: z.object({
+        section: z.string()
+          .describe("Section name to navigate to (e.g. 'Wi-Fi', 'Bluetooth', 'Battery', 'Privacy & Security'). Case-insensitive."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after navigating to verify the result."),
+        wait: z.number().int().min(0).max(5000).optional()
+          .describe("Milliseconds to wait after navigating before screenshot. Default: 500ms for UI to settle."),
+      }),
+    },
+    async ({ section, screenshot, wait }) => {
+      // Open or activate System Settings
+      const openResult = await execCommand("open", ["-a", "System Settings"], { timeout: 8000 });
+      if (openResult.exitCode !== 0) {
+        return errorResult(`Failed to open System Settings: ${openResult.stderr}`);
+      }
+      // Wait for app to be ready
+      await new Promise(r => setTimeout(r, 800));
+
+      // Focus the search field (Cmd+F), clear it, and type the section name
+      const searchScript = `tell application "System Events"
+tell process "System Settings"
+keystroke "f" using command down
+delay 0.3
+keystroke "a" using command down
+delay 0.05
+keystroke ${JSON.stringify(section)}
+delay 0.5
+key code 36
+end tell
+end tell`;
+      const searchResult = await execCommand("/usr/bin/osascript", ["-e", searchScript], { timeout: 10000 });
+      if (searchResult.exitCode !== 0) {
+        return errorResult(`Failed to search in System Settings: ${searchResult.stderr}`);
+      }
+
+      const extra = await afterAction(wait ?? 500, screenshot);
+      return textResult(JSON.stringify({ navigated: true, section }), ...extra);
+    }
+  );
+
 }
