@@ -7,8 +7,8 @@ import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement,
 
 // Map named keys to AppleScript key codes
 const KEY_CODE_MAP: Record<string, number> = {
-  "return": 36, "tab": 48, "space": 49, "delete": 51,
-  "esc": 53, "fwd-delete": 117,
+  "return": 36, "tab": 48, "space": 49, "delete": 51, "backspace": 51,
+  "esc": 53, "escape": 53, "fwd-delete": 117, "forward-delete": 117,
   "arrow-up": 126, "arrow-down": 125, "arrow-left": 123, "arrow-right": 124,
   "home": 115, "end": 119, "page-up": 116, "page-down": 121,
   "f1": 122, "f2": 120, "f3": 99, "f4": 118,
