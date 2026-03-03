@@ -928,8 +928,8 @@ end tell`;
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
         regex: z.boolean().optional()
           .describe("If true, text is treated as a regex pattern (case-insensitive). Overrides 'exact'. Use for complex matching like 'Save.*As' or '\\\\d+ items'."),
-        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick", "focus", "getValue", "listOptions", "readAttr", "readAll"])
-          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element. 'getValue' reads the element's current value without performing any action (useful for verification). 'listOptions' reads all available options from a popup/combobox without opening it — returns an options[] array. 'readAttr' reads a named AX attribute — provide the attribute name in 'attr' (e.g. AXURL, AXDocument, AXFilename, AXTitle, AXHelp, AXIdentifier, AXDescription). 'readAll' reads ALL AX attributes of the element and returns them as a {attributes:Record<string,string>} object — use for debugging unknown elements to discover what attributes are available."),
+        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick", "focus", "getValue", "listOptions", "readAttr", "readAll", "getActions"])
+          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element. 'getValue' reads the element's current value without performing any action (useful for verification). 'listOptions' reads all available options from a popup/combobox without opening it — returns an options[] array. 'readAttr' reads a named AX attribute — provide the attribute name in 'attr' (e.g. AXURL, AXDocument, AXFilename, AXTitle, AXHelp, AXIdentifier, AXDescription). 'readAll' reads ALL AX attributes of the element and returns them as a {attributes:Record<string,string>} object — use for debugging unknown elements to discover what attributes are available. 'getActions' lists all AX actions supported by the element (returns {actions:string[]}) — use to discover whether an element supports press/confirm/showMenu etc. before attempting them."),
         value: z.string().optional()
           .describe("Value to set (for 'setValue' on text fields, or for 'pick' to select a popup option by its title)"),
         attr: z.string().optional()
@@ -1544,6 +1544,47 @@ end tell`;
           element: raAllLines[1],
           role: raAllLines[2],
           attributes,
+          ...(ifExists ? { exists: true } : {}),
+        }), ...extra);
+      }
+
+      if (action === "getActions") {
+        if (!text) {
+          return errorResult("'getActions' action requires 'text' to identify the element.");
+        }
+        // Find element to get coordinates, then JXA to list available AX actions
+        const getActFindScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: searchText, roleFilter, index: resolvedIndex, mode: "action",
+          actionLine: `log ""`, // no-op to get element coordinates
+          group, window: windowIndex, exact: useExact,
+        });
+        const getActR = await axRetryLoop(getActFindScript, "ax_action getActions", { text: searchText, roleFilter, app, retryTimeout });
+        if ("error" in getActR) {
+          if (ifExists) { const xtr = await afterAction(wait, screenshot); return textResult(JSON.stringify({ exists: false, text }), ...xtr); }
+          return axErrorWithScreenshot(getActR, screenshot, { app, windowIndex, group, searchText: text || undefined });
+        }
+        const gaLines = getActR.output.split("\n");
+        if (gaLines[0] !== "OK" || gaLines.length < 6) return errorResult(`Unexpected response for getActions: ${getActR.output}`);
+        const gaCx = parseInt(gaLines[5], 10), gaCy = parseInt(gaLines[6], 10);
+        const getActScript =
+          `ObjC.import('ApplicationServices');` +
+          `var s=$.AXUIElementCreateSystemWide();var r=Ref();` +
+          `$.AXUIElementCopyElementAtPosition(s,${gaCx},${gaCy},r);` +
+          `var h=r[0];if(!h){'NOEL'}else{` +
+          `var nR=Ref();$.AXUIElementCopyActionNames(h,nR);` +
+          `JSON.stringify(ObjC.unwrap(nR[0])||[])}`;
+        const gaHitR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", getActScript], { timeout: 3000 });
+        const extra = await afterAction(wait, screenshot);
+        if (gaHitR.exitCode !== 0) return errorResult(`getActions failed: ${gaHitR.stderr}`, ...extra);
+        const rawAct = gaHitR.stdout.trim();
+        if (rawAct === "NOEL") return errorResult(`No element found at coordinates (${gaCx},${gaCy}) — element may not be visible`, ...extra);
+        let actions: string[];
+        try { actions = JSON.parse(rawAct); } catch { return errorResult(`getActions parse error: ${rawAct}`, ...extra); }
+        return textResult(JSON.stringify({
+          element: gaLines[1],
+          role: gaLines[2],
+          actions,
           ...(ifExists ? { exists: true } : {}),
         }), ...extra);
       }
