@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 939
+## Current Iteration: 940
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -777,6 +777,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 936 | read-ui.ts | **FEAT**: read_ui `collectAll`+`collectAllStep`+`collectAllMaxSteps` — scroll window and collect ALL unique elements across scroll positions. Refactored element parsing into inner `parseElementLines()` helper (reused for each scroll step). Deduplicates by type+text key. Reports `collectAllScrollSteps` in output. Useful for enumerating System Settings sidebar (30+ sections), Finder file lists, etc. | Phase 5 |
 | 937 | MEMORY.md | **DOCS**: updated MEMORY.md for loops 934-936: ax_action scrollUntilFound, wait_for_ui scrollUntilFound, read_ui collectAll (outside git repo) | Phase 5 |
 | 938 | native-ui.ts | **FEAT**: ax_action `listOptions` action — read all available options from popup/combobox WITHOUT showing the menu (uses `every menu item of menu 1`). Returns {currentValue, options[], count}. Cannot combine with scrollUntilFound | Phase 5 |
+| 939 | system.ts | **IMPROVE**: navigate_system_pref `subsection` — AX-first (2s timeout) before OmniParser fallback (~9s). Many System Settings content panes have AX labels (Privacy sections, etc.). Eliminates 9s OmniParser delay for AX-accessible subsections | Phase 2 |
 | 901 | native-ui.ts | **FIX**: ax_read_table — remove extra `tell process targetProc` block (buildAXProcessLine already opens tell). Had 3 tell blocks but only 2 end tells → "Expected end of script" error. Tested loops 896-900 via test-tool.cjs: all PASS (ax_read_table returns Finder outline 21 rows, navigate_system_pref opened Displays, wait_for_ui typeAfter typed Privacy, type_text fields batch cleared+typed Display, type_text fieldIndex:0 typed Privacy) | Phase 4 |
 
 ## Key Lessons

@@ -843,45 +843,64 @@ end tell`;
       ], { timeout: 3000 });
       await new Promise(r => setTimeout(r, 300));
 
-      // Subsection navigation: use OmniParser to visually find and click sub-item in content pane
+      // Subsection navigation: try AX first (fast, ~500ms), fall back to OmniParser (~9s) for SwiftUI content
       let subClicked: string | undefined;
       if (subsection) {
-        const tmpFile = join(tmpdir(), `macwright-nav-sub-${Date.now()}.jpg`);
-        try {
-          // Get window bounds for coordinate mapping
-          const bounds = await getWindowBounds("System Settings");
-          if (bounds) {
-            // Capture System Settings window
-            await execCommand("/usr/sbin/screencapture", [
-              "-x", "-t", "jpg",
-              "-R", `${bounds.x},${bounds.y},${bounds.width},${bounds.height}`,
-              tmpFile,
-            ], { timeout: 5000 });
-            const imageBuffer = await readFile(tmpFile);
-            const imageBase64 = imageBuffer.toString("base64");
-            await ensureOmniParser();
-            const parseResult = await omniParserRequest(imageBase64, 30000);
-            // Find best matching element by label (case-insensitive substring)
-            const needle = subsection.toLowerCase();
-            let bestEl: { center: number[]; label: string } | null = null;
-            let bestScore = Infinity;
-            for (const el of parseResult.elements) {
-              const label = (el.label ?? "").toLowerCase();
-              if (label.includes(needle)) {
-                const score = label === needle ? 0 : label.length - needle.length;
-                if (score < bestScore) { bestScore = score; bestEl = el; }
+        // AX-first: scan for subsection text in AX tree (works when content pane has AX labels)
+        const subFindScript = buildAXFindScript({
+          processLine: buildAXProcessLine("System Settings"),
+          text: subsection,
+          mode: "click",
+        });
+        const subAXResult = await axRetryLoop(subFindScript, "navigate_system_pref subsection", {
+          text: subsection, app: "System Settings", retryTimeout: 2000,
+        });
+        if (!("error" in subAXResult)) {
+          const subLines = subAXResult.output.split("\n");
+          const scx = parseFloat(subLines[2]), scy = parseFloat(subLines[3]);
+          if (!isNaN(scx) && !isNaN(scy)) {
+            await execCommand("cliclick", [`c:${scx},${scy}`]);
+            subClicked = subLines[1] || subsection;
+            await new Promise(r => setTimeout(r, 400));
+          }
+        }
+
+        // OmniParser fallback: use visual detection for SwiftUI content pane (no AX labels)
+        if (!subClicked) {
+          const tmpFile = join(tmpdir(), `macwright-nav-sub-${Date.now()}.jpg`);
+          try {
+            const bounds = await getWindowBounds("System Settings");
+            if (bounds) {
+              await execCommand("/usr/sbin/screencapture", [
+                "-x", "-t", "jpg",
+                "-R", `${bounds.x},${bounds.y},${bounds.width},${bounds.height}`,
+                tmpFile,
+              ], { timeout: 5000 });
+              const imageBuffer = await readFile(tmpFile);
+              const imageBase64 = imageBuffer.toString("base64");
+              await ensureOmniParser();
+              const parseResult = await omniParserRequest(imageBase64, 30000);
+              const needle = subsection.toLowerCase();
+              let bestEl: { center: number[]; label: string } | null = null;
+              let bestScore = Infinity;
+              for (const el of parseResult.elements) {
+                const label = (el.label ?? "").toLowerCase();
+                if (label.includes(needle)) {
+                  const score = label === needle ? 0 : label.length - needle.length;
+                  if (score < bestScore) { bestScore = score; bestEl = el; }
+                }
+              }
+              if (bestEl) {
+                const cx = Math.round(bounds.x + bestEl.center[0] * bounds.width);
+                const cy = Math.round(bounds.y + bestEl.center[1] * bounds.height);
+                await execCommand("cliclick", [`c:${cx},${cy}`]);
+                subClicked = bestEl.label;
+                await new Promise(r => setTimeout(r, 500));
               }
             }
-            if (bestEl) {
-              const cx = Math.round(bounds.x + bestEl.center[0] * bounds.width);
-              const cy = Math.round(bounds.y + bestEl.center[1] * bounds.height);
-              await execCommand("cliclick", [`c:${cx},${cy}`]);
-              subClicked = bestEl.label;
-              await new Promise(r => setTimeout(r, 500));
-            }
-          }
-        } catch { /* OmniParser may not be running — subsection navigation skipped */ }
-        finally { await unlink(tmpFile).catch(() => {}); }
+          } catch { /* OmniParser may not be running */ }
+          finally { await unlink(tmpFile).catch(() => {}); }
+        }
       }
 
       const extra = await afterAction(undefined, includeScreenshot);
