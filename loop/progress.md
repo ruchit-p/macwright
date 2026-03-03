@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 898
+## Current Iteration: 900
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -738,6 +738,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 896 | keyboard.ts | **FEAT**: type_text `fieldIndex` param — target the Nth matching input field (0-based) when multiple fields share the same label. Passes through to buildAXFindScript index + axClickCacheKey. | Phase 2 |
 | 897 | keyboard.ts | **FEAT**: type_text `fields` batch mode — fill multiple named AX input fields in one call [{field, value, fieldIndex?, clear?, tab?, paste?}]. Reduces 3-10 type_text calls for form filling to one. text made optional. | Phase 3 |
 | 898 | native-ui.ts | **FEAT**: new `ax_read_table` tool — reads AXTable or AXOutline row data as structured arrays. Supports Finder list view, Settings device lists, Mail lists, etc. Returns headers + rows with column values. | Phase 3 |
+| 899 | system.ts | **FEAT**: new `navigate_system_pref(section)` tool — opens System Settings, Cmd+F search, polls AX for matching button, clicks it. Falls back to Enter. Phase 5 high-level workflow. | Phase 5 |
+| 900 | system.ts | **FEAT**: wait_for_ui `typeAfter`+`submitAfter` — after finding element, click it and type text. Handles Unicode via clipboard. submitAfter presses Enter. Eliminates round trip for "dialog → type" pattern. | Phase 3 |
 
 ## Key Lessons
 
