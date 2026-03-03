@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 926
+## Current Iteration: 927
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -996,3 +996,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Approach**: Added `text`, `role`, `exact`, `timeout` params to hover_and_wait. When `text` + `app` provided, uses buildAXFindScript to find element center coords via AX tree, then hovers at those coords. Eliminates need to know coordinates when hovering over labeled elements.
 - **Result**: Build succeeded. `hover_and_wait(text: 'File', app: 'TextEdit')` would find the File menu and hover over it to reveal its tooltip/state.
 - **Commit**: `[loop-925] feat: hover_and_wait text+app params — AX element lookup by label before hover`
+
+### Iteration 926
+- **Task**: ax_click `nearText` param — anchor element lookup for proximity-based clicking
+- **Approach**: Added `nearText: string` + `nearTextExact: boolean` to ax_click. When `nearText` provided, first finds that anchor element via AX tree to get its (cx, cy), then uses those coords as the `near` anchor for the main text search. Eliminates two-step read_ui+near pattern.
+- **Example**: `ax_click(text:'Delete', nearText:'My Document', app:'Finder')` — clicks Delete button next to "My Document" without knowing coords.
+- **Result**: Build succeeded. Added validations: nearText+near conflict, nearText+index, nearText+scrollToVisible, nearText+waitEnabled.
+- **Commit**: `[loop-926] feat: ax_click nearText param — anchor element text lookup for proximity-based clicking`

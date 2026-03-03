@@ -171,6 +171,10 @@ export function registerNativeUITools(server: McpServer) {
           radius: z.number().optional().describe("Max distance in pixels (default 300). Only elements within this radius are considered."),
         }).optional()
           .describe("When multiple elements match the text, pick the one closest to this screen coordinate. Useful for disambiguating repeated labels (e.g. multiple 'Delete' buttons in a list). Combine with screenshotCoords:true for screenshot pixel coords."),
+        nearText: z.string().optional()
+          .describe("Anchor element text — finds this element first and uses its center as the 'near' coordinate. One-call alternative to 'read_ui then near': e.g. nearText:'My Document' finds Delete next to that item. Cannot combine with near."),
+        nearTextExact: z.boolean().optional()
+          .describe("If true, nearText uses exact match. Default: substring."),
         screenshotCoords: z.boolean().optional()
           .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         wait: z.number().optional()
@@ -183,11 +187,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, after clicking a binary-state element (checkbox/radio/tab/disclosure), checks if state changed. If unchanged (click may have missed), re-finds element with fresh AX lookup and retries once. Useful for elements that move or resize after initial find. Adds ~100ms overhead for the post-click verification."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry }) => {
       const text = textParam ?? "";
       // Validate: must provide text OR (near+role) to identify target element
-      if (!text && !near) {
-        return errorResult("Provide 'text' to identify the element, or 'near' + 'role' to click the closest element of that role near a screen position.");
+      if (!text && !near && !nearText) {
+        return errorResult("Provide 'text' to identify the element, 'near' + 'role' to click the closest element of that role near a screen position, or 'nearText' to click an element near a labeled anchor.");
       }
       // Validate mutually exclusive click types
       const clickTypes = [doubleClick && "doubleClick", rightClick && "rightClick", tripleClick && "tripleClick", holdDuration && "holdDuration", hoverOnly && "hoverOnly"].filter(Boolean);
@@ -218,10 +222,46 @@ export function registerNativeUITools(server: McpServer) {
       if (near && waitEnabled) {
         return errorResult("Cannot combine near and waitEnabled — near mode cannot retry the enabled-state check after initial proximity search.");
       }
-      if (screenshotCoords && !near) {
-        return errorResult("screenshotCoords requires near — it scales near coordinates from screenshot pixels to screen pixels. Without near, screenshotCoords has no effect.");
+      if (near && nearText) {
+        return errorResult("Cannot combine near and nearText — near provides explicit coordinates; nearText resolves an anchor element to coordinates. Use one or the other.");
+      }
+      if (nearText && index !== undefined) {
+        return errorResult("Cannot combine nearText and index — nearText picks by proximity to the anchor element, so index-based disambiguation is redundant.");
+      }
+      if (nearText && scrollToVisible) {
+        return errorResult("Cannot combine nearText and scrollToVisible — nearText uses proximity-based selection which does not support scrolling individual elements into view.");
+      }
+      if (nearText && waitEnabled) {
+        return errorResult("Cannot combine nearText and waitEnabled — nearText mode cannot retry the enabled-state check after initial proximity search.");
+      }
+      if (screenshotCoords && !near && !nearText) {
+        return errorResult("screenshotCoords requires near or nearText — it scales near coordinates from screenshot pixels to screen pixels. Without near/nearText, screenshotCoords has no effect.");
       }
       const t0 = Date.now();
+
+      // nearText: resolve anchor element to coordinates, then use as near
+      let resolvedNear = near;
+      if (nearText) {
+        const anchorScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: nearText,
+          exact: nearTextExact !== false ? nearTextExact : undefined,
+          mode: "click",
+          group,
+          window: windowIndex,
+        });
+        const anchorResult = await axRetryLoop(anchorScript, "ax_click nearText", { text: nearText, app, retryTimeout });
+        if ("error" in anchorResult) {
+          return errorResult(`nearText element "${nearText}" not found — cannot resolve anchor coordinates for near-based search.`);
+        }
+        const anchorLines = anchorResult.output.split("\n");
+        const anchorCx = parseFloat(anchorLines[2]);
+        const anchorCy = parseFloat(anchorLines[3]);
+        if (isNaN(anchorCx) || isNaN(anchorCy)) {
+          return errorResult(`nearText: could not parse coordinates for anchor element "${nearText}".`);
+        }
+        resolvedNear = { x: anchorCx, y: anchorCy };
+      }
       // Regex mode: resolve pattern to exact text first
       let searchText = text;
       let useExact = exact;
@@ -239,11 +279,11 @@ export function registerNativeUITools(server: McpServer) {
       // axScript is hoisted so the waitEnabled retry loop (below) can reuse it
       let axScript = "";
       let lines: string[];
-      if (near) {
+      if (resolvedNear) {
         // Near filter: collect ALL matching elements and pick the one closest to the given point.
         // Bypasses the cache since we need all matches, not just the first.
-        let nearX = near.x, nearY = near.y;
-        if (screenshotCoords) {
+        let nearX = resolvedNear.x, nearY = resolvedNear.y;
+        if (screenshotCoords && near) { // screenshotCoords only scales explicit near (not nearText-resolved coords)
           const wb = app ? await getWindowBounds(app) : null;
           if (wb) {
             const scale = wb.width / 1280;
@@ -255,7 +295,7 @@ export function registerNativeUITools(server: McpServer) {
             nearY = Math.round(near.y * scale);
           }
         }
-        const nearRadius = near.radius ?? 300;
+        const nearRadius = resolvedNear.radius ?? 300;
         const allScript = buildAXFindAllScript({
           processLine: buildAXProcessLine(app),
           text: searchText, roleFilter, group, window: windowIndex, exact: useExact,
