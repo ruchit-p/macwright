@@ -440,6 +440,9 @@ export function registerNativeUITools(server: McpServer) {
       if (near && action === "pick") {
         return errorResult("Cannot combine near and action:'pick' — pick uses a different code path (AXShowMenu) that does not support proximity-based element selection.");
       }
+      if (waitEnabled && (action === "getValue" || action === "scrollToVisible")) {
+        return errorResult(`waitEnabled is not applicable to action '${action}' — it only retries when the element is disabled before performing destructive actions (press/setValue/etc). '${action}' works on disabled elements as-is.`);
+      }
       const t0 = Date.now();
       // Regex mode: resolve pattern to exact text first
       let searchText = text;
