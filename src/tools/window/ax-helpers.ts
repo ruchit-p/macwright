@@ -505,7 +505,17 @@ end tell`;
 export async function axScanDiagnostic(opts: { app?: string; windowIndex?: number; group?: string }): Promise<string | null> {
   const { app, windowIndex = 1, group } = opts;
   const scope = group ? `${resolveGroupPath(group)} of w` : "w";
-  const script = `tell application "System Events"\n${buildAXProcessLine(app)}\ntell process targetProc\n` +
+  // Also detect sheets/dialogs in parallel — common reason elements can't be found
+  const dialogScript = `tell application "System Events"\n${buildAXProcessLine(app)}\ntell process targetProc\n` +
+    `set lb to ASCII character 10\nset res to ""\n` +
+    `-- Check for sheets on the target window\ntry\nset w to window ${windowIndex}\n` +
+    `set shts to every sheet of w\nif (count of shts) > 0 then\n` +
+    `set res to res & "SHEET:" & (count of shts) & lb\n` +
+    `repeat with s in shts\ntry\nset btns to every button of s\nrepeat with b in btns\ntry\nset res to res & "btn:" & name of b & lb\nend try\nend repeat\nend try\nend repeat\nend if\nend try\n` +
+    `-- Check for AXDialog windows (modal alerts)\ntry\nrepeat with w2 in windows\ntry\nif subrole of w2 is "AXDialog" then\n` +
+    `set res to res & "DIALOG" & lb\ntry\nset btns to every button of w2\nrepeat with b in btns\ntry\nset res to res & "btn:" & name of b & lb\nend try\nend repeat\nend try\nend if\nend try\nend repeat\nend try\n` +
+    `return res\nend tell\nend tell`;
+  const mainScript = `tell application "System Events"\n${buildAXProcessLine(app)}\ntell process targetProc\n` +
     `set w to window ${windowIndex}\nset allEls to entire contents of ${scope}\n` +
     `set dlm to ASCII character 9\nset lb to ASCII character 10\nset res to ""\nset cnt to 0\n` +
     `repeat with el in allEls\nif cnt >= 15 then exit repeat\ntry\nset r to role of el as string\nset elText to ""\n` +
@@ -513,16 +523,33 @@ export async function axScanDiagnostic(opts: { app?: string; windowIndex?: numbe
     `if elText is not "" and elText is not missing value then\nset res to res & r & dlm & elText & lb\nset cnt to cnt + 1\nend if\nend try\nend repeat\n` +
     `if cnt is 0 then return "EMPTY"\nreturn res\nend tell\nend tell`;
   try {
-    const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
-    if (result.exitCode !== 0 || !result.stdout.trim() || result.stdout.trim() === "EMPTY") return null;
-    const sample = result.stdout.trim().split("\n").filter(l => l).slice(0, 12).map(l => {
+    const [mainResult, dialogResult] = await Promise.all([
+      execCommand("/usr/bin/osascript", ["-e", mainScript], { timeout: 5000 }),
+      execCommand("/usr/bin/osascript", ["-e", dialogScript], { timeout: 3000 }),
+    ]);
+    // Build dialog warning if sheets/dialogs detected
+    let dialogWarning = "";
+    if (dialogResult.exitCode === 0 && dialogResult.stdout.trim()) {
+      const lines = dialogResult.stdout.trim().split("\n");
+      const hasSheet = lines.some(l => l.startsWith("SHEET:"));
+      const hasDialog = lines.some(l => l === "DIALOG");
+      if (hasSheet || hasDialog) {
+        const btns = lines.filter(l => l.startsWith("btn:")).map(l => l.slice(4));
+        const type = hasSheet ? "sheet" : "dialog";
+        dialogWarning = `\n⚠️ Blocking ${type} detected — use dismiss_sheet to handle it.${btns.length ? ` Buttons: [${btns.join(", ")}]` : ""}`;
+      }
+    }
+    if (mainResult.exitCode !== 0 || !mainResult.stdout.trim() || mainResult.stdout.trim() === "EMPTY") {
+      return dialogWarning || null;
+    }
+    const sample = mainResult.stdout.trim().split("\n").filter(l => l).slice(0, 12).map(l => {
       const tab = l.indexOf("\t");
       const role = tab >= 0 ? l.slice(0, tab).replace(/^AX/, "").toLowerCase() : l;
       let elText = tab >= 0 ? l.slice(tab + 1) : "";
       if (elText.length > 40) elText = elText.slice(0, 37) + "...";
       return elText ? `${role}:"${elText}"` : role;
     });
-    return `\nVisible elements: ${sample.join(", ")}`;
+    return `${dialogWarning}\nVisible elements: ${sample.join(", ")}`;
   } catch { return null; }
 }
 
