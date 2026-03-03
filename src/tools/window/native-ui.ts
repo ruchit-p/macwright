@@ -730,13 +730,15 @@ end tell`;
           .describe("Lines to scroll per attempt when scrollUntilFound:true. Default: 10."),
         trackChange: z.boolean().optional()
           .describe("If true, reads the element's value BEFORE performing the action, then returns both beforeValue and afterValue with a 'changed' boolean. Useful for confirming increment/decrement/setValue/toggle actually changed the element. Adds ~50ms overhead for an extra AX value read."),
+        waitForChange: z.number().optional()
+          .describe("After performing the action, poll the element's value every 200ms until it differs from the pre-action value. Value is max wait time in ms (e.g. 3000 for 3s). Implies trackChange (reads before value automatically). Returns {waitedForChange:{changed:bool, newValue?, waitedMs:N}}. Useful for async-updating fields: progress indicators, calculated results, search auto-complete."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after action."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, wait, screenshot }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot }) => {
       const text = textParam ?? "";
       // Validate action-specific params
       if (!text && regexMatch) {
@@ -793,6 +795,14 @@ end tell`;
       if ((scrollDirection || scrollStep !== undefined) && !scrollUntilFound) {
         return errorResult("scrollDirection/scrollStep require scrollUntilFound:true.");
       }
+      if (waitForChange !== undefined && waitForChange <= 0) {
+        return errorResult("waitForChange must be a positive number (ms timeout).");
+      }
+      if (waitForChange !== undefined && (near || nearText)) {
+        return errorResult("Cannot combine waitForChange with near/nearText — after the action, the element is re-found by exact label text; proximity-based selection is not supported for polling.");
+      }
+      // waitForChange implies readBeforeAction (we need the before value to detect change)
+      const effectiveTrackChange = trackChange === true || waitForChange !== undefined;
       const t0 = Date.now();
       // Regex mode: resolve pattern to exact text first
       let searchText = text;
@@ -1118,7 +1128,7 @@ end tell`;
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text: searchText, roleFilter, index: resolvedIndex, mode: "action", actionLine, group, window: windowIndex, exact: useExact,
-        readBeforeAction: trackChange === true,
+        readBeforeAction: effectiveTrackChange,
       });
 
       // waitEnabled: run action directly and retry if element is disabled — avoids 2 AX traversals in happy path
@@ -1191,8 +1201,8 @@ end tell`;
       const newVal = lines.length > 4 ? lines[4] : undefined;
       // Parse coordinates (lines 5-10: cx, cy, x, y, w, h)
       const hasCoordsLines = lines.length >= 11;
-      // trackChange: beforeVal is appended as lines[11] when readBeforeAction was set
-      const beforeVal = (trackChange === true && lines.length > 11) ? lines[11] : undefined;
+      // trackChange/waitForChange: beforeVal is appended as lines[11] when readBeforeAction was set
+      const beforeVal = (effectiveTrackChange && lines.length > 11) ? lines[11] : undefined;
 
       // waitForGone: poll until element disappears from AX tree (confirms action caused removal)
       let axActionGoneInfo: { gone: boolean; goneAfterMs?: number } | undefined;
@@ -1215,6 +1225,39 @@ end tell`;
         if (!axActionGoneInfo) axActionGoneInfo = { gone: false };
       }
 
+      // parseAXVal: convert raw AX string value to typed JS value based on role
+      const parseAXVal = (raw: string | undefined): unknown => {
+        if (raw === undefined || raw === "") return null;
+        if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTab"].includes(axRole)) return raw === "1";
+        if (axRole === "AXSlider" || axRole === "AXStepper") { const n = parseFloat(raw); return isNaN(n) ? raw : n; }
+        return raw;
+      };
+
+      // waitForChange: poll element value until it differs from beforeVal
+      let waitForChangeResult: { changed: boolean; newValue?: unknown; waitedMs: number } | undefined;
+      if (waitForChange !== undefined && beforeVal !== undefined) {
+        const pollScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: elText, exact: true, mode: "action", actionLine: `log ""`,
+          group, window: windowIndex,
+        });
+        const changeDeadline = Date.now() + waitForChange;
+        const changeStartMs = Date.now();
+        while (Date.now() < changeDeadline) {
+          await new Promise(res => setTimeout(res, 200));
+          const pr = await execCommand("/usr/bin/osascript", ["-e", pollScript], { timeout: 5000 });
+          if (pr.exitCode === 0) {
+            const pLines = pr.stdout.trimEnd().split("\n");
+            const curRaw = pLines.length > 4 ? pLines[4] : "";
+            if (curRaw !== (beforeVal || "")) {
+              waitForChangeResult = { changed: true, newValue: parseAXVal(curRaw), waitedMs: Date.now() - changeStartMs };
+              break;
+            }
+          }
+        }
+        if (!waitForChangeResult) waitForChangeResult = { changed: false, waitedMs: Date.now() - changeStartMs };
+      }
+
       const extra = await afterAction(wait, screenshot);
       // Build result value based on element type and action
       const resultValue: Record<string, unknown> = {};
@@ -1228,13 +1271,6 @@ end tell`;
           resultValue.value = newVal;
         }
       }
-      // trackChange: parse before/after values using same type logic
-      const parseAXVal = (raw: string | undefined): unknown => {
-        if (raw === undefined || raw === "") return null;
-        if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTab"].includes(axRole)) return raw === "1";
-        if (axRole === "AXSlider" || axRole === "AXStepper") { const n = parseFloat(raw); return isNaN(n) ? raw : n; }
-        return raw;
-      };
       const elapsed = Date.now() - t0;
       return textResult(JSON.stringify({
         action,
@@ -1249,10 +1285,14 @@ end tell`;
         ) : {}),
         ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
         ...(axActionGoneInfo ? { waitForGone: axActionGoneInfo } : {}),
-        ...(beforeVal !== undefined ? {
+        ...(beforeVal !== undefined && waitForChangeResult === undefined ? {
           beforeValue: parseAXVal(beforeVal),
           afterValue: parseAXVal(newVal),
           changed: (beforeVal || "") !== (newVal ?? ""),
+        } : {}),
+        ...(waitForChangeResult !== undefined ? {
+          beforeValue: parseAXVal(beforeVal),
+          waitForChange: waitForChangeResult,
         } : {}),
         ...(axActionScrollSteps > 0 ? { scrolledSteps: axActionScrollSteps } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
