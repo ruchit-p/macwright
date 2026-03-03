@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, type DisplayBounds } from "../utils/exec.js";
-import { afterAction, afterActionSchema } from "../utils/capture.js";
+import { afterAction, afterActionSchema, captureScreenHash } from "../utils/capture.js";
 import { buildAXFindScript, buildAXProcessLine, axRetryLoop, resolveWindowTitle } from "./window/ax-helpers.js";
 import { buildPressKeyAS } from "./window/native-ui.js";
 
@@ -116,10 +116,12 @@ export function registerMouseTools(server: McpServer) {
           .describe("Delay in ms between repeated clicks when count > 1. Default 100ms. Use lower (30-50ms) for fast steppers, higher (200-500ms) for controls that need processing time."),
         modifiers: modifiersSchema,
         app: appSchema,
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after the click to detect whether the UI changed. Returns screenChanged:bool in result. Adds ~400ms overhead."),
         ...afterActionSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, screenshotCoords, windowRelative, hitTest, holdDuration, count: clickCount, interval, modifiers, app, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, screenshotCoords, windowRelative, hitTest, holdDuration, count: clickCount, interval, modifiers, app, verifyChange, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) {
         return errorResult("Cannot combine screenshotCoords with windowRelative — they are mutually exclusive coordinate modes.");
       }
@@ -132,6 +134,8 @@ export function registerMouseTools(server: McpServer) {
       if (interval !== undefined && (clickCount ?? 1) <= 1) {
         return errorResult("interval requires count > 1 — it controls delay between repeated clicks.");
       }
+      // verifyChange: capture screen hash before click
+      const clickBeforeHash = verifyChange ? await captureScreenHash() : "";
       const [appWarn, [rx, ry], displays, wb] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawX, rawY, app, windowRelative),
@@ -183,7 +187,13 @@ export function registerMouseTools(server: McpServer) {
         const label = hitData.title || hitData.description || hitData.value || "";
         hitInfo = ` — hit: ${hitData.role}${label ? ` "${label}"` : ""} in ${hitData.app}`;
       }
-      return textResult(`Clicked${totalClicks > 1 ? ` ${totalClicks}x` : ""} at (${x}, ${y})${modStr}${hitInfo}${warn}${appWarn}`, ...extra);
+      let clickChangeNote = "";
+      if (verifyChange && clickBeforeHash) {
+        await new Promise(r => setTimeout(r, 300));
+        const afterHash = await captureScreenHash();
+        clickChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== clickBeforeHash}`;
+      }
+      return textResult(`Clicked${totalClicks > 1 ? ` ${totalClicks}x` : ""} at (${x}, ${y})${modStr}${hitInfo}${clickChangeNote}${warn}${appWarn}`, ...extra);
     }
   );
 
