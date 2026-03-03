@@ -2,16 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, axRetryLoop, resolveRegexToText } from "./ax-helpers.js";
-
-// Session-level element position cache — skip AX tree traversal on repeated ax_click calls within TTL
-type AXCacheEntry = { rawCx: number; rawCy: number; ex: number; ey: number; ew: number; eh: number; role: string; enabled: boolean; elText: string; ts: number };
-const axClickCache = new Map<string, AXCacheEntry>();
-const AX_CLICK_TTL = 2000; // ms: UI positions stable for ~2s between rapid repeated clicks
-
-function axClickCacheKey(app: string | undefined, text: string, exact: boolean | undefined, group: string | undefined, windowIndex: number | undefined, roleFilter: string | undefined, index: number | undefined): string {
-  return `${(app ?? "").toLowerCase()}|${text.toLowerCase()}|${exact ? 1 : 0}|${(group ?? "").toLowerCase()}|${windowIndex ?? 1}|${(roleFilter ?? "").toLowerCase()}|${index ?? 0}`;
-}
+import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry } from "./ax-helpers.js";
 
 // Handle axRetryLoop error with optional screenshot attachment
 async function axErrorWithScreenshot(r: { error: ReturnType<typeof errorResult> }, screenshot?: boolean) {
@@ -139,12 +130,12 @@ export function registerNativeUITools(server: McpServer) {
       // Not used when scrollToVisible/waitEnabled/regex require a fresh AX lookup
       const canCache = !scrollToVisible && !waitEnabled && !regexMatch;
       const ck = canCache ? axClickCacheKey(app, searchText, useExact, group, windowIndex, roleFilter, regexMatch ? regexResolvedIdx : index) : "";
-      const hit = canCache ? axClickCache.get(ck) : undefined;
+      const hit = canCache ? getAXCacheEntry(ck) : undefined;
 
       // axScript is hoisted so the waitEnabled retry loop (below) can reuse it
       let axScript = "";
       let lines: string[];
-      if (hit && Date.now() - hit.ts < AX_CLICK_TTL) {
+      if (hit) {
         // Cache hit: reconstruct lines from cached entry, skip AX tree traversal (~200-500ms saved)
         lines = ["FOUND", hit.elText, String(hit.rawCx), String(hit.rawCy), String(hit.ex), String(hit.ey), String(hit.ew), String(hit.eh), hit.role, hit.enabled ? "1" : "0"];
       } else {
@@ -156,9 +147,9 @@ export function registerNativeUITools(server: McpServer) {
         const r = await axRetryLoop(axScript, "ax_click", { text, roleFilter, app, retryTimeout });
         if ("error" in r) return axErrorWithScreenshot(r, screenshot);
         lines = r.output.split("\n");
-        // Cache successful lookups for rapid repeat calls
+        // Cache successful lookups — shared with wait_for_ui for cross-tool cache warming
         if (canCache && lines[0] === "FOUND" && lines.length >= 10) {
-          axClickCache.set(ck, {
+          setAXCacheEntry(ck, {
             rawCx: parseInt(lines[2], 10), rawCy: parseInt(lines[3], 10),
             ex: parseInt(lines[4], 10), ey: parseInt(lines[5], 10),
             ew: parseInt(lines[6], 10), eh: parseInt(lines[7], 10),

@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { axRoleMap, axTextExtractAS, resolveGroupPath } from "./ax-helpers.js";
+import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry } from "./ax-helpers.js";
 
 // Static JXA scripts (hoisted — no template vars, avoids string reconstruction per call)
 const jxaFrontmostName = `var se=Application('System Events');se.applicationProcesses.whose({frontmost:true})[0].name()`;
@@ -362,7 +362,13 @@ end tell`;
               info.y = ey;
               info.width = ew;
               info.height = eh;
-              info.center = { x: ex + Math.floor(ew / 2), y: ey + Math.floor(eh / 2) };
+              const cx = ex + Math.floor(ew / 2), cy = ey + Math.floor(eh / 2);
+              info.center = { x: cx, y: cy };
+              // Warm ax_click cache — if ax_click is called for the same element immediately after, AX traversal is skipped
+              if (!regexMatch && searchTexts.length === 1) {
+                const ck = axClickCacheKey(app, foundText, exact, group, windowIndex, role, matchIndex);
+                setAXCacheEntry(ck, { rawCx: cx, rawCy: cy, ex, ey, ew, eh, role: foundRole, enabled: isEnabled, elText: foundText, ts: Date.now() });
+              }
             }
             // Value field (after coords)
             const valIdx = parts.length >= 7 ? 7 : 3;

@@ -1,5 +1,24 @@
 import { execCommand, errorResult } from "../../utils/exec.js";
 
+// --- Shared AX element position cache (used by ax_click + wait_for_ui to warm cross-tool) ---
+export type AXCacheEntry = {
+  rawCx: number; rawCy: number; ex: number; ey: number; ew: number; eh: number;
+  role: string; enabled: boolean; elText: string; ts: number;
+};
+export const AX_CLICK_TTL = 2000; // ms — UI positions stable for ~2s between rapid tool calls
+const _axElementCache = new Map<string, AXCacheEntry>();
+export function axClickCacheKey(app: string | undefined, text: string, exact: boolean | undefined, group: string | undefined, windowIndex: number | undefined, roleFilter: string | undefined, index: number | undefined): string {
+  return `${(app ?? "").toLowerCase()}|${text.toLowerCase()}|${exact ? 1 : 0}|${(group ?? "").toLowerCase()}|${windowIndex ?? 1}|${(roleFilter ?? "").toLowerCase()}|${index ?? 0}`;
+}
+export function getAXCacheEntry(key: string): AXCacheEntry | undefined {
+  const hit = _axElementCache.get(key);
+  if (hit && Date.now() - hit.ts < AX_CLICK_TTL) return hit;
+  return undefined;
+}
+export function setAXCacheEntry(key: string, entry: AXCacheEntry): void {
+  _axElementCache.set(key, entry);
+}
+
 // Module-level helper: get window title + bounds + pid + bundleId for an app (best-effort, returns partial info)
 export async function getWindowInfo(appName: string): Promise<Record<string, unknown>> {
   try {
