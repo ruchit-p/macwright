@@ -80,6 +80,8 @@ export function registerShellTools(server: McpServer) {
           .describe("Max bytes per output stream (stdout/stderr) before truncation. Default 51200 (50KB). Increase for commands with large output."),
         tail: z.number().int().min(1).max(1000).optional()
           .describe("Only return the last N lines of stdout. Useful for log files and long output."),
+        head: z.number().int().min(1).max(1000).optional()
+          .describe("Only return the first N lines of stdout. Useful for commands with headers (e.g. 'df -h') or long lists where you only need the top entries. Cannot combine with tail."),
         outputFilter: z.string().optional()
           .describe("Regex pattern (case-insensitive) to filter stdout: only lines matching the pattern are returned. E.g. outputFilter:'python' filters 'ps aux' to Python processes. Cannot combine with tail (tail is applied first if both). Also filters stderr if filterStderr:true."),
         filterStderr: z.boolean().optional()
@@ -106,7 +108,7 @@ export function registerShellTools(server: McpServer) {
           .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to frontmost app."),
       }),
     },
-    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, outputFilter, filterStderr, retries, wait, notify, screenshot, verifyChange, confirmText: shellConfirmText, confirmTextTimeout: shellConfirmTextTimeout, confirmGoneText: shellConfirmGoneText, confirmGoneTextTimeout: shellConfirmGoneTextTimeout, confirmApp }) => {
+    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, head, outputFilter, filterStderr, retries, wait, notify, screenshot, verifyChange, confirmText: shellConfirmText, confirmTextTimeout: shellConfirmTextTimeout, confirmGoneText: shellConfirmGoneText, confirmGoneTextTimeout: shellConfirmGoneTextTimeout, confirmApp }) => {
       if (shellConfirmTextTimeout !== undefined && shellConfirmText === undefined) {
         return errorResult("confirmTextTimeout requires confirmText.");
       }
@@ -115,6 +117,9 @@ export function registerShellTools(server: McpServer) {
       }
       if (filterStderr && !outputFilter) {
         return errorResult("filterStderr requires outputFilter — provide a regex pattern to filter with.");
+      }
+      if (head !== undefined && tail !== undefined) {
+        return errorResult("Cannot combine head and tail — both limit the returned lines. Use head for first N lines, tail for last N lines.");
       }
       // Validate background mode conflicts
       if (background) {
@@ -160,6 +165,14 @@ export function registerShellTools(server: McpServer) {
         const lines = result.stdout.split("\n");
         if (lines.length > tail) {
           result.stdout = `... (${lines.length - tail} lines omitted)\n` + lines.slice(-tail).join("\n");
+        }
+      }
+
+      // Apply head: keep only first N lines of stdout
+      if (head && result.stdout) {
+        const lines = result.stdout.split("\n");
+        if (lines.length > head) {
+          result.stdout = lines.slice(0, head).join("\n") + `\n... (${lines.length - head} lines omitted)`;
         }
       }
 

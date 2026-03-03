@@ -906,8 +906,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1075 | native-ui.ts | **FIX**: ax_action stepTo overshoot bug — added pre-check (ensureValue pattern) that reads current value BEFORE any action and returns `{alreadyAtTarget:true,stepsUsed:0}` if already at/past target. Previous code had dead `alreadyAtTarget` check reading from `lines[11]` which was never populated (readBeforeAction only set for trackChange, which conflicts with stepTo). Cleaned up the dead code in the stepTo loop. |
 | 1076 | dialog.ts | **FEAT**: dismiss_sheet + navigate_file_dialog `confirmText`/`confirmGoneText` — after dismissing a dialog or navigating a file dialog, poll AX tree until text APPEARS or DISAPPEARS. Completes confirmText coverage for all dialog tools. Useful: dismiss save dialog → wait for "Saved" indicator; navigate file dialog → confirm directory name appears. |
 | 1077 | shell.ts | **FEAT**: run_shell `outputFilter` param — filter stdout lines by case-insensitive regex. E.g. `outputFilter:'python'` filters `ps aux` to only Python processes. `filterStderr:true` also filters stderr. Applied after tail, before truncation. Useful for verbose commands where you only care about specific lines. |
+| 1078 | shell.ts | **FEAT**: run_shell `head` param — return first N lines of stdout (symmetric with tail). Shows "N lines omitted" message. Conflict validation: cannot combine with tail. Applied before outputFilter. Useful for commands with header rows (df, ps) or long lists where top entries matter. |
 
-## Current Iteration: 1077
+## Current Iteration: 1078
 
 ## Key Lessons
 
