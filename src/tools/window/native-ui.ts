@@ -692,6 +692,8 @@ end tell`;
           .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element. 'getValue' reads the element's current value without performing any action (useful for verification). 'listOptions' reads all available options from a popup/combobox without opening it — returns an options[] array."),
         value: z.string().optional()
           .describe("Value to set (for 'setValue' on text fields, or for 'pick' to select a popup option by its title)"),
+        pickIndex: z.number().int().min(0).optional()
+          .describe("For 'pick' action: select the Nth option (0-based index) instead of matching by title. Useful when option text is unknown or numeric. Cannot combine with 'value'."),
         count: z.number().int().min(1).max(100).optional()
           .describe("Repeat increment/decrement this many times (default 1). Only for increment/decrement actions."),
         role: z.string().optional()
@@ -732,7 +734,7 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, wait, screenshot }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, wait, screenshot }) => {
       const text = textParam ?? "";
       // Validate action-specific params
       if (!text && regexMatch) {
@@ -746,6 +748,12 @@ end tell`;
       }
       if (value !== undefined && action !== "setValue" && action !== "pick") {
         return errorResult(`'value' param is only for setValue and pick actions, not '${action}'.`);
+      }
+      if (pickIndex !== undefined && action !== "pick") {
+        return errorResult(`'pickIndex' param is only for the pick action, not '${action}'.`);
+      }
+      if (value !== undefined && pickIndex !== undefined) {
+        return errorResult("Cannot combine 'value' and 'pickIndex' — use one to select popup option by title or the other by 0-based index.");
       }
       if (action === "setValue" && value === undefined) {
         return errorResult("'setValue' action requires a 'value' param — the string to set on the element. Without value, the field would be silently cleared (set to empty string).");
@@ -897,11 +905,11 @@ end tell`;
           return errorResult(`No ${roleFilter || "element"} found in ${app || "frontmost app"} for role-only near mode. Check the app is running and the role filter is correct.`);
         }
       }
-      // Pick mode: open popup menu and select option by title
+      // Pick mode: open popup menu and select option by title or index
       // Single script: find popup → AXShowMenu → delay 0.2 → find and click menu item (1 AX traversal instead of 2)
       if (action === "pick") {
-        if (!value) {
-          return errorResult("'pick' action requires 'value' param with the option title to select");
+        if (value === undefined && pickIndex === undefined) {
+          return errorResult("'pick' action requires either 'value' (option title) or 'pickIndex' (0-based index) to select");
         }
         if (!text) {
           return errorResult("'pick' action requires 'text' to identify which popup button to open.");
@@ -912,7 +920,7 @@ set w to window ${windowIndex ?? 1}
 set allEls to entire contents of ${group ? resolveGroupPath(group) : "w"}
 set lb to ASCII character 10
 set searchStr to ${JSON.stringify(searchText)}
-set targetValue to ${JSON.stringify(value)}
+${value !== undefined ? `set targetValue to ${JSON.stringify(value)}` : ""}
 repeat with el in allEls
 try
 set r to role of el
@@ -932,6 +940,24 @@ delay 0.2
 try
 set allItems to menu items of menu 1 of el
 set availTitles to ""
+${pickIndex !== undefined ? `
+-- pickIndex mode: select by 0-based index
+set pickIdx to ${pickIndex} + 1
+if pickIdx >= 1 and pickIdx <= (count of allItems) then
+set mi to item pickIdx of allItems
+set miTitle to ""
+try
+set miTitle to title of mi as string
+end try
+perform action "AXPress" of mi
+set newVal to ""
+try
+set newVal to (value of el) as string
+end try
+return "PICKED" & lb & elText & lb & miTitle & lb & newVal
+end if
+return "NOTFOUND_ITEMS" & lb & "Index " & ${pickIndex} & " out of range (0-" & ((count of allItems) - 1) & ")"
+` : `
 repeat with mi in allItems
 try
 set miTitle to title of mi
@@ -949,6 +975,7 @@ if miTitle is not "" then set availTitles to availTitles & miTitle & lb
 end try
 end repeat
 return "NOTFOUND_ITEMS" & lb & availTitles
+`}
 end try
 end if
 end if
@@ -969,11 +996,13 @@ end tell`;
         const pickOut = pickR!.stdout.trimEnd();
         if (pickR!.exitCode !== 0 || pickOut === "NOTFOUND") {
           const extra2 = screenshot ? await afterAction(undefined, true) : [];
-          return errorResult(`Could not pick "${value}" from popup "${text}": ${pickR!.stderr || "popup or menu items not found"}`, ...extra2);
+          const pickTarget = pickIndex !== undefined ? `index ${pickIndex}` : `"${value}"`;
+          return errorResult(`Could not pick ${pickTarget} from popup "${text}": ${pickR!.stderr || "popup or menu items not found"}`, ...extra2);
         }
         if (pickOut.startsWith("NOTFOUND_ITEMS\n")) {
+          const pickTarget = pickIndex !== undefined ? `index ${pickIndex}` : `"${value}"`;
           const availItems = pickOut.slice("NOTFOUND_ITEMS\n".length).split("\n").filter(l => l.length > 0);
-          return errorResult(`Could not pick "${value}" from popup "${text}": item not found.\nAvailable options: ${availItems.map(i => `"${i}"`).join(", ")}`);
+          return errorResult(`Could not pick ${pickTarget} from popup "${text}": ${availItems[0] || "item not found"}.\nAvailable options: ${availItems.slice(1).map(i => `"${i}"`).join(", ")}`);
         }
         const pLines = pickOut.split("\n");
         const extra = await afterAction(wait, screenshot);
