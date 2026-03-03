@@ -831,6 +831,8 @@ end tell`;
           .describe("Value to set (for 'setValue' on text fields, or for 'pick' to select a popup option by its title)"),
         pickIndex: z.number().int().min(0).optional()
           .describe("For 'pick' action: select the Nth option (0-based index) instead of matching by title. Useful when option text is unknown or numeric. Cannot combine with 'value'."),
+        pickRegex: z.boolean().optional()
+          .describe("For 'pick' action: treat 'value' as a regex pattern (case-insensitive) and select the first option matching it. Useful for locale-aware selection where the exact option text varies (e.g. pickRegex:true, value:'english|anglais'). Requires action:'pick' and value. Cannot combine with pickIndex."),
         count: z.number().int().min(1).max(100).optional()
           .describe("Repeat increment/decrement this many times (default 1). Only for increment/decrement actions."),
         role: z.string().optional()
@@ -885,7 +887,8 @@ end tell`;
           .describe("Timeout in ms for confirmText polling (default 3000ms)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout }) => {
+      let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -934,6 +937,11 @@ end tell`;
       }
       if (value !== undefined && pickIndex !== undefined) {
         return errorResult("Cannot combine 'value' and 'pickIndex' — use one to select popup option by title or the other by 0-based index.");
+      }
+      if (pickRegex) {
+        if (action !== "pick") return errorResult("pickRegex is only for action:'pick' — it treats value as a regex to match against available options.");
+        if (!value) return errorResult("pickRegex requires value — provide a regex pattern to match against popup options.");
+        if (pickIndex !== undefined) return errorResult("Cannot combine pickRegex and pickIndex — use pickRegex to find option by pattern, or pickIndex to select by position.");
       }
       if (action === "setValue" && value === undefined) {
         return errorResult("'setValue' action requires a 'value' param — the string to set on the element. Without value, the field would be silently cleared (set to empty string).");
@@ -1113,6 +1121,78 @@ end tell`;
         }
         if (!text) {
           return errorResult("'pick' action requires 'text' to identify which popup button to open.");
+        }
+        // pickRegex: list all options first, find first match, then proceed with exact pick
+        if (pickRegex && value) {
+          let pickRe: RegExp;
+          try { pickRe = new RegExp(value, "i"); } catch { return errorResult(`Invalid pickRegex pattern: ${value}`); }
+          const listOptScript2 = `tell application "System Events"
+${buildAXProcessLine(app)}
+set w to window ${windowIndex ?? 1}
+set allEls to entire contents of ${group ? resolveGroupPath(group) : "w"}
+set lb to ASCII character 10
+set searchStr to ${JSON.stringify(searchText)}
+repeat with el in allEls
+try
+set r to role of el
+if r is "AXPopUpButton" or r is "AXComboBox" then
+set elText to ""
+try
+set v to value of el
+set elText to (v as string)
+end try
+set matched to false
+ignoring case
+if elText ${useExact ? "is" : "contains"} searchStr then set matched to true
+end ignoring
+if matched then
+set titles to {}
+try
+set mItems to every menu item of menu 1 of el
+repeat with mi in mItems
+try
+set mt to title of mi as string
+if mt is not missing value and mt is not "" then
+set end of titles to mt
+end if
+end try
+end repeat
+end try
+set joinedTitles to ""
+repeat with t in titles
+if joinedTitles is "" then
+set joinedTitles to t
+else
+set joinedTitles to joinedTitles & lb & t
+end if
+end repeat
+return "OPTIONS" & lb & elText & lb & joinedTitles
+end if
+end if
+end try
+end repeat
+return "NOTFOUND"
+end tell
+end tell`;
+          const loDl = retryTimeout ? Date.now() + retryTimeout : 0;
+          let loR: { stdout: string; exitCode: number } | undefined;
+          while (true) {
+            loR = await execCommand("/usr/bin/osascript", ["-e", listOptScript2], { timeout: 10000 });
+            if (loR.exitCode === 0 && loR.stdout.trimEnd() !== "NOTFOUND") break;
+            if (loDl && Date.now() < loDl) { await new Promise(r => setTimeout(r, 500)); continue; }
+            break;
+          }
+          const loOut = loR!.stdout.trimEnd();
+          if (loR!.exitCode !== 0 || loOut === "NOTFOUND") {
+            return errorResult(`pickRegex: could not find popup "${text}"${app ? ` in ${app}` : ""}`);
+          }
+          const loLines = loOut.split("\n");
+          const loOptions = loLines.slice(2).filter((l: string) => l.length > 0);
+          const matchedOption = loOptions.find((opt: string) => pickRe.test(opt));
+          if (!matchedOption) {
+            return errorResult(`pickRegex: no option matching "${value}" found in popup "${text}". Available: ${loOptions.map((o: string) => `"${o}"`).join(", ")}`);
+          }
+          value = matchedOption; // resolve to exact title for the pick script below
         }
         const pickScript = `tell application "System Events"
 ${buildAXProcessLine(app)}
