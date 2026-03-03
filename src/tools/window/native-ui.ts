@@ -2326,36 +2326,32 @@ end tell`;
           .describe("Total drag duration in ms. Implies steps if not set (1 step per 30ms). Use for drag-sensitive UIs."),
         modifiers: z.array(z.enum(["cmd", "ctrl", "alt", "shift"])).optional()
           .describe("Modifier keys during drag (e.g. ['alt'] for Opt-drag copy in Finder, ['cmd'] for Cmd-drag move)."),
+        timeout: z.number().optional()
+          .describe("Retry timeout in ms for element lookup. If from/to elements are not found immediately, retries every 500ms until timeout. Useful for elements appearing after animation or loading."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after drag completes."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the drag."),
       }),
     },
-    async ({ from: fromText, to: toText, app, exact, fromIndex, toIndex, fromRole, toRole, fromGroup, toGroup, fromOffsetX, fromOffsetY, toOffsetX, toOffsetY, steps, duration, modifiers, wait, screenshot }) => {
+    async ({ from: fromText, to: toText, app, exact, fromIndex, toIndex, fromRole, toRole, fromGroup, toGroup, fromOffsetX, fromOffsetY, toOffsetX, toOffsetY, steps, duration, modifiers, timeout: retryTimeout, wait, screenshot }) => {
       const appWarn = await activateApp(app);
       const processLine = buildAXProcessLine(app);
 
-      // Find source element
+      // Find source element (with optional retry)
       const fromScript = buildAXFindScript({ processLine, text: fromText, mode: "click", exact, index: fromIndex ?? 0, roleFilter: fromRole, group: fromGroup });
-      const fromResult = await execCommand("/usr/bin/osascript", ["-e", fromScript], { timeout: 5000 });
-      if (fromResult.exitCode !== 0 || !fromResult.stdout.startsWith("FOUND")) {
-        const detail = fromResult.stdout.startsWith("NOTFOUND") ? ` — element not found` : fromResult.stderr ? `: ${fromResult.stderr}` : "";
-        return errorResult(`ax_drag: source "${fromText}" not found${detail}${appWarn}`);
-      }
-      const fromLines = fromResult.stdout.trimEnd().split("\n");
+      const fromLoopResult = await axRetryLoop(fromScript, "ax_drag", { text: fromText, app, retryTimeout });
+      if ("error" in fromLoopResult) return fromLoopResult.error;
+      const fromLines = fromLoopResult.output.trimEnd().split("\n");
       const { cx: rawFromCx, cy: rawFromCy } = parseFoundCoords(fromLines);
       const fromCx = rawFromCx + (fromOffsetX ?? 0);
       const fromCy = rawFromCy + (fromOffsetY ?? 0);
 
-      // Find target element
+      // Find target element (with optional retry)
       const toScript = buildAXFindScript({ processLine, text: toText, mode: "click", exact, index: toIndex ?? 0, roleFilter: toRole, group: toGroup });
-      const toResult = await execCommand("/usr/bin/osascript", ["-e", toScript], { timeout: 5000 });
-      if (toResult.exitCode !== 0 || !toResult.stdout.startsWith("FOUND")) {
-        const detail = toResult.stdout.startsWith("NOTFOUND") ? ` — element not found` : toResult.stderr ? `: ${toResult.stderr}` : "";
-        return errorResult(`ax_drag: target "${toText}" not found${detail}${appWarn}`);
-      }
-      const toLines = toResult.stdout.trimEnd().split("\n");
+      const toLoopResult = await axRetryLoop(toScript, "ax_drag", { text: toText, app, retryTimeout });
+      if ("error" in toLoopResult) return toLoopResult.error;
+      const toLines = toLoopResult.output.trimEnd().split("\n");
       const { cx: rawToCx, cy: rawToCy } = parseFoundCoords(toLines);
       const toCx = rawToCx + (toOffsetX ?? 0);
       const toCy = rawToCy + (toOffsetY ?? 0);
