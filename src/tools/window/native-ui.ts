@@ -956,4 +956,162 @@ end tell`;
       }), ...extra);
     }
   );
+
+  // ax_read_table: read native AX table/outline content as structured rows
+  server.registerTool(
+    "ax_read_table",
+    {
+      title: "Read Native Table (AX)",
+      description:
+        "Read row data from a native macOS AX table or outline (list view). " +
+        "Finds the first AXTable or AXOutline in the target window and returns rows as arrays of cell values. " +
+        "Useful for reading Finder list view, Settings device lists, Mail message lists, Terminal output tables, etc. " +
+        "Returns header row (column names) when available, then data rows. " +
+        "Use 'tableIndex' to target the Nth table (0-based) when a window has multiple tables.",
+      inputSchema: z.object({
+        app: z.string().optional().describe("App name (e.g. 'Finder'). Defaults to frontmost app."),
+        window: z.number().int().min(1).optional().describe("Window index (1-based). Default 1."),
+        tableIndex: z.number().int().min(0).optional().describe("0-based index to select among multiple tables. Default 0 (first table)."),
+        maxRows: z.number().int().min(1).max(500).optional().describe("Maximum rows to return (default 50). Increase for large lists."),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
+      }),
+    },
+    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, screenshot }) => {
+      const appWarn = await activateApp(app);
+      const processLine = buildAXProcessLine(app);
+      const script = `
+tell application "System Events"
+${processLine}
+tell process targetProc
+set lb to ASCII character 10
+set tb to ASCII character 9
+set w to window ${windowIndex}
+-- Collect all tables and outlines across scroll areas
+set foundEls to {}
+try
+set sas to every scroll area of w
+repeat with sa in sas
+try
+set ts to every table of sa
+repeat with t in ts
+set end of foundEls to {el:t, kind:"table"}
+end repeat
+end try
+try
+set os to every outline of sa
+repeat with o in os
+set end of foundEls to {el:o, kind:"outline"}
+end repeat
+end try
+end repeat
+end try
+-- Fallback: direct children of window
+if (count of foundEls) = 0 then
+try
+set ts to every table of w
+repeat with t in ts
+set end of foundEls to {el:t, kind:"table"}
+end repeat
+end try
+try
+set os to every outline of w
+repeat with o in os
+set end of foundEls to {el:o, kind:"outline"}
+end repeat
+end try
+end if
+if (count of foundEls) = 0 then return "NOTABLE"
+set tableNum to ${tableIndex}
+if tableNum >= (count of foundEls) then return "INDEXERROR:" & (count of foundEls)
+set target to item (tableNum + 1) of foundEls
+set foundEl to el of target
+set foundKind to kind of target
+-- Read column headers (works for AXTable, not always for AXOutline)
+set headerLine to ""
+try
+set cols to every column of foundEl
+repeat with c in cols
+set cn to ""
+try
+set cn to name of c
+if cn is missing value then set cn to ""
+end try
+set headerLine to headerLine & cn & tb
+end repeat
+end try
+-- Read rows
+set allRows to every row of foundEl
+set totalRows to count of allRows
+set limitRows to totalRows
+if limitRows > ${maxRows} then set limitRows to ${maxRows}
+set result to ""
+repeat with i from 1 to limitRows
+set r to item i of allRows
+set rowLine to ""
+try
+set cells to every cell of r
+repeat with c in cells
+set cv to ""
+try
+set cv to value of c
+if cv is missing value then set cv to ""
+on error
+try
+set cv to value of attribute "AXValue" of c
+if cv is missing value then set cv to ""
+end try
+end try
+set rowLine to rowLine & (cv as string) & tb
+end repeat
+end try
+-- If no cells (outline), try children directly
+if rowLine is "" then
+try
+set ch to children of r
+repeat with child in ch
+set cv to ""
+try
+set cv to value of child
+if cv is missing value then set cv to ""
+end try
+set rowLine to rowLine & (cv as string) & tb
+end repeat
+end try
+end if
+set result to result & rowLine & lb
+end repeat
+return foundKind & lb & (totalRows as string) & lb & headerLine & lb & result
+end tell
+end tell`;
+      const r = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+      if (r.exitCode !== 0) return errorResult(`ax_read_table failed: ${r.stderr.trim()}`);
+      const out = r.stdout.trimEnd();
+      if (out === "NOTABLE") return errorResult(`No AXTable or AXOutline found in ${app || "frontmost app"} window ${windowIndex}. The app may use custom rendering. Try read_ui or screen_parse instead.`);
+      if (out.startsWith("INDEXERROR:")) {
+        const count = parseInt(out.split(":")[1], 10);
+        return errorResult(`tableIndex ${tableIndex} out of range — window has ${count} table${count !== 1 ? "s" : ""} (0-based).`);
+      }
+      const lines = out.split("\n");
+      const kind = lines[0] || "table";
+      const totalRows = parseInt(lines[1] || "0", 10);
+      const headerLine = lines[2] || "";
+      const dataLines = lines.slice(3).filter(l => l.length > 0);
+
+      const parseRow = (line: string): string[] => { const parts = line.split("\t").map(s => s.trim()); if (parts.length > 0 && parts[parts.length - 1] === "") parts.pop(); return parts; };
+      const headers = headerLine ? parseRow(headerLine) : [];
+      const rows = dataLines.map(parseRow);
+
+      const extra = await afterAction(undefined, screenshot);
+      const result: Record<string, unknown> = {
+        kind,
+        totalRows,
+        returnedRows: rows.length,
+        ...(headers.length > 0 ? { headers } : {}),
+        rows,
+        ...(totalRows > rows.length ? { note: `Showing ${rows.length} of ${totalRows} rows. Increase maxRows to see more.` } : {}),
+        ...(appWarn ? { appWarning: appWarn.trim() } : {}),
+      };
+      return textResult(JSON.stringify(result, null, 2), ...extra);
+    }
+  );
 }
