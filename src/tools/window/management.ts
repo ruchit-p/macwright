@@ -402,6 +402,9 @@ JSON.stringify(result);
       if (center && layoutModes.length > 0) {
         return errorResult(`Cannot combine center with ${layoutModes.join("/")} — layout modes position the window on one side; center would conflict.`);
       }
+      if (display !== undefined && layoutModes.length === 0 && !center) {
+        return errorResult("display requires a layout mode — it controls which screen half/third/quarter/maximize/center uses. Without a layout mode, display has no effect. Add half/third/quarter/maximize/center, or move the window with focus_window(display:N) instead.");
+      }
       // Minimize/restore
       if (minimize !== undefined) {
         const minScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to set value of attribute "AXMinimized" of window ${winIdx} to ${minimize}`;
