@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
 import { afterAction, captureScreenHash } from "../utils/capture.js";
+import { pollAXConfirmText, pollAXConfirmGoneText } from "./window/ax-helpers.js";
 
 export function registerScrollTools(server: McpServer) {
   server.registerTool(
@@ -59,9 +60,17 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, captures a screen hash before and after scrolling to detect whether the content changed. Returns screenChanged:bool. Adds ~400ms overhead. Cannot combine with smooth."),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based) for screenshotCoords scaling. Default: 1."),
+        confirmText: z.string().optional()
+          .describe("After scrolling, poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?}. Useful for native apps: scroll Finder sidebar, confirm folder appeared. Not for web pages (use wait_for_ui or scrollUntilFound instead)."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText to appear (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After scrolling, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful for confirming content scrolled out of view."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
       }),
     },
-    async ({ x: rawX, y: rawY, screenshotCoords, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot, verifyChange, window: scrollWindowIndex }) => {
+    async ({ x: rawX, y: rawY, screenshotCoords, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot, verifyChange, window: scrollWindowIndex, confirmText: scrollConfirmText, confirmTextTimeout: scrollConfirmTextTimeout, confirmGoneText: scrollConfirmGoneText, confirmGoneTextTimeout: scrollConfirmGoneTextTimeout }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
       if (windowRelative && !app) {
         return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
@@ -94,6 +103,12 @@ export function registerScrollTools(server: McpServer) {
       }
       if (verifyChange && smooth) {
         return errorResult("Cannot combine verifyChange with smooth — smooth scroll runs many steps; capture hash before the first step and after the last for an accurate comparison instead.");
+      }
+      if (scrollConfirmTextTimeout !== undefined && scrollConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText.");
+      }
+      if (scrollConfirmGoneTextTimeout !== undefined && scrollConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
       }
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       const needsBounds = app && (rawX === undefined || rawY === undefined);
@@ -192,7 +207,17 @@ $.CGEventPost($.kCGHIDEventTap, event);
       else if (toRight) parts.push("to right edge");
       else if (hAmount !== 0) parts.push(`${hAmount > 0 ? "right" : "left"} ${Math.abs(hAmount)} lines`);
       const scrollDesc = parts.length ? parts.join(", ") : "0 lines";
-      return textResult(`Scrolled ${scrollDesc} at (${x}, ${y})${modStr}${scrollChangeNote}${appWarn}`, ...extra);
+      // confirmText: poll AX tree until specified text APPEARS after scrolling
+      const scrollConfirmInfo = scrollConfirmText !== undefined
+        ? await pollAXConfirmText(scrollConfirmText, { app, timeoutMs: scrollConfirmTextTimeout })
+        : undefined;
+      // confirmGoneText: poll AX tree until specified text DISAPPEARS after scrolling
+      const scrollConfirmGoneInfo = scrollConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(scrollConfirmGoneText, { app, timeoutMs: scrollConfirmGoneTextTimeout })
+        : undefined;
+      const scrollConfirmNote = scrollConfirmInfo ? `\nconfirmText: ${JSON.stringify(scrollConfirmInfo)}` : "";
+      const scrollConfirmGoneNote = scrollConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(scrollConfirmGoneInfo)}` : "";
+      return textResult(`Scrolled ${scrollDesc} at (${x}, ${y})${modStr}${scrollChangeNote}${scrollConfirmNote}${scrollConfirmGoneNote}${appWarn}`, ...extra);
     }
   );
 }
