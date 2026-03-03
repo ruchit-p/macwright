@@ -268,6 +268,9 @@ export function registerMouseTools(server: McpServer) {
       if ((x !== undefined || y !== undefined) && (dx !== undefined || dy !== undefined)) {
         return errorResult("Cannot combine x/y (absolute) with dx/dy (relative). Use one or the other.");
       }
+      if (screenshotCoords && windowRelative) {
+        return errorResult("Cannot combine screenshotCoords with windowRelative — they are mutually exclusive coordinate modes.");
+      }
       if (duration !== undefined && !steps) {
         return errorResult("duration requires steps — it controls total time for smooth movement.");
       }

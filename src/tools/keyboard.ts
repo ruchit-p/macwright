@@ -170,6 +170,9 @@ export function registerKeyboardTools(server: McpServer) {
       if (charDelay !== undefined && !slowly) {
         return errorResult("charDelay requires slowly:true — it controls the delay between individual character keystrokes.");
       }
+      if (charDelay !== undefined && paste) {
+        return errorResult("Cannot combine charDelay with paste — paste uses clipboard (no character-by-character typing, so charDelay has no effect). Remove charDelay or use slowly:true without paste.");
+      }
       if (verify && submit) {
         return errorResult("Cannot combine verify and submit — verify uses Cmd+A/Cmd+C which would affect form state after submission.");
       }
