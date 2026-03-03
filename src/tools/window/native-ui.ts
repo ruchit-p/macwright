@@ -425,6 +425,9 @@ export function registerNativeUITools(server: McpServer) {
       if (value !== undefined && action !== "setValue" && action !== "pick") {
         return errorResult(`'value' param is only for setValue and pick actions, not '${action}'.`);
       }
+      if (action === "setValue" && value === undefined) {
+        return errorResult("'setValue' action requires a 'value' param — the string to set on the element. Without value, the field would be silently cleared (set to empty string).");
+      }
       if (count !== undefined && action !== "increment" && action !== "decrement") {
         return errorResult(`'count' param is only for increment/decrement actions, not '${action}'.`);
       }
