@@ -748,6 +748,10 @@ end tell`;
         clickedText = section + " (Enter fallback)";
       }
 
+      // Clear search bar: Cmd+F refocuses search field, then Escape dismisses it
+      await execCommand("/usr/bin/osascript", ["-e",
+        `tell application "System Events"\ntell process "System Settings"\nkeystroke "f" using command down\ndelay 0.15\nkey code 53\nend tell\nend tell`
+      ], { timeout: 3000 });
       await new Promise(r => setTimeout(r, 300));
       const extra = await afterAction(undefined, includeScreenshot);
       return textResult(JSON.stringify({
