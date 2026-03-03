@@ -81,6 +81,8 @@ export function registerReadUITool(server: McpServer) {
           .describe("Filter by enabled state. true = only enabled elements, false = only disabled elements. Useful for finding greyed-out controls."),
         valueFilter: z.string().optional()
           .describe("Filter elements by their value (case-insensitive substring). For inputs: text content. For popups: selected option. For sliders: current value. For checkboxes/radios/disclosures/tabs: '1'/'true' (checked/selected) or '0'/'false' (unchecked). Complements 'text' which filters by label/title."),
+        valueRegex: z.boolean().optional()
+          .describe("If true, treat valueFilter as a regex pattern (case-insensitive) instead of substring. Useful for finding inputs with values matching a pattern (e.g. valueFilter:'\\\\d{4}-\\\\d{2}-\\\\d{2}' matches date-formatted values). Requires valueFilter."),
         focusedOnly: z.boolean().optional()
           .describe("If true, return ONLY the currently focused element. Much faster than full traversal — skips entire contents scan. Returns role, text, value, position, enabled state."),
         windowRelative: z.boolean().optional()
@@ -97,7 +99,7 @@ export function registerReadUITool(server: McpServer) {
           .describe("If true, read the AXHelp (tooltip) attribute for each element and include it as a 'help' field in the output. Also enables filtering by help text via the 'text' filter. Slightly slower (~5-10ms per element). Useful for discovering toolbar button tooltips without hovering."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, roles: rolesFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps, includeHelp }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, roles: rolesFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, valueRegex, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps, includeHelp }) => {
       const t0 = Date.now();
 
       // Resolve windowTitle → windowIndex if needed
@@ -123,6 +125,13 @@ export function registerReadUITool(server: McpServer) {
       }
       if (countOnly && (sort || offset !== undefined || compact)) {
         return errorResult("countOnly returns element counts only — cannot combine with sort, offset, or compact.");
+      }
+      if (valueRegex && !valueFilter) {
+        return errorResult("valueRegex requires valueFilter — provide a regex pattern in valueFilter to use regex matching.");
+      }
+      let valueFilterRe: RegExp | undefined;
+      if (valueRegex && valueFilter) {
+        try { valueFilterRe = new RegExp(valueFilter, "i"); } catch { return errorResult(`Invalid valueFilter regex: ${valueFilter}`); }
       }
       if (screenshotCoords && !boundsFilter && !nearFilter) {
         return errorResult("screenshotCoords requires 'bounds' or 'near' filter — it scales spatial filter coordinates from screenshot pixels to screen pixels. Provide bounds:{} or near:{} with screenshotCoords:true.");
@@ -906,9 +915,9 @@ end tell`;
         filtered = filtered.filter((e) => {
           // For inputs and popups, text IS the value
           if (e.type === "input" || e.type === "popup" || e.type === "slider") {
-            return e.text.toLowerCase().includes(vLower);
+            return valueFilterRe ? valueFilterRe.test(e.text) : e.text.toLowerCase().includes(vLower);
           }
-          // For checkboxes/radios/disclosures/tabs, match "1"/"0" or "true"/"false"
+          // For checkboxes/radios/disclosures/tabs, match "1"/"0" or "true"/"false" (regex not applied here)
           if (e.type === "checkbox" || e.type === "radio" || e.type === "disclosure" || e.type === "tab") {
             const cStr = e.checked ? "1" : "0";
             const cBool = e.checked ? "true" : "false";
