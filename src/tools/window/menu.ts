@@ -174,11 +174,13 @@ export function registerMenuTools(server: McpServer) {
           .describe("After clicking, poll the AX tree until this text DISAPPEARS — confirms the click dismissed/cleared a UI element. Inverse of confirmText. Returns {confirmGone:bool, confirmGoneAfterMs?:N}. Only applies to click mode."),
         confirmGoneTextTimeout: z.number().optional()
           .describe("Timeout in ms for confirmGoneText polling (default 3000ms)."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the same 'app' as the menu. Use when a menu action triggers a UI change in a different app."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after clicking the menu item to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead. Only applies to click mode."),
       }),
     },
-    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot, allShortcuts, confirmText, confirmTextTimeout, confirmGoneText, confirmGoneTextTimeout, verifyChange }) => {
+    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot, allShortcuts, confirmText, confirmTextTimeout, confirmGoneText, confirmGoneTextTimeout, confirmApp: menuConfirmApp, verifyChange }) => {
       // Validate mutually exclusive modes
       const modes = [search && "search", listMode && "list", shortcutOnly && "shortcutOnly", allShortcuts && "allShortcuts"].filter(Boolean);
       if (modes.length > 1) {
@@ -461,12 +463,12 @@ return output`);
 
       // confirmText: poll AX tree until specified text appears (post-click verification)
       const confirmInfo = confirmText !== undefined
-        ? await pollAXConfirmText(confirmText, { app, timeoutMs: confirmTextTimeout })
+        ? await pollAXConfirmText(confirmText, { app: menuConfirmApp ?? app, timeoutMs: confirmTextTimeout })
         : undefined;
 
       // confirmGoneText: poll AX tree until specified text disappears (post-click verification)
       const confirmGoneInfo = confirmGoneText !== undefined
-        ? await pollAXConfirmGoneText(confirmGoneText, { app, timeoutMs: confirmGoneTextTimeout })
+        ? await pollAXConfirmGoneText(confirmGoneText, { app: menuConfirmApp ?? app, timeoutMs: confirmGoneTextTimeout })
         : undefined;
 
       const extra = await afterAction(wait, screenshot);
