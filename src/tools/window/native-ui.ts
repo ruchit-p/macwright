@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, buildAXFindAllScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry } from "./ax-helpers.js";
+import { resolveGroupPath, buildAXProcessLine, axTextExtractAS, buildAXFindScript, buildAXFindAllScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry } from "./ax-helpers.js";
 
 // Handle axRetryLoop error with optional screenshot attachment
 async function axErrorWithScreenshot(r: { error: ReturnType<typeof errorResult> }, screenshot?: boolean) {
@@ -227,7 +227,29 @@ export function registerNativeUITools(server: McpServer) {
             text: searchText, roleFilter, index: regexMatch ? regexResolvedIdx : index, mode: "click", group, window: windowIndex, exact: useExact, scrollToVisible,
           });
           const r = await axRetryLoop(axScript, "ax_click", { text, roleFilter, app, retryTimeout });
-          if ("error" in r) return axErrorWithScreenshot(r, screenshot);
+          if ("error" in r) {
+            // Run diagnostic scan in parallel with screenshot — shows visible elements to help debug wrong text/role
+            const winIdx2 = windowIndex ?? 1;
+            const scope2 = group ? `${resolveGroupPath(group)} of w` : "w";
+            const diagScript = `tell application "System Events"\n${buildAXProcessLine(app)}\ntell process targetProc\nset w to window ${winIdx2}\nset allEls to entire contents of ${scope2}\nset dlm to ASCII character 9\nset lb to ASCII character 10\nset res to ""\nset cnt to 0\nrepeat with el in allEls\nif cnt >= 15 then exit repeat\ntry\nset r to role of el as string\nset elText to ""\n${axTextExtractAS}\nif elText is not "" and elText is not missing value then\nset res to res & r & dlm & elText & lb\nset cnt to cnt + 1\nend if\nend try\nend repeat\nif cnt is 0 then return "EMPTY"\nreturn res\nend tell\nend tell`;
+            const [diagResult, screenshotExtra] = await Promise.all([
+              execCommand("/usr/bin/osascript", ["-e", diagScript], { timeout: 5000 }),
+              screenshot ? afterAction(undefined, true) : Promise.resolve([]),
+            ]);
+            if (diagResult.exitCode === 0 && diagResult.stdout.trim() && diagResult.stdout.trim() !== "EMPTY") {
+              const sample = diagResult.stdout.trim().split("\n").filter(l => l).slice(0, 12).map(l => {
+                const tab = l.indexOf("\t");
+                const role = tab >= 0 ? l.slice(0, tab).replace(/^AX/, "").toLowerCase() : l;
+                const elText2 = tab >= 0 ? l.slice(tab + 1) : "";
+                return elText2 ? `${role}:"${elText2}"` : role;
+              });
+              const diagSuffix = `\nVisible elements: ${sample.join(", ")}`;
+              const c = r.error.content;
+              if (c[0]?.type === "text") (c[0] as { type: "text"; text: string }).text += diagSuffix;
+            }
+            if (screenshotExtra.length) r.error.content.push(...screenshotExtra as typeof r.error.content);
+            return r.error;
+          }
           lines = r.output.split("\n");
           // Cache successful lookups — shared with wait_for_ui for cross-tool cache warming
           if (canCache && lines[0] === "FOUND" && lines.length >= 10) {
