@@ -100,20 +100,22 @@ export function registerReadUITool(server: McpServer) {
 
       // Scale bounds/near coords from screenshot pixels to screen pixels if requested
       if (screenshotCoords && (boundsFilter || nearFilter)) {
-        const displays = await getAllDisplayBounds();
-        const scale = getScreenshotScale(displays);
+        const wb = app ? await getWindowBounds(app, windowIndex ?? 1) : null;
+        const scale = wb ? wb.width / 1280 : getScreenshotScale(await getAllDisplayBounds());
+        const offsetX = wb ? wb.x : 0;
+        const offsetY = wb ? wb.y : 0;
         if (boundsFilter) {
           boundsFilter = {
-            x: Math.round(boundsFilter.x * scale),
-            y: Math.round(boundsFilter.y * scale),
+            x: Math.round(offsetX + boundsFilter.x * scale),
+            y: Math.round(offsetY + boundsFilter.y * scale),
             width: Math.round(boundsFilter.width * scale),
             height: Math.round(boundsFilter.height * scale),
           };
         }
         if (nearFilter) {
           nearFilter = {
-            x: Math.round(nearFilter.x * scale),
-            y: Math.round(nearFilter.y * scale),
+            x: Math.round(offsetX + nearFilter.x * scale),
+            y: Math.round(offsetY + nearFilter.y * scale),
             ...(nearFilter.radius !== undefined ? { radius: Math.round(nearFilter.radius * scale) } : {}),
           };
         }

@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale } from "../../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, buildAXFindAllScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic } from "./ax-helpers.js";
 
@@ -172,10 +172,16 @@ export function registerNativeUITools(server: McpServer) {
         // Bypasses the cache since we need all matches, not just the first.
         let nearX = near.x, nearY = near.y;
         if (screenshotCoords) {
-          const displays = await getAllDisplayBounds();
-          const scale = getScreenshotScale(displays);
-          nearX = Math.round(near.x * scale);
-          nearY = Math.round(near.y * scale);
+          const wb = app ? await getWindowBounds(app) : null;
+          if (wb) {
+            const scale = wb.width / 1280;
+            nearX = Math.round(wb.x + near.x * scale);
+            nearY = Math.round(wb.y + near.y * scale);
+          } else {
+            const scale = getScreenshotScale(await getAllDisplayBounds());
+            nearX = Math.round(near.x * scale);
+            nearY = Math.round(near.y * scale);
+          }
         }
         const nearRadius = near.radius ?? 300;
         const allScript = buildAXFindAllScript({
@@ -475,10 +481,16 @@ export function registerNativeUITools(server: McpServer) {
       if (near && action !== "pick" && !regexMatch) {
         let nearX = near.x, nearY = near.y;
         if (screenshotCoords) {
-          const displays = await getAllDisplayBounds();
-          const scale = getScreenshotScale(displays);
-          nearX = Math.round(near.x * scale);
-          nearY = Math.round(near.y * scale);
+          const wb = app ? await getWindowBounds(app) : null;
+          if (wb) {
+            const scale = wb.width / 1280;
+            nearX = Math.round(wb.x + near.x * scale);
+            nearY = Math.round(wb.y + near.y * scale);
+          } else {
+            const scale = getScreenshotScale(await getAllDisplayBounds());
+            nearX = Math.round(near.x * scale);
+            nearY = Math.round(near.y * scale);
+          }
         }
         const nearRadius = near.radius ?? 300;
         const allScript = buildAXFindAllScript({

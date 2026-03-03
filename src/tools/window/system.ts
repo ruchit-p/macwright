@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale } from "../../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry, buildAXFindAllScript, buildAXProcessLine, axScanDiagnostic } from "./ax-helpers.js";
 
@@ -374,10 +374,16 @@ end tell`;
       // Pre-compute near coords (scale screenshot px → logical screen px)
       let nearX = near?.x ?? 0, nearY = near?.y ?? 0;
       if (near && screenshotCoords) {
-        const displays = await getAllDisplayBounds();
-        const scale = getScreenshotScale(displays);
-        nearX = Math.round(near.x * scale);
-        nearY = Math.round(near.y * scale);
+        const wb = app ? await getWindowBounds(app) : null;
+        if (wb) {
+          const scale = wb.width / 1280;
+          nearX = Math.round(wb.x + near.x * scale);
+          nearY = Math.round(wb.y + near.y * scale);
+        } else {
+          const scale = getScreenshotScale(await getAllDisplayBounds());
+          nearX = Math.round(near.x * scale);
+          nearY = Math.round(near.y * scale);
+        }
       }
       const nearScript = near ? buildAXFindAllScript({
         processLine: buildAXProcessLine(app),
