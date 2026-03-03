@@ -94,7 +94,8 @@ export function registerSafariPageSnapshotTools(server: McpServer) {
   if(focusedElement)snap.focusedElement=focusedElement;
   return JSON.stringify(snap);
 }catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"})}})()`;
-      const result = await runSafariJS(jsCode);
+      // Parallelize: JS snapshot + screenshot (JS doesn't modify DOM visually, screenshot is independent)
+      const [result, extra] = await Promise.all([runSafariJS(jsCode), afterAction(undefined, screenshot)]);
       if (result.exitCode !== 0) {
         // Fallback to AppleScript for basic info
         const urlScript = `tell application "Safari" to get URL of current tab of window 1`;
@@ -103,7 +104,6 @@ export function registerSafariPageSnapshotTools(server: McpServer) {
       }
       const output = result.stdout.trim();
       try { const d = JSON.parse(output); if (d.error) return errorResult(d.error); } catch {}
-      const extra = await afterAction(undefined, screenshot);
       return textResult(output, ...extra);
     }
   );
