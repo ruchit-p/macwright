@@ -138,6 +138,8 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("App to send keystrokes to. If provided, activates this app first to ensure it receives the text."),
         field: z.string().optional()
           .describe("AX text field label/placeholder to focus before typing. Finds the input field via Accessibility API and clicks it. Combines ax_click + type_text in one call. Example: field:'Search' types into the Search field."),
+        fieldIndex: z.number().optional()
+          .describe("0-based index when multiple fields share the same label/placeholder. field:'Name', fieldIndex:1 targets the second 'Name' field. Without fieldIndex the first match is used."),
         at: z.object({
           x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
           y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
@@ -165,7 +167,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, at, screenshotCoords, wait, paste, verify, returnValue, screenshot }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, fieldIndex, at, screenshotCoords, wait, paste, verify, returnValue, screenshot }) => {
       // Validate conflicting params
       if (charDelay !== undefined && !slowly) {
         return errorResult("charDelay requires slowly:true — it controls the delay between individual character keystrokes.");
@@ -194,7 +196,7 @@ export function registerKeyboardTools(server: McpServer) {
 
       // If field specified, find and click the text field via AX API (cache-aware)
       if (field) {
-        const fieldCk = axClickCacheKey(app, field, false, undefined, undefined, "input", undefined);
+        const fieldCk = axClickCacheKey(app, field, false, undefined, undefined, "input", fieldIndex);
         const cachedField = getAXCacheEntry(fieldCk);
         let cx: number, cy: number;
         if (cachedField) {
@@ -203,7 +205,7 @@ export function registerKeyboardTools(server: McpServer) {
         } else {
           const findScript = buildAXFindScript({
             processLine: buildAXProcessLine(app),
-            text: field, roleFilter: "input", mode: "click",
+            text: field, roleFilter: "input", mode: "click", index: fieldIndex,
           });
           const r = await axRetryLoop(findScript, "type_text", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
           if ("error" in r) {
