@@ -41,9 +41,11 @@ export function registerAppleScriptTools(server: McpServer) {
           .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
         confirmApp: z.string().optional()
           .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to frontmost app."),
+        retries: z.number().int().min(1).max(10).optional()
+          .describe("Retry the script up to N times if it exits with an error. 2s delay between retries. Useful for flaky scripts (app not ready, transient permission errors, timing-dependent UI)."),
       }),
     },
-    async ({ script, language, timeout, wait, notify, screenshot, verifyChange, confirmText: asConfirmText, confirmTextTimeout: asConfirmTextTimeout, confirmGoneText: asConfirmGoneText, confirmGoneTextTimeout: asConfirmGoneTextTimeout, confirmApp }) => {
+    async ({ script, language, timeout, wait, notify, screenshot, verifyChange, confirmText: asConfirmText, confirmTextTimeout: asConfirmTextTimeout, confirmGoneText: asConfirmGoneText, confirmGoneTextTimeout: asConfirmGoneTextTimeout, confirmApp, retries }) => {
       if (asConfirmTextTimeout !== undefined && asConfirmText === undefined) {
         return errorResult("confirmTextTimeout requires confirmText.");
       }
@@ -56,7 +58,15 @@ export function registerAppleScriptTools(server: McpServer) {
       // execFile (no shell) — safe to pass multi-line scripts directly via -e
       // All other tools in the codebase pass multi-line AppleScript via -e without issues
       const args = langFlag === "JavaScript" ? ["-l", "JavaScript", "-e", script] : ["-e", script];
-      const result = await execCommand("/usr/bin/osascript", args, { timeout });
+      let result = await execCommand("/usr/bin/osascript", args, { timeout });
+      // Retry on error if retries specified
+      if (retries && result.exitCode !== 0) {
+        for (let r = 0; r < retries; r++) {
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          result = await execCommand("/usr/bin/osascript", args, { timeout });
+          if (result.exitCode === 0) break;
+        }
+      }
 
       const elapsed = Date.now() - t0;
       if (result.exitCode !== 0) {
