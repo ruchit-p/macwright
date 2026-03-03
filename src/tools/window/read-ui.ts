@@ -288,6 +288,7 @@ if (count of sheetList) > 0 then
 set sheetInfo to "sheet"
 try
 set sheetBtns to ""
+set sheetTxts to ""
 repeat with sh in sheetList
 set bList to every button of sh
 repeat with b in bList
@@ -299,9 +300,22 @@ if bt is not missing value and bt is not "" then
 set sheetBtns to sheetBtns & bt & ", "
 end if
 end repeat
+set tList to every static text of sh
+repeat with t in tList
+set tv to ""
+try
+set tv to value of t
+end try
+if tv is not missing value and tv is not "" then
+set sheetTxts to sheetTxts & tv & " "
+end if
+end repeat
 end repeat
 if (length of sheetBtns) > 0 then
 set sheetInfo to sheetInfo & ":" & sheetBtns
+end if
+if (length of sheetTxts) > 0 then
+set sheetInfo to sheetInfo & "|" & sheetTxts
 end if
 end try
 end if
@@ -844,10 +858,14 @@ end tell`;
       if (offset) output.offset = offset;
       if (truncated) output.truncated = true;
       if (sheetInfo) {
-        // Parse sheet info: "sheet:Button1, Button2, " or just "sheet"
+        // Parse sheet info: "sheet:Button1, Button2, |message text" or "sheet:Button1, " or just "sheet"
         const sheetParts = sheetInfo.split(":");
-        const buttons = sheetParts[1] ? sheetParts[1].split(", ").filter(b => b.length > 0) : [];
-        output.sheet = { detected: true, buttons };
+        const buttonAndText = sheetParts[1] || "";
+        const pipeIdx = buttonAndText.indexOf("|");
+        const buttonsStr = pipeIdx >= 0 ? buttonAndText.slice(0, pipeIdx) : buttonAndText;
+        const sheetMsg = pipeIdx >= 0 ? buttonAndText.slice(pipeIdx + 1).trim() : "";
+        const buttons = buttonsStr.split(", ").filter(b => b.length > 0);
+        output.sheet = { detected: true, buttons, ...(sheetMsg ? { message: sheetMsg } : {}) };
       }
       if (focusInfo) {
         // focusInfo format: "AXRole:text@x,y,w,h" or "AXRole@x,y,w,h" or just "AXRole"
