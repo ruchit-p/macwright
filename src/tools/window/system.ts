@@ -145,10 +145,14 @@ end tell`;
           .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         notify: z.boolean().optional()
           .describe("If true, send a macOS notification when element is found (or times out). Useful for long waits."),
+        typeAfter: z.string().optional()
+          .describe("After finding the element, click it and type this text. Combines wait + click + type in one call. Common for dialogs: wait for 'File name' field to appear, then type the filename. Cannot combine with gone."),
+        submitAfter: z.boolean().optional()
+          .describe("If true along with typeAfter, press Enter after typing to submit the text. Useful for dialog filename prompts."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, screenshotCoords, pollInterval, notify, screenshot }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, screenshot }) => {
       const text = textParam ?? "";
       // Validate conflicting params
       if (!text && !texts?.length && !role) {
@@ -159,6 +163,12 @@ end tell`;
       }
       if (gone && clickAfter) {
         return errorResult("Cannot combine gone and clickAfter — can't click an element that disappeared.");
+      }
+      if (gone && typeAfter !== undefined) {
+        return errorResult("Cannot combine gone and typeAfter — can't type into a disappeared element.");
+      }
+      if (submitAfter && typeAfter === undefined) {
+        return errorResult("submitAfter requires typeAfter — it presses Enter after typing. Provide typeAfter text.");
       }
       if (gone && expectedValue !== undefined) {
         return errorResult("Cannot combine gone and value — can't check the value of a disappeared element.");
@@ -512,19 +522,51 @@ end tell`;
               }
             }
             // Click element center if requested — activate app first to ensure click hits correct window
-            if (clickAfter && info.center) {
+            if ((clickAfter || typeAfter !== undefined) && info.center) {
               await activateApp(app);
               const c = info.center as { x: number; y: number };
               await execCommand("cliclick", [`c:${c.x},${c.y}`]);
               info.clicked = true;
             }
+            // Type text into the element after clicking (typeAfter)
+            if (typeAfter !== undefined) {
+              await new Promise(r => setTimeout(r, 100)); // let focus settle
+              const hasNonAscii = /[^\x00-\x7F]/.test(typeAfter);
+              if (hasNonAscii) {
+                // pbcopy + Cmd+V for Unicode
+                const { pbcopyText } = await import("../../utils/pbcopy.js");
+                await pbcopyText(typeAfter);
+                await execCommand("/usr/bin/osascript", ["-e",
+                  'tell application "System Events" to keystroke "v" using command down',
+                ], { timeout: 5000 });
+              } else {
+                const typeLines = typeAfter.split("\n");
+                const typeScript = ['tell application "System Events"'];
+                for (let i = 0; i < typeLines.length; i++) {
+                  if (typeLines[i].length > 0) {
+                    const esc = typeLines[i].replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+                    typeScript.push(`  keystroke "${esc}"`);
+                  }
+                  if (i < typeLines.length - 1) typeScript.push("  key code 36");
+                }
+                typeScript.push("end tell");
+                await execCommand("/usr/bin/osascript", ["-e", typeScript.join("\n")], { timeout: 10000 });
+              }
+              if (submitAfter) {
+                await execCommand("/usr/bin/osascript", ["-e",
+                  'tell application "System Events" to key code 36',
+                ], { timeout: 3000 });
+              }
+              info.typed = typeAfter;
+              if (submitAfter) info.submitted = true;
+            }
             // Parallelize: notify + afterAction (both independent post-find reads)
-            // Use 300ms post-click delay when clickAfter+screenshot — let UI react before capture
+            // Use 300ms post-click delay when clickAfter/typeAfter+screenshot — let UI react before capture
             const [, extra] = await Promise.all([
               notify ? execCommand("/usr/bin/osascript", ["-e",
                 `display notification "Found: ${foundText.replace(/"/g, '\\"')}" with title "wait_for_ui"`
               ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
-              afterAction(clickAfter && screenshot ? 300 : undefined, screenshot),
+              afterAction((clickAfter || typeAfter !== undefined) && screenshot ? 300 : undefined, screenshot),
             ]);
             return textResult(JSON.stringify(info), ...extra);
           }
