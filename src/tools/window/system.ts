@@ -157,7 +157,7 @@ end tell`;
         nearTextExact: z.boolean().optional()
           .describe("If true, nearText uses exact case-insensitive match. Default: substring."),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
+          .describe("If true, 'near' or 'region' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         notify: z.boolean().optional()
           .describe("If true, send a macOS notification when element is found (or times out). Useful for long waits."),
         typeAfter: z.string().optional()
@@ -193,9 +193,16 @@ end tell`;
           .describe("After wait condition is met, press a sequence of named keys in order (80ms between each). E.g. thenPressKeys:['tab','tab','return'] to advance through fields and confirm. Uses AX_KEY_CODES map (same as press_key). Cannot combine with thenPress (use one or the other)."),
         verifyChange: z.boolean().optional()
           .describe("Capture screenshot hash before polling starts and again after condition is met. Returns {screenChanged:bool} — true if any visible change occurred. Adds ~400ms overhead (2 screencapture calls). Useful to confirm that finding/losing an element actually changed visual UI state."),
+        region: z.object({
+          x: z.number(),
+          y: z.number(),
+          width: z.number(),
+          height: z.number(),
+        }).optional()
+          .describe("Bounding box filter — only match elements whose center falls inside this rectangle {x,y,width,height}. Use screenshotCoords:true to provide coordinates in screenshot pixel space. Cannot combine with near, nearText, gone, scrollUntilFound, or texts."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr, thenScroll, thenPressKeys, verifyChange }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr, thenScroll, thenPressKeys, verifyChange, region: wfuRegion }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -266,8 +273,8 @@ end tell`;
       if (near && matchIndex !== undefined) {
         return errorResult("Cannot combine near and index — near already selects by proximity so index-based disambiguation is redundant and conflicting.");
       }
-      if (screenshotCoords && !near) {
-        return errorResult("screenshotCoords requires near — it scales near coordinates from screenshot pixels to screen pixels. Without near, screenshotCoords has no effect.");
+      if (screenshotCoords && !near && !wfuRegion) {
+        return errorResult("screenshotCoords requires near or region — it scales coordinates from screenshot pixels to screen pixels. Without near/region, screenshotCoords has no effect.");
       }
       if (nearText && near) {
         return errorResult("Cannot combine near and nearText — near provides explicit coordinates; nearText resolves an anchor element to coordinates. Use one or the other.");
@@ -280,6 +287,21 @@ end tell`;
       }
       if (nearTextExact && !nearText) {
         return errorResult("nearTextExact requires nearText — it controls whether nearText uses exact or substring matching.");
+      }
+      if (wfuRegion && near) {
+        return errorResult("Cannot combine region and near — region is a rectangular bounding box filter; near is a proximity filter. Use one or the other.");
+      }
+      if (wfuRegion && nearText) {
+        return errorResult("Cannot combine region and nearText — nearText resolves to near-mode proximity filter, which conflicts with region's bounding box filter.");
+      }
+      if (wfuRegion && gone) {
+        return errorResult("Cannot combine region and gone — gone waits for disappearance; region filters by position which requires finding a positioned element.");
+      }
+      if (wfuRegion && scrollUntilFound) {
+        return errorResult("Cannot combine region and scrollUntilFound — scrollUntilFound scrolls progressively; the region bounding box would be invalidated by scrolling.");
+      }
+      if (wfuRegion && texts?.length) {
+        return errorResult("Cannot combine region and texts — region only works with a single 'text' filter (not the multi-text 'texts' array). Use text:\"...\" instead.");
       }
       if (scrollUntilFound && gone) {
         return errorResult("Cannot combine scrollUntilFound and gone — scrollUntilFound searches for an element to appear while scrolling; gone waits for it to disappear. These are contradictory.");
@@ -526,6 +548,26 @@ end tell`;
           nearY = Math.round(near.y * scale);
         }
       }
+      // region: scale bounding box from screenshot coords to screen coords if needed
+      let regionX = wfuRegion?.x ?? 0, regionY = wfuRegion?.y ?? 0;
+      let regionW = wfuRegion?.width ?? 0, regionH = wfuRegion?.height ?? 0;
+      if (wfuRegion && screenshotCoords) {
+        const wb = app ? await getWindowBounds(app) : null;
+        if (wb) {
+          const scale = wb.width / 1280;
+          regionX = Math.round(wb.x + wfuRegion.x * scale);
+          regionY = Math.round(wb.y + wfuRegion.y * scale);
+          regionW = Math.round(wfuRegion.width * scale);
+          regionH = Math.round(wfuRegion.height * scale);
+        } else {
+          const scale = getScreenshotScale(await getAllDisplayBounds());
+          regionX = Math.round(wfuRegion.x * scale);
+          regionY = Math.round(wfuRegion.y * scale);
+          regionW = Math.round(wfuRegion.width * scale);
+          regionH = Math.round(wfuRegion.height * scale);
+        }
+      }
+
       // nearText: resolve anchor element → get center coords → use as near
       if (nearText) {
         const anchorScript = buildAXFindScript({
@@ -550,6 +592,16 @@ end tell`;
       }
       const hasNear = !!(near || nearText);
       const nearScript = hasNear ? buildAXFindAllScript({
+        processLine: buildAXProcessLine(app),
+        text,
+        roleFilter,
+        group,
+        window: windowIndex,
+        exact,
+        maxItems: 50,
+      }) : "";
+      const hasRegion = !!wfuRegion;
+      const regionScript = hasRegion ? buildAXFindAllScript({
         processLine: buildAXProcessLine(app),
         text,
         roleFilter,
@@ -586,7 +638,7 @@ end tell`;
           await new Promise(r => setTimeout(r, pollInterval ?? 500));
           continue;
         }
-        const activeScript = regexMatch ? bulkScript : hasNear ? nearScript : isRoleOnly ? roleOnlyScript : script;
+        const activeScript = regexMatch ? bulkScript : hasNear ? nearScript : hasRegion ? regionScript : isRoleOnly ? roleOnlyScript : script;
         const result = await execCommand("/usr/bin/osascript", ["-e", activeScript], { timeout: 10000 });
         let output = result.stdout.trimEnd();
 
@@ -618,6 +670,38 @@ end tell`;
             const nearRole = bestLines[7] || "";
             const enabled = bestLines[8] || "1";
             output = `FOUND\t${elText}\t${nearRole}\t${ex}\t${ey}\t${ew}\t${eh}\t\t${enabled}`;
+          } else {
+            output = "NOTFOUND";
+          }
+        }
+
+        // For region mode: parse "M\n" format (from buildAXFindAllScript), find first element inside bounding box,
+        // convert best match to FOUND\t tab-delimited format for the standard parsing path below.
+        if (hasRegion && result.exitCode === 0 && output !== "NOTFOUND") {
+          const tokens = output.split("M\n").filter(t => t.trim());
+          let firstInRegion: string[] | null = null;
+          let outsideCount = 0;
+          for (const token of tokens) {
+            const lines = token.split("\n");
+            if (lines.length < 9) continue;
+            const cx = parseInt(lines[1], 10);
+            const cy = parseInt(lines[2], 10);
+            if (isNaN(cx) || isNaN(cy)) continue;
+            if (cx >= regionX && cx <= regionX + regionW && cy >= regionY && cy <= regionY + regionH) {
+              if (!firstInRegion) firstInRegion = lines;
+            } else {
+              outsideCount++;
+            }
+          }
+          if (firstInRegion) {
+            const elText = firstInRegion[0] || "";
+            const ex = firstInRegion[3] || "";
+            const ey = firstInRegion[4] || "";
+            const ew = firstInRegion[5] || "";
+            const eh = firstInRegion[6] || "";
+            const regionRole = firstInRegion[7] || "";
+            const enabled = firstInRegion[8] || "1";
+            output = `FOUND\t${elText}\t${regionRole}\t${ex}\t${ey}\t${ew}\t${eh}\t\t${enabled}`;
           } else {
             output = "NOTFOUND";
           }
