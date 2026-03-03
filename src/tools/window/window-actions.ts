@@ -41,10 +41,12 @@ end tell
 end tell`;
 }
 
-// Build AppleScript to click a button in a save-changes sheet
-function buildSaveDialogScript(app: string, btnName: string): string {
+// Build combined AppleScript: click save-changes sheet button OR detect app-quit in one call.
+// Returns "clicked" (button pressed), "quit" (app already exited), or "running" (no sheet yet).
+function buildQuitPollScript(app: string, btnName: string): string {
   const appJson = JSON.stringify(app);
-  return `tell application "System Events"\ntry\ntell process ${appJson}\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${JSON.stringify(btnName)} then\nclick b\nreturn "clicked"\nend if\nend repeat\nend tell\nend try\nreturn "none"\nend tell`;
+  const btnJson = JSON.stringify(btnName);
+  return `tell application "System Events"\ntry\ntell process ${appJson}\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${btnJson} then\nclick b\nreturn "clicked"\nend if\nend repeat\nend tell\nend try\nend tell\nif application ${appJson} is running then\nreturn "running"\nelse\nreturn "quit"\nend if`;
 }
 
 // Shared: execute window action script, handle NOT_FOUND and exit errors
@@ -232,22 +234,17 @@ end tell`;
       // Handle save dialogs if requested
       if (save) {
         const btnName = save === "yes" ? "Save" : "Don't Save";
-        // Poll for sheet/dialog and click the target button (up to 3s)
+        // Poll for sheet/dialog and click the target button (up to 3s).
+        // Combined script: click sheet button OR detect app-quit — saves one osascript spawn per iteration.
+        const pollScript = buildQuitPollScript(app, btnName);
         const deadline = Date.now() + 3000;
         let dismissed = false;
         while (Date.now() < deadline) {
           await new Promise(r => setTimeout(r, 300));
-          const btnScript = buildSaveDialogScript(app, btnName);
-          const br = await execCommand("/usr/bin/osascript", ["-e", btnScript], { timeout: 3000 });
-          if (br.exitCode === 0 && br.stdout.trim() === "clicked") {
-            dismissed = true;
-            break;
-          }
-          // Check if app already quit
-          const check = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e",
-            `Application('System Events').processes.whose({name:${JSON.stringify(app)}}).length`
-          ], { timeout: 2000 });
-          if (check.exitCode === 0 && check.stdout.trim() === "0") break;
+          const pr = await execCommand("/usr/bin/osascript", ["-e", pollScript], { timeout: 3000 });
+          const out = pr.exitCode === 0 ? pr.stdout.trim() : "";
+          if (out === "clicked") { dismissed = true; break; }
+          if (out === "quit") break;
         }
         const info: Record<string, unknown> = { quit: app };
         if (dismissed) info.saveDialog = `clicked ${btnName}`;
