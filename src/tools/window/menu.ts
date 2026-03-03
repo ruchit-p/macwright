@@ -168,7 +168,7 @@ export function registerMenuTools(server: McpServer) {
         ? `set targetProc to ${JSON.stringify(app)}`
         : `set targetProc to name of first application process whose frontmost is true`;
 
-      // Search mode: find menu item by text across all menus (including one level of submenus)
+      // Search mode: find menu item by text across all menus (up to 2 levels of submenus)
       if (search) {
         const searchScript = wrapTellProcess(processLine, `set searchStr to ${JSON.stringify(search)}
 set allMenuBarItems to every menu bar item of menu bar 1
@@ -197,12 +197,29 @@ set smiName to name of smi
 if smiName is not missing value then
 ignoring case
 if smiName contains searchStr then
-set mi to smi
 ${axReadShortcutAS}
 click smi
 return "SUB" & lb & menuName & lb & miName & lb & smiName & lb & shortcut
 end if
 end ignoring
+-- Check two levels of submenus
+try
+set subSubItems to every menu item of menu smiName of smi
+repeat with ssmi in subSubItems
+try
+set ssmiName to name of ssmi
+if ssmiName is not missing value then
+ignoring case
+if ssmiName contains searchStr then
+${axReadShortcutAS}
+click ssmi
+return "SUB2" & lb & menuName & lb & miName & lb & smiName & lb & ssmiName & lb & shortcut
+end if
+end ignoring
+end if
+end try
+end repeat
+end try
 end if
 end try
 end repeat
@@ -223,11 +240,14 @@ return "NOT_FOUND"`);
           return errorResult(`No menu item matching "${search}" found`, ...extra);
         }
         const parts = output.split("\n");
-        // Submenu match: "SUB\nmenuName\nparentItem\nclickedItem\nshortcut"
-        // Top-level match: "menuName\nclickedItem\nshortcut"
+        // SUB2: "SUB2\nmenuName\nlevel1\nlevel2\nclickedItem\nshortcut"
+        // SUB:  "SUB\nmenuName\nparentItem\nclickedItem\nshortcut"
+        // Top:  "menuName\nclickedItem\nshortcut"
+        const isSub2 = parts[0] === "SUB2";
         const isSubmenu = parts[0] === "SUB";
-        const path = isSubmenu ? [parts[1], parts[2], parts[3]] : [parts[0], parts[1]];
-        const foundShortcut = isSubmenu ? (parts[4] || "") : (parts[2] || "");
+        const path = isSub2 ? [parts[1], parts[2], parts[3], parts[4]] :
+                     isSubmenu ? [parts[1], parts[2], parts[3]] : [parts[0], parts[1]];
+        const foundShortcut = isSub2 ? (parts[5] || "") : isSubmenu ? (parts[4] || "") : (parts[2] || "");
         const extra = await afterAction(wait, screenshot);
         const info: Record<string, unknown> = { clicked: path[path.length - 1], menu: path[0], path };
         if (foundShortcut) info.shortcut = foundShortcut;

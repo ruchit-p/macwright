@@ -656,8 +656,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 816 | native-ui.ts | **FEAT**: `ax_action` `near` filter — runs buildAXFindAllScript, picks closest match, resolves to that index in normal axRetryLoop flow. Supports screenshotCoords. Skipped for pick/regex (already unique). All error handling/waitEnabled/retry unchanged | Phase 4 |
 | 817 | system.ts | **FEAT**: wait_for_ui diagnostics on timeout — when element never appears, runs parallel diagnostic AX scan and appends visible elements to error message (button:"OK", statictext:"..."). Parallelized with notify+screenshot, zero overhead on success paths | Phase 4 |
 | 818 | native-ui.ts | **FEAT**: ax_action optional text — text-free mode (text omitted) requires near+role. Enables "click nearest checkbox/button by position without knowing its label". Validates regex+empty text. Consistent with ax_click optional text (813) | Phase 4 |
+| 819 | progress.md, MEMORY.md | **DOCS**: update docs for iterations 815-818 (wait_for_ui near, ax_action near, timeout diagnostics, optional text) | Phase 5 |
+| 820 | native-ui.ts | **FIX**: ax_action near role-only mode index mismatch — when text="" and nearest element has a label, extract that label + compute correct same-text index instead of using wrong all-elements index. Label-free near now errors helpfully. Fix text="" + pick validation | Phase 4 |
 
-## Current Iteration: 818
+## Current Iteration: 820
 
 ## Key Lessons
 
