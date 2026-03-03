@@ -57,9 +57,11 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, capture a screenshot after scrolling and include it in the response."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after scrolling to detect whether the content changed. Returns screenChanged:bool. Adds ~400ms overhead. Cannot combine with smooth."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based) for screenshotCoords scaling. Default: 1."),
       }),
     },
-    async ({ x: rawX, y: rawY, screenshotCoords, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot, verifyChange }) => {
+    async ({ x: rawX, y: rawY, screenshotCoords, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot, verifyChange, window: scrollWindowIndex }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
       if (windowRelative && !app) {
         return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
@@ -100,7 +102,7 @@ export function registerScrollTools(server: McpServer) {
       // Parallelize: activateApp + getWindowBounds/resolveWindowRelative + display bounds (independent)
       const [appWarn, wb, resolved, displays] = await Promise.all([
         activateApp(app),
-        (needsBounds || needsWindowScale) ? getWindowBounds(app) : Promise.resolve(null),
+        (needsBounds || needsWindowScale) ? getWindowBounds(app, scrollWindowIndex ?? 1) : Promise.resolve(null),
         needsResolve ? resolveWindowRelative(rawX, rawY, app, windowRelative) : Promise.resolve(null),
         screenshotCoords ? getAllDisplayBounds() : Promise.resolve(null),
       ]);

@@ -315,11 +315,13 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true, x/y are in screenshot pixel coordinates (max 1280px wide) and will be auto-scaled to screen coordinates. Mutually exclusive with windowRelative."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after moving the mouse to detect whether the UI changed (hover highlights, tooltip appearance, etc.). Returns screenChanged:bool in result. Adds ~400ms overhead."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based) for screenshotCoords scaling. Default: 1."),
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, dx, dy, steps, duration, windowRelative, screenshotCoords, verifyChange: moveVerifyChange, app, wait, screenshot }) => {
+    async ({ x, y, dx, dy, steps, duration, windowRelative, screenshotCoords, verifyChange: moveVerifyChange, window: moveWindowIndex, app, wait, screenshot }) => {
       if (x === undefined && y === undefined && dx === undefined && dy === undefined) {
         return errorResult("Provide x/y (absolute) or dx/dy (relative) coordinates.");
       }
@@ -341,7 +343,7 @@ export function registerMouseTools(server: McpServer) {
       const [appWarn, displays, wbMove, moveBeforeHash] = await Promise.all([
         activateApp(app),
         getAllDisplayBounds(),
-        (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
+        (screenshotCoords && app) ? getWindowBounds(app, moveWindowIndex ?? 1) : Promise.resolve(null),
         moveVerifyChange ? captureScreenHash() : Promise.resolve(""),
       ]);
       const [resolvedX, resolvedY] = await resolveWindowRelative(x ?? 0, y ?? 0, app, windowRelative && x !== undefined);
@@ -422,12 +424,14 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true with 'app', all coordinates are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
         app: appSchema,
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based) for screenshotCoords scaling. Default: 1."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after the drag to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead."),
         ...afterActionSchema,
       }),
     },
-    async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, screenshotCoords, steps, duration, windowRelative, modifiers, app, verifyChange, wait, screenshot }) => {
+    async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, screenshotCoords, steps, duration, windowRelative, modifiers, app, window: dragWindowIndex, verifyChange, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) {
         return errorResult("Cannot combine screenshotCoords with windowRelative — they are mutually exclusive coordinate modes.");
       }
@@ -448,7 +452,7 @@ export function registerMouseTools(server: McpServer) {
         activateApp(app),
         resolveWindowRelative(rawStartX, rawStartY, app, windowRelative),
         getAllDisplayBounds(),
-        (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
+        (screenshotCoords && app) ? getWindowBounds(app, dragWindowIndex ?? 1) : Promise.resolve(null),
       ]);
       let startX = rawResolvedStartX, startY = rawResolvedStartY;
       let scaledEndX = rawEndX, scaledEndY = rawEndY;
@@ -815,13 +819,15 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true, dump ALL AX attribute names and values. Much more verbose but useful for debugging unusual elements."),
         app: z.string().optional()
           .describe("App to inspect in. If provided, activates this app first to ensure it's frontmost."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based) for screenshotCoords scaling. Default: 1."),
         windowRelative: z.boolean().optional()
           .describe("If true and 'app' is provided, treat x/y as relative to the app window origin (0,0 = top-left of window)."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot alongside the element info."),
       }),
     },
-    async ({ x: rawX, y: rawY, screenshotCoords, parent, children, allAttributes, app, windowRelative, screenshot }) => {
+    async ({ x: rawX, y: rawY, screenshotCoords, parent, children, allAttributes, app, window: inspectWindowIndex, windowRelative, screenshot }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
       if (windowRelative && !app) {
         return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
@@ -830,7 +836,7 @@ export function registerMouseTools(server: McpServer) {
         activateApp(app),
         resolveWindowRelative(rawX, rawY, app, windowRelative),
         screenshotCoords ? getAllDisplayBounds() : Promise.resolve([] as DisplayBounds[]),
-        (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
+        (screenshotCoords && app) ? getWindowBounds(app, inspectWindowIndex ?? 1) : Promise.resolve(null),
       ]);
       let x = rx, y = ry;
       if (screenshotCoords) {
