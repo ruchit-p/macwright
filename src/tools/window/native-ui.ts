@@ -902,10 +902,12 @@ end tell`;
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
         regex: z.boolean().optional()
           .describe("If true, text is treated as a regex pattern (case-insensitive). Overrides 'exact'. Use for complex matching like 'Save.*As' or '\\\\d+ items'."),
-        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick", "focus", "getValue", "listOptions"])
-          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element. 'getValue' reads the element's current value without performing any action (useful for verification). 'listOptions' reads all available options from a popup/combobox without opening it — returns an options[] array."),
+        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick", "focus", "getValue", "listOptions", "readAttr"])
+          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element. 'getValue' reads the element's current value without performing any action (useful for verification). 'listOptions' reads all available options from a popup/combobox without opening it — returns an options[] array. 'readAttr' reads a named AX attribute — provide the attribute name in 'attr' (e.g. AXURL, AXDocument, AXFilename, AXTitle, AXHelp, AXIdentifier, AXDescription)."),
         value: z.string().optional()
           .describe("Value to set (for 'setValue' on text fields, or for 'pick' to select a popup option by its title)"),
+        attr: z.string().optional()
+          .describe("AX attribute name to read when action is 'readAttr' (e.g. 'AXURL', 'AXDocument', 'AXFilename', 'AXTitle', 'AXHelp', 'AXIdentifier', 'AXDescription', 'AXNumberOfCharacters'). Returns the raw string value of the attribute."),
         pickIndex: z.number().int().min(0).optional()
           .describe("For 'pick' action: select the Nth option (0-based index) instead of matching by title. Useful when option text is unknown or numeric. Cannot combine with 'value'."),
         pickRegex: z.boolean().optional()
@@ -982,7 +984,7 @@ end tell`;
           .describe("After performing the action, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after pressing a disclosure triangle (scroll to see new items)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -1052,6 +1054,12 @@ end tell`;
       }
       if (stepTo !== undefined && action !== "increment" && action !== "decrement") {
         return errorResult(`'stepTo' is only for increment/decrement actions — it steps a slider to a target value.`);
+      }
+      if (action === "readAttr" && !attr) {
+        return errorResult("'readAttr' action requires 'attr' — provide the AX attribute name to read (e.g. attr:'AXURL', attr:'AXDocument').");
+      }
+      if (attr && action !== "readAttr") {
+        return errorResult(`'attr' param is only used with action:'readAttr', not '${action}'. To read element value, use action:'getValue'.`);
       }
       if (stepTo !== undefined && count !== undefined) {
         return errorResult("Cannot combine stepTo and count — stepTo steps until target value is reached; count repeats a fixed number of times.");
@@ -1413,6 +1421,50 @@ end tell`;
           element: pLines[1] || text,
           picked: pLines[2] || value,
           ...(pLines[3] ? { newValue: pLines[3] } : {}),
+        }), ...extra);
+      }
+
+      if (action === "readAttr") {
+        if (!text) {
+          return errorResult("'readAttr' action requires 'text' to identify the element.");
+        }
+        // Use JXA + AX API to read any named attribute from the element
+        const readAttrScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: searchText, roleFilter, index: resolvedIndex, mode: "action",
+          actionLine: `log ""`, // no-op to get element coordinates
+          group, window: windowIndex, exact: useExact,
+        });
+        const readAttrR = await axRetryLoop(readAttrScript, "ax_action readAttr", { text: searchText, roleFilter, app, retryTimeout });
+        if ("error" in readAttrR) {
+          if (ifExists) { const xtr = await afterAction(wait, screenshot); return textResult(JSON.stringify({ exists: false, text }), ...xtr); }
+          return axErrorWithScreenshot(readAttrR, screenshot, { app, windowIndex, group, searchText: text || undefined });
+        }
+        const raLines = readAttrR.output.split("\n");
+        if (raLines[0] !== "OK" || raLines.length < 6) return errorResult(`Unexpected response for readAttr: ${readAttrR.output}`);
+        const raCx = parseInt(raLines[5], 10), raCy = parseInt(raLines[6], 10);
+        // Use JXA hit-test at element center to read named attribute
+        const attrName = JSON.stringify(attr!);
+        const hitScript = `ObjC.import('ApplicationServices');` +
+          `var s=$.AXUIElementCreateSystemWide();var r=Ref();` +
+          `$.AXUIElementCopyElementAtPosition(s,${raCx},${raCy},r);` +
+          `var h=r[0];if(!h){'NOEL'}else{` +
+          `var vR=Ref();var code=$.AXUIElementCopyAttributeValue(h,${attrName},vR);` +
+          `if(code!==0){'ERR:'+code}else{` +
+          `var v=ObjC.unwrap(vR[0]);v===null||v===undefined?'NULL':String(v)}}`;
+        const hitR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", hitScript], { timeout: 3000 });
+        const extra = await afterAction(wait, screenshot);
+        if (hitR.exitCode !== 0) return errorResult(`readAttr failed: ${hitR.stderr}`, ...extra);
+        const rawAttrVal = hitR.stdout.trim();
+        if (rawAttrVal === "NOEL") return errorResult(`No element found at coordinates (${raCx},${raCy}) — element may not be visible`, ...extra);
+        if (rawAttrVal.startsWith("ERR:")) return errorResult(`AX attribute "${attr}" not available on this element (${rawAttrVal}). Try attr:'AXTitle', 'AXValue', 'AXURL', 'AXDocument', 'AXDescription'.`, ...extra);
+        const attrValue = rawAttrVal === "NULL" ? null : rawAttrVal;
+        return textResult(JSON.stringify({
+          element: raLines[1],
+          role: raLines[2],
+          attr: attr!,
+          value: attrValue,
+          ...(ifExists ? { exists: true } : {}),
         }), ...extra);
       }
 
