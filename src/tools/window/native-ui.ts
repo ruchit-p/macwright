@@ -1729,6 +1729,7 @@ end tell`;
         findRowExact: z.boolean().optional().describe("If true, findRow uses exact case-insensitive match instead of substring. Useful when shorter text might match multiple rows (e.g. 'Safari' would also match 'Safari Extensions' without exact:true)."),
         findRowIndex: z.number().int().min(0).optional().describe("0-based index to select among multiple matching rows. Default 0 (first match). Use findRowIndex:1 to get the second match."),
         findRowColumn: z.number().int().min(0).optional().describe("0-based column index to restrict the findRow search. Default: search all columns concatenated. Use findRowColumn:1 to match only against the second column value (e.g. find row where Status column = 'Active')."),
+        columnName: z.string().optional().describe("Find the column index by header name (case-insensitive substring) instead of specifying findRowColumn as a number. E.g. columnName:'Status' automatically finds the 'Status' column index. Cannot combine with findRowColumn."),
         clickRow: z.boolean().optional().describe("When findRow matches, single-click the row center. Returns {clicked:'single'} in result."),
         doubleClickRow: z.boolean().optional().describe("When findRow matches, double-click the row center (opens items in most apps). Returns {clicked:'double'} in result."),
         rightClickRow: z.boolean().optional().describe("When findRow matches, right-click the row center to open context menu. Returns {clicked:'right'} in result."),
@@ -1736,7 +1737,7 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, columnName, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
         return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
@@ -1755,6 +1756,8 @@ end tell`;
       if (findRowExact && !findRow) return errorResult("findRowExact requires findRow — it controls whether findRow uses exact or substring matching.");
       if (findRowIndex !== undefined && !findRow) return errorResult("findRowIndex requires findRow — it selects the Nth matching row.");
       if (findRowColumn !== undefined && !findRow) return errorResult("findRowColumn requires findRow — it scopes the column to search within.");
+      if (columnName !== undefined && !findRow) return errorResult("columnName requires findRow — it resolves the column to search by header name.");
+      if (columnName !== undefined && findRowColumn !== undefined) return errorResult("Cannot combine columnName and findRowColumn — both specify the target column. Use one or the other.");
       const appWarn = await activateApp(app);
       const processLine = buildAXProcessLine(app);
       const script = `
@@ -1860,6 +1863,27 @@ end try
 set headerLine to headerLine & cn & tb
 end repeat
 end try
+${columnName !== undefined ? `-- Resolve columnName to column index by scanning headers
+set targetCol to -1
+set colScanIdx to 0
+try
+set cols2 to every column of foundEl
+repeat with c2 in cols2
+set colScanIdx to colScanIdx + 1
+set cn2 to ""
+try
+set cn2 to name of c2
+if cn2 is missing value then set cn2 to ""
+end try
+ignoring case
+if cn2 contains ${JSON.stringify(columnName)} then
+set targetCol to colScanIdx
+exit repeat
+end if
+end ignoring
+end repeat
+end try
+if targetCol = -1 then return foundKind & lb & "0" & lb & "COLNOTFOUND:" & ${JSON.stringify(columnName)}` : ""}
 -- Read rows
 set allRows to every row of foundEl
 set totalRows to count of allRows
@@ -1875,7 +1899,7 @@ set r to item i of allRows
 set rowText to ""
 try
 set rowUIs to every UI element of r
-${findRowColumn !== undefined ? `-- column-scoped search: check only column ${findRowColumn + 1}
+${(findRowColumn !== undefined || columnName !== undefined) ? `-- column-scoped search: check only column targetCol
 if (count of rowUIs) >= targetCol then
 set u to item targetCol of rowUIs
 set cv to ""
@@ -2005,10 +2029,18 @@ end tell`;
       const kind = lines[0] || "table";
       const totalRows = parseInt(lines[1] || "0", 10);
 
+      // columnName mode: check for COLNOTFOUND
+      if (columnName !== undefined) {
+        const status3 = lines[2] || "";
+        if (status3.startsWith("COLNOTFOUND:")) {
+          return errorResult(`Column "${columnName}" not found in table headers. Check the column name matches a header (case-insensitive substring).`);
+        }
+      }
+
       // findRow mode: lines[2] is "ROWFOUND" or "ROWNOTFOUND"
       if (findRow) {
         const status = lines[2] || "";
-        if (status === "ROWNOTFOUND") return errorResult(`No row containing "${findRow}" found in ${kind} (${totalRows} total rows).`);
+        if (status === "ROWNOTFOUND") return errorResult(`No row containing "${findRow}" found in ${kind} (${totalRows} total rows)${columnName !== undefined ? ` in column "${columnName}"` : findRowColumn !== undefined ? ` in column ${findRowColumn}` : ""}.`);
         if (status !== "ROWFOUND") return errorResult(`ax_read_table findRow: unexpected response: ${status}`);
         const cx = parseInt(lines[3] || "0", 10);
         const cy = parseInt(lines[4] || "0", 10);
