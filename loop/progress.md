@@ -857,8 +857,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1030 | mouse.ts | **FEAT**: hover_and_wait `thenPressKeys` — press sequence of named keys after hovering. Imports buildPressKeyAS. Cannot combine with thenClickText | Phase 3 |
 | 1031 | mouse.ts | **FEAT**: hover_and_wait `thenReadAttr` — read named AX attribute from hover position via JXA hit-test. Returns {thenReadAttr, thenReadAttrValue} in result text | Phase 5 |
 | 1032 | read-ui.ts | **FEAT**: read_ui `clickResult` — after reading elements, click Nth match (0-based, default 0). Uses cx/cy. Returns {clicked:{text,role,cx,cy}} in output. Cannot combine with countOnly/compact/asTable/collectAll | Phase 3 |
+| 1033 | native-ui.ts | **FEAT**: ax_read_table `waitForRows`+`waitForRowsTimeout` — poll until totalRows >= N (default 10s). Re-runs osascript every 500ms. Returns waitedForRowsMs. Useful for lazy-loaded tables (Activity Monitor, etc.) | Phase 4 |
+| 1034 | keyboard.ts | **FEAT**: press_key `thenReadAttr` — after keypress, reads named AX attribute from globally focused element via JXA AXFocusedUIElement. Returns pkReadNote in result text. Cannot combine with focusedElement | Phase 5 |
 
-## Current Iteration: 1032
+## Current Iteration: 1034
 
 ## Key Lessons
 

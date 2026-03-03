@@ -1,3 +1,6 @@
+import { readFile, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../utils/exec.js";
@@ -668,9 +671,11 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, the 'at' x/y coordinates are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         thenReadAttr: z.string().optional()
           .describe("After pressing the key, read the named AX attribute from the currently focused element (AXFocusedUIElement). E.g. 'AXTitle' to read selected item name after arrow-down, 'AXPlaceholderValue' to identify the next field after Tab. Returns {thenReadAttr, thenReadAttrValue} in result. Cannot combine with focusedElement."),
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after the keypress to detect whether the UI changed. Returns {screenChanged:bool} in result. Adds ~400ms overhead."),
       }),
     },
-    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, thenReadAttr }) => {
+    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, thenReadAttr, verifyChange }) => {
       // Validate conflicting params before any side effects
       if (sequence && sequence.length > 0 && rawKey) {
         return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
@@ -704,6 +709,9 @@ export function registerKeyboardTools(server: McpServer) {
       }
       if (thenReadAttr !== undefined && focusedElement) {
         return errorResult("Cannot combine thenReadAttr and focusedElement — both read from the focused element after keypress. Use thenReadAttr for a specific attribute, or focusedElement for role/title/value summary.");
+      }
+      if (verifyChange && sequence && sequence.length > 0) {
+        return errorResult("Cannot combine verifyChange with sequence — verifyChange applies to single keypresses only.");
       }
 
       // Resolve windowTitle → numeric index
@@ -832,6 +840,20 @@ export function registerKeyboardTools(server: McpServer) {
       const repeat = count ?? 1;
       const desc = modifiers?.length ? `${modifiers.join("+")}+${key}` : key;
 
+      // verifyChange: capture screen hash before keypress
+      const pkSnapHash = async (): Promise<string> => {
+        const tmpF = join(tmpdir(), `macwright-pk-vc-${Date.now()}.jpg`);
+        try {
+          await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpF], { timeout: 5000 });
+          const buf = await readFile(tmpF);
+          let h = 0;
+          for (let i = 0; i < buf.length; i += 256) { h = (h * 31 + buf[i]) >>> 0; }
+          return String(h);
+        } catch { return ""; }
+        finally { await unlink(tmpF).catch(() => {}); }
+      };
+      const beforeHash = verifyChange ? await pkSnapHash() : "";
+
       if (repeat > 1) {
         // Batch multiple presses into a single AppleScript call for performance
         const keyAction = buildASKeyAction(key, modifiers);
@@ -867,6 +889,13 @@ export function registerKeyboardTools(server: McpServer) {
       const focusStr = fe ? `\nFocused: ${JSON.stringify(fe)}` : "";
       const countStr = repeat > 1 ? ` (×${repeat})` : "";
       const clipStr = clipboard ? formatClipboard(clipboardText) : "";
+      // verifyChange: capture after-hash and compare
+      let screenChanged: boolean | undefined;
+      if (verifyChange && beforeHash) {
+        await new Promise(r => setTimeout(r, 300));
+        const afterHash = await pkSnapHash();
+        screenChanged = afterHash !== "" && afterHash !== beforeHash;
+      }
       // thenReadAttr: read named AX attribute from globally focused element after keypress
       let pkReadNote = "";
       if (thenReadAttr !== undefined) {
@@ -879,7 +908,8 @@ export function registerKeyboardTools(server: McpServer) {
           pkReadNote = `\n${thenReadAttr}: ${thenReadAttrValue}`;
         }
       }
-      return textResult(`Pressed: ${desc}${countStr}${clipStr}${focusStr}${pkReadNote}${appWarn}`, ...extra);
+      const changeNote = screenChanged !== undefined ? ` screenChanged:${screenChanged}` : "";
+      return textResult(`Pressed: ${desc}${countStr}${clipStr}${focusStr}${pkReadNote}${changeNote}${appWarn}`, ...extra);
     }
   );
 }
