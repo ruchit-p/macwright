@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 976
+## Current Iteration: 979
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -815,6 +815,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 973 | read-ui.ts | **FEAT**: read_ui `valueRegex` — when true, treats valueFilter as regex pattern. Finds inputs/popups/sliders with values matching pattern (e.g. date-formatted, email-like). Validates regex at schema time. Cannot combine without valueFilter | Phase 5 |
 | 974 | native-ui.ts | **FEAT**: ax_action `pickRegex` — for action:'pick', treats value as regex pattern for locale-aware option selection. First runs listOptions to get all titles, finds first match, then picks by exact title. Reports available options on no match | Phase 5 |
 | 975 | mouse.ts | **FEAT**: hover_and_wait `window`+`windowTitle` — target specific window for AX text lookup. Imports resolveWindowTitle. Passes window to buildAXFindScript. Consistent with coverage in other AX tools. Cannot combine window+windowTitle | Phase 5 |
+| 976 | system.ts | **FEAT**: wait_for_ui `valueRegex` — treat value as case-insensitive regex instead of exact match. AppleScript skips inline value check (changed `${expectedValue ?` → `${(expectedValue && !valueRegexFlag) ?`), TypeScript polls rawVal against compiled RegExp. regexParseBulk updated for regex value check too | Phase 5 |
+| 977 | native-ui.ts | **FEAT**: ax_action `thenType`+`thenTypeSubmit` — after action fires, type text via clipboard paste (Cmd+A+V), optionally press Return. Completes symmetry with ax_click thenType (loop-940). Useful for press-then-rename patterns | Phase 5 |
+| 978 | system.ts | **FEAT**: wait_for_ui `optional` — return `{exists:false, timedOutMs, element}` instead of error on timeout. Cannot combine with gone. Adds `exists:true` to normal found result when optional:true for consistent field | Phase 5 |
+| 979 | native-ui.ts | **FEAT**: ax_read_table `asMarkdown` — format rows as markdown table string. Uses headers[] for header row, falls back to Col1/Col2/... Handles both plain-array and coord-enriched rows. Includes pagination note when more rows exist | Phase 5 |
+
+## Current Iteration: 979
 
 ## Key Lessons
 
