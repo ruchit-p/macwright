@@ -996,6 +996,8 @@ end tell`;
           .describe("For setValue only: read current value first; if it already matches 'value', skip the action and return {alreadyCorrect:true}. Prevents unnecessary AX value changes that may trigger events or animations. Uses a quick getValue call before the setValue."),
         valueMode: z.enum(["replace", "append", "prepend"]).optional()
           .describe("For setValue only: how to combine the new value with existing field content. 'replace' (default) replaces entirely. 'append' adds value to the end of existing text. 'prepend' inserts value at the start. Reads current value first, then combines. Useful for adding to existing text without clearing it."),
+        thenReadAttr: z.string().optional()
+          .describe("After performing the action, read this named AX attribute from the same element and include its value in the result as 'thenReadAttrValue'. E.g. thenReadAttr:'AXValue' reads the element's value after setValue/increment/decrement; thenReadAttr:'AXURL' reads the URL after pressing a link. Runs JXA hit-test at element center after all post-action steps."),
         confirmText: z.string().optional()
           .describe("After performing the action, poll the AX tree until this text APPEARS — confirms the action triggered the expected response. Returns {confirmed:bool, confirmedAfterMs:N}. Useful for press/confirm actions that trigger UI changes."),
         confirmTextTimeout: z.number().optional()
@@ -1014,7 +1016,7 @@ end tell`;
           .describe("After performing the action, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after pressing a disclosure triangle (scroll to see new items)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenPressKeys: axThenPressKeys, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, valueMode, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenPressKeys: axThenPressKeys, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, valueMode, thenReadAttr: axThenReadAttr, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -2053,6 +2055,28 @@ end tell`;
         }
       }
 
+      // thenReadAttr: read a named AX attribute of the element after the action
+      let axThenReadAttrValue: string | null | undefined;
+      if (axThenReadAttr !== undefined && hasCoordsLines) {
+        const traCx = parseInt(lines[5], 10), traCy = parseInt(lines[6], 10);
+        if (!isNaN(traCx) && !isNaN(traCy)) {
+          const traAttrName = JSON.stringify(axThenReadAttr);
+          const traScript =
+            `ObjC.import('ApplicationServices');` +
+            `var s=$.AXUIElementCreateSystemWide();var r=Ref();` +
+            `$.AXUIElementCopyElementAtPosition(s,${traCx},${traCy},r);` +
+            `var h=r[0];if(!h){'NOEL'}else{` +
+            `var vR=Ref();var code=$.AXUIElementCopyAttributeValue(h,${traAttrName},vR);` +
+            `if(code!==0){'ERR:'+code}else{` +
+            `var v=ObjC.unwrap(vR[0]);v===null||v===undefined?'NULL':String(v)}}`;
+          const traR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", traScript], { timeout: 3000 });
+          if (traR.exitCode === 0) {
+            const raw = traR.stdout.trim();
+            axThenReadAttrValue = raw === "NULL" ? null : raw.startsWith("ERR:") || raw === "NOEL" ? undefined : raw;
+          }
+        }
+      }
+
       const extra = await afterAction(wait, screenshot);
       // Build result value based on element type and action
       const resultValue: Record<string, unknown> = {};
@@ -2099,6 +2123,7 @@ end tell`;
         ...(axThenClicked !== undefined ? { thenClicked: axThenClicked } : {}),
         ...(axThenScrolled !== undefined ? { thenScrolled: axThenScrolled } : {}),
         ...(axThenPressedKeys !== undefined ? { thenPressedKeys: axThenPressedKeys } : {}),
+        ...(axThenReadAttrValue !== undefined ? { thenReadAttr: axThenReadAttr, thenReadAttrValue: axThenReadAttrValue } : {}),
         ...(axScreenChanged !== undefined ? { screenChanged: axScreenChanged } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
