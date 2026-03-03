@@ -70,6 +70,9 @@ export function registerScrollTools(server: McpServer) {
       if (smooth && (toTop || toBottom)) {
         return errorResult("Cannot combine smooth with toTop/toBottom — smooth breaks into 3-line increments (9999 lines ÷ 3 = 3333 steps × 30ms = ~100s). Use toTop/toBottom without smooth for an instant single-event scroll.");
       }
+      if (smooth && (toLeft || toRight)) {
+        return errorResult("Cannot combine smooth with toLeft/toRight — horizontal destination scrolls use a single CGEvent; smooth only applies to vertical lines and would be silently skipped. Use toLeft/toRight without smooth.");
+      }
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       const needsBounds = app && (rawX === undefined || rawY === undefined);
       const needsResolve = !screenshotCoords && windowRelative && rawX !== undefined && rawY !== undefined;
