@@ -176,6 +176,8 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after typing to detect whether the UI changed. Returns screenChanged:bool in result. Adds ~400ms overhead. Cannot combine with fields."),
+        thenReadAttr: z.string().optional()
+          .describe("After typing, read the named AX attribute from the currently focused element (AXFocusedUIElement). E.g. 'AXValue' to confirm typed text was accepted, 'AXTitle' to verify focus. Returns thenReadAttr and value in result. Cannot combine with fields or returnValue."),
         fields: z.array(z.object({
           field: z.string().optional().describe("AX label/placeholder of the text field to target. Either 'field' or 'at' must be provided per entry."),
           at: z.object({
@@ -192,7 +194,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("Batch field filling: array of {field|at, value} objects. Each entry either finds a named AX input (field:'Label') or clicks screen coords (at:{x,y}), then types the value. Much faster than repeated type_text calls for multi-field forms."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, preKeys: userPreKeys, app, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, verifyChange, fields }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, preKeys: userPreKeys, app, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, verifyChange, thenReadAttr: ttThenReadAttr, fields }) => {
       // Require either text or fields
       if (text === undefined && !fields) {
         return errorResult("Provide 'text' to type a string, or 'fields' for batch form-filling (array of {field, value}).");
@@ -214,6 +216,12 @@ export function registerKeyboardTools(server: McpServer) {
       }
       if (verifyChange && fields) {
         return errorResult("Cannot combine verifyChange with fields — verifyChange applies to single-text typing only.");
+      }
+      if (ttThenReadAttr !== undefined && fields) {
+        return errorResult("Cannot combine thenReadAttr with fields — thenReadAttr applies to single-text typing only.");
+      }
+      if (ttThenReadAttr !== undefined && returnValue) {
+        return errorResult("Cannot combine thenReadAttr and returnValue — both read from the focused element after typing. Use thenReadAttr for a specific attribute, or returnValue for role/title/value summary.");
       }
 
       // Resolve windowTitle → numeric index
@@ -606,7 +614,19 @@ export function registerKeyboardTools(server: McpServer) {
         const screenChanged = afterHash !== "" && afterHash !== ttBeforeHash;
         ttChangeNote = ` screenChanged:${screenChanged}`;
       }
-      return textResult(`Typed: "${typedText}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${ttChangeNote}${appWarn}`, ...extra);
+      // thenReadAttr: read named AX attribute from globally focused element after typing
+      let ttReadNote = "";
+      if (ttThenReadAttr !== undefined) {
+        const traName = JSON.stringify(ttThenReadAttr);
+        const traScript = `ObjC.import('ApplicationServices');var s=$.AXUIElementCreateSystemWide();var fR=Ref();var c=$.AXUIElementCopyAttributeValue(s,'AXFocusedUIElement',fR);if(c!==0){'NONE'}else{var focused=fR[0];if(!focused){'NONE'}else{var vR=Ref();var c2=$.AXUIElementCopyAttributeValue(focused,${traName},vR);if(c2!==0){'ERR:'+c2}else{var v=ObjC.unwrap(vR[0]);v===null||v===undefined?'NULL':String(v)}}}`;
+        const traR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", traScript], { timeout: 3000 });
+        const raw = traR.stdout.trim();
+        const ttReadAttrValue = raw === "NULL" ? null : (raw.startsWith("ERR:") || raw === "NONE" || raw === "") ? undefined : raw;
+        if (ttReadAttrValue !== undefined) {
+          ttReadNote = `\n${ttThenReadAttr}: ${ttReadAttrValue}`;
+        }
+      }
+      return textResult(`Typed: "${typedText}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${ttChangeNote}${ttReadNote}${appWarn}`, ...extra);
     }
   );
 
