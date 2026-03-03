@@ -232,6 +232,11 @@ end tell`;
         return false;
       }
       const hasReturn = scanTopLevel(trimmed, (_ch, i, s) => !!s.slice(i).match(/^return[\s;(]/)) && !/^\s*\(function/.test(trimmed);
+      // Early validation: await inside iframe is unsupported — async polling uses main document's
+      // window.__sjsR, which is inaccessible from an iframe's contentWindow context.
+      if (iframe && scanTopLevel(trimmed, (_ch, i, s) => !!s.slice(i).match(/^await[\s(]/))) {
+        return errorResult("Cannot use await with iframe — async JavaScript is not supported in iframe context. The async polling mechanism stores results in the main document's window.__sjsR, which is not accessible from inside the iframe. Remove await and use synchronous code, or execute the async code without iframe in the main document.");
+      }
       // Detect multi-statement code: has top-level semicolons (not just inside strings/braces).
       // Single expressions like `document.title` work as `return __s(expr)`, but
       // `var x = 5; x + 10` becomes SyntaxError when wrapped that way.

@@ -715,8 +715,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 875 | safari/scrolling.ts | **FIX**: scroll_page pages+y silently ignores y — pages overrides y by converting viewport heights to pixels; now errors | Phase 4 |
 | 876 | safari/tabs.ts | **FIX**: safari_tabs select+index+url silently ignores url (index takes priority); close+url silently ignored; new+index silently ignored — all now error | Phase 4 |
 | 877 | screenshot.ts | **FIX**: screenshot+screen_parse app+region silently ignored app — when x/y/width/height region provided, app was silently dropped; now errors | Phase 4 |
+| 878 | safari/navigation.ts | **FIX**: safari_js iframe+await silently skipped async — hasAwait forced false when iframe set, giving confusing runtime error; now errors early with clear explanation | Phase 4 |
 
-## Current Iteration: 877
+## Current Iteration: 878
 
 ## Key Lessons
 
