@@ -912,6 +912,8 @@ end tell`;
           .describe("For 'pick' action: treat 'value' as a regex pattern (case-insensitive) and select the first option matching it. Useful for locale-aware selection where the exact option text varies (e.g. pickRegex:true, value:'english|anglais'). Requires action:'pick' and value. Cannot combine with pickIndex."),
         count: z.number().int().min(1).max(100).optional()
           .describe("Repeat increment/decrement this many times (default 1). Only for increment/decrement actions."),
+        stepTo: z.string().optional()
+          .describe("For increment/decrement: keep stepping until the element's value reaches this target (numeric comparison). E.g. stepTo:'75' steps a slider to 75. Stops at 200 steps max to prevent infinite loops. Cannot combine with count, trackChange, or waitForChange. Returns stepsUsed in result."),
         role: z.string().optional()
           .describe("Filter by role: 'button', 'checkbox', 'input', 'search', 'popup', 'slider', 'radio', 'text', 'image', 'menu', 'link', 'progress', 'disclosure', 'tab'. 'search' targets AXSearchField (native search boxes); 'input' matches text fields, text areas, and search fields."),
         group: z.string().optional()
@@ -980,7 +982,7 @@ end tell`;
           .describe("After performing the action, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after pressing a disclosure triangle (scroll to see new items)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -1047,6 +1049,18 @@ end tell`;
       }
       if (count !== undefined && action !== "increment" && action !== "decrement") {
         return errorResult(`'count' param is only for increment/decrement actions, not '${action}'.`);
+      }
+      if (stepTo !== undefined && action !== "increment" && action !== "decrement") {
+        return errorResult(`'stepTo' is only for increment/decrement actions — it steps a slider to a target value.`);
+      }
+      if (stepTo !== undefined && count !== undefined) {
+        return errorResult("Cannot combine stepTo and count — stepTo steps until target value is reached; count repeats a fixed number of times.");
+      }
+      if (stepTo !== undefined && trackChange) {
+        return errorResult("Cannot combine stepTo and trackChange — stepTo already tracks the value through each step.");
+      }
+      if (stepTo !== undefined && waitForChange !== undefined) {
+        return errorResult("Cannot combine stepTo and waitForChange — they both track value changes; use stepTo for slider targeting.");
       }
       if (exact && regexMatch) {
         return errorResult("Cannot combine exact and regex — regex already resolves to an exact match internally.");
@@ -1534,6 +1548,12 @@ end tell`;
         text: searchText, roleFilter, index: resolvedIndex, mode: "action", actionLine, group, window: windowIndex, exact: useExact,
         readBeforeAction: effectiveTrackChange,
       });
+      // stepTo: build a single-step script (count=1) for the stepping loop
+      const stepScript = stepTo !== undefined ? buildAXFindScript({
+        processLine: buildAXProcessLine(app),
+        text: searchText, roleFilter, index: resolvedIndex, mode: "action", actionLine: singleAction,
+        group, window: windowIndex, exact: useExact,
+      }) : "";
 
       // waitEnabled: run action directly and retry if element is disabled — avoids 2 AX traversals in happy path
       // (ACTION_ERROR output now includes elEnabled at lines[3] so we can detect disabled vs real errors)
@@ -1640,11 +1660,35 @@ end tell`;
       const elText = lines[1];
       const axRole = lines[2];
       const elEnabled = lines[3] !== "0";
-      const newVal = lines.length > 4 ? lines[4] : undefined;
+      let newVal = lines.length > 4 ? lines[4] : undefined;
       // Parse coordinates (lines 5-10: cx, cy, x, y, w, h)
       const hasCoordsLines = lines.length >= 11;
       // trackChange/waitForChange: beforeVal is appended as lines[11] when readBeforeAction was set
       const beforeVal = (effectiveTrackChange && lines.length > 11) ? lines[11] : undefined;
+
+      // stepTo: keep stepping until target value reached (max 200 steps)
+      let stepsUsed: number | undefined;
+      if (stepTo !== undefined && stepScript) {
+        const numTarget = parseFloat(stepTo);
+        stepsUsed = 1; // first action already done above
+        const maxSteps = 200;
+        while (stepsUsed < maxSteps) {
+          // Check if target reached (exact string match or numeric comparison)
+          const numCurrent = parseFloat(newVal ?? "");
+          const targetReached = newVal === stepTo ||
+            (!isNaN(numTarget) && !isNaN(numCurrent) && (
+              (action === "increment" && numCurrent >= numTarget) ||
+              (action === "decrement" && numCurrent <= numTarget)
+            ));
+          if (targetReached) break;
+          await new Promise(res => setTimeout(res, 30)); // small delay between steps
+          const sr = await execCommand("/usr/bin/osascript", ["-e", stepScript], { timeout: 5000 });
+          if (sr.exitCode !== 0) break;
+          const sl = sr.stdout.trimEnd().split("\n");
+          if (sl[0] === "OK" && sl.length > 4) newVal = sl[4];
+          stepsUsed++;
+        }
+      }
 
       // verifyChange: take after screenshot and compare hashes
       let axScreenChanged: boolean | undefined;
@@ -1833,6 +1877,7 @@ end tell`;
           waitForChange: waitForChangeResult,
         } : {}),
         ...(axActionScrollSteps > 0 ? { scrolledSteps: axActionScrollSteps } : {}),
+        ...(stepsUsed !== undefined ? { stepsUsed } : {}),
         ...(thenPressed !== undefined ? { thenPressed } : {}),
         ...(axThenTyped !== undefined ? { thenTyped: axThenTyped, submitted: axThenTypeSubmit === true } : {}),
         ...(axThenClicked !== undefined ? { thenClicked: axThenClicked } : {}),
