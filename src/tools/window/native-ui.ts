@@ -819,6 +819,8 @@ end tell`;
           .describe("App name. If omitted, uses frontmost app."),
         text: z.string().optional()
           .describe("Text to search for (case-insensitive substring match on element label/value/description). Omit to use role+near positioning (text-free mode requires near+role)."),
+        texts: z.array(z.string()).optional()
+          .describe("Array of candidate texts to try in order — performs the action on the first one found. Use when element label varies by state or context (e.g. texts:['Save','OK','Apply']). Cannot combine with text, regex, near, or nearText."),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
         regex: z.boolean().optional()
@@ -883,8 +885,8 @@ end tell`;
           .describe("Timeout in ms for confirmText polling (default 3000ms)."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout }) => {
-      const text = textParam ?? "";
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout }) => {
+      let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
         return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
@@ -895,12 +897,31 @@ end tell`;
         if (resolved === null) return errorResult(`No window with title containing "${windowTitle}" found in ${app ?? "frontmost app"}.`);
         windowIndex = resolved;
       }
+      // Validate texts[] conflicts
+      if (texts && texts.length > 0) {
+        if (textParam !== undefined) return errorResult("Cannot combine text and texts — use one or the other. texts[] tries each candidate in order; text matches a single label.");
+        if (regexMatch) return errorResult("Cannot combine texts and regex — regex applies to a single text pattern. Use text+regex for pattern matching.");
+        if (near || nearText) return errorResult("Cannot combine texts with near/nearText — proximity disambiguation requires a single resolved text.");
+      }
+      // texts[]: try each candidate, use first found
+      if (texts && texts.length > 0) {
+        let resolved: string | null = null;
+        for (const t of texts) {
+          const s = buildAXFindScript({ processLine: buildAXProcessLine(app), text: t, roleFilter, group, window: windowIndex, mode: "click" });
+          const r = await execCommand("/usr/bin/osascript", ["-e", s], { timeout: 10000 });
+          if (r.exitCode === 0 && r.stdout.trimEnd().split("\n")[0] === "FOUND") { resolved = t; break; }
+        }
+        if (resolved === null) {
+          return errorResult(`None of the candidate texts were found in ${app ?? "frontmost app"}: ${texts.map(t => `"${t}"`).join(", ")}`);
+        }
+        text = resolved;
+      }
       // Validate action-specific params
       if (!text && regexMatch) {
         return errorResult("regex requires non-empty text.");
       }
       if (!text && !near && !nearText) {
-        return errorResult("Provide 'text' to find the element by label, 'near' + 'role' to find by position (text-free mode), or 'nearText' to find by proximity to an anchor element.");
+        return errorResult("Provide 'text' to find the element by label, 'texts' with candidate labels, 'near' + 'role' to find by position (text-free mode), or 'nearText' to find by proximity to an anchor element.");
       }
       if (near && nearText) {
         return errorResult("Cannot combine near and nearText — use one or the other.");
