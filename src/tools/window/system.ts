@@ -185,9 +185,11 @@ end tell`;
           .describe("If true, return {exists:false} instead of an error when the element is not found on timeout. Useful for non-blocking 'does this element exist?' checks: wait_for_ui(text:'Premium', timeout:500, optional:true) returns {exists:false} if not found. Cannot combine with gone (use gone without optional — absence IS the expected state)."),
         thenFocus: z.boolean().optional()
           .describe("After element is found, set AX focus on it via JXA (sets AXFocused=true at element center). Moves keyboard focus without a mouse click. Useful for keyboard workflows: wait for a text field to appear, then focus it and press_key to interact. Returns {focused:bool} in result."),
+        thenReadAttr: z.string().optional()
+          .describe("After element is found, read the named AX attribute from it via JXA hit-test at its center coordinates. E.g. 'AXURL' to read a link's URL, 'AXDocument' for a document path, 'AXFilename' for a filename. Returns {thenReadAttr, thenReadAttrValue} in result. Cannot combine with gone."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -302,6 +304,9 @@ end tell`;
       }
       if (isOptional && gone) {
         return errorResult("Cannot combine optional and gone — gone already succeeds when the element disappears. optional only changes timeout behavior (returns {exists:false} instead of error); for gone mode, timeout means element never disappeared which IS an error.");
+      }
+      if (thenReadAttr !== undefined && gone) {
+        return errorResult("Cannot combine thenReadAttr and gone — gone waits for element disappearance so there is no element to read an attribute from.");
       }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
@@ -787,6 +792,26 @@ end tell`;
                 `code===0?'OK':'ERR:'+code}`;
               const focusR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", focusScript], { timeout: 3000 });
               info.focused = focusR.exitCode === 0 && focusR.stdout.trim() === "OK";
+            }
+            // thenReadAttr: read named AX attribute of found element via JXA hit-test
+            if (thenReadAttr !== undefined && info.center) {
+              const fc = info.center as { x: number; y: number };
+              const traName = JSON.stringify(thenReadAttr);
+              const traScript =
+                `ObjC.import('ApplicationServices');` +
+                `var s=$.AXUIElementCreateSystemWide();var r=Ref();` +
+                `$.AXUIElementCopyElementAtPosition(s,${fc.x},${fc.y},r);` +
+                `var h=r[0];if(!h){'NOEL'}else{` +
+                `var vR=Ref();var c=$.AXUIElementCopyAttributeValue(h,${traName},vR);` +
+                `if(c!==0){'ERR:'+c}else{var v=ObjC.unwrap(vR[0]);` +
+                `v===null||v===undefined?'NULL':String(v)}}`;
+              const traR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", traScript], { timeout: 3000 });
+              const raw = traR.stdout.trim();
+              const thenReadAttrValue = raw === "NULL" ? null : (raw.startsWith("ERR:") || raw === "NOEL") ? undefined : raw;
+              if (thenReadAttrValue !== undefined) {
+                info.thenReadAttr = thenReadAttr;
+                info.thenReadAttrValue = thenReadAttrValue;
+              }
             }
             // thenGone: second poll phase — wait for element to disappear after it was found
             if (thenGone !== undefined) {

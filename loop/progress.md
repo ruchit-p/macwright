@@ -840,7 +840,15 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1016 | native-ui.ts | **FEAT**: ax_action `getActions` action — lists all AX action names supported by element via AXUIElementCopyActionNames. Returns {actions:string[]} for discovery (e.g. AXPress, AXConfirm, AXShowMenu) | Phase 5 |
 | 1017 | native-ui.ts | **FEAT**: ax_read_table `columns` — filter returned cells to specific 0-based column indices. Applied to headers, rows, findRow cells, and markdown output. No AppleScript changes needed — TypeScript post-processing | Phase 5 |
 
-## Current Iteration: 1017
+| 1018 | progress.md | **DOCS**: update progress.md with iterations 1009-1017 | Docs |
+| 1019 | mouse.ts | **FEAT**: hover_and_wait `thenClickText`+`thenClickExact`+`thenClickTimeout` — after hover+wait, click a different AX element by label. Reduces hover→ax_click pattern to one call | Phase 3 |
+| 1020 | system.ts | **FEAT**: wait_for_ui `thenFocus` — set AX focus (AXFocused=true) on found element. JXA hit-test at element center. Returns {focused:bool} in info | Phase 4 |
+| 1021 | keyboard.ts | **FEAT**: type_text `preKeys` — press named keys BEFORE typing (after escape/clear/position). Uses buildPressKeyAS with 80ms delays. Imports buildPressKeyAS from native-ui.ts | Phase 3 |
+| 1022 | native-ui.ts | **FEAT**: ax_action `valueMode` — 'replace'(default)/'append'/'prepend' for setValue. Reads current value first, combines. Only valid for setValue action | Phase 3 |
+| 1023 | native-ui.ts | **FEAT**: ax_action `thenReadAttr` — after action completes, JXA hit-test at element coords reads named AX attribute. Returns {thenReadAttr, thenReadAttrValue} | Phase 5 |
+| 1024 | native-ui.ts | **FEAT**: ax_click `thenReadAttr` — after click, JXA hit-test at element coords reads named AX attribute. Returns {thenReadAttr, thenReadAttrValue}. Mirrors ax_action thenReadAttr | Phase 5 |
+
+## Current Iteration: 1024
 
 ## Key Lessons
 
