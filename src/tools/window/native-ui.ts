@@ -653,8 +653,8 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
         regex: z.boolean().optional()
           .describe("If true, text is treated as a regex pattern (case-insensitive). Overrides 'exact'. Use for complex matching like 'Save.*As' or '\\\\d+ items'."),
-        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick", "focus", "getValue"])
-          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element. 'getValue' reads the element's current value without performing any action (useful for verification)."),
+        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick", "focus", "getValue", "listOptions"])
+          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element. 'getValue' reads the element's current value without performing any action (useful for verification). 'listOptions' reads all available options from a popup/combobox without opening it — returns an options[] array."),
         value: z.string().optional()
           .describe("Value to set (for 'setValue' on text fields, or for 'pick' to select a popup option by its title)"),
         count: z.number().int().min(1).max(100).optional()
@@ -742,7 +742,7 @@ export function registerNativeUITools(server: McpServer) {
       if (scrollUntilFound && !text) {
         return errorResult("scrollUntilFound requires text — it searches for the element by text label while scrolling.");
       }
-      if (scrollUntilFound && (action === "scrollToVisible" || action === "pick")) {
+      if (scrollUntilFound && (action === "scrollToVisible" || action === "pick" || action === "listOptions")) {
         return errorResult(`scrollUntilFound cannot be combined with action '${action}'.`);
       }
       if ((scrollDirection || scrollStep !== undefined) && !scrollUntilFound) {
@@ -947,6 +947,85 @@ end tell`;
           element: pLines[1] || text,
           picked: pLines[2] || value,
           ...(pLines[3] ? { newValue: pLines[3] } : {}),
+        }), ...extra);
+      }
+
+      if (action === "listOptions") {
+        if (!text) {
+          return errorResult("'listOptions' action requires 'text' to identify which popup or combobox to read.");
+        }
+        const listOptScript = `tell application "System Events"
+${buildAXProcessLine(app)}
+set w to window ${windowIndex ?? 1}
+set allEls to entire contents of ${group ? resolveGroupPath(group) : "w"}
+set lb to ASCII character 10
+set searchStr to ${JSON.stringify(searchText)}
+repeat with el in allEls
+try
+set r to role of el
+if r is "AXPopUpButton" or r is "AXComboBox" then
+set elText to ""
+try
+set v to value of el
+set elText to (v as string)
+end try
+set matched to false
+ignoring case
+if elText ${useExact ? "is" : "contains"} searchStr then set matched to true
+end ignoring
+if matched then
+set titles to {}
+try
+set mItems to every menu item of menu 1 of el
+repeat with mi in mItems
+try
+set mt to title of mi as string
+if mt is not missing value and mt is not "" then
+set end of titles to mt
+end if
+end try
+end repeat
+end try
+set joinedTitles to ""
+repeat with t in titles
+if joinedTitles is "" then
+set joinedTitles to t
+else
+set joinedTitles to joinedTitles & lb & t
+end if
+end repeat
+return "OPTIONS" & lb & elText & lb & joinedTitles
+end if
+end if
+end try
+end repeat
+return "NOTFOUND"
+end tell
+end tell`;
+        const deadline2 = retryTimeout ? Date.now() + retryTimeout : 0;
+        let optR: { stdout: string; stderr: string; exitCode: number } | undefined;
+        while (true) {
+          optR = await execCommand("/usr/bin/osascript", ["-e", listOptScript], { timeout: 10000 });
+          const optOut = optR.stdout.trimEnd();
+          if (optR.exitCode === 0 && optOut !== "NOTFOUND") break;
+          if (deadline2 && Date.now() < deadline2) { await new Promise(r => setTimeout(r, 500)); continue; }
+          break;
+        }
+        const optOut = optR!.stdout.trimEnd();
+        if (optR!.exitCode !== 0 || optOut === "NOTFOUND") {
+          const extra2 = screenshot ? await afterAction(undefined, true) : [];
+          return errorResult(`Could not find popup/combobox "${text}"${app ? ` in ${app}` : ""}`, ...extra2);
+        }
+        const optLines = optOut.split("\n");
+        const currentValue = optLines[1] || "";
+        const options = optLines.slice(2).filter(l => l.length > 0);
+        const extra = await afterAction(wait, screenshot);
+        return textResult(JSON.stringify({
+          action: "listOptions",
+          element: text,
+          currentValue,
+          options,
+          count: options.length,
         }), ...extra);
       }
 
