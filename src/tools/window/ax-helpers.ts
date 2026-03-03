@@ -636,3 +636,19 @@ export async function readFocusedElement(app?: string): Promise<{ role: string; 
   } catch { /* ignore */ }
   return null;
 }
+
+// Resolve window by title substring match. Returns 1-based window index, or null if not found.
+// Used when callers provide windowTitle instead of a numeric window index.
+export async function resolveWindowTitle(app: string | undefined, windowTitle: string): Promise<number | null> {
+  const processLine = buildAXProcessLine(app);
+  const escaped = windowTitle.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const script = `tell application "System Events"\n${processLine}\n` +
+    `set wCount to count of windows\n` +
+    `repeat with i from 1 to wCount\n` +
+    `try\nif title of window i contains "${escaped}" then return i\nend try\n` +
+    `end repeat\nreturn 0\nend tell\nend tell`;
+  const r = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+  if (r.exitCode !== 0) return null;
+  const idx = parseInt(r.stdout.trim(), 10);
+  return idx > 0 ? idx : null;
+}

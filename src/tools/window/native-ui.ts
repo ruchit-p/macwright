@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, buildAXFindAllScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic } from "./ax-helpers.js";
+import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, buildAXFindAllScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic, resolveWindowTitle } from "./ax-helpers.js";
 import { ensureOmniParser, omniParserRequest } from "../screenshot.js";
 
 // Visual fallback: use OmniParser to find an element by text and compute click coordinates.
@@ -149,6 +149,8 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc. Match with read_ui(window:N) to target same window."),
+        windowTitle: z.string().optional()
+          .describe("Target window by title substring instead of index. E.g. windowTitle:'My Document' finds the window whose title contains 'My Document'. Cannot combine with 'window'."),
         index: z.number().optional()
           .describe("0-based index when multiple elements match (default: 0, first match)"),
         modifiers: z.array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"])).optional()
@@ -219,8 +221,18 @@ export function registerNativeUITools(server: McpServer) {
           .describe("After clicking, press this named key. Named keys: return, tab, space, delete, backspace, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, enter. Single characters also work (e.g. 'a'). Use 'space' to toggle checkboxes/selections, 'delete' to remove selected items, 'return' to confirm. Cannot combine with thenType (use thenTypeSubmit instead for Return after typing)."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress }) => {
       const text = textParam ?? "";
+      // Resolve windowTitle → windowIndex if needed
+      if (windowTitle !== undefined && windowIndexRaw !== undefined) {
+        return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
+      }
+      let windowIndex = windowIndexRaw;
+      if (windowTitle !== undefined) {
+        const resolved = await resolveWindowTitle(app, windowTitle);
+        if (resolved === null) return errorResult(`No window with title containing "${windowTitle}" found in ${app ?? "frontmost app"}.`);
+        windowIndex = resolved;
+      }
       // Validate: must provide text OR (near+role) to identify target element
       if (!text && !near && !nearText) {
         return errorResult("Provide 'text' to identify the element, 'near' + 'role' to click the closest element of that role near a screen position, or 'nearText' to click an element near a labeled anchor.");
@@ -804,6 +816,8 @@ end tell`;
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc."),
+        windowTitle: z.string().optional()
+          .describe("Target window by title substring instead of index. Cannot combine with 'window'."),
         index: z.number().optional()
           .describe("0-based index when multiple elements match (default: 0)"),
         timeout: z.number().optional()
@@ -848,8 +862,18 @@ end tell`;
           .describe("Timeout in ms for confirmText polling (default 3000ms)."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout }) => {
       const text = textParam ?? "";
+      // Resolve windowTitle → windowIndex if needed
+      if (windowTitle !== undefined && windowIndexRaw !== undefined) {
+        return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
+      }
+      let windowIndex = windowIndexRaw;
+      if (windowTitle !== undefined) {
+        const resolved = await resolveWindowTitle(app, windowTitle);
+        if (resolved === null) return errorResult(`No window with title containing "${windowTitle}" found in ${app ?? "frontmost app"}.`);
+        windowIndex = resolved;
+      }
       // Validate action-specific params
       if (!text && regexMatch) {
         return errorResult("regex requires non-empty text.");

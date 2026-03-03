@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry, buildAXFindAllScript, buildAXProcessLine, axScanDiagnostic, buildAXFindScript, axRetryLoop } from "./ax-helpers.js";
+import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry, buildAXFindAllScript, buildAXProcessLine, axScanDiagnostic, buildAXFindScript, axRetryLoop, resolveWindowTitle } from "./ax-helpers.js";
 import { buildPressKeyAS } from "./native-ui.js";
 import { ensureOmniParser, omniParserRequest } from "../screenshot.js";
 
@@ -124,6 +124,8 @@ end tell`;
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost). Use 2 for second window, etc."),
+        windowTitle: z.string().optional()
+          .describe("Target window by title substring instead of index. Cannot combine with 'window'."),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
         regex: z.boolean().optional()
@@ -173,8 +175,18 @@ end tell`;
           .describe("After wait condition is met (element found or gone), press this named key. Named keys: return, tab, space, delete, esc, escape, arrow-up, arrow-down, arrow-left, arrow-right, enter. Single chars also work. Use 'esc' to dismiss a dialog after waiting for it to appear, 'return' to confirm, 'space' to toggle. Cannot combine with typeAfter or clickAfter."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress }) => {
       const text = textParam ?? "";
+      // Resolve windowTitle → windowIndex if needed
+      if (windowTitle !== undefined && windowIndexRaw !== undefined) {
+        return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
+      }
+      let windowIndex = windowIndexRaw;
+      if (windowTitle !== undefined) {
+        const resolved = await resolveWindowTitle(app, windowTitle);
+        if (resolved === null) return errorResult(`No window with title containing "${windowTitle}" found in ${app ?? "frontmost app"}.`);
+        windowIndex = resolved;
+      }
       // Validate conflicting params
       if (!text && !texts?.length && !role) {
         return errorResult("Provide at least one of: 'text', 'texts', or 'role'. Without any filter, wait_for_ui would match all UI elements.");

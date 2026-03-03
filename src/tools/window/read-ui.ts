@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult, getWindowBounds, getAllDisplayBounds, getScreenshotScale } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { resolveGroupPath, buildAXProcessLine, axTextExtractAS, buildAXFindScript, axRetryLoop } from "./ax-helpers.js";
+import { resolveGroupPath, buildAXProcessLine, axTextExtractAS, buildAXFindScript, axRetryLoop, resolveWindowTitle } from "./ax-helpers.js";
 
 // Shared AppleScript: fallback from title to description (used 7+ times in read_ui script)
 const asTitleFallback = `if t is missing value or (length of (t as string)) is 0 then
@@ -28,6 +28,8 @@ export function registerReadUITool(server: McpServer) {
         app: z.string().optional().describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost window). Use 2 for second window, etc."),
+        windowTitle: z.string().optional()
+          .describe("Target window by title substring instead of index. E.g. windowTitle:'My Document' reads the window whose title contains 'My Document'. Cannot combine with 'window'."),
         role: z.string().optional()
           .describe("Filter by role: 'text', 'button', 'input', 'search', 'checkbox', 'popup', 'slider', 'radio', 'image', 'link', 'progress', 'disclosure' (expand/collapse triangles), 'tab' (tab control items), 'stepper' (AXStepper number spinners with up/down controls). 'search' targets AXSearchField; 'input' matches text fields, text areas, and search fields."),
         text: z.string().optional()
@@ -91,8 +93,19 @@ export function registerReadUITool(server: McpServer) {
           .describe("Max scroll steps for collectAll. Default: 20 (stops earlier if no new elements found). Total scroll ≈ collectAllStep × collectAllMaxSteps lines."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps }) => {
       const t0 = Date.now();
+
+      // Resolve windowTitle → windowIndex if needed
+      if (windowTitle !== undefined && windowIndexRaw !== undefined) {
+        return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
+      }
+      let windowIndex = windowIndexRaw;
+      if (windowTitle !== undefined) {
+        const resolved = await resolveWindowTitle(app, windowTitle);
+        if (resolved === null) return errorResult(`No window with title containing "${windowTitle}" found in ${app ?? "frontmost app"}.`);
+        windowIndex = resolved;
+      }
 
       // Validate conflicting params
       if (exactMatch && regexMatch) {
@@ -681,7 +694,7 @@ end tell`;
 
       const headerParts = lines[0].split("\t");
       const appName = headerParts[0] || processName;
-      const windowTitle = headerParts[1] || "";
+      const windowTitleHeader = headerParts[1] || "";
       const totalAXElements = parseInt(headerParts[2] || "0", 10);
       const sheetInfo = headerParts[3] || "";
       const focusInfo = headerParts[4] || "";
@@ -966,7 +979,7 @@ end tell`;
         : filtered;
       const output: Record<string, unknown> = {
         app: appName,
-        window: windowTitle || undefined,
+        window: windowTitleHeader || undefined,
         elements: outputElements,
         total: filtered.length,
         axElements: totalAXElements,
