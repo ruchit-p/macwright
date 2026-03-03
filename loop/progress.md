@@ -660,8 +660,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 820 | native-ui.ts | **FIX**: ax_action near role-only mode index mismatch — when text="" and nearest element has a label, extract that label + compute correct same-text index instead of using wrong all-elements index. Label-free near now errors helpfully. Fix text="" + pick validation | Phase 4 |
 | 821 | menu.ts | **FEAT**: click_menu_item search checks 2 levels of submenus — previously only 1. Now finds items like 'Edit > Find > Find Next' when searching 'Find Next'. Returns SUB2 format with full 4-element path | Phase 2 |
 | 822 | native-ui.ts | **FIX**: ax_action near role-only mode — fail fast when no elements within radius (prevents silent wrong-element match), and when no elements of role found at all (clear error vs confusing NOTFOUND) | Phase 4 |
+| 823 | system.ts | **FIX**: wait_for_ui near conflict validations — near+texts (buildAXFindAllScript only handles single text), near+value (value not read by buildAXFindAllScript), near+index (conflicting disambiguation methods) | Phase 4 |
+| 824 | native-ui.ts | **FIX**: ax_click/ax_action near conflict validations — ax_click: near+index (silently ignored), near+scrollToVisible (not supported in near mode), near+waitEnabled (axScript empty in near path); ax_action: near+index (user index overwritten) | Phase 4 |
+| 825 | native-ui.ts | **FEAT**: ax_drag fromIndex/toIndex/timeout params — fromIndex/toIndex disambiguate when multiple elements share same label (passes to buildAXFindScript + axClickCacheKey); timeout enables retry on element not found | Phase 4 |
 
-## Current Iteration: 822
+## Current Iteration: 825
 
 ## Key Lessons
 
