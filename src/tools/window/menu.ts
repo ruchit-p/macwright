@@ -3,6 +3,12 @@ import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 
+// Session-level shortcut cache — menu shortcuts don't change during a session, so shortcutOnly calls are cached forever
+const _shortcutCache = new Map<string, { shortcut: string | null; enabled: boolean }>();
+function shortcutCacheKey(app: string | undefined, menuPath: string[]): string {
+  return `${(app ?? "").toLowerCase()}|${menuPath.map(s => s.toLowerCase()).join(">")}`;
+}
+
 // Wrap AppleScript body in tell System Events + tell process targetProc
 function wrapTellProcess(processLine: string, body: string): string {
   return `tell application "System Events"\n${processLine}\ntell process targetProc\n${body}\nend tell\nend tell`;
@@ -258,10 +264,18 @@ return output`);
         return textResult(result.stdout.trimEnd());
       }
 
-      // Shortcut-only mode: read shortcut without clicking
+      // Shortcut-only mode: read shortcut without clicking (cached for session — shortcuts don't change)
       if (shortcutOnly) {
         if (menuPath.length < 2) {
           return errorResult("menuPath needs at least 2 elements for shortcutOnly (e.g. ['File', 'Save']).");
+        }
+        const ck = shortcutCacheKey(app, menuPath);
+        const cached = _shortcutCache.get(ck);
+        if (cached) {
+          const info: Record<string, unknown> = { menuItem: menuPath.join(" > "), cached: true };
+          if (cached.shortcut) info.shortcut = cached.shortcut; else info.shortcut = null;
+          if (!cached.enabled) info.enabled = false;
+          return textResult(JSON.stringify(info));
         }
         const ref = buildMenuItemRef(menuPath);
         const shortcutScript = wrapTellProcess(processLine, `set mi to ${ref}
@@ -276,10 +290,11 @@ return shortcut & "|" & (isEnabled as string)`);
           return errorResult(`Failed to read shortcut for [${menuPath.join(" > ")}]: ${scResult.stderr}`);
         }
         const [sc, en] = scResult.stdout.trim().split("|");
+        const entry = { shortcut: sc || null, enabled: en !== "false" };
+        _shortcutCache.set(ck, entry);
         const info: Record<string, unknown> = { menuItem: menuPath.join(" > ") };
-        if (sc) info.shortcut = sc;
-        else info.shortcut = null;
-        if (en === "false") info.enabled = false;
+        if (entry.shortcut) info.shortcut = entry.shortcut; else info.shortcut = null;
+        if (!entry.enabled) info.enabled = false;
         return textResult(JSON.stringify(info));
       }
 
