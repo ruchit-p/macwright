@@ -391,8 +391,9 @@ JSON.stringify(result);
         if (mr.exitCode !== 0) {
           return errorResult(`Failed to ${minimize ? "minimize" : "restore"} ${app}: ${mr.stderr}`);
         }
-        const extra = await afterAction(undefined, screenshot);
-        return textResult(JSON.stringify({ [minimize ? "minimized" : "restored"]: app }), ...extra);
+        // Parallelize: screenshot + window info (both read-only after minimize/restore)
+        const [extra, winInfo] = await Promise.all([afterAction(undefined, screenshot), getWindowInfo(app)]);
+        return textResult(JSON.stringify({ [minimize ? "minimized" : "restored"]: app, ...winInfo }), ...extra);
       }
       // Toggle fullscreen
       if (fullscreen !== undefined) {
@@ -402,8 +403,9 @@ JSON.stringify(result);
           return errorResult(`Failed to ${fullscreen ? "enter" : "exit"} fullscreen for ${app}: ${fr.stderr}`);
         }
         await new Promise(r => setTimeout(r, 500)); // fullscreen animation takes time
-        const extra = await afterAction(undefined, screenshot);
-        return textResult(JSON.stringify({ fullscreen, app }), ...extra);
+        // Parallelize: screenshot + window info (both read-only after fullscreen toggle)
+        const [extra, winInfo] = await Promise.all([afterAction(undefined, screenshot), getWindowInfo(app)]);
+        return textResult(JSON.stringify({ fullscreen, app, ...winInfo }), ...extra);
       }
       // Get current bounds + display info in parallel (both are independent osascript calls)
       const needsBounds = x === undefined || y === undefined || width === undefined || height === undefined;
