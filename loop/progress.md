@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 960
+## Current Iteration: 961
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -799,6 +799,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 957 | system.ts | **FEAT**: wait_for_ui `nearText`+`nearTextExact` — anchor-based near: finds anchor element by label, uses its center as near coord for proximity-based wait. `hasNear` flag unifies near+nearText logic in poll loop. Cannot combine with near/gone/texts | Phase 5 |
 | 958 | native-ui.ts | **FEAT**: ax_click `setChecked` — idempotent toggle: reads current checkbox/tab/disclosure state via JXA hit-test before clicking; if already matches desired state, returns {alreadyCorrect:true} without clicking. setChecked:true ensures checked; setChecked:false ensures unchecked. Eliminates "check if checked then click" pattern | Phase 4 |
 | 959 | native-ui.ts | **FEAT**: ax_action `listOptions` adds `selectedIndex` (0-based index of currentValue in options[]) + `ensureValue` param (setValue only): reads current value first, skips action if already matches → {alreadyCorrect:true}. Prevents unnecessary AX value changes that trigger events | Phase 4 |
+| 960 | native-ui.ts | **FEAT**: ax_click `confirmText`+`confirmTextTimeout` — post-click verification: polls AX tree until specified text APPEARS (vs waitForGone which watches clicked element disappear). Confirms click triggered expected response ('Saved', new dialog, etc). Returns {confirmed:bool, confirmedAfterMs:N}. Cannot combine with waitForGone | Phase 4 |
 
 ## Key Lessons
 

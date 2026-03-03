@@ -181,6 +181,10 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If element is found but disabled, retry every 500ms up to this timeout (ms). Useful for buttons that become enabled after form completion."),
         waitForGone: z.number().optional()
           .describe("After clicking, poll until this element disappears from the AX tree — confirms the click triggered navigation, modal dismissal, or deletion. Value is max wait time in ms. Returns {gone:true, goneAfterMs:N} on success or {gone:false} on timeout."),
+        confirmText: z.string().optional()
+          .describe("After clicking, wait for this text to APPEAR in the AX tree — confirms the action triggered the expected response (e.g. 'Saved', 'Error', a new dialog). Complementary to waitForGone (which watches clicked element disappear). Returns {confirmed:true, confirmedAfterMs:N} or {confirmed:false} on timeout."),
+        confirmTextTimeout: z.number().optional()
+          .describe("Timeout in ms for confirmText polling (default 3000ms). Each poll interval is 300ms."),
         near: z.object({
           x: z.number().describe("X coordinate (screen pixels by default, or screenshot pixels if screenshotCoords:true)"),
           y: z.number().describe("Y coordinate"),
@@ -215,7 +219,7 @@ export function registerNativeUITools(server: McpServer) {
           .describe("After clicking, press this named key. Named keys: return, tab, space, delete, backspace, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, enter. Single characters also work (e.g. 'a'). Use 'space' to toggle checkboxes/selections, 'delete' to remove selected items, 'return' to confirm. Cannot combine with thenType (use thenTypeSubmit instead for Return after typing)."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress }) => {
       const text = textParam ?? "";
       // Validate: must provide text OR (near+role) to identify target element
       if (!text && !near && !nearText) {
@@ -246,6 +250,15 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (waitForGone !== undefined && verify) {
         return errorResult("Cannot combine waitForGone and verify — they are alternative post-click verification strategies. Use waitForGone to confirm element disappeared, or verify to check its new state.");
+      }
+      if (confirmText !== undefined && waitForGone !== undefined) {
+        return errorResult("Cannot combine confirmText and waitForGone — they are both post-click verification methods. Use confirmText to wait for new element to appear, or waitForGone to watch clicked element disappear.");
+      }
+      if (confirmText !== undefined && hoverOnly) {
+        return errorResult("confirmText requires a click — cannot combine with hoverOnly.");
+      }
+      if (confirmTextTimeout !== undefined && confirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText — provide the text to wait for after clicking.");
       }
       if (exact && regexMatch) {
         return errorResult("Cannot combine exact and regex — regex already resolves to an exact match internally.");
@@ -593,6 +606,27 @@ export function registerNativeUITools(server: McpServer) {
         if (!goneInfo) goneInfo = { gone: false };
       }
 
+      // confirmText: poll until a DIFFERENT element appears in the AX tree (post-click verification)
+      let confirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string } | undefined;
+      if (confirmText !== undefined) {
+        const confirmScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: confirmText, mode: "click", window: windowIndex, group,
+        });
+        const confirmDeadline = Date.now() + (confirmTextTimeout ?? 3000);
+        const confirmMs = Date.now();
+        while (Date.now() < confirmDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
+          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
+            const cLines = cr.stdout.trimEnd().split("\n");
+            confirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || confirmText };
+            break;
+          }
+        }
+        if (!confirmInfo) confirmInfo = { confirmed: false };
+      }
+
       // autoRetry: for binary-state elements (checkbox/radio/tab/disclosure), detect click misses.
       // Reads pre-click state via JXA hit-test, then post-click state. If unchanged, re-finds element
       // with fresh AX lookup and retries once (handles cases where element moved since initial lookup).
@@ -722,6 +756,7 @@ end tell`;
         ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
         ...(verifyInfo ? { verify: verifyInfo } : {}),
         ...(goneInfo ? { waitForGone: goneInfo } : {}),
+        ...(confirmInfo ? { confirmText: confirmInfo } : {}),
         ...(retryInfo ? { autoRetry: retryInfo } : {}),
         ...(scrollStepsUsed > 0 ? { scrolledSteps: scrollStepsUsed } : {}),
         ...(thenTyped !== undefined ? { thenTyped, submitted: thenTypeSubmit === true } : {}),
