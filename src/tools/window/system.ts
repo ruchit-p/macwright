@@ -1,8 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry } from "./ax-helpers.js";
+import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry, buildAXFindAllScript, buildAXProcessLine } from "./ax-helpers.js";
 
 // Static JXA scripts (hoisted — no template vars, avoids string reconstruction per call)
 const jxaFrontmostName = `var se=Application('System Events');se.applicationProcesses.whose({frontmost:true})[0].name()`;
@@ -132,12 +132,20 @@ end tell`;
           .describe("If true, wait for element to be enabled (not just present). Useful for buttons that become enabled after form completion. If false, wait for element to become disabled."),
         clickAfter: z.boolean().optional()
           .describe("If true, automatically click the element center after finding it. Combines wait + click into one call. Only works when element has position/size."),
+        near: z.object({
+          x: z.number().describe("X coordinate"),
+          y: z.number().describe("Y coordinate"),
+          radius: z.number().optional().describe("Max distance in pixels (default 300). Only elements within this radius are considered."),
+        }).optional()
+          .describe("When multiple elements match, pick the one closest to this screen coordinate. Useful for position-specific waits (e.g. wait for a save button near a specific dialog). Combine with screenshotCoords:true for screenshot pixel coords."),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates."),
         notify: z.boolean().optional()
           .describe("If true, send a macOS notification when element is found (or times out). Useful for long waits."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, pollInterval, notify, screenshot }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, screenshotCoords, pollInterval, notify, screenshot }) => {
       const text = textParam ?? "";
       // Validate conflicting params
       if (!text && !texts?.length && !role) {
@@ -157,6 +165,9 @@ end tell`;
       }
       if (texts?.length && regexMatch) {
         return errorResult("Cannot combine texts and regex — regex only applies to the 'text' param. Use multiple wait_for_ui calls for regex matching of different patterns.");
+      }
+      if (near && gone) {
+        return errorResult("Cannot combine near and gone — gone waits for disappearance, near requires finding a positioned element.");
       }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
@@ -341,11 +352,63 @@ end tell`;
         return "NOTFOUND";
       }
 
+      // Pre-compute near coords (scale screenshot px → logical screen px)
+      let nearX = near?.x ?? 0, nearY = near?.y ?? 0;
+      if (near && screenshotCoords) {
+        const displays = await getAllDisplayBounds();
+        const scale = getScreenshotScale(displays);
+        nearX = Math.round(near.x * scale);
+        nearY = Math.round(near.y * scale);
+      }
+      const nearScript = near ? buildAXFindAllScript({
+        processLine: buildAXProcessLine(app),
+        text,
+        roleFilter,
+        group,
+        window: windowIndex,
+        exact,
+        maxItems: 50,
+      }) : "";
+
       const elementDesc = text || (role ? `(${role})` : "(any element)");
       while (true) {
-        const activeScript = regexMatch ? bulkScript : isRoleOnly ? roleOnlyScript : script;
+        const activeScript = regexMatch ? bulkScript : near ? nearScript : isRoleOnly ? roleOnlyScript : script;
         const result = await execCommand("/usr/bin/osascript", ["-e", activeScript], { timeout: 10000 });
         let output = result.stdout.trimEnd();
+
+        // For near mode: parse "M\n" format (from buildAXFindAllScript), find closest element within radius,
+        // convert best match to FOUND\t tab-delimited format for the standard parsing path below.
+        if (near && result.exitCode === 0 && output !== "NOTFOUND") {
+          const nearRadius = near.radius ?? 300;
+          // Split on "M\n" — first token (before first M) is empty, rest are per-element blocks
+          const tokens = output.split("M\n").filter(t => t.trim());
+          let bestLines: string[] | null = null;
+          let bestDist = Infinity;
+          for (const token of tokens) {
+            const lines = token.split("\n");
+            if (lines.length < 9) continue;
+            const cx = parseInt(lines[1], 10);
+            const cy = parseInt(lines[2], 10);
+            if (isNaN(cx) || isNaN(cy)) continue;
+            const dist = Math.sqrt((cx - nearX) ** 2 + (cy - nearY) ** 2);
+            if (dist <= nearRadius && dist < bestDist) {
+              bestDist = dist;
+              bestLines = lines;
+            }
+          }
+          if (bestLines) {
+            const elText = bestLines[0] || "";
+            const ex = bestLines[3] || "";
+            const ey = bestLines[4] || "";
+            const ew = bestLines[5] || "";
+            const eh = bestLines[6] || "";
+            const nearRole = bestLines[7] || "";
+            const enabled = bestLines[8] || "1";
+            output = `FOUND\t${elText}\t${nearRole}\t${ex}\t${ey}\t${ew}\t${eh}\t\t${enabled}`;
+          } else {
+            output = "NOTFOUND";
+          }
+        }
 
         // For regex mode, parse bulk output and find matching element
         if (regexMatch && result.exitCode === 0 && output !== "EMPTY") {
