@@ -547,4 +547,146 @@ end tell`;
       }
     }
   );
+
+  // navigate_system_pref: high-level tool to open a System Settings section by name
+  server.registerTool(
+    "navigate_system_pref",
+    {
+      title: "Navigate System Settings",
+      description:
+        "Open a specific section of macOS System Settings by name. " +
+        "Launches System Settings if not open, uses the built-in search to find the section, and clicks it. " +
+        "Much more reliable than navigating nested menus or using hardcoded AX element paths. " +
+        "Examples: 'Wi-Fi', 'Display', 'Notifications', 'Battery', 'Privacy & Security', 'Software Update'. " +
+        "Returns the section name that was clicked and a screenshot of the result.",
+      inputSchema: z.object({
+        section: z.string().describe("System Settings section to open (e.g. 'Wi-Fi', 'Display', 'Battery', 'Bluetooth'). Case-insensitive."),
+        screenshot: z.boolean().optional().describe("If true (default), capture a screenshot after navigating. Set false to skip."),
+        timeout: z.number().int().min(1000).max(30000).optional().default(8000)
+          .describe("Max time in ms to wait for the section to open (default 8000ms)."),
+      }),
+    },
+    async ({ section, screenshot: includeScreenshot = true, timeout: timeoutMs }) => {
+      // Step 1: activate System Settings (launch if needed)
+      const openResult = await execCommand("/usr/bin/open", ["-a", "System Settings"], { timeout: 10000 });
+      if (openResult.exitCode !== 0) return errorResult(`Failed to open System Settings: ${openResult.stderr}`);
+
+      // Wait for System Settings to become frontmost (up to 5s)
+      const launchDeadline = Date.now() + 5000;
+      while (Date.now() < launchDeadline) {
+        const fr = await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to name of first application process whose frontmost is true`
+        ], { timeout: 3000 });
+        if (fr.stdout.trim().toLowerCase().includes("system settings") ||
+            fr.stdout.trim().toLowerCase().includes("system preferences")) break;
+        await new Promise(r => setTimeout(r, 300));
+      }
+      await activateApp("System Settings");
+      await new Promise(r => setTimeout(r, 200));
+
+      // Step 2: focus the search field via Cmd+F (universally supported in System Settings)
+      const searchActivate = await execCommand("/usr/bin/osascript", ["-e",
+        `tell application "System Events"\ntell process "System Settings"\nkeystroke "f" using command down\nend tell\nend tell`
+      ], { timeout: 5000 });
+      if (searchActivate.exitCode !== 0) {
+        return errorResult(`navigate_system_pref: Could not activate System Settings search: ${searchActivate.stderr}`);
+      }
+      await new Promise(r => setTimeout(r, 300));
+
+      // Step 3: clear and type the section name
+      const typeScript = `tell application "System Events"
+tell process "System Settings"
+keystroke "a" using command down
+keystroke ${JSON.stringify(section)}
+end tell
+end tell`;
+      await execCommand("/usr/bin/osascript", ["-e", typeScript], { timeout: 5000 });
+      await new Promise(r => setTimeout(r, 500));
+
+      // Step 4: poll AX tree for a matching result to appear (up to timeout)
+      const processLine = buildAXProcessLine("System Settings");
+      const deadline = Date.now() + (timeoutMs ?? 8000);
+      let clicked = false;
+      let clickedText = "";
+      while (Date.now() < deadline) {
+        // Scan AX tree for buttons/links matching section name (search results appear as AXButton)
+        const scanScript = `tell application "System Events"
+${processLine}
+tell process targetProc
+set lb to ASCII character 10
+set searchStr to ${JSON.stringify(section.toLowerCase())}
+set result to ""
+try
+set allBtns to every button of window 1
+repeat with b in allBtns
+try
+set bn to name of b
+if bn is not missing value then
+set lbn to bn
+ignoring case
+if lbn contains searchStr then
+set pos to position of b
+set sz to size of b
+click b
+return "CLICKED" & lb & bn & lb & (item 1 of pos as string) & lb & (item 2 of pos as string)
+end if
+end ignoring
+end if
+end try
+end repeat
+end try
+-- Also try AX group children (SwiftUI search results)
+try
+set allGrps to every group of window 1
+repeat with g in allGrps
+try
+set gbtns to every button of g
+repeat with b in gbtns
+try
+set bn to name of b
+if bn is not missing value then
+ignoring case
+if bn contains searchStr then
+set pos to position of b
+click b
+return "CLICKED" & lb & bn & lb & (item 1 of pos as string) & lb & (item 2 of pos as string)
+end if
+end ignoring
+end if
+end try
+end repeat
+end try
+end repeat
+end try
+return "NOTFOUND"
+end tell
+end tell`;
+        const sr = await execCommand("/usr/bin/osascript", ["-e", scanScript], { timeout: 10000 });
+        if (sr.exitCode === 0) {
+          const slines = sr.stdout.trimEnd().split("\n");
+          if (slines[0] === "CLICKED") {
+            clicked = true;
+            clickedText = slines[1] || section;
+            break;
+          }
+        }
+        await new Promise(r => setTimeout(r, 400));
+      }
+
+      if (!clicked) {
+        // Fallback: press Enter to accept top result
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to tell process "System Settings" to key code 36`
+        ], { timeout: 3000 });
+        clickedText = section + " (Enter fallback)";
+      }
+
+      await new Promise(r => setTimeout(r, 300));
+      const extra = await afterAction(undefined, includeScreenshot);
+      return textResult(JSON.stringify({
+        opened: clickedText,
+        app: "System Settings",
+      }), ...extra);
+    }
+  );
 }
