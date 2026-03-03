@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 919
+## Current Iteration: 925
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -984,3 +984,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Problem**: `toTop/toBottom` silently overrides `amount`/`pages` when both are provided (documented as "overrides" but still contradictory). Same for `toLeft/toRight + horizontalAmount`. Users who provide both intend different things and get silently incorrect behavior.
 - **Fix**: Added validation for `(toTop || toBottom) + amount`, `(toTop || toBottom) + pages`, and `(toLeft || toRight) + horizontalAmount` — all now errorResult with clear explanation.
 - **Commit**: `[loop-881] fix: scroll toTop/toBottom+amount/pages and toLeft/toRight+horizontalAmount silently ignored — now errors`
+
+### Iteration 924
+- **Task**: ax_click autoRetry — detect click misses on binary-state elements
+- **Approach**: Added `autoRetry: boolean` param to ax_click. After clicking a binary-state element (AXCheckBox, AXRadioButton, AXDisclosureTriangle, AXTab), reads element value via JXA hit-test before and after. If pre === post (state unchanged = click missed), re-finds element with fresh AX lookup and retries once.
+- **Result**: Build succeeded. Transparent automatic retry for elements that may have moved or be slow to respond.
+- **Commit**: `[loop-924] feat: ax_click autoRetry — pre+post state comparison for binary-state elements, re-finds and retries if click missed`

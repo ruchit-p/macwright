@@ -179,9 +179,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, capture a screenshot after the action."),
         fallbackToScreenParse: z.boolean().optional()
           .describe("If true and element is not found in the AX tree, fall back to OmniParser visual detection to locate and click the element. Slower (~9s) but handles SwiftUI and other non-AX-accessible UIs. Requires 'app' param for window screenshot."),
+        autoRetry: z.boolean().optional()
+          .describe("If true, after clicking a binary-state element (checkbox/radio/tab/disclosure), checks if state changed. If unchanged (click may have missed), re-finds element with fresh AX lookup and retries once. Useful for elements that move or resize after initial find. Adds ~100ms overhead for the post-click verification."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry }) => {
       const text = textParam ?? "";
       // Validate: must provide text OR (near+role) to identify target element
       if (!text && !near) {
@@ -436,6 +438,55 @@ export function registerNativeUITools(server: McpServer) {
         if (!goneInfo) goneInfo = { gone: false };
       }
 
+      // autoRetry: for binary-state elements (checkbox/radio/tab/disclosure), detect click misses.
+      // Reads pre-click state via JXA hit-test, then post-click state. If unchanged, re-finds element
+      // with fresh AX lookup and retries once (handles cases where element moved since initial lookup).
+      let retryInfo: { retried: boolean; preValue: string; postValue: string; retryPostValue?: string } | undefined;
+      const binaryRoles = ["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTab"];
+      if (autoRetry && !rightClick && !hoverOnly && !doubleClick && !tripleClick && binaryRoles.includes(axRole)) {
+        const vcx = ew > 0 ? ex + Math.round(ew / 2) : cx - (offsetX ?? 0);
+        const vcy = eh > 0 ? ey + Math.round(eh / 2) : cy - (offsetY ?? 0);
+        const hitTestScript = (hx: number, hy: number) =>
+          `ObjC.import('ApplicationServices');` +
+          `var s=$.AXUIElementCreateSystemWide();var r=Ref();` +
+          `$.AXUIElementCopyElementAtPosition(s,${hx},${hy},r);` +
+          `var h=r[0];if(!h){'NOEL'}else{` +
+          `var vR=Ref();$.AXUIElementCopyAttributeValue(h,'AXValue',vR);` +
+          `var v=ObjC.unwrap(vR[0]);v===null||v===undefined?'NULL':String(v)}`;
+        // Read pre-click state (AX already has the element's initial position from the find)
+        const preR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", hitTestScript(vcx, vcy)], { timeout: 2000 });
+        const preVal = (preR.exitCode === 0 && preR.stdout.trim() !== "NOEL") ? preR.stdout.trim() : null;
+        if (preVal !== null) {
+          // Perform click (already done above — we're reading state after the click)
+          await new Promise(r => setTimeout(r, 200)); // let UI settle
+          const postR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", hitTestScript(vcx, vcy)], { timeout: 2000 });
+          const postVal = (postR.exitCode === 0 && postR.stdout.trim() !== "NOEL") ? postR.stdout.trim() : null;
+          if (postVal !== null && postVal === preVal) {
+            // State unchanged — click may have missed. Re-find with fresh AX lookup.
+            const refreshScript = buildAXFindScript({
+              processLine: buildAXProcessLine(app), text: searchText || elText,
+              exact: true, mode: "click", window: windowIndex, group,
+            });
+            const refreshR = await execCommand("/usr/bin/osascript", ["-e", refreshScript], { timeout: 5000 });
+            if (refreshR.exitCode === 0) {
+              const rl2 = refreshR.stdout.trimEnd().split("\n");
+              if (rl2[0] === "FOUND" && rl2.length >= 10) {
+                const nc = parseFoundCoords(rl2, offsetX, offsetY);
+                await execCommand("cliclick", buildCliclickArgs([`c:${nc.cx},${nc.cy}`], modifiers));
+                await new Promise(r => setTimeout(r, 200));
+                const nvcx = parseInt(rl2[4]) + Math.round(parseInt(rl2[6]) / 2);
+                const nvcy = parseInt(rl2[5]) + Math.round(parseInt(rl2[7]) / 2);
+                const retryR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", hitTestScript(nvcx, nvcy)], { timeout: 2000 });
+                const retryVal = (retryR.exitCode === 0 && retryR.stdout.trim() !== "NOEL") ? retryR.stdout.trim() : undefined;
+                retryInfo = { retried: true, preValue: preVal, postValue: postVal, ...(retryVal !== undefined ? { retryPostValue: retryVal } : {}) };
+              }
+            } else {
+              retryInfo = { retried: false, preValue: preVal, postValue: postVal };
+            }
+          }
+        }
+      }
+
       // Parallelize: post-click verify (direct AX hit-test at known coords) + afterAction (both independent reads)
       const verifyPromise = verify
         ? (async (): Promise<Record<string, unknown> | undefined> => {
@@ -482,6 +533,7 @@ export function registerNativeUITools(server: McpServer) {
         ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
         ...(verifyInfo ? { verify: verifyInfo } : {}),
         ...(goneInfo ? { waitForGone: goneInfo } : {}),
+        ...(retryInfo ? { autoRetry: retryInfo } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
       }), ...extra);
