@@ -893,9 +893,11 @@ end tell`;
           .describe("After performing the action, poll the AX tree until this text APPEARS — confirms the action triggered the expected response. Returns {confirmed:bool, confirmedAfterMs:N}. Useful for press/confirm actions that trigger UI changes."),
         confirmTextTimeout: z.number().optional()
           .describe("Timeout in ms for confirmText polling (default 3000ms)."),
+        ifExists: z.boolean().optional()
+          .describe("If true, return {exists:false} instead of an error when the element is not found. Useful for conditional actions: perform an action only if the element is currently present. On success, result includes exists:true."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -1482,6 +1484,7 @@ end tell`;
               continue; // retry main while loop (action script will now find the element)
             }
           }
+          if (ifExists) { const xtr = await afterAction(wait, screenshot); return textResult(JSON.stringify({ exists: false, text }), ...xtr); }
           return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group, searchText: text || undefined });
         }
         const rLines = r.output.split("\n");
@@ -1658,6 +1661,7 @@ end tell`;
       }
       const elapsed = Date.now() - t0;
       return textResult(JSON.stringify({
+        ...(ifExists ? { exists: true } : {}),
         action,
         element: elText,
         role: axRole,
