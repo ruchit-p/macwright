@@ -470,7 +470,30 @@ export function registerNativeUITools(server: McpServer) {
               nearFound = true;
             }
           });
-          if (nearFound) resolvedIndex = bestIdx;
+          if (nearFound) {
+            const nearestToken = tokens[bestIdx];
+            const nearestLines = nearestToken.split("\n");
+            const nearestText = nearestLines[0] || "";
+            if (!text && !nearestText) {
+              // Label-free element in role-only near mode — buildAXFindScript can't target by text
+              return errorResult(`Found a label-free ${roleFilter || "element"} near (${nearX}, ${nearY}) but ax_action cannot perform actions on label-free elements (no text label to target with AX traversal). Use ax_click instead.`);
+            }
+            if (!text && nearestText) {
+              // Resolve index among same-text elements so buildAXFindScript targets correctly.
+              // buildAXFindAllScript counts all role matches (including label-free), but buildAXFindScript
+              // only counts text-bearing matches. Re-count the target's position among same-text elements.
+              let sameTextIdx = 0;
+              for (let i = 0; i < bestIdx; i++) {
+                const t = (tokens[i].split("\n")[0] || "").toLowerCase();
+                if (t === nearestText.toLowerCase()) sameTextIdx++;
+              }
+              searchText = nearestText;
+              useExact = true;
+              resolvedIndex = sameTextIdx;
+            } else {
+              resolvedIndex = bestIdx;
+            }
+          }
         }
       }
       // Pick mode: open popup menu and select option by title
@@ -478,6 +501,9 @@ export function registerNativeUITools(server: McpServer) {
       if (action === "pick") {
         if (!value) {
           return errorResult("'pick' action requires 'value' param with the option title to select");
+        }
+        if (!text) {
+          return errorResult("'pick' action requires 'text' to identify which popup button to open.");
         }
         const pickScript = `tell application "System Events"
 ${buildAXProcessLine(app)}
