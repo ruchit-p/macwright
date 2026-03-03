@@ -927,9 +927,15 @@ end tell`;
           .describe("Timeout in ms for confirmText polling (default 3000ms)."),
         ifExists: z.boolean().optional()
           .describe("If true, return {exists:false} instead of an error when the element is not found. Useful for conditional actions: perform an action only if the element is currently present. On success, result includes exists:true."),
+        thenClickText: z.string().optional()
+          .describe("After performing the action, click a DIFFERENT element by this text label. Useful for action-then-select patterns (e.g. press a popup to open it, then pick an item). Cannot combine with thenType."),
+        thenClickExact: z.boolean().optional()
+          .describe("If true, thenClickText uses exact case-insensitive match. Default: substring."),
+        thenClickTimeout: z.number().optional()
+          .describe("Retry timeout in ms for thenClickText lookup (default: 2000ms)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -1038,6 +1044,15 @@ end tell`;
       }
       if (axThenTypeSubmit && axThenType === undefined) {
         return errorResult("thenTypeSubmit requires thenType — provide text to type before submitting.");
+      }
+      if (axThenClickText !== undefined && axThenType !== undefined) {
+        return errorResult("Cannot combine thenClickText and thenType — both happen after the action. Use one or the other.");
+      }
+      if (axThenClickExact !== undefined && axThenClickText === undefined) {
+        return errorResult("thenClickExact requires thenClickText — provide element text to click after the action.");
+      }
+      if (axThenClickTimeout !== undefined && axThenClickText === undefined) {
+        return errorResult("thenClickTimeout requires thenClickText — provide element text to click after the action.");
       }
       if (waitForChange !== undefined && waitForChange <= 0) {
         return errorResult("waitForChange must be a positive number (ms timeout).");
@@ -1678,6 +1693,22 @@ end tell`;
         await new Promise(r => setTimeout(r, 50));
       }
 
+      // thenClickText: click a different element by label after the action
+      let axThenClicked: string | undefined;
+      if (axThenClickText !== undefined) {
+        await new Promise(r => setTimeout(r, 100));
+        const thenClickScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app), text: axThenClickText, mode: "click", exact: axThenClickExact,
+        });
+        const thenClickResult = await axRetryLoop(thenClickScript, "ax_action:thenClickText", { text: axThenClickText, app, retryTimeout: axThenClickTimeout ?? 2000 });
+        if ("error" in thenClickResult) return thenClickResult.error;
+        const tcLines = thenClickResult.output.trimEnd().split("\n");
+        const { cx: tcCx, cy: tcCy } = parseFoundCoords(tcLines);
+        await execCommand("cliclick", [`c:${tcCx},${tcCy}`]);
+        axThenClicked = tcLines[1] || axThenClickText;
+        await new Promise(r => setTimeout(r, 80));
+      }
+
       const extra = await afterAction(wait, screenshot);
       // Build result value based on element type and action
       const resultValue: Record<string, unknown> = {};
@@ -1720,6 +1751,7 @@ end tell`;
         ...(axActionScrollSteps > 0 ? { scrolledSteps: axActionScrollSteps } : {}),
         ...(thenPressed !== undefined ? { thenPressed } : {}),
         ...(axThenTyped !== undefined ? { thenTyped: axThenTyped, submitted: axThenTypeSubmit === true } : {}),
+        ...(axThenClicked !== undefined ? { thenClicked: axThenClicked } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
     }
