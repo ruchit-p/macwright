@@ -797,18 +797,23 @@ end tell`;
     {
       title: "Drag Between AX Elements",
       description:
-        "Find two native UI elements by label text and drag from the first to the second. " +
-        "Useful for drag-and-drop operations: rearranging list items, moving files in Finder, " +
-        "resizing panels, or any interaction requiring drag from one labeled element to another. " +
-        "Looks up both elements in the Accessibility tree to get their center coordinates, " +
-        "then performs the drag. Uses cached positions when available (2s TTL).",
+        "Find a native UI element by label text and drag from it to either another labeled element or specific screen coordinates. " +
+        "Useful for drag-and-drop: rearranging list items, moving files in Finder, resizing panels, dropping onto unlabeled targets. " +
+        "Provide 'to' (element label) OR 'toX'+'toY' (screen coordinates). toX/toY+screenshotCoords scales from screenshot pixels. " +
+        "Looks up elements in the Accessibility tree, then performs smooth drag. Uses cached positions when available (2s TTL).",
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name. If omitted, uses frontmost app."),
         from: z.string()
           .describe("Text label of the source element to drag from (case-insensitive substring match)."),
-        to: z.string()
-          .describe("Text label of the target element to drag to (case-insensitive substring match)."),
+        to: z.string().optional()
+          .describe("Text label of the target element to drag to (case-insensitive substring match). Use this OR toX+toY — not both."),
+        toX: z.number().optional()
+          .describe("X screen coordinate of drag destination (logical pixels, or screenshot pixels if screenshotCoords:true). Alternative to 'to' when destination has no AX label."),
+        toY: z.number().optional()
+          .describe("Y screen coordinate of drag destination (logical pixels, or screenshot pixels if screenshotCoords:true). Alternative to 'to' when destination has no AX label."),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, toX/toY are in screenshot pixel space and will be auto-scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         fromExact: z.boolean().optional().describe("Exact match for 'from' text."),
         toExact: z.boolean().optional().describe("Exact match for 'to' text."),
         fromIndex: z.number().int().min(0).optional()
@@ -829,32 +834,60 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture screenshot after dragging."),
       }),
     },
-    async ({ app, from: fromText, to: toText, fromExact, toExact, fromIndex, toIndex, steps, duration, modifiers, window: windowIndex, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, from: fromText, to: toText, toX: rawToX, toY: rawToY, screenshotCoords: toScreenshotCoords, fromExact, toExact, fromIndex, toIndex, steps, duration, modifiers, window: windowIndex, timeout: retryTimeout, wait, screenshot }) => {
       const t0 = Date.now();
+      // Validate: must have 'to' OR 'toX+toY', not both
+      if (!toText && (rawToX === undefined || rawToY === undefined)) {
+        return errorResult("Provide either 'to' (element label) or both 'toX' and 'toY' (screen coordinates) as the drag destination.");
+      }
+      if (toText && (rawToX !== undefined || rawToY !== undefined)) {
+        return errorResult("Cannot combine 'to' (element label) with 'toX'/'toY' (coordinates) — use one or the other as the drag destination.");
+      }
+      if (toScreenshotCoords && rawToX === undefined) {
+        return errorResult("screenshotCoords requires toX and toY — it scales screenshot pixel coords to screen coords. Without toX/toY, screenshotCoords has no effect.");
+      }
       const appWarn = await activateApp(app);
 
       // Look up both elements in parallel (independent AX tree lookups)
       const processLine = buildAXProcessLine(app);
       const fromCk = axClickCacheKey(app, fromText, fromExact, undefined, windowIndex, undefined, fromIndex);
-      const toCk = axClickCacheKey(app, toText, toExact, undefined, windowIndex, undefined, toIndex);
+      const toCk = toText ? axClickCacheKey(app, toText, toExact, undefined, windowIndex, undefined, toIndex) : "";
       const fromCached = getAXCacheEntry(fromCk);
-      const toCached = getAXCacheEntry(toCk);
+      const toCached = toText ? getAXCacheEntry(toCk) : undefined;
 
-      let fromCx: number, fromCy: number, toCx: number, toCy: number;
-      let fromLabel: string, toLabel: string;
+      let fromCx: number, fromCy: number, toCx = 0, toCy = 0;
+      let fromLabel: string, toLabel = "";
       let fromEnabled = true, toEnabled = true;
 
-      // Build scripts for uncached elements, run in parallel
+      // If toX/toY provided, scale if needed (resolve destination first, no AX lookup needed)
+      if (rawToX !== undefined && rawToY !== undefined) {
+        let tx = rawToX, ty = rawToY;
+        if (toScreenshotCoords) {
+          const wb = app ? await getWindowBounds(app) : null;
+          if (wb) {
+            const scale = wb.width / 1280;
+            tx = Math.round(wb.x + rawToX * scale);
+            ty = Math.round(wb.y + rawToY * scale);
+          } else {
+            const scale = getScreenshotScale(await getAllDisplayBounds());
+            tx = Math.round(rawToX * scale);
+            ty = Math.round(rawToY * scale);
+          }
+        }
+        toCx = tx; toCy = ty; toLabel = `(${tx}, ${ty})`;
+      }
+
+      // Build scripts for uncached elements, run in parallel (from always needed; to only if label mode)
       const fromScript = fromCached ? null : buildAXFindScript({
         processLine, text: fromText, mode: "click", window: windowIndex, exact: fromExact, index: fromIndex,
       });
-      const toScript = toCached ? null : buildAXFindScript({
+      const toScript = (toText && !toCached) ? buildAXFindScript({
         processLine, text: toText, mode: "click", window: windowIndex, exact: toExact, index: toIndex,
-      });
+      }) : null;
 
       const [fromResult, toResult] = await Promise.all([
         fromScript ? axRetryLoop(fromScript, "ax_drag", { text: fromText, app, retryTimeout }) : Promise.resolve(null),
-        toScript ? axRetryLoop(toScript, "ax_drag", { text: toText, app, retryTimeout }) : Promise.resolve(null),
+        toScript ? axRetryLoop(toScript, "ax_drag", { text: toText!, app, retryTimeout }) : Promise.resolve(null),
       ]);
 
       // Resolve from element
@@ -874,21 +907,23 @@ end tell`;
         if (fl.length >= 10) { fromEnabled = fl[9] !== "0"; setAXCacheEntry(fromCk, { rawCx: fromCx, rawCy: fromCy, ex: parseInt(fl[4], 10), ey: parseInt(fl[5], 10), ew: parseInt(fl[6], 10), eh: parseInt(fl[7], 10), role: fl[8], enabled: fromEnabled, elText: fl[1], ts: Date.now() }); }
       }
 
-      // Resolve to element
-      if (toCached) {
-        toCx = toCached.rawCx; toCy = toCached.rawCy; toLabel = toCached.elText; toEnabled = toCached.enabled;
-      } else {
-        if (!toResult || "error" in toResult) {
-          return axErrorWithScreenshot(
-            (toResult as { error: ReturnType<typeof errorResult> }) ?? { error: errorResult(`Element "${toText}" not found`) },
-            screenshot, { app, windowIndex }
-          );
+      // Resolve to element (only in label mode — coordinate mode already resolved above)
+      if (toText) {
+        if (toCached) {
+          toCx = toCached.rawCx; toCy = toCached.rawCy; toLabel = toCached.elText; toEnabled = toCached.enabled;
+        } else {
+          if (!toResult || "error" in toResult) {
+            return axErrorWithScreenshot(
+              (toResult as { error: ReturnType<typeof errorResult> }) ?? { error: errorResult(`Element "${toText}" not found`) },
+              screenshot, { app, windowIndex }
+            );
+          }
+          const tl = toResult.output.split("\n");
+          if (tl[0] === "SKIPPED") return axSkippedResult(tl, toIndex, toText);
+          if (tl[0] !== "FOUND" || tl.length < 4) return errorResult(`Element "${toText}" not found — unexpected AX response`);
+          toCx = parseInt(tl[2], 10); toCy = parseInt(tl[3], 10); toLabel = tl[1];
+          if (tl.length >= 10) { toEnabled = tl[9] !== "0"; setAXCacheEntry(toCk, { rawCx: toCx, rawCy: toCy, ex: parseInt(tl[4], 10), ey: parseInt(tl[5], 10), ew: parseInt(tl[6], 10), eh: parseInt(tl[7], 10), role: tl[8], enabled: toEnabled, elText: tl[1], ts: Date.now() }); }
         }
-        const tl = toResult.output.split("\n");
-        if (tl[0] === "SKIPPED") return axSkippedResult(tl, toIndex, toText);
-        if (tl[0] !== "FOUND" || tl.length < 4) return errorResult(`Element "${toText}" not found — unexpected AX response`);
-        toCx = parseInt(tl[2], 10); toCy = parseInt(tl[3], 10); toLabel = tl[1];
-        if (tl.length >= 10) { toEnabled = tl[9] !== "0"; setAXCacheEntry(toCk, { rawCx: toCx, rawCy: toCy, ex: parseInt(tl[4], 10), ey: parseInt(tl[5], 10), ew: parseInt(tl[6], 10), eh: parseInt(tl[7], 10), role: tl[8], enabled: toEnabled, elText: tl[1], ts: Date.now() }); }
       }
 
       // Build smooth drag with intermediate steps (dm: = drag move with button held)
