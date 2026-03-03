@@ -688,8 +688,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 848 | read-ui.ts | **FIX**: sheet detection returned only buttons, missing message text — now collects static text lines and includes `message` in `{detected, buttons, message}`, consistent with dialog detection | Phase 4 |
 | 849 | native-ui.ts | **IMPROVE**: ax_click shows "Visible elements: role:text, ..." on element-not-found error — runs AX scan in parallel with screenshot for fast diagnostics | Phase 5 |
 | 850 | ax-helpers.ts, native-ui.ts | **REFACTOR**: extracted inline diagnostic into `axScanDiagnostic()` helper in ax-helpers.ts; updated `axErrorWithScreenshot` to accept diagOpts; both ax_click and ax_action now show visible elements on not-found | Phase 5 |
+| 851 | keyboard.ts | **IMPROVE**: type_text field error path now shows visible elements via axScanDiagnostic | Phase 5 |
+| 852 | system.ts | **REFACTOR**: wait_for_ui timeout uses axScanDiagnostic — removes 25-line inline diagnostic, consistent with ax_click/ax_action | Phase 5 |
+| 853 | native-ui.ts | **IMPROVE**: ax_drag element-not-found errors show diagnostic + screenshot via axErrorWithScreenshot | Phase 5 |
+| 854 | native-ui.ts | **FIX**: ax_drag SKIPPED (index out of range) for from/to elements now returns helpful message instead of generic error | Phase 4 |
+| 855 | ax-helpers.ts, read-ui.ts, native-ui.ts, system.ts | **FEAT**: add AXSearchField support — new 'search' role in axRoleMap, axTextExtractAS, read_ui, wait_for_ui; 'input' role now includes search fields; enables type_text(field:'Search') and ax_click(role:'search') | Phase 1 |
 
-## Current Iteration: 850
+## Current Iteration: 855
 
 ## Key Lessons
 

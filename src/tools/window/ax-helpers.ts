@@ -514,7 +514,8 @@ export async function axScanDiagnostic(opts: { app?: string; windowIndex?: numbe
     const sample = result.stdout.trim().split("\n").filter(l => l).slice(0, 12).map(l => {
       const tab = l.indexOf("\t");
       const role = tab >= 0 ? l.slice(0, tab).replace(/^AX/, "").toLowerCase() : l;
-      const elText = tab >= 0 ? l.slice(tab + 1) : "";
+      let elText = tab >= 0 ? l.slice(tab + 1) : "";
+      if (elText.length > 40) elText = elText.slice(0, 37) + "...";
       return elText ? `${role}:"${elText}"` : role;
     });
     return `\nVisible elements: ${sample.join(", ")}`;
