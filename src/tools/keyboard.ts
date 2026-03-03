@@ -201,12 +201,36 @@ export function registerKeyboardTools(server: McpServer) {
           if (!f.field && !f.at) return errorResult("Each fields entry requires either 'field' (AX label) or 'at' ({x,y} coordinates).");
         }
         const batchAppWarn = await activateApp(app);
+        // Pre-fetch scaling info once if screenshotCoords used with any at-based entry
+        const hasAtEntry = fields.some(f => f.at);
+        let batchWinBounds: Awaited<ReturnType<typeof getWindowBounds>> | null = null;
+        let batchSsScale = 1;
+        if (screenshotCoords && hasAtEntry) {
+          if (app) {
+            batchWinBounds = await getWindowBounds(app);
+          }
+          if (!batchWinBounds) {
+            const displays = await getAllDisplayBounds();
+            batchSsScale = getScreenshotScale(displays);
+          }
+        }
         const results: string[] = [];
         for (const f of fields) {
           // Resolve click coordinates: per-field 'at' coords or AX label lookup
           let fcx: number, fcy: number;
           if (f.at) {
-            fcx = f.at.x; fcy = f.at.y;
+            if (screenshotCoords) {
+              if (batchWinBounds) {
+                const scale = batchWinBounds.width / 1280;
+                fcx = Math.round(batchWinBounds.x + f.at.x * scale);
+                fcy = Math.round(batchWinBounds.y + f.at.y * scale);
+              } else {
+                fcx = Math.round(f.at.x * batchSsScale);
+                fcy = Math.round(f.at.y * batchSsScale);
+              }
+            } else {
+              fcx = f.at.x; fcy = f.at.y;
+            }
           } else {
             // Find field via AX API (cache-aware)
             const ck = axClickCacheKey(app, f.field!, false, undefined, undefined, "input", f.fieldIndex);
