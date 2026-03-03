@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
-import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement } from "./window/ax-helpers.js";
+import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry } from "./window/ax-helpers.js";
 
 // Map named keys to AppleScript key codes
 const KEY_CODE_MAP: Record<string, number> = {
@@ -175,18 +175,37 @@ export function registerKeyboardTools(server: McpServer) {
       // Focus target app if specified
       const appWarn = await activateApp(app);
 
-      // If field specified, find and click the text field via AX API
+      // If field specified, find and click the text field via AX API (cache-aware)
       if (field) {
-        const findScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: field, roleFilter: "input", mode: "click",
-        });
-        const r = await axRetryLoop(findScript, "type_text", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
-        if ("error" in r) return r.error;
-        const fLines = r.output.split("\n");
-        if (fLines[0] === "FOUND" && fLines.length >= 4) {
-          const cx = parseInt(fLines[2], 10);
-          const cy = parseInt(fLines[3], 10);
+        const fieldCk = axClickCacheKey(app, field, false, undefined, undefined, "input", undefined);
+        const cachedField = getAXCacheEntry(fieldCk);
+        let cx: number, cy: number;
+        if (cachedField) {
+          // Cache hit — skip AX tree traversal (~300ms saved on repeat type_text to same field)
+          cx = cachedField.rawCx; cy = cachedField.rawCy;
+        } else {
+          const findScript = buildAXFindScript({
+            processLine: buildAXProcessLine(app),
+            text: field, roleFilter: "input", mode: "click",
+          });
+          const r = await axRetryLoop(findScript, "type_text", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
+          if ("error" in r) return r.error;
+          const fLines = r.output.split("\n");
+          if (fLines[0] !== "FOUND" || fLines.length < 4) { cx = -1; cy = -1; }
+          else {
+            cx = parseInt(fLines[2], 10); cy = parseInt(fLines[3], 10);
+            // Warm the shared AX cache for future ax_click/type_text calls to same field
+            if (fLines.length >= 10) {
+              setAXCacheEntry(fieldCk, {
+                rawCx: cx, rawCy: cy,
+                ex: parseInt(fLines[4], 10), ey: parseInt(fLines[5], 10),
+                ew: parseInt(fLines[6], 10), eh: parseInt(fLines[7], 10),
+                role: fLines[8], enabled: fLines[9] !== "0", elText: fLines[1], ts: Date.now(),
+              });
+            }
+          }
+        }
+        if (cx >= 0) {
           // App already activated above — just click field
           await execCommand("cliclick", [`c:${cx},${cy}`]);
           await new Promise(r => setTimeout(r, 100)); // let focus settle
