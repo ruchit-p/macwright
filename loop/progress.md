@@ -902,8 +902,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1071 | shell.ts | **FEAT**: run_shell `confirmText`/`confirmGoneText` — after command completes, poll AX tree until text APPEARS or DISAPPEARS. confirmApp targets specific app's AX tree. Completes confirmText/confirmGoneText across all shell+script tools |
 | 1072 | dialog.ts | **NEW TOOL**: `navigate_file_dialog` — navigate macOS file open/save dialogs to a path. Cmd+Shift+G → type path via clipboard → Return. Optional filename param for Save dialogs. Fills genuine gap: no tool previously handled file picker navigation |
 | 1073 | wait.ts | **FEAT**: wait_for_change `screenshotCoords` param — scale region coordinates from screenshot pixels to screen pixels via getAllDisplayBounds+getScreenshotScale. Conflict validations: screenshotCoords without region, screenshotCoords+app. Completes screenshotCoords coverage across all coordinate-accepting monitoring tools |
+| 1074 | dialog.ts | **IMPROVE**: navigate_file_dialog `submit` param — press Return after navigating to confirm the main Save/Open dialog button. Complete workflow: path+filename+submit:true does directory navigation + filename entry + dialog confirm in one call |
 
-## Current Iteration: 1073
+## Current Iteration: 1074
 
 ## Key Lessons
 

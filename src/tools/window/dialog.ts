@@ -258,14 +258,16 @@ end tell`;
         filename: z.string().optional()
           .describe("Filename to type into the Save As field after navigating to the directory. Use when you want to separate the directory navigation from the filename entry."),
         confirm: z.boolean().optional()
-          .describe("If true (default), press Return/Enter to confirm the path after typing. Set false to leave the dialog open for inspection."),
+          .describe("If true (default), press Return/Enter to confirm the 'Go to folder' panel after typing the path. Set false to leave the text field open for editing."),
+        submit: z.boolean().optional()
+          .describe("If true, press Return after navigating to the directory (and optionally setting the filename) to confirm the main file dialog (clicks Save/Open). Use for Save As workflows: navigate_file_dialog({path:'/dir', filename:'foo.txt', submit:true}) completes the save in one call."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after navigating. Useful for slow file systems."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after navigating to verify the result."),
       }),
     },
-    async ({ path: filePath, app, filename, confirm: doConfirm = true, wait: waitMs, screenshot }) => {
+    async ({ path: filePath, app, filename, confirm: doConfirm = true, submit: doSubmit, wait: waitMs, screenshot }) => {
       // Expand ~ in path
       const expandedPath = filePath.startsWith("~")
         ? filePath.replace("~", process.env.HOME ?? "/Users/" + process.env.USER)
@@ -319,12 +321,21 @@ end tell`;
         }
       }
 
+      // Optionally press Return to confirm the main file dialog (Save/Open button)
+      if (doSubmit) {
+        await execCommand("/usr/bin/osascript", ["-e",
+          `tell application "System Events" to key code 36`
+        ], { timeout: 3000 });
+        await new Promise(r => setTimeout(r, 300));
+      }
+
       const extra = await afterAction(waitMs, screenshot);
       return textResult(JSON.stringify({
         navigated: true,
         path: expandedPath,
         ...(filename && filenameTyped ? { filename } : {}),
         confirmed: doConfirm,
+        ...(doSubmit ? { submitted: true } : {}),
       }), ...extra);
     }
   );
