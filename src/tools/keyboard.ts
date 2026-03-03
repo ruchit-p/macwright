@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard, getAllDisplayBounds } from "../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
 import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry } from "./window/ax-helpers.js";
@@ -219,7 +219,7 @@ export function registerKeyboardTools(server: McpServer) {
         let atX = at.x, atY = at.y;
         if (screenshotCoords) {
           const displays = await getAllDisplayBounds();
-          const scale = displays[0].width / Math.min(displays[0].width, 1280);
+          const scale = getScreenshotScale(displays);
           atX = Math.round(at.x * scale);
           atY = Math.round(at.y * scale);
         }
@@ -438,7 +438,7 @@ export function registerKeyboardTools(server: McpServer) {
         let atX = at.x, atY = at.y;
         if (screenshotCoords) {
           const displays = await getAllDisplayBounds();
-          const scale = displays[0].width / Math.min(displays[0].width, 1280);
+          const scale = getScreenshotScale(displays);
           atX = Math.round(at.x * scale);
           atY = Math.round(at.y * scale);
         }

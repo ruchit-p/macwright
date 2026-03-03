@@ -110,6 +110,14 @@ export async function getAllDisplayBounds(): Promise<DisplayBounds[]> {
   return _allDisplays || [{ x: 0, y: 0, width: 1728, height: 952 }];
 }
 
+// Scale factor from screenshot pixels (max 1280px wide) to logical screen coords.
+// Screenshots are resized by sips -Z 1280 (no upscaling). Scale = screenW / min(screenW, 1280).
+// Returns 1.0 on empty/fallback displays array.
+export function getScreenshotScale(displays: DisplayBounds[]): number {
+  const w = displays[0]?.width ?? 1280;
+  return w / Math.min(w, 1280);
+}
+
 export async function execCommand(
   cmd: string,
   args: string[],

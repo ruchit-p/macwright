@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, buildCliclickArgs, getAllDisplayBounds, type DisplayBounds } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, type DisplayBounds } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 
 function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
@@ -64,7 +64,7 @@ async function simpleClickHandler(
   ]);
   let x = rx, y = ry;
   if (screenshotCoords) {
-    const scale = displays[0].width / Math.min(displays[0].width, 1280);
+    const scale = getScreenshotScale(displays);
     x = Math.round(rawX * scale);
     y = Math.round(rawY * scale);
   }
@@ -123,7 +123,7 @@ export function registerMouseTools(server: McpServer) {
       ]);
       let x = rx, y = ry;
       if (screenshotCoords) {
-        const scale = displays[0].width / Math.min(displays[0].width, 1280);
+        const scale = getScreenshotScale(displays);
         x = Math.round(rawX * scale);
         y = Math.round(rawY * scale);
       }
@@ -354,7 +354,7 @@ export function registerMouseTools(server: McpServer) {
       let startX = rawResolvedStartX, startY = rawResolvedStartY;
       let scaledEndX = rawEndX, scaledEndY = rawEndY;
       if (screenshotCoords) {
-        const scale = displays[0].width / Math.min(displays[0].width, 1280);
+        const scale = getScreenshotScale(displays);
         startX = Math.round(rawStartX * scale);
         startY = Math.round(rawStartY * scale);
         if (rawEndX !== undefined) scaledEndX = Math.round(rawEndX * scale);
@@ -465,7 +465,7 @@ export function registerMouseTools(server: McpServer) {
       ]);
       let x = rx, y = ry;
       if (screenshotCoords) {
-        const scale = displays[0].width / Math.min(displays[0].width, 1280);
+        const scale = getScreenshotScale(displays);
         x = Math.round(rawX * scale);
         y = Math.round(rawY * scale);
       }
@@ -522,7 +522,7 @@ export function registerMouseTools(server: McpServer) {
       ]);
       let x = rx, y = ry;
       if (screenshotCoords && displays.length > 0) {
-        const scale = displays[0].width / Math.min(displays[0].width, 1280);
+        const scale = getScreenshotScale(displays);
         x = Math.round(rawX * scale);
         y = Math.round(rawY * scale);
       }

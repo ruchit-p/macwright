@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, getAllDisplayBounds } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 export function registerScrollTools(server: McpServer) {
@@ -74,7 +74,7 @@ export function registerScrollTools(server: McpServer) {
       let x = rawX;
       let y = rawY;
       if (screenshotCoords && displays && displays.length > 0 && x !== undefined && y !== undefined) {
-        const scale = displays[0].width / Math.min(displays[0].width, 1280);
+        const scale = getScreenshotScale(displays);
         x = Math.round(x * scale);
         y = Math.round(y * scale);
       }
