@@ -442,7 +442,7 @@ return output`);
       }
 
       // confirmText: poll AX tree until specified text appears (post-click verification)
-      let confirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string } | undefined;
+      let confirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string; confirmedAt?: { cx: number; cy: number } } | undefined;
       if (confirmText !== undefined) {
         const confirmScript = buildAXFindScript({
           processLine: buildAXProcessLine(app),
@@ -455,7 +455,12 @@ return output`);
           const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
           if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
             const cLines = cr.stdout.trimEnd().split("\n");
-            confirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || confirmText };
+            const cCx = cLines.length >= 3 ? parseInt(cLines[2], 10) : NaN;
+            const cCy = cLines.length >= 4 ? parseInt(cLines[3], 10) : NaN;
+            confirmInfo = {
+              confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || confirmText,
+              ...(!isNaN(cCx) && !isNaN(cCy) ? { confirmedAt: { cx: cCx, cy: cCy } } : {}),
+            };
             break;
           }
         }

@@ -679,7 +679,7 @@ export function registerNativeUITools(server: McpServer) {
       }
 
       // confirmText: poll until a DIFFERENT element appears in the AX tree (post-click verification)
-      let confirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string } | undefined;
+      let confirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string; confirmedAt?: { cx: number; cy: number } } | undefined;
       if (confirmText !== undefined) {
         const confirmScript = buildAXFindScript({
           processLine: buildAXProcessLine(app),
@@ -692,7 +692,12 @@ export function registerNativeUITools(server: McpServer) {
           const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
           if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
             const cLines = cr.stdout.trimEnd().split("\n");
-            confirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || confirmText };
+            const cCx = cLines.length >= 3 ? parseInt(cLines[2], 10) : NaN;
+            const cCy = cLines.length >= 4 ? parseInt(cLines[3], 10) : NaN;
+            confirmInfo = {
+              confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || confirmText,
+              ...(!isNaN(cCx) && !isNaN(cCy) ? { confirmedAt: { cx: cCx, cy: cCy } } : {}),
+            };
             break;
           }
         }
@@ -1772,7 +1777,7 @@ end tell`;
       }
 
       // confirmText: poll until a different element appears in the AX tree (post-action verification)
-      let axConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string } | undefined;
+      let axConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string; confirmedAt?: { cx: number; cy: number } } | undefined;
       if (axConfirmText !== undefined) {
         const confirmScript = buildAXFindScript({
           processLine: buildAXProcessLine(app),
@@ -1785,7 +1790,12 @@ end tell`;
           const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
           if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
             const cLines = cr.stdout.trimEnd().split("\n");
-            axConfirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || axConfirmText };
+            const cCx = cLines.length >= 3 ? parseInt(cLines[2], 10) : NaN;
+            const cCy = cLines.length >= 4 ? parseInt(cLines[3], 10) : NaN;
+            axConfirmInfo = {
+              confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || axConfirmText,
+              ...(!isNaN(cCx) && !isNaN(cCy) ? { confirmedAt: { cx: cCx, cy: cCy } } : {}),
+            };
             break;
           }
         }
