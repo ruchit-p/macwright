@@ -191,9 +191,13 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Direction to scroll when scrollUntilFound:true. Default: 'down'."),
         scrollStep: z.number().int().min(1).max(100).optional()
           .describe("Lines to scroll per attempt when scrollUntilFound:true. Default: 10. Increase for long lists (20-30), decrease for short ones (5)."),
+        thenType: z.string().optional()
+          .describe("After clicking, type this text into the focused element. Uses clipboard paste (Cmd+V) for reliable Unicode support. Overwrites clipboard. Cannot combine with hoverOnly, rightClick, or holdDuration."),
+        thenTypeSubmit: z.boolean().optional()
+          .describe("If true along with thenType, press Return after typing to submit. Useful for search fields and dialogs."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit }) => {
       const text = textParam ?? "";
       // Validate: must provide text OR (near+role) to identify target element
       if (!text && !near && !nearText) {
@@ -206,6 +210,12 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (hoverOnly && (modifiers?.length || verify || (clickCount ?? 1) > 1)) {
         return errorResult("hoverOnly cannot be combined with modifiers, verify, or count — it only moves the mouse without clicking.");
+      }
+      if (thenType !== undefined && (hoverOnly || rightClick || holdDuration !== undefined)) {
+        return errorResult("thenType cannot combine with hoverOnly, rightClick, or holdDuration — element must be clicked normally first.");
+      }
+      if (thenTypeSubmit && thenType === undefined) {
+        return errorResult("thenTypeSubmit requires thenType — provide text to type before submitting.");
       }
       if (waitForGone !== undefined && hoverOnly) {
         return errorResult("waitForGone requires a click — it cannot be combined with hoverOnly.");
@@ -576,6 +586,30 @@ export function registerNativeUITools(server: McpServer) {
         }
       }
 
+      // thenType: type text into focused element after clicking (clipboard paste for reliable Unicode)
+      // thenType: type text into focused element after clicking (clipboard paste for reliable Unicode)
+      let thenTyped: string | undefined;
+      if (thenType !== undefined) {
+        await new Promise(r => setTimeout(r, 100)); // brief settle after click
+        const { pbcopyText } = await import("../../utils/pbcopy.js");
+        await pbcopyText(thenType);
+        const pasteScript = `tell application "System Events"
+${app ? `tell process ${JSON.stringify(app)}\n` : ""}keystroke "a" using command down
+delay 0.05
+keystroke "v" using command down${app ? "\nend tell" : ""}
+end tell`;
+        await execCommand("/usr/bin/osascript", ["-e", pasteScript], { timeout: 3000 });
+        thenTyped = thenType;
+        if (thenTypeSubmit) {
+          await new Promise(r => setTimeout(r, 80));
+          const returnScript = `tell application "System Events"
+${app ? `tell process ${JSON.stringify(app)}\n` : ""}key code 36${app ? "\nend tell" : ""}
+end tell`;
+          await execCommand("/usr/bin/osascript", ["-e", returnScript], { timeout: 3000 });
+        }
+        await new Promise(r => setTimeout(r, 100));
+      }
+
       // Parallelize: post-click verify (direct AX hit-test at known coords) + afterAction (both independent reads)
       const verifyPromise = verify
         ? (async (): Promise<Record<string, unknown> | undefined> => {
@@ -624,6 +658,7 @@ export function registerNativeUITools(server: McpServer) {
         ...(goneInfo ? { waitForGone: goneInfo } : {}),
         ...(retryInfo ? { autoRetry: retryInfo } : {}),
         ...(scrollStepsUsed > 0 ? { scrolledSteps: scrollStepsUsed } : {}),
+        ...(thenTyped !== undefined ? { thenTyped, submitted: thenTypeSubmit === true } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
       }), ...extra);
