@@ -128,7 +128,7 @@ end tell`;
   return [];
 }
 
-export type OmniElement = { id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean };
+export type OmniElement = { id: number; type: string; label: string; bbox: number[]; center: number[]; interactive?: boolean; caption?: string; nearbyText?: string; axLabel?: string; axRole?: string };
 export function omniParserRequest(imageBase64: string, timeout: number): Promise<{ elements: Array<OmniElement>; imageSize: number[]; elapsed: number; annotatedImage?: string }> {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify({ image: imageBase64 });

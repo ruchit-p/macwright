@@ -1,8 +1,67 @@
+import { readFile, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, buildAXFindAllScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic } from "./ax-helpers.js";
+import { ensureOmniParser, omniParserRequest } from "../screenshot.js";
+
+// Visual fallback: use OmniParser to find an element by text and compute click coordinates.
+// Returns {cx, cy, label} on success, null if OmniParser can't find the element.
+async function omniParserClickFallback(
+  text: string,
+  app: string,
+  clickMode: string, // "c", "rc", "dc", "tc"
+  offsetX = 0,
+  offsetY = 0,
+): Promise<{ cx: number; cy: number; label: string } | null> {
+  const bounds = await getWindowBounds(app);
+  if (!bounds) return null;
+  const tmpFile = join(tmpdir(), `macwright-axfb-${Date.now()}.jpg`);
+  try {
+    await execCommand("/usr/sbin/screencapture", [
+      "-x", "-t", "jpg",
+      "-R", `${bounds.x},${bounds.y},${bounds.width},${bounds.height}`, tmpFile,
+    ], { timeout: 5000 });
+    const imageBase64 = (await readFile(tmpFile)).toString("base64");
+    await ensureOmniParser();
+    const parseResult = await omniParserRequest(imageBase64, 30000);
+    const needle = text.toLowerCase();
+    let bestEl: typeof parseResult.elements[0] | null = null;
+    let bestScore = Infinity;
+    for (const el of parseResult.elements) {
+      for (const c of [(el.label ?? ""), (el.caption ?? ""), (el.nearbyText ?? ""), (el.axLabel ?? "")]) {
+        const lc = c.toLowerCase();
+        if (lc.includes(needle)) {
+          const score = lc === needle ? 0 : lc.length - needle.length;
+          if (score < bestScore) { bestScore = score; bestEl = el; }
+          break;
+        }
+      }
+    }
+    if (!bestEl) return null;
+    let cx: number, cy: number;
+    // For double-click on icon elements, target top-third (icon, not label text)
+    if (clickMode === "dc" && bestEl.type === "icon" && bestEl.bbox?.length === 4) {
+      const bx = Math.round(bounds.x + bestEl.bbox[0] * bounds.width);
+      const by = Math.round(bounds.y + bestEl.bbox[1] * bounds.height);
+      const bw = Math.round((bestEl.bbox[2] - bestEl.bbox[0]) * bounds.width);
+      const bh = Math.round((bestEl.bbox[3] - bestEl.bbox[1]) * bounds.height);
+      cx = Math.round(bx + bw / 2) + offsetX;
+      cy = Math.round(by + bh * 0.3) + offsetY;
+    } else {
+      cx = Math.round(bounds.x + bestEl.center[0] * bounds.width) + offsetX;
+      cy = Math.round(bounds.y + bestEl.center[1] * bounds.height) + offsetY;
+    }
+    return { cx, cy, label: bestEl.label ?? text };
+  } catch {
+    return null;
+  } finally {
+    await unlink(tmpFile).catch(() => {});
+  }
+}
 
 // Handle axRetryLoop error with optional screenshot and diagnostic scan
 async function axErrorWithScreenshot(
@@ -118,9 +177,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
+        fallbackToScreenParse: z.boolean().optional()
+          .describe("If true and element is not found in the AX tree, fall back to OmniParser visual detection to locate and click the element. Slower (~9s) but handles SwiftUI and other non-AX-accessible UIs. Requires 'app' param for window screenshot."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, screenshotCoords, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse }) => {
       const text = textParam ?? "";
       // Validate: must provide text OR (near+role) to identify target element
       if (!text && !near) {
@@ -251,7 +312,28 @@ export function registerNativeUITools(server: McpServer) {
             text: searchText, roleFilter, index: regexMatch ? regexResolvedIdx : index, mode: "click", group, window: windowIndex, exact: useExact, scrollToVisible,
           });
           const r = await axRetryLoop(axScript, "ax_click", { text, roleFilter, app, retryTimeout });
-          if ("error" in r) return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group });
+          if ("error" in r) {
+            // Try OmniParser visual fallback if AX search failed
+            if (fallbackToScreenParse && text && app) {
+              const clickMode = tripleClick ? "tc" : rightClick ? "rc" : doubleClick ? "dc" : "c";
+              const fb = await omniParserClickFallback(text, app, clickMode, offsetX, offsetY);
+              if (fb) {
+                const appWarnFb = await activateApp(app);
+                const clickArgsFb = buildCliclickArgs([`${clickMode}:${fb.cx},${fb.cy}`], modifiers);
+                const crFb = await execCommand("cliclick", clickArgsFb);
+                if (crFb.exitCode === 0) {
+                  const extraFb = await afterAction(wait, screenshot);
+                  return textResult(JSON.stringify({
+                    clicked: fb.label,
+                    method: "screen_parse_fallback",
+                    center: { x: fb.cx, y: fb.cy },
+                    ...(appWarnFb ? { appWarning: appWarnFb.trim() } : {}),
+                  }), ...extraFb);
+                }
+              }
+            }
+            return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group });
+          }
           lines = r.output.split("\n");
           // Cache successful lookups — shared with wait_for_ui for cross-tool cache warming
           if (canCache && lines[0] === "FOUND" && lines.length >= 10) {
