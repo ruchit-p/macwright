@@ -2539,9 +2539,13 @@ end tell`;
         columns: z.array(z.number().int().min(0)).optional().describe("0-based column indices to include in output. E.g. columns:[0,2] returns only the 1st and 3rd columns. Useful for wide tables where you only care about specific columns. Also filters the findRow result cells and markdown output."),
         waitForRows: z.number().int().min(1).optional().describe("Wait until the table has at least this many rows before returning. Polls every 500ms. Use waitForRowsTimeout to control how long to wait (default 10s). Useful for async-loading tables (downloads, search results, Activity Monitor processes). Returns {waitedForRowsMs} when condition is met."),
         waitForRowsTimeout: z.number().optional().describe("Timeout in ms for waitForRows polling (default 10000ms). If table doesn't reach the required row count within this time, returns whatever rows are currently available."),
+        confirmText: z.string().optional().describe("After clicking a row, poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?}. Requires clickRow, doubleClickRow, or rightClickRow."),
+        confirmTextTimeout: z.number().int().min(100).optional().describe("Max ms to wait for confirmText to appear (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional().describe("After clicking a row, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Requires clickRow, doubleClickRow, or rightClickRow."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional().describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, columnName, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot, asMarkdown, columns: columnFilter, waitForRows, waitForRowsTimeout }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, columnName, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot, asMarkdown, columns: columnFilter, waitForRows, waitForRowsTimeout, confirmText: tableConfirmText, confirmTextTimeout: tableConfirmTextTimeout, confirmGoneText: tableConfirmGoneText, confirmGoneTextTimeout: tableConfirmGoneTextTimeout }) => {
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
         return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
@@ -2556,6 +2560,10 @@ end tell`;
       const clickModes = [clickRow, doubleClickRow, rightClickRow].filter(Boolean).length;
       if (clickModes > 1) return errorResult("Cannot combine clickRow, doubleClickRow, rightClickRow — choose one click type.");
       if ((clickRow || doubleClickRow || rightClickRow) && !findRow) return errorResult("clickRow/doubleClickRow/rightClickRow require findRow — specify the text to search for.");
+      if (tableConfirmText !== undefined && !(clickRow || doubleClickRow || rightClickRow)) return errorResult("confirmText requires clickRow, doubleClickRow, or rightClickRow — confirmation only applies after clicking a row.");
+      if (tableConfirmTextTimeout !== undefined && tableConfirmText === undefined) return errorResult("confirmTextTimeout requires confirmText.");
+      if (tableConfirmGoneText !== undefined && !(clickRow || doubleClickRow || rightClickRow)) return errorResult("confirmGoneText requires clickRow, doubleClickRow, or rightClickRow — confirmation only applies after clicking a row.");
+      if (tableConfirmGoneTextTimeout !== undefined && tableConfirmGoneText === undefined) return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
       if (rowOffset > 0 && findRow) return errorResult("Cannot combine offset and findRow — findRow searches ALL rows regardless of offset. Remove offset or use findRow without offset.");
       if (findRowExact && !findRow) return errorResult("findRowExact requires findRow — it controls whether findRow uses exact or substring matching.");
       if (findRowIndex !== undefined && !findRow) return errorResult("findRowIndex requires findRow — it selects the Nth matching row.");
@@ -2879,10 +2887,18 @@ end tell`;
           clickedMode = "right";
         }
         const extra = await afterAction(undefined, screenshot);
+        const tableConfirmInfo = tableConfirmText !== undefined && clickedMode
+          ? await pollAXConfirmText(tableConfirmText, { app, timeoutMs: tableConfirmTextTimeout })
+          : undefined;
+        const tableConfirmGoneInfo = tableConfirmGoneText !== undefined && clickedMode
+          ? await pollAXConfirmGoneText(tableConfirmGoneText, { app, timeoutMs: tableConfirmGoneTextTimeout })
+          : undefined;
         const result: Record<string, unknown> = {
           kind, totalRows, found: true, rowIndex,
           cx, cy, cells: parsedCells,
           ...(clickedMode ? { clicked: clickedMode } : {}),
+          ...(tableConfirmInfo ? { confirmText: tableConfirmInfo } : {}),
+          ...(tableConfirmGoneInfo ? { confirmGoneText: tableConfirmGoneInfo } : {}),
           ...(waitedForRowsMs !== undefined ? { waitedForRowsMs } : {}),
           ...(appWarn ? { appWarning: appWarn.trim() } : {}),
         };
