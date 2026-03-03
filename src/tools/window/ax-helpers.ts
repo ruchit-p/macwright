@@ -325,6 +325,7 @@ end tell`;
 
 // Collect ALL matching elements with positions — for near-filter in ax_click.
 // Returns "M\nelText\ncx\ncy\nex\ney\new\neh\nrole\nenabled\nM\n..." or "NOTFOUND".
+// When text is "" (empty), matches ALL elements passing the role filter (role-only mode — no text check).
 export function buildAXFindAllScript(opts: {
   processLine: string; text: string; roleFilter?: string;
   group?: string; window?: number; exact?: boolean; maxItems?: number;
@@ -333,18 +334,24 @@ export function buildAXFindAllScript(opts: {
   const roleCheck = buildAXRoleFilter(roleFilter);
   const winRef = `window ${winIdx ?? 1}`;
   const scopeRef = group ? `${resolveGroupPath(group)} of ${winRef}` : winRef;
-  return `tell application "System Events"
-${processLine}
-set allEls to entire contents of ${scopeRef}
-set lb to ASCII character 10
-set results to ""
-set matchCount to 0
-set searchStr to ${JSON.stringify(text)}
-repeat with el in allEls
-if matchCount >= ${maxItems} then exit repeat
+  const isRoleOnly = text === "";
+  // Text-matching inner block (wrapped in the text+role check)
+  const textCheckBody = isRoleOnly ? `-- role-only: collect any element passing role filter
 try
-set r to role of el
+set p to position of el
+set s to size of el
+set cx to (item 1 of p) + ((item 1 of s) div 2)
+set cy to (item 2 of p) + ((item 2 of s) div 2)
+set elEnabled to "1"
+try
+if not (enabled of el) then set elEnabled to "0"
+end try
 set elText to ""
+${axTextExtractAS}
+set results to results & "M" & lb & elText & lb & (cx as string) & lb & (cy as string) & lb & (item 1 of p as string) & lb & (item 2 of p as string) & lb & (item 1 of s as string) & lb & (item 2 of s as string) & lb & r & lb & elEnabled & lb
+set matchCount to matchCount + 1
+end try`
+  : `set elText to ""
 ${axTextExtractAS}
 if elText is not "" and elText is not missing value then
 set matched to false
@@ -352,9 +359,6 @@ ignoring case
 if elText ${exact ? "is" : "contains"} searchStr then set matched to true
 end ignoring
 if matched then
-set roleOk to true
-${roleCheck}
-if roleOk then
 try
 set p to position of el
 set s to size of el
@@ -368,7 +372,22 @@ set results to results & "M" & lb & elText & lb & (cx as string) & lb & (cy as s
 set matchCount to matchCount + 1
 end try
 end if
-end if
+end if`;
+  return `tell application "System Events"
+${processLine}
+set allEls to entire contents of ${scopeRef}
+set lb to ASCII character 10
+set results to ""
+set matchCount to 0
+${isRoleOnly ? "" : `set searchStr to ${JSON.stringify(text)}`}
+repeat with el in allEls
+if matchCount >= ${maxItems} then exit repeat
+try
+set r to role of el
+set roleOk to true
+${roleCheck}
+if roleOk then
+${textCheckBody}
 end if
 end try
 end repeat

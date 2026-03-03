@@ -54,8 +54,8 @@ export function registerNativeUITools(server: McpServer) {
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
-        text: z.string()
-          .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
+        text: z.string().optional()
+          .describe("Text to search for (case-insensitive substring match on element label/value/description). Omit when using 'near' + 'role' to click the closest element of that role regardless of label."),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring. Avoids matching 'Save As' when searching for 'Save'."),
         regex: z.boolean().optional()
@@ -108,7 +108,12 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, near, screenshotCoords, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, near, screenshotCoords, timeout: retryTimeout, wait, screenshot }) => {
+      const text = textParam ?? "";
+      // Validate: must provide text OR (near+role) to identify target element
+      if (!text && !near) {
+        return errorResult("Provide 'text' to identify the element, or 'near' + 'role' to click the closest element of that role near a screen position.");
+      }
       // Validate mutually exclusive click types
       const clickTypes = [doubleClick && "doubleClick", rightClick && "rightClick", tripleClick && "tripleClick", holdDuration && "holdDuration", hoverOnly && "hoverOnly"].filter(Boolean);
       if (clickTypes.length > 1) {
@@ -119,6 +124,9 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (exact && regexMatch) {
         return errorResult("Cannot combine exact and regex — regex already resolves to an exact match internally.");
+      }
+      if (regexMatch && !text) {
+        return errorResult("regex mode requires a non-empty text pattern.");
       }
       const t0 = Date.now();
       // Regex mode: resolve pattern to exact text first
