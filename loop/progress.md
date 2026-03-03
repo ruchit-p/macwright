@@ -854,7 +854,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1028 | system.ts | **FEAT**: wait_for_ui `thenPressKeys` in gone path — press key sequence when element disappears | Phase 3 |
 | 1029 | system.ts | **FEAT**: wait_for_ui `verifyChange` — screen hash comparison before/after wait condition. Returns screenChanged:bool in both found and gone paths | Phase 4 |
 
-## Current Iteration: 1029
+| 1030 | mouse.ts | **FEAT**: hover_and_wait `thenPressKeys` — press sequence of named keys after hovering. Imports buildPressKeyAS. Cannot combine with thenClickText | Phase 3 |
+| 1031 | mouse.ts | **FEAT**: hover_and_wait `thenReadAttr` — read named AX attribute from hover position via JXA hit-test. Returns {thenReadAttr, thenReadAttrValue} in result text | Phase 5 |
+| 1032 | read-ui.ts | **FEAT**: read_ui `clickResult` — after reading elements, click Nth match (0-based, default 0). Uses cx/cy. Returns {clicked:{text,role,cx,cy}} in output. Cannot combine with countOnly/compact/asTable/collectAll | Phase 3 |
+
+## Current Iteration: 1032
 
 ## Key Lessons
 

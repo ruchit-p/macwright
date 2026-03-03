@@ -2384,9 +2384,11 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
         asMarkdown: z.boolean().optional().describe("If true, output the table as a markdown table string instead of JSON arrays. Useful for displaying results in responses or copying to clipboard. Headers become the markdown header row; missing headers use column numbers."),
         columns: z.array(z.number().int().min(0)).optional().describe("0-based column indices to include in output. E.g. columns:[0,2] returns only the 1st and 3rd columns. Useful for wide tables where you only care about specific columns. Also filters the findRow result cells and markdown output."),
+        waitForRows: z.number().int().min(1).optional().describe("Wait until the table has at least this many rows before returning. Polls every 500ms. Use waitForRowsTimeout to control how long to wait (default 10s). Useful for async-loading tables (downloads, search results, Activity Monitor processes). Returns {waitedForRowsMs} when condition is met."),
+        waitForRowsTimeout: z.number().optional().describe("Timeout in ms for waitForRows polling (default 10000ms). If table doesn't reach the required row count within this time, returns whatever rows are currently available."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, columnName, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot, asMarkdown, columns: columnFilter }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, columnName, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot, asMarkdown, columns: columnFilter, waitForRows, waitForRowsTimeout }) => {
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
         return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
@@ -2666,7 +2668,22 @@ end repeat
 return foundKind & lb & (totalRows as string) & lb & headerLine & lb & output`}
 end tell
 end tell`;
-      const r = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+      let r = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+      // waitForRows: poll until table has at least N rows
+      let waitedForRowsMs: number | undefined;
+      if (waitForRows !== undefined) {
+        const wfrDeadline = Date.now() + (waitForRowsTimeout ?? 10000);
+        const wfrT0 = Date.now();
+        while (Date.now() < wfrDeadline) {
+          if (r.exitCode !== 0) break;
+          const outLines = r.stdout.trimEnd().split("\n");
+          const rowCount = parseInt(outLines[1] || "0", 10);
+          if (rowCount >= waitForRows) break;
+          await new Promise(res => setTimeout(res, 500));
+          r = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
+        }
+        waitedForRowsMs = Date.now() - wfrT0;
+      }
       if (r.exitCode !== 0) return errorResult(`ax_read_table failed: ${r.stderr.trim()}`);
       const out = r.stdout.trimEnd();
       if (out === "NOTABLE") return errorResult(`No AXTable or AXOutline found in ${app || "frontmost app"} window ${windowIndex}. The app may use custom rendering. Try read_ui or screen_parse instead.`);
@@ -2713,6 +2730,7 @@ end tell`;
           kind, totalRows, found: true, rowIndex,
           cx, cy, cells: parsedCells,
           ...(clickedMode ? { clicked: clickedMode } : {}),
+          ...(waitedForRowsMs !== undefined ? { waitedForRowsMs } : {}),
           ...(appWarn ? { appWarning: appWarn.trim() } : {}),
         };
         return textResult(JSON.stringify(result, null, 2), ...extra);
@@ -2768,6 +2786,7 @@ end tell`;
         ...(filteredHeaders.length > 0 ? { headers: filteredHeaders } : {}),
         rows: filteredRows,
         ...(totalRows > rowOffset + filteredRows.length ? { note: `Showing rows ${rowOffset + 1}-${rowOffset + filteredRows.length} of ${totalRows}. Use offset:${rowOffset + filteredRows.length} to get next page.` } : {}),
+        ...(waitedForRowsMs !== undefined ? { waitedForRowsMs } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
       };
       return textResult(JSON.stringify(result, null, 2), ...extra);
