@@ -736,7 +736,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 
 ### Coordinate System
 - Screen = logical pixels (1728x952). Screenshots default 1280px wide, scale = 0.741x
-- NEVER use screenshot px for clicks — convert: screen_x = screenshot_x / 0.741
+- **Use `screenshotCoords:true` + `app:` for window screenshots** — auto-scales with formula `screen_x = win.x + ss_x × (win.width/1280)`. No manual math needed! Works in click, double_click, right_click, triple_click, move_mouse, drag, hover_and_wait, inspect_element, scroll, type_text at, press_key at, ax_click near, ax_action near, wait_for_ui near, read_ui bounds/near
+- Without `app:`, `screenshotCoords:true` uses global display scale (good for full-screen shots)
 - CSS px = logical px — no DPR multiplication needed
 - viewport formula: viewport_left = window_right - innerWidth; viewport_top = window_bottom - innerHeight
 
