@@ -97,9 +97,11 @@ export function registerReadUITool(server: McpServer) {
           .describe("Max scroll steps for collectAll. Default: 20 (stops earlier if no new elements found). Total scroll ≈ collectAllStep × collectAllMaxSteps lines."),
         includeHelp: z.boolean().optional()
           .describe("If true, read the AXHelp (tooltip) attribute for each element and include it as a 'help' field in the output. Also enables filtering by help text via the 'text' filter. Slightly slower (~5-10ms per element). Useful for discovering toolbar button tooltips without hovering."),
+        asTable: z.boolean().optional()
+          .describe("If true, format results as a compact markdown table (Role | Text | Position | State) instead of JSON. Easier to scan at a glance when reviewing many elements. Cannot combine with compact or countOnly."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, roles: rolesFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, valueRegex, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps, includeHelp }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, roles: rolesFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, valueRegex, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps, includeHelp, asTable }) => {
       const t0 = Date.now();
 
       // Resolve windowTitle → windowIndex if needed
@@ -125,6 +127,9 @@ export function registerReadUITool(server: McpServer) {
       }
       if (countOnly && (sort || offset !== undefined || compact)) {
         return errorResult("countOnly returns element counts only — cannot combine with sort, offset, or compact.");
+      }
+      if (asTable && (compact || countOnly)) {
+        return errorResult("asTable cannot combine with compact or countOnly — they are alternative output formats.");
       }
       if (valueRegex && !valueFilter) {
         return errorResult("valueRegex requires valueFilter — provide a regex pattern in valueFilter to use regex matching.");
@@ -1085,6 +1090,30 @@ end tell`;
 
       const elapsed = Date.now() - t0;
       if (elapsed >= 500) output.elapsed = `${(elapsed / 1000).toFixed(1)}s`;
+
+      // asTable: format filtered elements as a compact markdown table
+      if (asTable) {
+        const rows = filtered.map(el => {
+          const pos = (el.cx !== undefined && el.cy !== undefined) ? `${el.cx},${el.cy}` : "";
+          const stateParts: string[] = [];
+          if (el.checked !== undefined) stateParts.push(el.checked ? "✓" : "✗");
+          if (el.enabled === false) stateParts.push("disabled");
+          const placeholderStr = el.placeholder ? `[${el.placeholder}]` : "";
+          const displayText = el.text || el.label || placeholderStr || "";
+          return [el.type, displayText.replace(/\|/g, "\\|"), pos, stateParts.join(" ")];
+        });
+        const header = "| Role | Text | cx,cy | State |";
+        const sep    = "|------|------|-------|-------|";
+        const dataRows = rows.map(r => `| ${r[0]} | ${r[1]} | ${r[2]} | ${r[3]} |`);
+        let table = [header, sep, ...dataRows].join("\n");
+        if (filtered.length === 0) table = "_No elements matched._";
+        const meta: string[] = [];
+        if (appName) meta.push(`app: ${appName}`);
+        if (filtered.length > 0) meta.push(`${filtered.length} element${filtered.length === 1 ? "" : "s"}`);
+        if (output.totalMatched !== undefined) meta.push(`of ${output.totalMatched} total`);
+        const header2 = meta.length > 0 ? `**${meta.join(" · ")}**\n\n` : "";
+        return textResult(header2 + table, ...extra);
+      }
 
       return textResult(JSON.stringify(output, null, 2), ...extra);
     }
