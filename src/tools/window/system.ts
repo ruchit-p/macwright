@@ -169,6 +169,15 @@ end tell`;
       if (near && gone) {
         return errorResult("Cannot combine near and gone — gone waits for disappearance, near requires finding a positioned element.");
       }
+      if (near && texts?.length) {
+        return errorResult("Cannot combine near and texts — near only works with a single 'text' filter (not the multi-text 'texts' array). Use text:\"...\" instead.");
+      }
+      if (near && expectedValue !== undefined) {
+        return errorResult("Cannot combine near and value — near mode uses buildAXFindAllScript which does not read element values. Find the element by position first, then check its value with a separate wait_for_ui call.");
+      }
+      if (near && matchIndex !== undefined) {
+        return errorResult("Cannot combine near and index — near already selects by proximity so index-based disambiguation is redundant and conflicting.");
+      }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
