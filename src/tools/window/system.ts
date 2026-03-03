@@ -187,9 +187,11 @@ end tell`;
           .describe("After element is found, set AX focus on it via JXA (sets AXFocused=true at element center). Moves keyboard focus without a mouse click. Useful for keyboard workflows: wait for a text field to appear, then focus it and press_key to interact. Returns {focused:bool} in result."),
         thenReadAttr: z.string().optional()
           .describe("After element is found, read the named AX attribute from it via JXA hit-test at its center coordinates. E.g. 'AXURL' to read a link's URL, 'AXDocument' for a document path, 'AXFilename' for a filename. Returns {thenReadAttr, thenReadAttrValue} in result. Cannot combine with gone."),
+        thenScroll: z.number().optional()
+          .describe("After element is found, scroll N lines at its center coordinates (positive=down, negative=up). Uses CGEvent scroll. 80ms settle before+after. Returns {thenScrolled:N} in result. Cannot combine with gone or scrollUntilFound."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr, thenScroll }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -307,6 +309,12 @@ end tell`;
       }
       if (thenReadAttr !== undefined && gone) {
         return errorResult("Cannot combine thenReadAttr and gone — gone waits for element disappearance so there is no element to read an attribute from.");
+      }
+      if (thenScroll !== undefined && gone) {
+        return errorResult("Cannot combine thenScroll and gone — gone waits for element disappearance so there is no element center to scroll at.");
+      }
+      if (thenScroll !== undefined && scrollUntilFound) {
+        return errorResult("Cannot combine thenScroll and scrollUntilFound — scrollUntilFound already scrolls during the search. thenScroll scrolls after finding. Use one or the other.");
       }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
@@ -812,6 +820,15 @@ end tell`;
                 info.thenReadAttr = thenReadAttr;
                 info.thenReadAttrValue = thenReadAttrValue;
               }
+            }
+            // thenScroll: scroll N lines at element center after finding it
+            if (thenScroll !== undefined && info.center) {
+              await new Promise(r => setTimeout(r, 80));
+              const scrollAmt = -thenScroll; // positive = down → negative CG delta
+              const scrollScr = `ObjC.import('CoreGraphics');var ev=$.CGEventCreateScrollWheelEvent(null,1,2,${scrollAmt},0);$.CGEventPost($.kCGHIDEventTap,ev);`;
+              await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", scrollScr], { timeout: 3000 });
+              info.thenScrolled = thenScroll;
+              await new Promise(r => setTimeout(r, 80));
             }
             // thenGone: second poll phase — wait for element to disappear after it was found
             if (thenGone !== undefined) {
