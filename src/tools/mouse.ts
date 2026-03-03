@@ -484,6 +484,9 @@ export function registerMouseTools(server: McpServer) {
     },
     async ({ x: rawX, y: rawY, screenshotCoords, delay: hoverDelay, axRead, windowRelative, app }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
+      if (windowRelative && !app) {
+        return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
+      }
       const [appWarn, [rx, ry], displays] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawX, rawY, app, windowRelative),
@@ -541,6 +544,9 @@ export function registerMouseTools(server: McpServer) {
     },
     async ({ x: rawX, y: rawY, screenshotCoords, parent, children, allAttributes, app, windowRelative, screenshot }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
+      if (windowRelative && !app) {
+        return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
+      }
       const [appWarn, [rx, ry], displays] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawX, rawY, app, windowRelative),
