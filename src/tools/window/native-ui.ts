@@ -994,6 +994,8 @@ end tell`;
           .describe("If true along with thenType, press Return after typing to submit."),
         ensureValue: z.boolean().optional()
           .describe("For setValue only: read current value first; if it already matches 'value', skip the action and return {alreadyCorrect:true}. Prevents unnecessary AX value changes that may trigger events or animations. Uses a quick getValue call before the setValue."),
+        valueMode: z.enum(["replace", "append", "prepend"]).optional()
+          .describe("For setValue only: how to combine the new value with existing field content. 'replace' (default) replaces entirely. 'append' adds value to the end of existing text. 'prepend' inserts value at the start. Reads current value first, then combines. Useful for adding to existing text without clearing it."),
         confirmText: z.string().optional()
           .describe("After performing the action, poll the AX tree until this text APPEARS — confirms the action triggered the expected response. Returns {confirmed:bool, confirmedAfterMs:N}. Useful for press/confirm actions that trigger UI changes."),
         confirmTextTimeout: z.number().optional()
@@ -1012,7 +1014,7 @@ end tell`;
           .describe("After performing the action, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after pressing a disclosure triangle (scroll to see new items)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenPressKeys: axThenPressKeys, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenPressKeys: axThenPressKeys, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, valueMode, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -1073,6 +1075,9 @@ end tell`;
       }
       if (ensureValue && action !== "setValue") {
         return errorResult(`ensureValue is only for setValue action — it reads current value before setting to skip if already matching. Not applicable to '${action}'.`);
+      }
+      if (valueMode !== undefined && action !== "setValue") {
+        return errorResult(`valueMode is only for setValue action — it controls how new value combines with existing text. Not applicable to '${action}'.`);
       }
       if (ensureValue && value === undefined) {
         return errorResult("ensureValue requires 'value' to compare against — provide the target value string.");
@@ -1686,7 +1691,7 @@ end tell`;
         ? `log ""` // no-op — value is read by the shared action script output
         : `perform action ${JSON.stringify(axActionMap[action] || "")} of targetEl`;
       const repeatCount = (action === "increment" || action === "decrement") ? (count ?? 1) : 1;
-      const actionLine = repeatCount > 1
+      let actionLine = repeatCount > 1
         ? `repeat ${repeatCount} times\n${singleAction}\nend repeat`
         : singleAction;
 
@@ -1712,6 +1717,27 @@ end tell`;
                 value: currentVal,
               }), ...extra);
             }
+          }
+        }
+      }
+
+      // valueMode append/prepend: read current value, combine with new, then rebuild actionLine
+      if ((valueMode === "append" || valueMode === "prepend") && isSetValue) {
+        const vmScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: searchText, roleFilter, index: resolvedIndex, mode: "action",
+          actionLine: `log ""`, // no-op to read current value
+          group, window: windowIndex, exact: useExact,
+        });
+        const vmResult = await axRetryLoop(vmScript, "ax_action valueMode", { text: searchText, roleFilter, app, retryTimeout });
+        if (!("error" in vmResult)) {
+          const vmLines = vmResult.output.split("\n");
+          if (vmLines[0] === "OK") {
+            const currentVal = vmLines[4] || "";
+            const newVal = value || "";
+            value = valueMode === "append" ? currentVal + newVal : newVal + currentVal;
+            // Rebuild actionLine with combined value
+            actionLine = `set value of targetEl to ${JSON.stringify(value)}`;
           }
         }
       }
