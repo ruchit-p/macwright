@@ -4,6 +4,7 @@ import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, f
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
 import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic, resolveWindowTitle } from "./window/ax-helpers.js";
+import { buildPressKeyAS } from "./window/native-ui.js";
 
 // Map named keys to AppleScript key codes
 const KEY_CODE_MAP: Record<string, number> = {
@@ -134,6 +135,8 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, press Escape before typing. Dismisses autocomplete popups, dropdown menus, or other overlays that might intercept keystrokes."),
+        preKeys: z.array(z.string()).optional()
+          .describe("Array of named keys to press before typing (after any escape/clear/position). E.g. ['tab', 'arrow-down'] to navigate to the right field, or ['ctrl+a'] for line-start in terminal. Each key pressed with 80ms delays. Named keys: return, tab, space, escape, arrow-up, arrow-down, arrow-left, arrow-right, and single chars like 'a', 'c', etc."),
         app: z.string().optional()
           .describe("App to send keystrokes to. If provided, activates this app first to ensure it receives the text."),
         field: z.string().optional()
@@ -187,7 +190,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("Batch field filling: array of {field|at, value} objects. Each entry either finds a named AX input (field:'Label') or clicks screen coords (at:{x,y}), then types the value. Much faster than repeated type_text calls for multi-field forms."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, fields }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, preKeys: userPreKeys, app, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, fields }) => {
       // Require either text or fields
       if (text === undefined && !fields) {
         return errorResult("Provide 'text' to type a string, or 'fields' for batch form-filling (array of {field, value}).");
@@ -463,6 +466,15 @@ export function registerKeyboardTools(server: McpServer) {
         await execCommand("/usr/bin/osascript", ["-e",
           `tell application "System Events"\n${preKeys.join("\n")}\nend tell`
         ], { timeout: 3000 });
+      }
+
+      // userPreKeys: user-specified key sequence before typing (e.g. ['tab', 'arrow-down'])
+      if (userPreKeys?.length) {
+        for (const key of userPreKeys) {
+          const kScript = buildPressKeyAS(key, app ? `process ${JSON.stringify(app)}` : undefined);
+          await execCommand("/usr/bin/osascript", ["-e", kScript], { timeout: 3000 });
+          await new Promise(r => setTimeout(r, 80));
+        }
       }
 
       // Check if text contains non-ASCII characters (emoji, CJK, accents, etc.)
