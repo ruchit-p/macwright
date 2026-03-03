@@ -770,6 +770,7 @@ end tell`;
 
       let fromCx: number, fromCy: number, toCx: number, toCy: number;
       let fromLabel: string, toLabel: string;
+      let fromEnabled = true, toEnabled = true;
 
       // Build scripts for uncached elements, run in parallel
       const fromScript = fromCached ? null : buildAXFindScript({
@@ -786,7 +787,7 @@ end tell`;
 
       // Resolve from element
       if (fromCached) {
-        fromCx = fromCached.rawCx; fromCy = fromCached.rawCy; fromLabel = fromCached.elText;
+        fromCx = fromCached.rawCx; fromCy = fromCached.rawCy; fromLabel = fromCached.elText; fromEnabled = fromCached.enabled;
       } else {
         if (!fromResult || "error" in fromResult) {
           return axErrorWithScreenshot(
@@ -798,12 +799,12 @@ end tell`;
         if (fl[0] === "SKIPPED") return axSkippedResult(fl, fromIndex, fromText);
         if (fl[0] !== "FOUND" || fl.length < 4) return errorResult(`Element "${fromText}" not found — unexpected AX response`);
         fromCx = parseInt(fl[2], 10); fromCy = parseInt(fl[3], 10); fromLabel = fl[1];
-        if (fl.length >= 10) setAXCacheEntry(fromCk, { rawCx: fromCx, rawCy: fromCy, ex: parseInt(fl[4], 10), ey: parseInt(fl[5], 10), ew: parseInt(fl[6], 10), eh: parseInt(fl[7], 10), role: fl[8], enabled: fl[9] !== "0", elText: fl[1], ts: Date.now() });
+        if (fl.length >= 10) { fromEnabled = fl[9] !== "0"; setAXCacheEntry(fromCk, { rawCx: fromCx, rawCy: fromCy, ex: parseInt(fl[4], 10), ey: parseInt(fl[5], 10), ew: parseInt(fl[6], 10), eh: parseInt(fl[7], 10), role: fl[8], enabled: fromEnabled, elText: fl[1], ts: Date.now() }); }
       }
 
       // Resolve to element
       if (toCached) {
-        toCx = toCached.rawCx; toCy = toCached.rawCy; toLabel = toCached.elText;
+        toCx = toCached.rawCx; toCy = toCached.rawCy; toLabel = toCached.elText; toEnabled = toCached.enabled;
       } else {
         if (!toResult || "error" in toResult) {
           return axErrorWithScreenshot(
@@ -815,7 +816,7 @@ end tell`;
         if (tl[0] === "SKIPPED") return axSkippedResult(tl, toIndex, toText);
         if (tl[0] !== "FOUND" || tl.length < 4) return errorResult(`Element "${toText}" not found — unexpected AX response`);
         toCx = parseInt(tl[2], 10); toCy = parseInt(tl[3], 10); toLabel = tl[1];
-        if (tl.length >= 10) setAXCacheEntry(toCk, { rawCx: toCx, rawCy: toCy, ex: parseInt(tl[4], 10), ey: parseInt(tl[5], 10), ew: parseInt(tl[6], 10), eh: parseInt(tl[7], 10), role: tl[8], enabled: tl[9] !== "0", elText: tl[1], ts: Date.now() });
+        if (tl.length >= 10) { toEnabled = tl[9] !== "0"; setAXCacheEntry(toCk, { rawCx: toCx, rawCy: toCy, ex: parseInt(tl[4], 10), ey: parseInt(tl[5], 10), ew: parseInt(tl[6], 10), eh: parseInt(tl[7], 10), role: tl[8], enabled: toEnabled, elText: tl[1], ts: Date.now() }); }
       }
 
       // Build smooth drag with intermediate steps (dm: = drag move with button held)
@@ -834,11 +835,15 @@ end tell`;
 
       const extra = await afterAction(wait, screenshot);
       const elapsed = Date.now() - t0;
+      const disabledWarning = (!fromEnabled || !toEnabled)
+        ? `${!fromEnabled ? `"${fromLabel}" (from)` : ""}${!fromEnabled && !toEnabled ? " and " : ""}${!toEnabled ? `"${toLabel}" (to)` : ""} ${!fromEnabled && !toEnabled ? "are" : "is"} DISABLED — drag may have no effect`
+        : undefined;
       return textResult(JSON.stringify({
         dragged: { from: fromLabel, to: toLabel },
         fromCenter: { x: fromCx, y: fromCy },
         toCenter: { x: toCx, y: toCy },
         ...(modifiers?.length ? { modifiers } : {}),
+        ...(disabledWarning ? { warning: disabledWarning } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
