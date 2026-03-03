@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
-import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic } from "./window/ax-helpers.js";
+import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic, resolveWindowTitle } from "./window/ax-helpers.js";
 
 // Map named keys to AppleScript key codes
 const KEY_CODE_MAP: Record<string, number> = {
@@ -140,6 +140,10 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("AX text field label/placeholder to focus before typing. Finds the input field via Accessibility API and clicks it. Combines ax_click + type_text in one call. Example: field:'Search' types into the Search field."),
         fieldIndex: z.number().optional()
           .describe("0-based index when multiple fields share the same label/placeholder. field:'Name', fieldIndex:1 targets the second 'Name' field. Without fieldIndex the first match is used."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based) to search for the field/fields in. Defaults to 1 (frontmost window). Use when an app has multiple windows with the same field labels."),
+        windowTitle: z.string().optional()
+          .describe("Target window by title substring instead of index. E.g. windowTitle:'My Document' finds the window whose title contains 'My Document'. Cannot combine with 'window'."),
         at: z.object({
           x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
           y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
@@ -181,7 +185,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("Batch field filling: array of {field|at, value} objects. Each entry either finds a named AX input (field:'Label') or clicks screen coords (at:{x,y}), then types the value. Much faster than repeated type_text calls for multi-field forms."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, fieldIndex, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, fields }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, fieldIndex, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, fields }) => {
       // Require either text or fields
       if (text === undefined && !fields) {
         return errorResult("Provide 'text' to type a string, or 'fields' for batch form-filling (array of {field, value}).");
@@ -194,6 +198,20 @@ export function registerKeyboardTools(server: McpServer) {
       }
       if (fields && at) {
         return errorResult("Cannot combine top-level 'at' with fields — each fields entry can have its own 'at' for coordinate-based targeting.");
+      }
+      if (windowIndexRaw !== undefined && windowTitle !== undefined) {
+        return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
+      }
+      if ((windowIndexRaw !== undefined || windowTitle !== undefined) && !field && !fields) {
+        return errorResult("window/windowTitle requires field or fields — window targeting only applies to AX field lookup, not to coordinate-based typing (at).");
+      }
+
+      // Resolve windowTitle → numeric index
+      let windowIndex = windowIndexRaw;
+      if (windowTitle !== undefined) {
+        const resolved = await resolveWindowTitle(app, windowTitle);
+        if (resolved === null) return errorResult(`No window with title containing "${windowTitle}" found in ${app ?? "frontmost app"}.`);
+        windowIndex = resolved;
       }
 
       // Batch field filling mode
@@ -235,14 +253,14 @@ export function registerKeyboardTools(server: McpServer) {
             }
           } else {
             // Find field via AX API (cache-aware)
-            const ck = axClickCacheKey(app, f.field!, false, undefined, undefined, "input", f.fieldIndex);
+            const ck = axClickCacheKey(app, f.field!, false, undefined, windowIndex, "input", f.fieldIndex);
             const cached = getAXCacheEntry(ck);
             if (cached) {
               fcx = cached.rawCx; fcy = cached.rawCy;
             } else {
               const findScript = buildAXFindScript({
                 processLine: buildAXProcessLine(app),
-                text: f.field!, roleFilter: "input", mode: "click", index: f.fieldIndex,
+                text: f.field!, roleFilter: "input", mode: "click", index: f.fieldIndex, window: windowIndex,
               });
               const fr = await execCommand("/usr/bin/osascript", ["-e", findScript], { timeout: 10000 });
               if (fr.exitCode !== 0) return errorResult(`fields: cannot find field "${f.field}": ${fr.stderr}`);
@@ -361,7 +379,7 @@ export function registerKeyboardTools(server: McpServer) {
 
       // If field specified, find and click the text field via AX API (cache-aware)
       if (field) {
-        const fieldCk = axClickCacheKey(app, field, false, undefined, undefined, "input", fieldIndex);
+        const fieldCk = axClickCacheKey(app, field, false, undefined, windowIndex, "input", fieldIndex);
         const cachedField = getAXCacheEntry(fieldCk);
         let cx: number, cy: number;
         if (cachedField) {
@@ -370,7 +388,7 @@ export function registerKeyboardTools(server: McpServer) {
         } else {
           const findScript = buildAXFindScript({
             processLine: buildAXProcessLine(app),
-            text: field, roleFilter: "input", mode: "click", index: fieldIndex,
+            text: field, roleFilter: "input", mode: "click", index: fieldIndex, window: windowIndex,
           });
           const r = await axRetryLoop(findScript, "type_text", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
           if ("error" in r) {
@@ -620,6 +638,10 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("AX text field label/placeholder to focus before pressing the key. Finds the input field via Accessibility API and clicks it. Useful for pressing Delete/Return/arrows in a named field without a separate ax_click call. Example: field:'Search' then key:'delete' clears the Search field."),
         fieldIndex: z.number().int().min(0).optional()
           .describe("0-based index when multiple fields share the same label/placeholder. field:'Name', fieldIndex:1 targets the second 'Name' field."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based) to search for the field in. Defaults to 1 (frontmost window). Use when an app has multiple windows with the same field labels."),
+        windowTitle: z.string().optional()
+          .describe("Target window by title substring instead of index. E.g. windowTitle:'My Document' finds the window whose title contains 'My Document'. Cannot combine with 'window'."),
         at: z.object({
           x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
           y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
@@ -629,7 +651,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, the 'at' x/y coordinates are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
       }),
     },
-    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, at, screenshotCoords }) => {
+    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, window: windowIndexRaw, windowTitle, at, screenshotCoords }) => {
       // Validate conflicting params before any side effects
       if (sequence && sequence.length > 0 && rawKey) {
         return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
@@ -655,12 +677,26 @@ export function registerKeyboardTools(server: McpServer) {
       if (keyDelay !== undefined && count <= 1 && !(sequence && sequence.length > 0)) {
         return errorResult("delay requires count > 1 or sequence — it controls the pause between repeated keypresses or between sequence steps. Without repetition or a sequence, there is no delay to apply.");
       }
+      if (windowIndexRaw !== undefined && windowTitle !== undefined) {
+        return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
+      }
+      if ((windowIndexRaw !== undefined || windowTitle !== undefined) && !field) {
+        return errorResult("window/windowTitle requires field — window targeting only applies to AX field lookup.");
+      }
+
+      // Resolve windowTitle → numeric index
+      let windowIndex = windowIndexRaw;
+      if (windowTitle !== undefined) {
+        const resolved = await resolveWindowTitle(app, windowTitle);
+        if (resolved === null) return errorResult(`No window with title containing "${windowTitle}" found in ${app ?? "frontmost app"}.`);
+        windowIndex = resolved;
+      }
 
       let appWarn = "";
       // Find and click a named AX field to focus it before keypress
       if (field) {
         appWarn = await activateApp(app);
-        const fieldCk = axClickCacheKey(app, field, false, undefined, undefined, "input", fieldIndex);
+        const fieldCk = axClickCacheKey(app, field, false, undefined, windowIndex, "input", fieldIndex);
         const cachedField = getAXCacheEntry(fieldCk);
         let cx: number, cy: number;
         if (cachedField) {
@@ -668,7 +704,7 @@ export function registerKeyboardTools(server: McpServer) {
         } else {
           const findScript = buildAXFindScript({
             processLine: buildAXProcessLine(app),
-            text: field, roleFilter: "input", mode: "click", index: fieldIndex,
+            text: field, roleFilter: "input", mode: "click", index: fieldIndex, window: windowIndex,
           });
           const r = await axRetryLoop(findScript, "press_key", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
           if ("error" in r) {

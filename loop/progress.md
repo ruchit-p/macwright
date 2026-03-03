@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 965
+## Current Iteration: 966
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -804,6 +804,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 962 | ax-helpers.ts, native-ui.ts, read-ui.ts, system.ts | **FEAT**: `windowTitle` param on ax_click, ax_action, read_ui, wait_for_ui — target window by title substring instead of 1-based index. `resolveWindowTitle(app, title)` helper in ax-helpers.ts. Eliminates need for list_windows call to find window index when title is known. Conflict: window+windowTitle errors | Phase 5 |
 | 963 | native-ui.ts | **FEAT**: `windowTitle` param on ax_drag + ax_read_table — completes windowTitle coverage for all tools that support window index selection (6 tools total). ax_read_table default window:1 changed to explicit resolution logic | Phase 5 |
 | 964 | read-ui.ts | **FEAT**: read_ui `includeHelp` param — reads AXHelp (tooltip) attribute per element and includes as `help` field in output. Text filter (`text:`) also searches help text when includeHelp:true. Enables `read_ui(includeHelp:true, text:'tooltip keyword')` to find elements by their tooltip. No overhead when not requested | Phase 5 |
+| 965 | MEMORY.md | **DOCS**: complete MEMORY.md update for loops 961-964: windowTitle on read_ui/wait_for_ui/ax_read_table, includeHelp on read_ui, confirmText on ax_action | Phase 5 |
 
 ## Key Lessons
 
