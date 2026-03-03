@@ -301,17 +301,24 @@ export function registerMouseTools(server: McpServer) {
       if (duration !== undefined && !steps) {
         return errorResult("duration requires steps — it controls total time for smooth movement.");
       }
-      const [appWarn, displays] = await Promise.all([
+      const [appWarn, displays, wbMove] = await Promise.all([
         activateApp(app),
         getAllDisplayBounds(),
+        (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
       ]);
       const [resolvedX, resolvedY] = await resolveWindowRelative(x ?? 0, y ?? 0, app, windowRelative && x !== undefined);
       let finalX = windowRelative && x !== undefined ? resolvedX : (x ?? 0);
       let finalY = windowRelative && y !== undefined ? resolvedY : (y ?? 0);
       if (screenshotCoords && x !== undefined) {
-        const scale = getScreenshotScale(displays);
-        finalX = Math.round(x * scale);
-        finalY = Math.round((y ?? 0) * scale);
+        if (wbMove) {
+          const scale = wbMove.width / 1280;
+          finalX = Math.round(wbMove.x + x * scale);
+          finalY = Math.round(wbMove.y + (y ?? 0) * scale);
+        } else {
+          const scale = getScreenshotScale(displays);
+          finalX = Math.round(x * scale);
+          finalY = Math.round((y ?? 0) * scale);
+        }
       }
       // Read current position once if needed for dx/dy or smooth movement
       const needsCurrentPos = (dx !== undefined || dy !== undefined) || (steps && steps >= 2);
@@ -390,19 +397,28 @@ export function registerMouseTools(server: McpServer) {
       if (screenshotCoords && (dx !== undefined || dy !== undefined)) {
         return errorResult("Cannot combine screenshotCoords with dx/dy — screenshotCoords scales startX/Y and endX/Y from screenshot pixels to screen coordinates, but dx/dy offsets are not scaled and remain in screen pixels. This creates a mixed coordinate space where the start is scaled but the offset is raw. Use endX/endY instead of dx/dy when using screenshotCoords (both will be scaled correctly), or drop screenshotCoords and compute all coordinates in screen pixels.");
       }
-      const [appWarn, [rawResolvedStartX, rawResolvedStartY], displays] = await Promise.all([
+      const [appWarn, [rawResolvedStartX, rawResolvedStartY], displays, wbDrag] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawStartX, rawStartY, app, windowRelative),
         getAllDisplayBounds(),
+        (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
       ]);
       let startX = rawResolvedStartX, startY = rawResolvedStartY;
       let scaledEndX = rawEndX, scaledEndY = rawEndY;
       if (screenshotCoords) {
-        const scale = getScreenshotScale(displays);
-        startX = Math.round(rawStartX * scale);
-        startY = Math.round(rawStartY * scale);
-        if (rawEndX !== undefined) scaledEndX = Math.round(rawEndX * scale);
-        if (rawEndY !== undefined) scaledEndY = Math.round(rawEndY * scale);
+        if (wbDrag) {
+          const scale = wbDrag.width / 1280;
+          startX = Math.round(wbDrag.x + rawStartX * scale);
+          startY = Math.round(wbDrag.y + rawStartY * scale);
+          if (rawEndX !== undefined) scaledEndX = Math.round(wbDrag.x + rawEndX * scale);
+          if (rawEndY !== undefined) scaledEndY = Math.round(wbDrag.y + rawEndY * scale);
+        } else {
+          const scale = getScreenshotScale(displays);
+          startX = Math.round(rawStartX * scale);
+          startY = Math.round(rawStartY * scale);
+          if (rawEndX !== undefined) scaledEndX = Math.round(rawEndX * scale);
+          if (rawEndY !== undefined) scaledEndY = Math.round(rawEndY * scale);
+        }
       }
       // Resolve end coordinates from absolute or relative
       const winOffsetX = screenshotCoords ? 0 : (startX - rawStartX); // 0 if not windowRelative
@@ -505,16 +521,23 @@ export function registerMouseTools(server: McpServer) {
       if (windowRelative && !app) {
         return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
       }
-      const [appWarn, [rx, ry], displays] = await Promise.all([
+      const [appWarn, [rx, ry], displays, wbHover] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawX, rawY, app, windowRelative),
         getAllDisplayBounds(),
+        (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
       ]);
       let x = rx, y = ry;
       if (screenshotCoords) {
-        const scale = getScreenshotScale(displays);
-        x = Math.round(rawX * scale);
-        y = Math.round(rawY * scale);
+        if (wbHover) {
+          const scale = wbHover.width / 1280;
+          x = Math.round(wbHover.x + rawX * scale);
+          y = Math.round(wbHover.y + rawY * scale);
+        } else {
+          const scale = getScreenshotScale(displays);
+          x = Math.round(rawX * scale);
+          y = Math.round(rawY * scale);
+        }
       }
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
       if (moveResult.exitCode !== 0) return errorResult(`Hover failed: ${moveResult.stderr}${appWarn}`);
@@ -565,16 +588,23 @@ export function registerMouseTools(server: McpServer) {
       if (windowRelative && !app) {
         return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
       }
-      const [appWarn, [rx, ry], displays] = await Promise.all([
+      const [appWarn, [rx, ry], displays, wbInspect] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawX, rawY, app, windowRelative),
         screenshotCoords ? getAllDisplayBounds() : Promise.resolve([] as DisplayBounds[]),
+        (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
       ]);
       let x = rx, y = ry;
-      if (screenshotCoords && displays.length > 0) {
-        const scale = getScreenshotScale(displays);
-        x = Math.round(rawX * scale);
-        y = Math.round(rawY * scale);
+      if (screenshotCoords) {
+        if (wbInspect) {
+          const scale = wbInspect.width / 1280;
+          x = Math.round(wbInspect.x + rawX * scale);
+          y = Math.round(wbInspect.y + rawY * scale);
+        } else if (displays.length > 0) {
+          const scale = getScreenshotScale(displays);
+          x = Math.round(rawX * scale);
+          y = Math.round(rawY * scale);
+        }
       }
       const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
         `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +

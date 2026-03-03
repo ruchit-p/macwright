@@ -90,22 +90,30 @@ export function registerScrollTools(server: McpServer) {
       }
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       const needsBounds = app && (rawX === undefined || rawY === undefined);
+      const needsWindowScale = screenshotCoords && app && rawX !== undefined && rawY !== undefined;
       const needsResolve = !screenshotCoords && windowRelative && rawX !== undefined && rawY !== undefined;
       // Parallelize: activateApp + getWindowBounds/resolveWindowRelative + display bounds (independent)
       const [appWarn, wb, resolved, displays] = await Promise.all([
         activateApp(app),
-        needsBounds ? getWindowBounds(app) : Promise.resolve(null),
+        (needsBounds || needsWindowScale) ? getWindowBounds(app) : Promise.resolve(null),
         needsResolve ? resolveWindowRelative(rawX, rawY, app, windowRelative) : Promise.resolve(null),
         screenshotCoords ? getAllDisplayBounds() : Promise.resolve(null),
       ]);
       let x = rawX;
       let y = rawY;
-      if (screenshotCoords && displays && displays.length > 0 && x !== undefined && y !== undefined) {
-        const scale = getScreenshotScale(displays);
-        x = Math.round(x * scale);
-        y = Math.round(y * scale);
+      if (screenshotCoords && x !== undefined && y !== undefined) {
+        if (wb) {
+          // Window screenshot: scale ss_px to screen coords using window dimensions
+          const scale = wb.width / 1280;
+          x = Math.round(wb.x + x * scale);
+          y = Math.round(wb.y + y * scale);
+        } else if (displays && displays.length > 0) {
+          const scale = getScreenshotScale(displays);
+          x = Math.round(x * scale);
+          y = Math.round(y * scale);
+        }
       }
-      if (wb) {
+      if (needsBounds && wb) {
         x = x ?? (wb.x + Math.floor(wb.width / 2));
         y = y ?? (wb.y + Math.floor(wb.height / 2));
       }
