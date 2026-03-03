@@ -57,10 +57,12 @@ async function simpleClickHandler(
   modifiers: string[] | undefined, app: string | undefined,
   wait: number | undefined, screenshot: boolean | undefined,
   screenshotCoords?: boolean,
+  verifyChange?: boolean,
 ) {
   if (windowRelative && !app) {
     return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
   }
+  const scBeforeHash = verifyChange ? await captureScreenHash() : "";
   // Parallelize independent lookups: activate, resolve coords, display bounds, window bounds (if window screenshot)
   const [appWarn, [rx, ry], displays, wb] = await Promise.all([
     activateApp(app),
@@ -87,7 +89,13 @@ async function simpleClickHandler(
   const extra = await afterAction(wait, screenshot);
   const warn = coordWarning(x, y, displays);
   const modStr = formatModifiers(modifiers);
-  return textResult(`${label} at (${x}, ${y})${modStr}${warn}${appWarn}`, ...extra);
+  let scChangeNote = "";
+  if (verifyChange && scBeforeHash) {
+    await new Promise(r => setTimeout(r, 300));
+    const afterHash = await captureScreenHash();
+    scChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== scBeforeHash}`;
+  }
+  return textResult(`${label} at (${x}, ${y})${modStr}${scChangeNote}${warn}${appWarn}`, ...extra);
 }
 
 export function registerMouseTools(server: McpServer) {
@@ -212,12 +220,14 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
         app: appSchema,
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after the double-click to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead."),
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, wait, screenshot }) => {
+    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, verifyChange, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
-      return simpleClickHandler("dc", "Double-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords);
+      return simpleClickHandler("dc", "Double-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords, verifyChange);
     }
   );
 
@@ -236,12 +246,14 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
         app: appSchema,
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after the right-click to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead."),
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, wait, screenshot }) => {
+    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, verifyChange, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
-      return simpleClickHandler("rc", "Right-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords);
+      return simpleClickHandler("rc", "Right-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords, verifyChange);
     }
   );
 
@@ -260,12 +272,14 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
         app: appSchema,
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after the triple-click to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead."),
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, wait, screenshot }) => {
+    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, verifyChange, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
-      return simpleClickHandler("tc", "Triple-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords);
+      return simpleClickHandler("tc", "Triple-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords, verifyChange);
     }
   );
 
