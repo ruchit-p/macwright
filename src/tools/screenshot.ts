@@ -410,9 +410,11 @@ export function registerScreenshotTools(server: McpServer) {
           .describe("Maximum number of elements to return after all filters are applied. Use with offset for pagination of large results. Example: limit:20 returns the first 20 elements."),
         offset: z.number().int().min(0).optional()
           .describe("Skip this many elements before returning results (0-based). Use with limit for pagination. Example: offset:20, limit:20 returns elements 21-40."),
+        sortBy: z.enum(["score", "position", "position-x"]).optional()
+          .describe("Sort returned elements. 'score': OmniParser detection order (default). 'position': top-to-bottom reading order (y first, then x). 'position-x': left-to-right column order (x first, then y). Applied after filters, before limit/offset."),
       }),
     },
-    async ({ app, window: windowIndex, display, x, y, width, height, screenshotCoords, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate, clickAfter, rightClickAfter, doubleClickAfter, cropToElement, cropPadding, limit: elemLimit, offset: elemOffset }) => {
+    async ({ app, window: windowIndex, display, x, y, width, height, screenshotCoords, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate, clickAfter, rightClickAfter, doubleClickAfter, cropToElement, cropPadding, limit: elemLimit, offset: elemOffset, sortBy }) => {
       // Validate partial region — all 4 params must be provided together
       const regionParams = [x !== undefined, y !== undefined, width !== undefined, height !== undefined];
       if (regionParams.some(Boolean) && !regionParams.every(Boolean)) {
@@ -623,6 +625,21 @@ export function registerScreenshotTools(server: McpServer) {
               (caption && caption.includes(textFilterLower)) ||
               (nearby && nearby.includes(textFilterLower)) ||
               (axLabel && axLabel.includes(textFilterLower));
+          });
+        }
+
+        // sortBy: reorder elements after filtering
+        if (sortBy === "position") {
+          elements = [...elements].sort((a, b) => {
+            const ay = a.y as number, by2 = b.y as number;
+            const ax2 = a.x as number, bx = b.x as number;
+            return ay !== by2 ? ay - by2 : ax2 - bx;
+          });
+        } else if (sortBy === "position-x") {
+          elements = [...elements].sort((a, b) => {
+            const ax2 = a.x as number, bx = b.x as number;
+            const ay = a.y as number, by2 = b.y as number;
+            return ax2 !== bx ? ax2 - bx : ay - by2;
           });
         }
 
