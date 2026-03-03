@@ -1729,6 +1729,14 @@ end tell`;
           .describe("Scope source element search to a UI group: 'toolbar', 'sidebar', 'content', or any AX role."),
         toGroup: z.string().optional()
           .describe("Scope target element search to a UI group: 'toolbar', 'sidebar', 'content', or any AX role."),
+        fromOffsetX: z.number().optional()
+          .describe("Horizontal pixel offset from 'from' element center (positive = right). Use to start drag from a specific point on the element, e.g. a drag handle."),
+        fromOffsetY: z.number().optional()
+          .describe("Vertical pixel offset from 'from' element center (positive = down)."),
+        toOffsetX: z.number().optional()
+          .describe("Horizontal pixel offset from 'to' element center (positive = right). Use to drop at a specific point on the target element."),
+        toOffsetY: z.number().optional()
+          .describe("Vertical pixel offset from 'to' element center (positive = down)."),
         timeout: z.number().optional()
           .describe("Auto-retry timeout in ms — retries element lookup every 500ms until timeout. Useful if elements appear after a UI transition."),
         steps: z.number().int().min(2).max(50).optional()
@@ -1745,7 +1753,7 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture screenshot after dragging."),
       }),
     },
-    async ({ app, from: fromText, to: toText, toX: rawToX, toY: rawToY, screenshotCoords: toScreenshotCoords, fromExact, toExact, fromIndex, toIndex, fromRole, toRole, fromGroup, toGroup, steps, duration, modifiers, window: windowIndexRaw, windowTitle, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, from: fromText, to: toText, toX: rawToX, toY: rawToY, screenshotCoords: toScreenshotCoords, fromExact, toExact, fromIndex, toIndex, fromRole, toRole, fromGroup, toGroup, fromOffsetX, fromOffsetY, toOffsetX, toOffsetY, steps, duration, modifiers, window: windowIndexRaw, windowTitle, timeout: retryTimeout, wait, screenshot }) => {
       const t0 = Date.now();
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -1846,6 +1854,12 @@ end tell`;
           if (tl.length >= 10) { toEnabled = tl[9] !== "0"; setAXCacheEntry(toCk, { rawCx: toCx, rawCy: toCy, ex: parseInt(tl[4], 10), ey: parseInt(tl[5], 10), ew: parseInt(tl[6], 10), eh: parseInt(tl[7], 10), role: tl[8], enabled: toEnabled, elText: tl[1], ts: Date.now() }); }
         }
       }
+
+      // Apply offsets to element centers
+      if (fromOffsetX) fromCx += fromOffsetX;
+      if (fromOffsetY) fromCy += fromOffsetY;
+      if (toOffsetX) toCx += toOffsetX;
+      if (toOffsetY) toCy += toOffsetY;
 
       // Build smooth drag with intermediate steps (dm: = drag move with button held)
       const numSteps = steps ?? 10;
