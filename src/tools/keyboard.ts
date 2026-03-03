@@ -176,6 +176,12 @@ export function registerKeyboardTools(server: McpServer) {
       if (verify && submit) {
         return errorResult("Cannot combine verify and submit — verify uses Cmd+A/Cmd+C which would affect form state after submission.");
       }
+      if (field && at) {
+        return errorResult("Cannot combine field and at — field uses AX API to find and click the input; at clicks a fixed coordinate. Use one or the other.");
+      }
+      if (screenshotCoords && !at) {
+        return errorResult("screenshotCoords requires at — it scales the at x/y coordinates from screenshot pixels to screen pixels. Without at, screenshotCoords has no effect.");
+      }
 
       // Focus target app if specified
       const appWarn = await activateApp(app);
@@ -432,6 +438,9 @@ export function registerKeyboardTools(server: McpServer) {
       }
       if (!rawKey && !(sequence && sequence.length > 0)) {
         return errorResult("Either 'key' or 'sequence' is required.");
+      }
+      if (screenshotCoords && !at) {
+        return errorResult("screenshotCoords requires at — it scales the at x/y coordinates from screenshot pixels to screen pixels. Without at, screenshotCoords has no effect.");
       }
 
       let appWarn = "";
