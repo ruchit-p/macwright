@@ -227,12 +227,13 @@ end tell`;
         return textResult(JSON.stringify({ dismissed: true, method: "escape", sheetTexts: texts }), ...extra);
       }
 
-      // No button specified — just report
+      // No button specified — just report (screenshot/wait still honored)
+      const extra = await afterAction(waitMs, screenshot);
       return textResult(JSON.stringify({
         ...(isDialog ? { dialog: true } : { sheet: true }),
         buttons, texts,
         hint: "Provide 'button' param or 'escape' to dismiss",
-      }));
+      }), ...extra);
     }
   );
 

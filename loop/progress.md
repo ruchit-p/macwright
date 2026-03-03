@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 800
+## Current Iteration: 841
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -669,8 +669,22 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 829 | scroll.ts | **FIX**: scroll pages+amount conflict (pages silently ignored); smooth+toTop/toBottom would cause ~100s timeout (3333 steps at 30ms each) | Phase 4 |
 | 830 | management.ts, window-actions.ts | **FIX**: resize_window: minimize/fullscreen+layout (early return leaves other params silent), center+layout modes (silently skipped); close_window: all+save (save silently ignored) | Phase 4 |
 | 831 | screenshot.ts | **FIX**: screenshot/screen_parse screenshotCoords without region is silent no-op — consistent with read_ui pattern, now errors with helpful message | Phase 4 |
+| 832 | native-ui.ts | **IMPROVE**: ax_click near error message shows count of elements outside radius — "2 matches found but all outside radius 300px" instead of generic NOTFOUND | Phase 4 |
+| 833 | safari/waiting.ts | **FIX**: wait_for_element gone+minCount conflict — gone waits for disappearance, minCount requires elements to be present | Phase 4 |
+| 834 | safari/scrolling.ts | **FIX**: scroll_page pages+absolute conflict (pages silently ignored); absolute+y:undefined now preserves current scrollY instead of scrolling to top | Phase 4 |
+| 835 | native-ui.ts, system.ts | **FIX**: screenshotCoords requires near — validate in ax_click, ax_action, wait_for_ui (all had screenshotCoords silently ignored without near) | Phase 4 |
+| 836 | keyboard.ts | **FIX**: type_text field+at conflict (field clicked, at silently ignored); screenshotCoords without at in type_text+press_key (silent no-op) | Phase 4 |
+| 837 | keyboard.ts | **FIX**: press_key sequence+count>1 conflict (count silently ignored for sequences); sequence+modifiers conflict (modifiers silently ignored) | Phase 4 |
+| 838 | native-ui.ts | **FIX**: ax_action near+pick conflict — near silently ignored in pick code path (early return before near processing) | Phase 4 |
+| 839 | native-ui.ts | **FIX**: ax_action waitEnabled with getValue/scrollToVisible silently ignored — waitEnabled only applies to press/confirm/click actions | Phase 4 |
+| 840 | safari/navigation.ts | **FIX**: safari_url waitUntil without url — waitUntil applies to page load triggered by url; without url, it silently ignored | Phase 4 |
+| 841 | safari/tabs.ts | **FIX**: safari_tabs waitUntil with list/close action — waitUntil only applies to navigate action; in list/close mode it was silently ignored | Phase 4 |
+| 842 | safari/page-reading.ts | **FIX**: get_page_text validates section/all/timeout require selector — all 4 cases silently ignored without selector (section, all, all+section, timeout) | Phase 4 |
+| 843 | scroll.ts, mouse.ts | **FIX**: screenshotCoords without coordinates in scroll (no x/y) and move_mouse (dx/dy mode) silently ignored — scaling code checked `x !== undefined` so no-op without coords | Phase 4 |
+| 844 | menu.ts | **FIX**: click_menu_item timeout silently ignored in search/list/shortcutOnly modes — deadline only used in click mode; other modes return early without checking it | Phase 4 |
+| 845 | dialog.ts | **FIX**: dismiss_sheet detect-only mode (no button/escape) silently ignored screenshot+wait — return path skipped afterAction call | Phase 4 |
 
-## Current Iteration: 831
+## Current Iteration: 845
 
 ## Key Lessons
 
