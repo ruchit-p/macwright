@@ -106,9 +106,11 @@ export function registerShellTools(server: McpServer) {
           .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
         confirmApp: z.string().optional()
           .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to frontmost app."),
+        parseJSON: z.boolean().optional()
+          .describe("If true, try to parse stdout as JSON and return it as pretty-printed JSON. Useful for commands that output JSON (jq, system_profiler -json, npm ls --json, etc.). On parse failure, returns raw stdout instead with a parse error note. Conflicts with tail/head/outputFilter (those truncate/filter the JSON)."),
       }),
     },
-    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, head, outputFilter, filterStderr, retries, wait, notify, screenshot, verifyChange, confirmText: shellConfirmText, confirmTextTimeout: shellConfirmTextTimeout, confirmGoneText: shellConfirmGoneText, confirmGoneTextTimeout: shellConfirmGoneTextTimeout, confirmApp }) => {
+    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, head, outputFilter, filterStderr, retries, wait, notify, screenshot, verifyChange, confirmText: shellConfirmText, confirmTextTimeout: shellConfirmTextTimeout, confirmGoneText: shellConfirmGoneText, confirmGoneTextTimeout: shellConfirmGoneTextTimeout, confirmApp, parseJSON }) => {
       if (shellConfirmTextTimeout !== undefined && shellConfirmText === undefined) {
         return errorResult("confirmTextTimeout requires confirmText.");
       }
@@ -195,6 +197,16 @@ export function registerShellTools(server: McpServer) {
         if (s.length > MAX_OUTPUT) return `${s.slice(0, MAX_OUTPUT)}\n... (truncated ${Math.round((s.length - MAX_OUTPUT) / 1024)}KB from ${label})`;
         return s.trimEnd();
       };
+
+      // parseJSON: try to parse stdout as JSON and pretty-print it
+      if (parseJSON && result.stdout.trim() && !result.timedOut) {
+        try {
+          const parsed = JSON.parse(result.stdout.trim());
+          result.stdout = JSON.stringify(parsed, null, 2);
+        } catch (e) {
+          result.stdout = result.stdout + `\n(parseJSON: failed to parse — ${(e as Error).message})`;
+        }
+      }
 
       const parts: string[] = [];
       if (result.timedOut) parts.push(`Command timed out after ${elapsed}ms.`);
