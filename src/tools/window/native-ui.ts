@@ -229,9 +229,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, thenClickText uses exact case-insensitive match. Default: substring match."),
         thenClickTimeout: z.number().optional()
           .describe("Retry timeout in ms for thenClickText element lookup (default: 2000ms). Use when the second element appears after a brief delay."),
+        verifyChange: z.boolean().optional()
+          .describe("If true, take a screenshot before and after clicking and compare them. Returns {screenChanged:bool} indicating whether any visual change was detected. Uses pixel sampling — detects animations, redraws, popups, or state changes. Adds ~400ms overhead (two screencaptures + comparison)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, ifExists, thenClickText, thenClickExact, thenClickTimeout }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, ifExists, thenClickText, thenClickExact, thenClickTimeout, verifyChange }) => {
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -631,6 +633,22 @@ export function registerNativeUITools(server: McpServer) {
         batchCmds.push(...clickCmd);
       }
       const clickArgs = buildCliclickArgs(batchCmds, modifiers);
+
+      // verifyChange: capture screen hash before click
+      const snapHash = async (): Promise<string> => {
+        const tmpF = join(tmpdir(), `macwright-vc-${Date.now()}.jpg`);
+        try {
+          await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpF], { timeout: 5000 });
+          const buf = await readFile(tmpF);
+          let h = buf.length;
+          const step = Math.max(1, Math.floor(buf.length / 256));
+          for (let i = 0; i < buf.length; i += step) h = (h * 31 + buf[i]) >>> 0;
+          return String(h);
+        } catch { return ""; }
+        finally { await unlink(tmpF).catch(() => {}); }
+      };
+      const beforeHash = verifyChange ? await snapHash() : "";
+
       const clickResult = await execCommand("cliclick", clickArgs, { timeout: Math.max(5000, totalClicks * 200) });
       if (clickResult.exitCode !== 0) {
         return errorResult(`Found "${elText}" at (${cx},${cy}) but click failed: ${clickResult.stderr}`);
@@ -777,6 +795,14 @@ end tell`;
         await new Promise(r => setTimeout(r, 80));
       }
 
+      // verifyChange: take after screenshot and compare hashes
+      let screenChanged: boolean | undefined;
+      if (verifyChange && beforeHash) {
+        await new Promise(r => setTimeout(r, 300));
+        const afterHash = await snapHash();
+        screenChanged = afterHash !== "" && afterHash !== beforeHash;
+      }
+
       // Parallelize: post-click verify (direct AX hit-test at known coords) + afterAction (both independent reads)
       const verifyPromise = verify
         ? (async (): Promise<Record<string, unknown> | undefined> => {
@@ -830,6 +856,7 @@ end tell`;
         ...(thenTyped !== undefined ? { thenTyped, submitted: thenTypeSubmit === true } : {}),
         ...(thenPressed !== undefined ? { thenPressed } : {}),
         ...(thenClicked !== undefined ? { thenClicked } : {}),
+        ...(screenChanged !== undefined ? { screenChanged } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
       }), ...extra);
