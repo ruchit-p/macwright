@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, textResult, errorResult, getWindowBounds } from "../../utils/exec.js";
+import { execCommand, textResult, errorResult, getWindowBounds, getAllDisplayBounds, getScreenshotScale } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { resolveGroupPath, buildAXProcessLine, axTextExtractAS } from "./ax-helpers.js";
 
@@ -77,9 +77,11 @@ export function registerReadUITool(server: McpServer) {
           .describe("If true, return ONLY the currently focused element. Much faster than full traversal — skips entire contents scan. Returns role, text, value, position, enabled state."),
         windowRelative: z.boolean().optional()
           .describe("If true, report element coordinates as window-relative (0,0 = top-left of window). Use these coords directly with click(windowRelative:true, app:'...')."),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, the 'bounds' and 'near' filter coordinates are in screenshot pixel space and will be automatically scaled to logical screen coordinates. Useful when you have a screenshot-pixel region you want to filter AX elements by."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords }) => {
       const t0 = Date.now();
 
       // Validate conflicting params
@@ -91,6 +93,27 @@ export function registerReadUITool(server: McpServer) {
       }
       if (countOnly && (sort || offset !== undefined || compact)) {
         return errorResult("countOnly returns element counts only — cannot combine with sort, offset, or compact.");
+      }
+
+      // Scale bounds/near coords from screenshot pixels to screen pixels if requested
+      if (screenshotCoords && (boundsFilter || nearFilter)) {
+        const displays = await getAllDisplayBounds();
+        const scale = getScreenshotScale(displays);
+        if (boundsFilter) {
+          boundsFilter = {
+            x: Math.round(boundsFilter.x * scale),
+            y: Math.round(boundsFilter.y * scale),
+            width: Math.round(boundsFilter.width * scale),
+            height: Math.round(boundsFilter.height * scale),
+          };
+        }
+        if (nearFilter) {
+          nearFilter = {
+            x: Math.round(nearFilter.x * scale),
+            y: Math.round(nearFilter.y * scale),
+            ...(nearFilter.radius !== undefined ? { radius: Math.round(nearFilter.radius * scale) } : {}),
+          };
+        }
       }
 
       // List top-level groups mode — incompatible with element filters
