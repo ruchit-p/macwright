@@ -169,6 +169,9 @@ end tell`;
       if (texts?.length && regexMatch) {
         return errorResult("Cannot combine texts and regex — regex only applies to the 'text' param. Use multiple wait_for_ui calls for regex matching of different patterns.");
       }
+      if (texts?.length && text) {
+        return errorResult("Cannot combine text and texts — they are alternative ways to specify what to wait for. Use texts:[...] to wait for any of multiple strings, or text:\"...\" to wait for a single string. When both are provided, text is silently ignored.");
+      }
       if (near && gone) {
         return errorResult("Cannot combine near and gone — gone waits for disappearance, near requires finding a positioned element.");
       }

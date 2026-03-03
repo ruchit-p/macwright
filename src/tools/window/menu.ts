@@ -164,6 +164,9 @@ export function registerMenuTools(server: McpServer) {
         const mode = search ? "search" : listMode ? "list" : "shortcutOnly";
         return errorResult(`timeout only applies to click mode — it retries when the menu item is not found yet. In '${mode}' mode, the menu is read once without retrying.`);
       }
+      if (search && menuPath.length > 0) {
+        return errorResult("Cannot combine search with a non-empty menuPath — search finds the item across all menus and ignores menuPath. Either use search alone, or use menuPath alone if you know the exact path.");
+      }
 
       // Activate target app to ensure menu bar is accessible
       const appWarn = await activateApp(app);
