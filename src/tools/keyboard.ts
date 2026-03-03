@@ -566,7 +566,7 @@ export function registerKeyboardTools(server: McpServer) {
     {
       title: "Press Key",
       description:
-        "Press a key or key combination. Named keys: return, tab, esc, delete, fwd-delete, space, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, f1-f16, enter. Single characters: 'a', 'c', '1', etc. Modifiers: cmd, ctrl, alt, shift, fn. Example: key='c' modifiers=['cmd'] for Cmd+C. Requires Accessibility permissions.",
+        "Press a key or key combination. Named keys: return, tab, esc, delete, fwd-delete, space, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, f1-f16, enter. Single characters: 'a', 'c', '1', etc. Modifiers: cmd, ctrl, alt, shift, fn. Example: key='c' modifiers=['cmd'] for Cmd+C. Use 'field' to focus a named AX input before pressing (e.g. press Delete in the Search field). Use 'at' to click coordinates first. Requires Accessibility permissions.",
       inputSchema: z.object({
         key: z
           .string()
@@ -616,16 +616,20 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, report the currently focused AX element after the keypress. Shows role, title, value. Useful after Tab/Shift+Tab to verify focus moved to the right field."),
+        field: z.string().optional()
+          .describe("AX text field label/placeholder to focus before pressing the key. Finds the input field via Accessibility API and clicks it. Useful for pressing Delete/Return/arrows in a named field without a separate ax_click call. Example: field:'Search' then key:'delete' clears the Search field."),
+        fieldIndex: z.number().int().min(0).optional()
+          .describe("0-based index when multiple fields share the same label/placeholder. field:'Name', fieldIndex:1 targets the second 'Name' field."),
         at: z.object({
           x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
           y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         }).optional()
-          .describe("Click at these screen coordinates before pressing the key. Useful for focusing a specific element before sending a keypress."),
+          .describe("Click at these screen coordinates before pressing the key. Useful for focusing a specific element before sending a keypress. Ignored if field is also provided."),
         screenshotCoords: z.boolean().optional()
           .describe("If true, the 'at' x/y coordinates are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
       }),
     },
-    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, at, screenshotCoords }) => {
+    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, at, screenshotCoords }) => {
       // Validate conflicting params before any side effects
       if (sequence && sequence.length > 0 && rawKey) {
         return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
@@ -635,6 +639,12 @@ export function registerKeyboardTools(server: McpServer) {
       }
       if (screenshotCoords && !at) {
         return errorResult("screenshotCoords requires at — it scales the at x/y coordinates from screenshot pixels to screen pixels. Without at, screenshotCoords has no effect.");
+      }
+      if (field && at) {
+        return errorResult("Cannot combine field and at — field finds the input via AX label and clicks it, at clicks by coordinates. Use one or the other.");
+      }
+      if (fieldIndex !== undefined && !field) {
+        return errorResult("fieldIndex requires field — it specifies which field to use when multiple share the same label.");
       }
       if (sequence && sequence.length > 0 && count > 1) {
         return errorResult("Cannot combine sequence with count > 1 — sequence runs each step once. To repeat the whole sequence, call press_key multiple times or expand the sequence array.");
@@ -647,6 +657,51 @@ export function registerKeyboardTools(server: McpServer) {
       }
 
       let appWarn = "";
+      // Find and click a named AX field to focus it before keypress
+      if (field) {
+        appWarn = await activateApp(app);
+        const fieldCk = axClickCacheKey(app, field, false, undefined, undefined, "input", fieldIndex);
+        const cachedField = getAXCacheEntry(fieldCk);
+        let cx: number, cy: number;
+        if (cachedField) {
+          cx = cachedField.rawCx; cy = cachedField.rawCy;
+        } else {
+          const findScript = buildAXFindScript({
+            processLine: buildAXProcessLine(app),
+            text: field, roleFilter: "input", mode: "click", index: fieldIndex,
+          });
+          const r = await axRetryLoop(findScript, "press_key", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
+          if ("error" in r) {
+            const diagSuffix = await axScanDiagnostic({ app, searchText: field });
+            if (diagSuffix) {
+              const c = r.error.content;
+              if (c[0]?.type === "text") (c[0] as { type: "text"; text: string }).text += diagSuffix;
+            }
+            return r.error;
+          }
+          const fLines = r.output.split("\n");
+          if (fLines[0] === "SKIPPED") {
+            const count2 = parseInt(fLines[1], 10);
+            const samples = fLines.slice(2).join(", ");
+            return errorResult(`press_key field '${field}': index out of range — found ${count2} matching inputs: ${samples}`);
+          }
+          if (fLines[0] !== "FOUND" || fLines.length < 4) {
+            return errorResult(`press_key field '${field}': field not found in ${app || "frontmost app"}`);
+          }
+          cx = parseInt(fLines[2], 10); cy = parseInt(fLines[3], 10);
+          if (fLines.length >= 10) {
+            setAXCacheEntry(fieldCk, {
+              rawCx: cx, rawCy: cy,
+              ex: parseInt(fLines[4], 10), ey: parseInt(fLines[5], 10),
+              ew: parseInt(fLines[6], 10), eh: parseInt(fLines[7], 10),
+              role: fLines[8], enabled: fLines[9] !== "0", elText: fLines[1], ts: Date.now(),
+            });
+          }
+        }
+        await execCommand("cliclick", [`c:${cx},${cy}`]);
+        await new Promise(r => setTimeout(r, 100));
+      }
+
       // Click at coordinates to focus target before keypress
       if (at) {
         appWarn = await activateApp(app);
