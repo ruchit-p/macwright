@@ -1549,6 +1549,7 @@ end tell`;
         window: z.number().int().min(1).optional().describe("Window index (1-based). Default 1."),
         tableIndex: z.number().int().min(0).optional().describe("0-based index to select among multiple tables. Default 0 (first table)."),
         maxRows: z.number().int().min(1).max(500).optional().describe("Maximum rows to return (default 50). Increase for large lists."),
+        offset: z.number().int().min(0).optional().describe("Skip this many rows before returning results. Use with maxRows for pagination of large tables. Example: offset:50, maxRows:50 returns rows 51-100."),
         coords: z.boolean().optional().describe("If true, include cx/cy center coordinates for each row. Useful for clicking specific rows after reading. Default false."),
         findRow: z.string().optional().describe("Search ALL rows for one containing this text (case-insensitive). Returns the matching row with coords. Use with clickRow/doubleClickRow/rightClickRow to act on it."),
         clickRow: z.boolean().optional().describe("When findRow matches, single-click the row center. Returns {clicked:'single'} in result."),
@@ -1558,11 +1559,12 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
       }),
     },
-    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, coords, findRow, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
+    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
       // Validate conflicting params
       const clickModes = [clickRow, doubleClickRow, rightClickRow].filter(Boolean).length;
       if (clickModes > 1) return errorResult("Cannot combine clickRow, doubleClickRow, rightClickRow — choose one click type.");
       if ((clickRow || doubleClickRow || rightClickRow) && !findRow) return errorResult("clickRow/doubleClickRow/rightClickRow require findRow — specify the text to search for.");
+      if (rowOffset > 0 && findRow) return errorResult("Cannot combine offset and findRow — findRow searches ALL rows regardless of offset. Remove offset or use findRow without offset.");
       const appWarn = await activateApp(app);
       const processLine = buildAXProcessLine(app);
       const script = `
@@ -1731,10 +1733,14 @@ end if
 set rowLine to rowLine & (cv as string) & tb
 end repeat
 end try
-return foundKind & lb & (totalRows as string) & lb & "ROWFOUND" & lb & (rcx as string) & lb & (rcy as string) & lb & (foundRowIdx as string) & lb & rowLine` : `set limitRows to totalRows
+return foundKind & lb & (totalRows as string) & lb & "ROWFOUND" & lb & (rcx as string) & lb & (rcy as string) & lb & (foundRowIdx as string) & lb & rowLine` : `set startRow to ${rowOffset + 1}
+set endRow to totalRows
+if startRow > totalRows then set startRow to totalRows + 1
+set limitRows to endRow - startRow + 1
 if limitRows > ${maxRows} then set limitRows to ${maxRows}
+set endRow to startRow + limitRows - 1
 set output to ""
-repeat with i from 1 to limitRows
+repeat with i from startRow to endRow
 set r to item i of allRows
 set rowLine to ""
 ${coords ? `-- Include row center coordinates
@@ -1833,9 +1839,10 @@ end tell`;
         kind,
         totalRows,
         returnedRows: rows.length,
+        ...(rowOffset > 0 ? { offset: rowOffset } : {}),
         ...(headers.length > 0 ? { headers } : {}),
         rows,
-        ...(totalRows > rows.length ? { note: `Showing ${rows.length} of ${totalRows} rows. Increase maxRows to see more.` } : {}),
+        ...(totalRows > rowOffset + rows.length ? { note: `Showing rows ${rowOffset + 1}-${rowOffset + rows.length} of ${totalRows}. Use offset:${rowOffset + rows.length} to get next page.` } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
       };
       return textResult(JSON.stringify(result, null, 2), ...extra);
