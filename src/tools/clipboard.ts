@@ -15,9 +15,38 @@ export function registerClipboardTools(server: McpServer) {
           .describe("Clipboard format: 'text' (default) for plain text, 'html' for HTML content, 'image' for image data, 'types' to list all available clipboard types, 'files' to list file paths (when files are copied in Finder with Cmd+C), 'clear' to empty the clipboard."),
         maxLength: z.number().int().min(1).optional()
           .describe("Truncate text/html output to this many characters. Useful when clipboard may contain very large content. Shows total length and truncation note."),
+        waitForChange: z.boolean().optional()
+          .describe("If true, poll clipboard every 300ms until content changes (compared to baseline at call time), then return the new content. Use after triggering Cmd+C or ax_action press to wait for async clipboard update. Only applies to format:'text'. Returns error on timeout."),
+        waitForChangeTimeout: z.number().int().min(100).max(30000).optional()
+          .describe("Max ms to wait for clipboard change (default 5000). Requires waitForChange:true."),
       }),
     },
-    async ({ format, maxLength }) => {
+    async ({ format, maxLength, waitForChange, waitForChangeTimeout }) => {
+      if (waitForChangeTimeout !== undefined && !waitForChange) {
+        return errorResult("waitForChangeTimeout requires waitForChange:true.");
+      }
+      if (waitForChange && format !== "text") {
+        return errorResult("waitForChange only applies to format:'text' — clipboard polling uses pbpaste for reliable text comparison.");
+      }
+      if (waitForChange) {
+        // Snapshot current clipboard, poll until changed
+        const baselineR = await execCommand("/usr/bin/pbpaste", []);
+        const baselineText = baselineR.exitCode === 0 ? baselineR.stdout : "";
+        const deadline = Date.now() + (waitForChangeTimeout ?? 5000);
+        while (Date.now() < deadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const newR = await execCommand("/usr/bin/pbpaste", []);
+          const newText = newR.exitCode === 0 ? newR.stdout : "";
+          if (newText !== baselineText) {
+            let textOut = newText;
+            if (maxLength && textOut.length > maxLength) {
+              textOut = textOut.slice(0, maxLength) + `\n... (truncated, ${newText.length} total chars)`;
+            }
+            return textResult(textOut);
+          }
+        }
+        return errorResult(`Clipboard did not change within ${waitForChangeTimeout ?? 5000}ms`);
+      }
       if (maxLength !== undefined && (format === "clear" || format === "types" || format === "image" || format === "files")) {
         return errorResult(`maxLength only applies to text/html formats — '${format}' does not produce truncatable text output. Remove maxLength, or use format:'text' or format:'html'.`);
       }
