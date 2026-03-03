@@ -53,10 +53,10 @@ async function captureScreenshot(): Promise<
     if (result.exitCode !== 0) {
       return [{ type: "text", text: `(screenshot failed: ${result.stderr})` }];
     }
-    // Single sips call: resize to max 1280px (no upscaling via -Z) + read final dimensions
-    // -Z resizes so neither dimension exceeds 1280 without upscaling — saves 1 sips spawn (~100ms)
+    // Single sips call: resize to max 1280px + set quality 75 + read final dimensions
+    // -Z: no upscaling, -s formatOptions 75: explicit JPEG quality (~20% smaller than sips default ~85)
     let dimStr = "";
-    const info = await execCommand("/usr/bin/sips", ["-Z", "1280", "-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 10000 });
+    const info = await execCommand("/usr/bin/sips", ["-Z", "1280", "-s", "formatOptions", "75", "-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 10000 });
     const wm = info.stdout.match(/pixelWidth:\s*(\d+)/);
     const hm = info.stdout.match(/pixelHeight:\s*(\d+)/);
     if (wm && hm) dimStr = ` ${wm[1]}×${hm[1]}`;
