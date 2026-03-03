@@ -199,8 +199,15 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Anchor element text — finds this element first and uses its center as the 'near' coordinate. One-call alternative to 'read_ui then near': e.g. nearText:'My Document' finds Delete next to that item. Cannot combine with near."),
         nearTextExact: z.boolean().optional()
           .describe("If true, nearText uses exact match. Default: substring."),
+        region: z.object({
+          x: z.number().describe("Left edge of the bounding box (screen pixels, or screenshot pixels if screenshotCoords:true)"),
+          y: z.number().describe("Top edge of the bounding box"),
+          width: z.number().describe("Width of the bounding box"),
+          height: z.number().describe("Height of the bounding box"),
+        }).optional()
+          .describe("Bounding box filter: click the FIRST matching element whose center falls within this rectangle. Useful for restricting clicks to a specific column, pane, or UI zone when multiple elements share the same label (e.g. delete buttons in different rows). Combine with screenshotCoords:true for screenshot pixel coords. Cannot combine with near or nearText."),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
+          .describe("If true, 'near' or 'region' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional()
@@ -239,7 +246,7 @@ export function registerNativeUITools(server: McpServer) {
           .describe("After clicking, read this named AX attribute from the clicked element. Returns {thenReadAttr, thenReadAttrValue} in result. E.g. thenReadAttr:'AXValue' reads value after clicking a radio/checkbox; thenReadAttr:'AXURL' reads URL after clicking a link. Runs JXA hit-test at element center."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, thenPressKeys, ifExists, thenClickText, thenClickExact, thenClickTimeout, verifyChange, thenScroll, thenReadAttr: clickThenReadAttr }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, region, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, thenPressKeys, ifExists, thenClickText, thenClickExact, thenClickTimeout, verifyChange, thenScroll, thenReadAttr: clickThenReadAttr }) => {
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -270,9 +277,12 @@ export function registerNativeUITools(server: McpServer) {
         }
         text = resolved;
       }
-      // Validate: must provide text OR texts[] OR (near+role) to identify target element
-      if (!text && !near && !nearText) {
-        return errorResult("Provide 'text' to identify the element, 'texts' with candidate labels, 'near' + 'role' to click the closest element of that role near a screen position, or 'nearText' to click an element near a labeled anchor.");
+      // Validate: must provide text OR texts[] OR (near+role) OR (region+role) to identify target element
+      if (!text && !near && !nearText && !region) {
+        return errorResult("Provide 'text' to identify the element, 'texts' with candidate labels, 'near' + 'role' to click the closest element of that role near a screen position, 'nearText' to click an element near a labeled anchor, or 'region' + 'role' to click the first element of that type within a bounding box.");
+      }
+      if (region && !text && !roleFilter) {
+        return errorResult("region without text requires role — to click within a region without specifying text, specify which element type to target (e.g. role:'button').");
       }
       // Validate mutually exclusive click types
       const clickTypes = [doubleClick && "doubleClick", rightClick && "rightClick", tripleClick && "tripleClick", holdDuration && "holdDuration", hoverOnly && "hoverOnly"].filter(Boolean);
@@ -351,8 +361,17 @@ export function registerNativeUITools(server: McpServer) {
       if (nearText && waitEnabled) {
         return errorResult("Cannot combine nearText and waitEnabled — nearText mode cannot retry the enabled-state check after initial proximity search.");
       }
-      if (screenshotCoords && !near && !nearText) {
-        return errorResult("screenshotCoords requires near or nearText — it scales near coordinates from screenshot pixels to screen pixels. Without near/nearText, screenshotCoords has no effect.");
+      if (region && near) {
+        return errorResult("Cannot combine region and near — both are spatial filters. Use near for proximity-based selection or region for bounding box selection, not both.");
+      }
+      if (region && nearText) {
+        return errorResult("Cannot combine region and nearText — both are spatial filters. Use nearText for anchor-based proximity or region for bounding box selection, not both.");
+      }
+      if (region && scrollUntilFound) {
+        return errorResult("Cannot combine region and scrollUntilFound — region collects all matches at once and does not support iterative scrolling.");
+      }
+      if (screenshotCoords && !near && !nearText && !region) {
+        return errorResult("screenshotCoords requires near, nearText, or region — it scales spatial coordinates from screenshot pixels to screen pixels. Without these params, screenshotCoords has no effect.");
       }
       if (scrollUntilFound && (near || nearText)) {
         return errorResult("Cannot combine scrollUntilFound with near/nearText — scrollUntilFound uses the normal AX search path which is incompatible with proximity-based selection.");
@@ -472,6 +491,64 @@ export function registerNativeUITools(server: McpServer) {
           return errorResult(`No element matching "${text}" found within ${nearRadius}px of (${nearX}, ${nearY})${screenshotCoords ? " (screen coords after scaling)" : ""}${countMsg}`, ...extra);
         }
         lines = best.lines;
+      } else if (region) {
+        // Region filter: collect ALL matching elements, return first with center inside bounding box.
+        let rx = region.x, ry = region.y, rw = region.width, rh = region.height;
+        if (screenshotCoords) {
+          const wb = app ? await getWindowBounds(app) : null;
+          if (wb) {
+            const scale = wb.width / 1280;
+            rx = Math.round(wb.x + region.x * scale);
+            ry = Math.round(wb.y + region.y * scale);
+            rw = Math.round(region.width * scale);
+            rh = Math.round(region.height * scale);
+          } else {
+            const scale = getScreenshotScale(await getAllDisplayBounds());
+            rx = Math.round(region.x * scale);
+            ry = Math.round(region.y * scale);
+            rw = Math.round(region.width * scale);
+            rh = Math.round(region.height * scale);
+          }
+        }
+        const allScript = buildAXFindAllScript({
+          processLine: buildAXProcessLine(app),
+          text: searchText, roleFilter, group, window: windowIndex, exact: useExact,
+        });
+        const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
+        let allOutput = "";
+        while (true) {
+          const r = await execCommand("/usr/bin/osascript", ["-e", allScript], { timeout: 15000 });
+          if (r.exitCode !== 0) {
+            if (deadline && Date.now() < deadline) { await new Promise(res => setTimeout(res, 500)); continue; }
+            return axErrorWithScreenshot({ error: errorResult(`ax_click (region) failed: ${r.stderr}`) }, screenshot);
+          }
+          allOutput = r.stdout.trimEnd();
+          if (allOutput !== "NOTFOUND") break;
+          if (deadline && Date.now() < deadline) { await new Promise(res => setTimeout(res, 500)); continue; }
+          if (ifExists) { const xtr = await afterAction(wait, screenshot); return textResult(JSON.stringify({ exists: false, text }), ...xtr); }
+          return axErrorWithScreenshot({ error: errorResult(`No element found matching "${text}" in ${app || "frontmost app"}${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}`) }, screenshot);
+        }
+        // Parse matches: each is 10 lines starting with "M"
+        const matchLines = allOutput.split("\n");
+        let firstInRegion: string[] | null = null;
+        let totalCount = 0;
+        let mi = 0;
+        while (mi < matchLines.length) {
+          if (matchLines[mi] === "M" && mi + 9 < matchLines.length) {
+            totalCount++;
+            const cx = parseInt(matchLines[mi + 2]), cy = parseInt(matchLines[mi + 3]);
+            if (cx >= rx && cx <= rx + rw && cy >= ry && cy <= ry + rh && !firstInRegion) {
+              firstInRegion = ["FOUND", matchLines[mi+1], matchLines[mi+2], matchLines[mi+3], matchLines[mi+4], matchLines[mi+5], matchLines[mi+6], matchLines[mi+7], matchLines[mi+8], matchLines[mi+9]];
+            }
+            mi += 10;
+          } else { mi++; }
+        }
+        if (!firstInRegion) {
+          const countMsg = totalCount > 0 ? ` (${totalCount} match${totalCount > 1 ? "es" : ""} found outside region)` : " (no elements with this text were found)";
+          const extra = screenshot ? await afterAction(undefined, true) : [];
+          return errorResult(`No element matching "${text || roleFilter}" found within region (${rx},${ry},${rw}×${rh})${screenshotCoords ? " (screen coords after scaling)" : ""}${countMsg}`, ...extra);
+        }
+        lines = firstInRegion;
       } else {
         // Try element position cache (skips AX traversal for rapid repeat clicks on same element)
         // Not used when scrollToVisible/waitEnabled/regex require a fresh AX lookup
