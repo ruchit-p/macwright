@@ -638,7 +638,9 @@ export async function readFocusedElement(app?: string): Promise<{ role: string; 
 }
 
 // Poll AX tree until text APPEARS. Returns {confirmed:bool, confirmedAfterMs?:N, confirmedText?, confirmedAt?}.
-// Used by ax_click, ax_action, click_menu_item, wait_for_ui, hover_and_wait, type_text, press_key.
+// Used by ax_click, ax_action, click_menu_item, wait_for_ui, hover_and_wait, type_text, press_key, scroll,
+// click, double_click, right_click, triple_click, drag, navigate_system_pref.
+// Quick first check at 50ms, then normal interval (default 300ms). Pass pollInterval to override both.
 export async function pollAXConfirmText(
   text: string,
   opts: { app?: string; timeoutMs?: number; pollInterval?: number; window?: number; group?: string } = {}
@@ -649,8 +651,12 @@ export async function pollAXConfirmText(
   });
   const deadline = Date.now() + (opts.timeoutMs ?? 3000);
   const startMs = Date.now();
+  const normalInterval = opts.pollInterval ?? 300;
+  let isFirstPoll = true;
   while (Date.now() < deadline) {
-    await new Promise(r => setTimeout(r, opts.pollInterval ?? 300));
+    // Quick first check (50ms after action), then normal interval
+    await new Promise(r => setTimeout(r, isFirstPoll ? Math.min(50, normalInterval) : normalInterval));
+    isFirstPoll = false;
     const cr = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
     if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
       const cLines = cr.stdout.trimEnd().split("\n");
@@ -667,7 +673,9 @@ export async function pollAXConfirmText(
 }
 
 // Poll AX tree until text DISAPPEARS. Returns {confirmGone:bool, confirmGoneAfterMs?:N}.
-// Used by ax_click, ax_action, click_menu_item, wait_for_ui, hover_and_wait, type_text, press_key.
+// Used by ax_click, ax_action, click_menu_item, wait_for_ui, hover_and_wait, type_text, press_key, scroll,
+// click, double_click, right_click, triple_click, drag.
+// Quick first check at 50ms, then normal interval (default 300ms). Pass pollInterval to override both.
 export async function pollAXConfirmGoneText(
   text: string,
   opts: { app?: string; timeoutMs?: number; pollInterval?: number; window?: number; group?: string } = {}
@@ -678,8 +686,12 @@ export async function pollAXConfirmGoneText(
   });
   const deadline = Date.now() + (opts.timeoutMs ?? 3000);
   const startMs = Date.now();
+  const normalInterval = opts.pollInterval ?? 300;
+  let isFirstPoll = true;
   while (Date.now() < deadline) {
-    await new Promise(r => setTimeout(r, opts.pollInterval ?? 300));
+    // Quick first check (50ms after action), then normal interval
+    await new Promise(r => setTimeout(r, isFirstPoll ? Math.min(50, normalInterval) : normalInterval));
+    isFirstPoll = false;
     const cgr = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
     if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
       return { confirmGone: true, confirmGoneAfterMs: Date.now() - startMs };

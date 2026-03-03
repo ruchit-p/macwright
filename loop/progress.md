@@ -895,8 +895,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1065 | mouse.ts | **FEAT**: double_click/right_click/triple_click `confirmText`/`confirmGoneText` — added to simpleClickHandler and all 3 click variants. Completes confirmText/confirmGoneText across ALL click tools. right_click+confirmText is especially useful to verify context menu appeared | Phase 4 |
 | 1066 | mouse.ts | **FEAT**: drag `confirmText`/`confirmGoneText` — after drag (file move, slider, window resize), poll AX tree until text APPEARS/DISAPPEARS. Completes confirmText/confirmGoneText coverage across ALL major action tools | Phase 4 |
 | 1067 | management.ts | **IMPROVE**: navigate_system_pref `verify`/`verifyTimeout` — after navigating, poll AX tree until verify text APPEARS to confirm section loaded. Better timing (1000ms cold-start vs 800ms). Returns {navigated, section, verify:{verified, verifiedAfterMs?}} | Phase 5 |
+| 1068 | ax-helpers.ts | **OPTIMIZE**: pollAXConfirmText/pollAXConfirmGoneText — quick first check at 50ms (then normal 300ms interval). Reduces latency for fast UI responses without adding overhead for slow ones. Min(50ms, pollInterval) for custom intervals | Phase 5 |
 
-## Current Iteration: 1067
+## Current Iteration: 1068
 
 ## Key Lessons
 
