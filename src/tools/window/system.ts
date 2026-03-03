@@ -200,9 +200,17 @@ end tell`;
           height: z.number(),
         }).optional()
           .describe("Bounding box filter — only match elements whose center falls inside this rectangle {x,y,width,height}. Use screenshotCoords:true to provide coordinates in screenshot pixel space. Cannot combine with near, nearText, gone, scrollUntilFound, or texts."),
+        confirmText: z.string().optional()
+          .describe("After the element is found, poll the AX tree until this DIFFERENT text APPEARS — confirms the discovery triggered an expected response (e.g. a panel opened, a status changed). Returns {confirmText:{confirmed:bool, confirmedAfterMs:N}}. Cannot combine with gone."),
+        confirmTextTimeout: z.number().optional()
+          .describe("Timeout in ms for confirmText polling (default 3000ms)."),
+        confirmGoneText: z.string().optional()
+          .describe("After the element is found, poll the AX tree until this DIFFERENT text DISAPPEARS — confirms discovery triggered a UI element dismissal. Inverse of confirmText. Returns {confirmGoneText:{confirmGone:bool, confirmGoneAfterMs?:N}}. Cannot combine with gone."),
+        confirmGoneTextTimeout: z.number().optional()
+          .describe("Timeout in ms for confirmGoneText polling (default 3000ms)."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr, thenScroll, thenPressKeys, verifyChange, region: wfuRegion }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr, thenScroll, thenPressKeys, verifyChange, region: wfuRegion, confirmText: wfuConfirmText, confirmTextTimeout: wfuConfirmTextTimeout, confirmGoneText: wfuConfirmGoneText, confirmGoneTextTimeout: wfuConfirmGoneTextTimeout }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -344,6 +352,18 @@ end tell`;
       }
       if (thenScroll !== undefined && scrollUntilFound) {
         return errorResult("Cannot combine thenScroll and scrollUntilFound — scrollUntilFound already scrolls during the search. thenScroll scrolls after finding. Use one or the other.");
+      }
+      if (wfuConfirmText !== undefined && gone) {
+        return errorResult("Cannot combine confirmText and gone — gone waits for element disappearance; there is no post-found phase to confirm another element appearing.");
+      }
+      if (wfuConfirmTextTimeout !== undefined && wfuConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText — provide the text to wait for after the element is found.");
+      }
+      if (wfuConfirmGoneText !== undefined && gone) {
+        return errorResult("Cannot combine confirmGoneText and gone — gone waits for element disappearance; there is no post-found phase to confirm another element disappearing.");
+      }
+      if (wfuConfirmGoneTextTimeout !== undefined && wfuConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText — provide the text to wait for disappearance after the element is found.");
       }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
@@ -968,6 +988,44 @@ end tell`;
               }
               thenGoneElapsed = Date.now() - thenGoneT0;
               info.thenGone = { gone: goneDetected, goneAfterMs: thenGoneElapsed };
+            }
+            // confirmText: poll until a DIFFERENT element APPEARS in the AX tree
+            if (wfuConfirmText !== undefined) {
+              const confirmScript = buildAXFindScript({
+                processLine: buildAXProcessLine(app),
+                text: wfuConfirmText, mode: "click",
+              });
+              const confirmDeadline = Date.now() + (wfuConfirmTextTimeout ?? 3000);
+              const confirmMs = Date.now();
+              let wfuConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number } = { confirmed: false };
+              while (Date.now() < confirmDeadline) {
+                await new Promise(r => setTimeout(r, 300));
+                const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
+                if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
+                  wfuConfirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs };
+                  break;
+                }
+              }
+              info.confirmText = wfuConfirmInfo;
+            }
+            // confirmGoneText: poll until a DIFFERENT element DISAPPEARS from the AX tree
+            if (wfuConfirmGoneText !== undefined) {
+              const confirmGoneScript = buildAXFindScript({
+                processLine: buildAXProcessLine(app),
+                text: wfuConfirmGoneText, mode: "click",
+              });
+              const confirmGoneDeadline = Date.now() + (wfuConfirmGoneTextTimeout ?? 3000);
+              const confirmGoneMs = Date.now();
+              let wfuConfirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } = { confirmGone: false };
+              while (Date.now() < confirmGoneDeadline) {
+                await new Promise(r => setTimeout(r, 300));
+                const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
+                if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
+                  wfuConfirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
+                  break;
+                }
+              }
+              info.confirmGoneText = wfuConfirmGoneInfo;
             }
             // Parallelize: notify + afterAction (both independent post-find reads)
             // Use 300ms post-click delay when clickAfter/typeAfter/thenClickText+screenshot — let UI react before capture
