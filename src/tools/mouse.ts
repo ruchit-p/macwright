@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, type DisplayBounds } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
+import { buildAXFindScript, buildAXProcessLine, axRetryLoop } from "./window/ax-helpers.js";
 
 function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
   for (const d of displays) {
@@ -500,12 +501,21 @@ export function registerMouseTools(server: McpServer) {
     {
       title: "Hover and Wait",
       description:
-        "Move mouse to coordinates, wait for tooltip/popover to appear, then take a screenshot. " +
+        "Move mouse to coordinates (or to an AX element by text label), wait for tooltip/popover to appear, then take a screenshot. " +
         "Useful for discovering tooltip text on native macOS UI elements (toolbar icons, status items, etc.). " +
-        "Also useful for triggering hover states in native apps before reading with read_ui.",
+        "Also useful for triggering hover states in native apps before reading with read_ui. " +
+        "Pass 'text' + 'app' to hover over an element found via the accessibility tree (no need to know coordinates).",
       inputSchema: z.object({
-        x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
-        y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        x: z.number().optional().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true). Optional when 'text' is provided."),
+        y: z.number().optional().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true). Optional when 'text' is provided."),
+        text: z.string().optional()
+          .describe("AX element label to hover over. If provided (with app), finds the element via accessibility tree and hovers over its center. Overrides x/y if element is found."),
+        role: z.string().optional()
+          .describe("AX role filter for text-based hover (e.g. 'button', 'menuitem'). Combined with text to narrow matches."),
+        exact: z.boolean().optional()
+          .describe("If true (default), text must match exactly. If false, substring match."),
+        timeout: z.number().optional()
+          .describe("Milliseconds to retry AX element lookup (for elements that take time to appear). Default: no retry."),
         screenshotCoords: z.boolean().optional()
           .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         delay: z.number().optional().default(800).describe("Milliseconds to wait after hover for tooltip to appear. Default 800ms."),
@@ -516,43 +526,74 @@ export function registerMouseTools(server: McpServer) {
         app: appSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, screenshotCoords, delay: hoverDelay, axRead, windowRelative, app }) => {
+    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, app }) => {
+      if (!hoverText && rawX === undefined) return errorResult("Provide x/y coordinates or text (AX element label) to hover over.");
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
       if (windowRelative && !app) {
         return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
       }
-      const [appWarn, [rx, ry], displays, wbHover] = await Promise.all([
-        activateApp(app),
-        resolveWindowRelative(rawX, rawY, app, windowRelative),
-        getAllDisplayBounds(),
-        (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
-      ]);
-      let x = rx, y = ry;
-      if (screenshotCoords) {
-        if (wbHover) {
-          const scale = wbHover.width / 1280;
-          x = Math.round(wbHover.x + rawX * scale);
-          y = Math.round(wbHover.y + rawY * scale);
-        } else {
-          const scale = getScreenshotScale(displays);
-          x = Math.round(rawX * scale);
-          y = Math.round(rawY * scale);
+      if (hoverText && !app) return errorResult("text requires app — provide the app name so the AX element can be found.");
+
+      // If text provided, find element via AX tree
+      let hoverX = rawX ?? 0, hoverY = rawY ?? 0;
+      let axFoundNote = "";
+      if (hoverText && app) {
+        const appWarmup = await activateApp(app);
+        const findScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: hoverText,
+          exact: hoverExact !== false,
+          roleFilter: hoverRole,
+          mode: "click",
+        });
+        const found = await axRetryLoop(findScript, "hover_and_wait", { text: hoverText, app, retryTimeout: hoverTimeout });
+        if ("error" in found) return found.error;
+        // Output: "FOUND\n<elText>\n<cx>\n<cy>\n..."
+        const lines = found.output.split("\n");
+        const cx = parseFloat(lines[2]);
+        const cy = parseFloat(lines[3]);
+        if (isNaN(cx) || isNaN(cy)) return errorResult(`Could not parse element coordinates for "${hoverText}".`);
+        hoverX = cx;
+        hoverY = cy;
+        axFoundNote = appWarmup;
+      } else {
+        const [appWarm, [rx, ry], displays, wbHover] = await Promise.all([
+          activateApp(app),
+          resolveWindowRelative(rawX!, rawY!, app, windowRelative),
+          getAllDisplayBounds(),
+          (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
+        ]);
+        axFoundNote = appWarm;
+        hoverX = rx; hoverY = ry;
+        if (screenshotCoords) {
+          if (wbHover) {
+            const scale = wbHover.width / 1280;
+            hoverX = Math.round(wbHover.x + rawX! * scale);
+            hoverY = Math.round(wbHover.y + rawY! * scale);
+          } else {
+            const scale = getScreenshotScale(displays);
+            hoverX = Math.round(rawX! * scale);
+            hoverY = Math.round(rawY! * scale);
+          }
         }
       }
-      const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
-      if (moveResult.exitCode !== 0) return errorResult(`Hover failed: ${moveResult.stderr}${appWarn}`);
+
+      const displays = await getAllDisplayBounds();
+      const moveResult = await execCommand("cliclick", [`m:${hoverX},${hoverY}`]);
+      if (moveResult.exitCode !== 0) return errorResult(`Hover failed: ${moveResult.stderr}${axFoundNote}`);
 
       // Wait for tooltip/popover to appear
       await new Promise(r => setTimeout(r, hoverDelay));
 
       // Parallelize: axHitTest (if requested) + screenshot (both are read-only post-hover queries)
       const [hitData, extra] = await Promise.all([
-        axRead ? axHitTest(x, y) : Promise.resolve(null),
+        axRead ? axHitTest(hoverX, hoverY) : Promise.resolve(null),
         afterAction(undefined, true),
       ]);
       const axInfo = hitData ? `\nElement: ${JSON.stringify(hitData)}` : "";
-      const warn = coordWarning(x, y, displays);
-      return textResult(`Hovered at (${x}, ${y}) and waited ${hoverDelay}ms${warn}${axInfo}${appWarn}`, ...extra);
+      const warn = coordWarning(hoverX, hoverY, displays);
+      const locDesc = hoverText ? `"${hoverText}" (${hoverX}, ${hoverY})` : `(${hoverX}, ${hoverY})`;
+      return textResult(`Hovered at ${locDesc} and waited ${hoverDelay}ms${warn}${axInfo}${axFoundNote}`, ...extra);
     }
   );
 

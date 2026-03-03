@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 925
+## Current Iteration: 926
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -990,3 +990,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Approach**: Added `autoRetry: boolean` param to ax_click. After clicking a binary-state element (AXCheckBox, AXRadioButton, AXDisclosureTriangle, AXTab), reads element value via JXA hit-test before and after. If pre === post (state unchanged = click missed), re-finds element with fresh AX lookup and retries once.
 - **Result**: Build succeeded. Transparent automatic retry for elements that may have moved or be slow to respond.
 - **Commit**: `[loop-924] feat: ax_click autoRetry — pre+post state comparison for binary-state elements, re-finds and retries if click missed`
+
+### Iteration 925
+- **Task**: hover_and_wait `text` + `app` — AX element lookup by label
+- **Approach**: Added `text`, `role`, `exact`, `timeout` params to hover_and_wait. When `text` + `app` provided, uses buildAXFindScript to find element center coords via AX tree, then hovers at those coords. Eliminates need to know coordinates when hovering over labeled elements.
+- **Result**: Build succeeded. `hover_and_wait(text: 'File', app: 'TextEdit')` would find the File menu and hover over it to reveal its tooltip/state.
+- **Commit**: `[loop-925] feat: hover_and_wait text+app params — AX element lookup by label before hover`
