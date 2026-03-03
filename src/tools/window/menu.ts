@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
+import { buildAXFindScript, buildAXProcessLine } from "./ax-helpers.js";
 
 // Session-level shortcut cache — menu shortcuts don't change during a session, so shortcutOnly calls are cached forever
 const _shortcutCache = new Map<string, { shortcut: string | null; enabled: boolean }>();
@@ -165,9 +166,13 @@ export function registerMenuTools(server: McpServer) {
             "Ignores menuPath. Use app param to scan a specific app's menus. " +
             "Useful for discovering all available shortcuts without knowing menu structure."
           ),
+        confirmText: z.string().optional()
+          .describe("After clicking, poll the AX tree until this text APPEARS — confirms the action triggered the expected response (e.g. a dialog, new panel, status change). Returns {confirmed:bool, confirmedAfterMs:N}. Only applies to click mode."),
+        confirmTextTimeout: z.number().optional()
+          .describe("Timeout in ms for confirmText polling (default 3000ms)."),
       }),
     },
-    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot, allShortcuts }) => {
+    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot, allShortcuts, confirmText, confirmTextTimeout }) => {
       // Validate mutually exclusive modes
       const modes = [search && "search", listMode && "list", shortcutOnly && "shortcutOnly", allShortcuts && "allShortcuts"].filter(Boolean);
       if (modes.length > 1) {
@@ -436,10 +441,32 @@ return output`);
         return errorResult(`Failed to click menu item [${menuPath.join(" > ")}]: ${result.stderr}${diagnostic}${appWarn}`, ...extra);
       }
 
+      // confirmText: poll AX tree until specified text appears (post-click verification)
+      let confirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string } | undefined;
+      if (confirmText !== undefined) {
+        const confirmScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: confirmText, mode: "click",
+        });
+        const confirmDeadline = Date.now() + (confirmTextTimeout ?? 3000);
+        const confirmMs = Date.now();
+        while (Date.now() < confirmDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
+          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
+            const cLines = cr.stdout.trimEnd().split("\n");
+            confirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || confirmText };
+            break;
+          }
+        }
+        if (!confirmInfo) confirmInfo = { confirmed: false };
+      }
+
       const extra = await afterAction(wait, screenshot);
       const shortcut = result.stdout.trim();
-      const info: Record<string, string> = { clicked: menuPath.join(" > ") };
+      const info: Record<string, unknown> = { clicked: menuPath.join(" > ") };
       if (shortcut) info.shortcut = shortcut;
+      if (confirmInfo) info.confirmText = confirmInfo;
       return textResult(JSON.stringify(info), ...extra);
     }
   );
