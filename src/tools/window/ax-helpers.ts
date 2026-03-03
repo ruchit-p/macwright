@@ -79,8 +79,8 @@ export async function moveWindowToDisplay(appName: string, display: number): Pro
 export function resolveGroupPath(group: string): string {
   const g = group.toLowerCase().trim();
   if (g === "toolbar") return "toolbar 1";
-  if (g === "sidebar") return "splitter group 1 of scroll area 1 of split group 1";
-  if (g === "content") return "scroll area 1 of split group 1";
+  if (g === "sidebar") return "scroll area 1 of split group 1";
+  if (g === "content") return "scroll area 2 of split group 1";
   return group; // direct AX role reference
 }
 
