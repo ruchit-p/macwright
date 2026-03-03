@@ -44,6 +44,11 @@ set shortcut to mods & accel
 end if
 end try`;
 
+// Like axReadShortcutAS but uses a different variable name instead of `mi`
+function readShortcutForVar(varName: string): string {
+  return axReadShortcutAS.replace(/\bof mi\b/g, `of ${varName}`);
+}
+
 function buildListScript(processLine: string, menuPath: string[]): string {
   const topMenu = JSON.stringify(menuPath[0]);
   // Build the submenu navigation chain
@@ -152,20 +157,31 @@ export function registerMenuTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after the action."),
+        allShortcuts: z
+          .boolean()
+          .optional()
+          .describe(
+            "If true, scan ALL menus and return every keyboard shortcut as a JSON array [{menu, path, item, shortcut}]. " +
+            "Ignores menuPath. Use app param to scan a specific app's menus. " +
+            "Useful for discovering all available shortcuts without knowing menu structure."
+          ),
       }),
     },
-    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot, allShortcuts }) => {
       // Validate mutually exclusive modes
-      const modes = [search && "search", listMode && "list", shortcutOnly && "shortcutOnly"].filter(Boolean);
+      const modes = [search && "search", listMode && "list", shortcutOnly && "shortcutOnly", allShortcuts && "allShortcuts"].filter(Boolean);
       if (modes.length > 1) {
         return errorResult(`Cannot combine ${modes.join(" and ")} — they are mutually exclusive modes.`);
       }
-      if (retryTimeout && (search || listMode || shortcutOnly)) {
-        const mode = search ? "search" : listMode ? "list" : "shortcutOnly";
+      if (retryTimeout && (search || listMode || shortcutOnly || allShortcuts)) {
+        const mode = search ? "search" : listMode ? "list" : shortcutOnly ? "shortcutOnly" : "allShortcuts";
         return errorResult(`timeout only applies to click mode — it retries when the menu item is not found yet. In '${mode}' mode, the menu is read once without retrying.`);
       }
       if (search && menuPath.length > 0) {
         return errorResult("Cannot combine search with a non-empty menuPath — search finds the item across all menus and ignores menuPath. Either use search alone, or use menuPath alone if you know the exact path.");
+      }
+      if (allShortcuts && menuPath.length > 0) {
+        return errorResult("allShortcuts scans all menus and ignores menuPath. Either use allShortcuts alone (omit menuPath or use []), or remove allShortcuts to use menuPath.");
       }
 
       // Activate target app to ensure menu bar is accessible
@@ -323,6 +339,60 @@ return shortcut & "|" & (isEnabled as string)`);
         if (entry.shortcut) info.shortcut = entry.shortcut; else info.shortcut = null;
         if (!entry.enabled) info.enabled = false;
         return textResult(JSON.stringify(info));
+      }
+
+      // allShortcuts mode: scan all menus and collect every item that has a keyboard shortcut
+      if (allShortcuts) {
+        const allShortcutsScript = wrapTellProcess(processLine, `set output to ""
+set lb to ASCII character 10
+set allMBItems to every menu bar item of menu bar 1
+repeat with mbi in allMBItems
+try
+set mn to name of mbi
+if mn is not missing value then
+set l1s to every menu item of menu mn of mbi
+repeat with l1 in l1s
+try
+set n1 to name of l1
+if n1 is not missing value then
+${readShortcutForVar("l1")}
+if shortcut is not "" then
+set output to output & mn & "|" & n1 & "|" & shortcut & lb
+end if
+try
+set l2s to every menu item of menu n1 of l1
+repeat with l2 in l2s
+try
+set n2 to name of l2
+if n2 is not missing value then
+${readShortcutForVar("l2")}
+if shortcut is not "" then
+set output to output & mn & "|" & n1 & "|" & n2 & "|" & shortcut & lb
+end if
+end if
+end try
+end repeat
+end try
+end if
+end try
+end repeat
+end if
+end try
+end repeat
+return output`);
+        const asResult = await execCommand("/usr/bin/osascript", ["-e", allShortcutsScript], { timeout: 30000 });
+        if (asResult.exitCode !== 0) {
+          return errorResult(`Failed to scan menu shortcuts: ${asResult.stderr}${appWarn}`);
+        }
+        const lines = asResult.stdout.split("\n").filter(l => l.trim());
+        const shortcuts = lines.map(l => {
+          const parts = l.split("|");
+          const sc = parts[parts.length - 1];
+          const menuName = parts[0];
+          const items = parts.slice(1, -1);
+          return { menu: menuName, path: [menuName, ...items], item: items[items.length - 1], shortcut: sc };
+        });
+        return textResult(JSON.stringify(shortcuts));
       }
 
       // Click mode: navigate and click the final item
