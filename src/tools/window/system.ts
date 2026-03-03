@@ -665,6 +665,8 @@ set searchStr to ${JSON.stringify(searchRegular)}
 set searchStrNb to ${JSON.stringify(searchNbHyphen)}
 -- Use entire contents to find nested static text (search results are nested in System Settings)
 -- Prefer: 1) exact match 2) starts-with 3) shortest partial containing searchStr
+-- NOTE: do NOT click el here — AppleScript click on AXStaticText sends AX press (ignored by SwiftUI).
+-- Instead return coords so TypeScript can use cliclick for a real mouse event.
 try
 set allEls to entire contents of window 1
 set bestEl to missing value
@@ -687,10 +689,10 @@ if tn is not missing value and tn is not "" then
 set ltnLen to length of tn
 ignoring case
 if tn is equal to searchStr or tn is equal to searchStrNb then
--- Exact match (either hyphen variant): take immediately
+-- Exact match: return coords for TypeScript to click via cliclick
 set pos to position of el
-click el
-return "CLICKED" & lb & tn & lb & (item 1 of pos as string) & lb & (item 2 of pos as string)
+set sz to size of el
+return "FOUND" & lb & tn & lb & (item 1 of pos as string) & lb & (item 2 of pos as string) & lb & (item 1 of sz as string) & lb & (item 2 of sz as string)
 end if
 if tn contains searchStr or tn contains searchStrNb then
 -- Partial match: track best (shortest = most specific top-level section)
@@ -710,11 +712,11 @@ end if
 end if
 end try
 end repeat
--- Click best partial match found
+-- Return best partial match coords
 if bestEl is not missing value then
 set pos to position of bestEl
-click bestEl
-return "CLICKED" & lb & bestName & lb & (item 1 of pos as string) & lb & (item 2 of pos as string)
+set sz to size of bestEl
+return "FOUND" & lb & bestName & lb & (item 1 of pos as string) & lb & (item 2 of pos as string) & lb & (item 1 of sz as string) & lb & (item 2 of sz as string)
 end if
 end try
 return "NOTFOUND"
@@ -723,7 +725,13 @@ end tell`;
         const sr = await execCommand("/usr/bin/osascript", ["-e", scanScript], { timeout: 10000 });
         if (sr.exitCode === 0) {
           const slines = sr.stdout.trimEnd().split("\n");
-          if (slines[0] === "CLICKED") {
+          if (slines[0] === "FOUND" && slines.length >= 6) {
+            // Use cliclick for real mouse event — SwiftUI ignores AX click on AXStaticText
+            const ex = parseInt(slines[2], 10), ey = parseInt(slines[3], 10);
+            const ew = parseInt(slines[4], 10), eh = parseInt(slines[5], 10);
+            const cx = ex + Math.round(ew / 2), cy = ey + Math.round(eh / 2);
+            await execCommand("cliclick", [`c:${cx},${cy}`]);
+            await new Promise(r => setTimeout(r, 300));
             clicked = true;
             clickedText = slines[1] || section;
             break;
