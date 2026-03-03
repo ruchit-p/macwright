@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { spawn } from "node:child_process";
+import { homedir } from "node:os";
 import { execCommand, textResult, errorResult } from "../utils/exec.js";
 import { afterAction, captureScreenHash } from "../utils/capture.js";
 import { pollAXConfirmText, pollAXConfirmGoneText } from "./window/ax-helpers.js";
@@ -131,10 +132,12 @@ export function registerShellTools(server: McpServer) {
         }
       }
       const shellBin = shellPath || "/bin/zsh";
+      // Expand tilde in cwd (Node spawn does not expand ~ automatically)
+      const resolvedCwd = cwd?.startsWith("~/") ? homedir() + cwd.slice(1) : cwd === "~" ? homedir() : cwd;
       // Background mode: start process detached and return PID immediately
       if (background) {
         const child = spawn(shellBin, ["-c", command], {
-          cwd,
+          cwd: resolvedCwd,
           env: env ? { ...process.env, ...env } : process.env,
           detached: true,
           stdio: "ignore",
@@ -146,7 +149,7 @@ export function registerShellTools(server: McpServer) {
       const shellBeforeHash = verifyChange ? await captureScreenHash() : "";
       const t0 = Date.now();
       let result = await runCommand(command, {
-        cwd,
+        cwd: resolvedCwd,
         timeout: timeout ?? 30000,
         input,
         env,
@@ -156,7 +159,7 @@ export function registerShellTools(server: McpServer) {
       if (retries && result.exitCode !== 0 && !result.timedOut) {
         for (let r = 0; r < retries; r++) {
           await new Promise(resolve => setTimeout(resolve, 2000));
-          result = await runCommand(command, { cwd, timeout: timeout ?? 30000, input, env, shell: shellBin });
+          result = await runCommand(command, { cwd: resolvedCwd, timeout: timeout ?? 30000, input, env, shell: shellBin });
           if (result.exitCode === 0 || result.timedOut) break;
         }
       }
