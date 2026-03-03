@@ -982,50 +982,69 @@ end tell`;
       const script = `
 tell application "System Events"
 ${processLine}
-tell process targetProc
 set lb to ASCII character 10
 set tb to ASCII character 9
 set w to window ${windowIndex}
--- Collect all tables and outlines across scroll areas
-set foundEls to {}
+-- Collect scroll areas from window and from splitter groups (Finder pattern)
+set allSAs to {}
 try
-set sas to every scroll area of w
-repeat with sa in sas
-try
-set ts to every table of sa
-repeat with t in ts
-set end of foundEls to {el:t, kind:"table"}
+set directSAs to every scroll area of w
+repeat with sa in directSAs
+set end of allSAs to sa
 end repeat
 end try
+try
+set sgs to every splitter group of w
+repeat with sg in sgs
+try
+set sgSAs to every scroll area of sg
+repeat with sa in sgSAs
+set end of allSAs to sa
+end repeat
+end try
+end repeat
+end try
+-- Collect tables and outlines from all scroll areas
+set foundEls to {}
+set foundKinds to {}
+repeat with sa in allSAs
 try
 set os to every outline of sa
 repeat with o in os
-set end of foundEls to {el:o, kind:"outline"}
+set end of foundEls to o
+set end of foundKinds to "outline"
 end repeat
 end try
-end repeat
-end try
--- Fallback: direct children of window
-if (count of foundEls) = 0 then
 try
-set ts to every table of w
+set ts to every table of sa
 repeat with t in ts
-set end of foundEls to {el:t, kind:"table"}
+set end of foundEls to t
+set end of foundKinds to "table"
 end repeat
 end try
+end repeat
+-- Fallback: direct children of window and splitter groups
+if (count of foundEls) = 0 then
 try
 set os to every outline of w
 repeat with o in os
-set end of foundEls to {el:o, kind:"outline"}
+set end of foundEls to o
+set end of foundKinds to "outline"
+end repeat
+end try
+try
+set ts to every table of w
+repeat with t in ts
+set end of foundEls to t
+set end of foundKinds to "table"
 end repeat
 end try
 end if
 if (count of foundEls) = 0 then return "NOTABLE"
 set tableNum to ${tableIndex}
 if tableNum >= (count of foundEls) then return "INDEXERROR:" & (count of foundEls)
-set target to item (tableNum + 1) of foundEls
-set foundEl to el of target
-set foundKind to kind of target
+set foundEl to item (tableNum + 1) of foundEls
+set foundKind to item (tableNum + 1) of foundKinds
 -- Read column headers (works for AXTable, not always for AXOutline)
 set headerLine to ""
 try
@@ -1044,43 +1063,31 @@ set allRows to every row of foundEl
 set totalRows to count of allRows
 set limitRows to totalRows
 if limitRows > ${maxRows} then set limitRows to ${maxRows}
-set result to ""
+set output to ""
 repeat with i from 1 to limitRows
 set r to item i of allRows
 set rowLine to ""
+-- Use UI elements of row (works for both AXTable and AXOutline)
 try
-set cells to every cell of r
-repeat with c in cells
+set rowUIs to every UI element of r
+repeat with u in rowUIs
 set cv to ""
 try
-set cv to value of c
-if cv is missing value then set cv to ""
-on error
-try
-set cv to value of attribute "AXValue" of c
+set cv to name of u
 if cv is missing value then set cv to ""
 end try
-end try
-set rowLine to rowLine & (cv as string) & tb
-end repeat
-end try
--- If no cells (outline), try children directly
-if rowLine is "" then
+if cv is "" then
 try
-set ch to children of r
-repeat with child in ch
-set cv to ""
-try
-set cv to value of child
+set cv to value of u
 if cv is missing value then set cv to ""
-end try
-set rowLine to rowLine & (cv as string) & tb
-end repeat
 end try
 end if
-set result to result & rowLine & lb
+set rowLine to rowLine & (cv as string) & tb
 end repeat
-return foundKind & lb & (totalRows as string) & lb & headerLine & lb & result
+end try
+set output to output & rowLine & lb
+end repeat
+return foundKind & lb & (totalRows as string) & lb & headerLine & lb & output
 end tell
 end tell`;
       const r = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
