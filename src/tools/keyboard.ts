@@ -1,10 +1,7 @@
-import { readFile, unlink } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../utils/exec.js";
-import { afterAction } from "../utils/capture.js";
+import { afterAction, captureScreenHash } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
 import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic, resolveWindowTitle } from "./window/ax-helpers.js";
 import { buildPressKeyAS } from "./window/native-ui.js";
@@ -463,18 +460,7 @@ export function registerKeyboardTools(server: McpServer) {
       }
 
       // verifyChange: capture screen hash before typing
-      const ttSnapHash = async (): Promise<string> => {
-        const tmpF = join(tmpdir(), `macwright-tt-vc-${Date.now()}.jpg`);
-        try {
-          await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpF], { timeout: 5000 });
-          const buf = await readFile(tmpF);
-          let h = 0;
-          for (let i = 0; i < buf.length; i += 256) { h = (h * 31 + buf[i]) >>> 0; }
-          return String(h);
-        } catch { return ""; }
-        finally { await unlink(tmpF).catch(() => {}); }
-      };
-      const ttBeforeHash = verifyChange ? await ttSnapHash() : "";
+      const ttBeforeHash = verifyChange ? await captureScreenHash() : "";
 
       // Combine escape + clear/position into single osascript call (saves ~100-200ms)
       const preKeys: string[] = [];
@@ -616,7 +602,7 @@ export function registerKeyboardTools(server: McpServer) {
       let ttChangeNote = "";
       if (verifyChange && ttBeforeHash) {
         await new Promise(r => setTimeout(r, 300));
-        const afterHash = await ttSnapHash();
+        const afterHash = await captureScreenHash();
         const screenChanged = afterHash !== "" && afterHash !== ttBeforeHash;
         ttChangeNote = ` screenChanged:${screenChanged}`;
       }
@@ -868,18 +854,7 @@ export function registerKeyboardTools(server: McpServer) {
       const desc = modifiers?.length ? `${modifiers.join("+")}+${key}` : key;
 
       // verifyChange: capture screen hash before keypress
-      const pkSnapHash = async (): Promise<string> => {
-        const tmpF = join(tmpdir(), `macwright-pk-vc-${Date.now()}.jpg`);
-        try {
-          await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpF], { timeout: 5000 });
-          const buf = await readFile(tmpF);
-          let h = 0;
-          for (let i = 0; i < buf.length; i += 256) { h = (h * 31 + buf[i]) >>> 0; }
-          return String(h);
-        } catch { return ""; }
-        finally { await unlink(tmpF).catch(() => {}); }
-      };
-      const beforeHash = verifyChange ? await pkSnapHash() : "";
+      const beforeHash = verifyChange ? await captureScreenHash() : "";
 
       if (repeat > 1) {
         // Batch multiple presses into a single AppleScript call for performance
@@ -920,7 +895,7 @@ export function registerKeyboardTools(server: McpServer) {
       let screenChanged: boolean | undefined;
       if (verifyChange && beforeHash) {
         await new Promise(r => setTimeout(r, 300));
-        const afterHash = await pkSnapHash();
+        const afterHash = await captureScreenHash();
         screenChanged = afterHash !== "" && afterHash !== beforeHash;
       }
       // thenReadAttr: read named AX attribute from globally focused element after keypress

@@ -39,6 +39,19 @@ export async function wakeDisplay(): Promise<void> {
   await execCommand("caffeinate", ["-u", "-t", "1"], { timeout: 3000 });
 }
 
+/** Capture a lightweight screen hash for change detection. Returns hash string or "" on failure. */
+export async function captureScreenHash(): Promise<string> {
+  const tmpF = join(tmpdir(), `macwright-hash-${Date.now()}.jpg`);
+  try {
+    await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpF], { timeout: 5000 });
+    const buf = await readFile(tmpF);
+    let h = 0;
+    for (let i = 0; i < buf.length; i += 256) { h = (h * 31 + buf[i]) >>> 0; }
+    return String(h);
+  } catch { return ""; }
+  finally { await unlink(tmpF).catch(() => {}); }
+}
+
 /** Capture a screenshot and return MCP image content blocks to append to a response. */
 async function captureScreenshot(): Promise<
   Array<{ type: "image"; data: string; mimeType: string } | { type: "text"; text: string }>

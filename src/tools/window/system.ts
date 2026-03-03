@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
-import { afterAction } from "../../utils/capture.js";
+import { afterAction, captureScreenHash } from "../../utils/capture.js";
 import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry, buildAXFindAllScript, buildAXProcessLine, axScanDiagnostic, buildAXFindScript, axRetryLoop, resolveWindowTitle } from "./ax-helpers.js";
 import { buildPressKeyAS } from "./native-ui.js";
 import { ensureOmniParser, omniParserRequest } from "../screenshot.js";
@@ -327,19 +327,7 @@ end tell`;
       const deadline = Date.now() + timeoutMs;
 
       // verifyChange: capture before-hash
-      const wfuSnapHash = async (): Promise<string> => {
-        const tmpF = join(tmpdir(), `macwright-wfu-vc-${Date.now()}.jpg`);
-        try {
-          await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpF], { timeout: 5000 });
-          const buf = await readFile(tmpF);
-          let h = buf.length;
-          const step = Math.max(1, Math.floor(buf.length / 256));
-          for (let i = 0; i < buf.length; i += step) h = (h * 31 + buf[i]) >>> 0;
-          return String(h);
-        } catch { return ""; }
-        finally { await unlink(tmpF).catch(() => {}); }
-      };
-      const beforeHash = verifyChange ? await wfuSnapHash() : "";
+      const beforeHash = verifyChange ? await captureScreenHash() : "";
 
       // Validate regex early
       let re: RegExp | undefined;
@@ -682,7 +670,7 @@ end tell`;
             let goneScreenChanged: boolean | undefined;
             if (verifyChange && beforeHash) {
               await new Promise(r => setTimeout(r, 300));
-              const afterHash = await wfuSnapHash();
+              const afterHash = await captureScreenHash();
               goneScreenChanged = afterHash !== "" && afterHash !== beforeHash;
             }
             // Parallelize: notify + afterAction (both independent post-detection reads)
@@ -879,7 +867,7 @@ end tell`;
             // verifyChange: capture after-hash and compare
             if (verifyChange && beforeHash) {
               await new Promise(r => setTimeout(r, 300));
-              const afterHash = await wfuSnapHash();
+              const afterHash = await captureScreenHash();
               info.screenChanged = afterHash !== "" && afterHash !== beforeHash;
             }
             // thenGone: second poll phase — wait for element to disappear after it was found

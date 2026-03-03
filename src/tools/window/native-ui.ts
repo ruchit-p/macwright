@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
-import { afterAction } from "../../utils/capture.js";
+import { afterAction, captureScreenHash } from "../../utils/capture.js";
 import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, buildAXFindAllScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic, resolveWindowTitle } from "./ax-helpers.js";
 import { ensureOmniParser, omniParserRequest } from "../screenshot.js";
 
@@ -647,19 +647,7 @@ export function registerNativeUITools(server: McpServer) {
       const clickArgs = buildCliclickArgs(batchCmds, modifiers);
 
       // verifyChange: capture screen hash before click
-      const snapHash = async (): Promise<string> => {
-        const tmpF = join(tmpdir(), `macwright-vc-${Date.now()}.jpg`);
-        try {
-          await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpF], { timeout: 5000 });
-          const buf = await readFile(tmpF);
-          let h = buf.length;
-          const step = Math.max(1, Math.floor(buf.length / 256));
-          for (let i = 0; i < buf.length; i += step) h = (h * 31 + buf[i]) >>> 0;
-          return String(h);
-        } catch { return ""; }
-        finally { await unlink(tmpF).catch(() => {}); }
-      };
-      const beforeHash = verifyChange ? await snapHash() : "";
+      const beforeHash = verifyChange ? await captureScreenHash() : "";
 
       const clickResult = await execCommand("cliclick", clickArgs, { timeout: Math.max(5000, totalClicks * 200) });
       if (clickResult.exitCode !== 0) {
@@ -839,7 +827,7 @@ end tell`;
       let screenChanged: boolean | undefined;
       if (verifyChange && beforeHash) {
         await new Promise(r => setTimeout(r, 300));
-        const afterHash = await snapHash();
+        const afterHash = await captureScreenHash();
         screenChanged = afterHash !== "" && afterHash !== beforeHash;
       }
 
@@ -1786,19 +1774,7 @@ end tell`;
         ? Date.now() + waitEnabled : 0;
 
       // verifyChange: capture screen hash before action
-      const axSnapHash = async (): Promise<string> => {
-        const tmpF = join(tmpdir(), `macwright-avc-${Date.now()}.jpg`);
-        try {
-          await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpF], { timeout: 5000 });
-          const buf = await readFile(tmpF);
-          let h = buf.length;
-          const step = Math.max(1, Math.floor(buf.length / 256));
-          for (let i = 0; i < buf.length; i += step) h = (h * 31 + buf[i]) >>> 0;
-          return String(h);
-        } catch { return ""; }
-        finally { await unlink(tmpF).catch(() => {}); }
-      };
-      const axBeforeHash = axVerifyChange ? await axSnapHash() : "";
+      const axBeforeHash = axVerifyChange ? await captureScreenHash() : "";
 
       let r: Awaited<ReturnType<typeof axRetryLoop>>;
       let axActionScrollSteps = 0;
@@ -1919,7 +1895,7 @@ end tell`;
       let axScreenChanged: boolean | undefined;
       if (axVerifyChange && axBeforeHash) {
         await new Promise(r => setTimeout(r, 300));
-        const axAfterHash = await axSnapHash();
+        const axAfterHash = await captureScreenHash();
         axScreenChanged = axAfterHash !== "" && axAfterHash !== axBeforeHash;
       }
 
