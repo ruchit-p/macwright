@@ -728,13 +728,15 @@ end tell`;
           .describe("Direction to scroll when scrollUntilFound:true. Default: 'down'."),
         scrollStep: z.number().int().min(1).max(100).optional()
           .describe("Lines to scroll per attempt when scrollUntilFound:true. Default: 10."),
+        trackChange: z.boolean().optional()
+          .describe("If true, reads the element's value BEFORE performing the action, then returns both beforeValue and afterValue with a 'changed' boolean. Useful for confirming increment/decrement/setValue/toggle actually changed the element. Adds ~50ms overhead for an extra AX value read."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after action."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, wait, screenshot }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, wait, screenshot }) => {
       const text = textParam ?? "";
       // Validate action-specific params
       if (!text && regexMatch) {
@@ -1116,6 +1118,7 @@ end tell`;
       const script = buildAXFindScript({
         processLine: buildAXProcessLine(app),
         text: searchText, roleFilter, index: resolvedIndex, mode: "action", actionLine, group, window: windowIndex, exact: useExact,
+        readBeforeAction: trackChange === true,
       });
 
       // waitEnabled: run action directly and retry if element is disabled — avoids 2 AX traversals in happy path
@@ -1188,6 +1191,8 @@ end tell`;
       const newVal = lines.length > 4 ? lines[4] : undefined;
       // Parse coordinates (lines 5-10: cx, cy, x, y, w, h)
       const hasCoordsLines = lines.length >= 11;
+      // trackChange: beforeVal is appended as lines[11] when readBeforeAction was set
+      const beforeVal = (trackChange === true && lines.length > 11) ? lines[11] : undefined;
 
       // waitForGone: poll until element disappears from AX tree (confirms action caused removal)
       let axActionGoneInfo: { gone: boolean; goneAfterMs?: number } | undefined;
@@ -1223,6 +1228,13 @@ end tell`;
           resultValue.value = newVal;
         }
       }
+      // trackChange: parse before/after values using same type logic
+      const parseAXVal = (raw: string | undefined): unknown => {
+        if (raw === undefined || raw === "") return null;
+        if (["AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXTab"].includes(axRole)) return raw === "1";
+        if (axRole === "AXSlider" || axRole === "AXStepper") { const n = parseFloat(raw); return isNaN(n) ? raw : n; }
+        return raw;
+      };
       const elapsed = Date.now() - t0;
       return textResult(JSON.stringify({
         action,
@@ -1237,6 +1249,11 @@ end tell`;
         ) : {}),
         ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
         ...(axActionGoneInfo ? { waitForGone: axActionGoneInfo } : {}),
+        ...(beforeVal !== undefined ? {
+          beforeValue: parseAXVal(beforeVal),
+          afterValue: parseAXVal(newVal),
+          changed: (beforeVal || "") !== (newVal ?? ""),
+        } : {}),
         ...(axActionScrollSteps > 0 ? { scrolledSteps: axActionScrollSteps } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
