@@ -693,8 +693,15 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 853 | native-ui.ts | **IMPROVE**: ax_drag element-not-found errors show diagnostic + screenshot via axErrorWithScreenshot | Phase 5 |
 | 854 | native-ui.ts | **FIX**: ax_drag SKIPPED (index out of range) for from/to elements now returns helpful message instead of generic error | Phase 4 |
 | 855 | ax-helpers.ts, read-ui.ts, native-ui.ts, system.ts | **FEAT**: add AXSearchField support — new 'search' role in axRoleMap, axTextExtractAS, read_ui, wait_for_ui; 'input' role now includes search fields; enables type_text(field:'Search') and ax_click(role:'search') | Phase 1 |
+| 856 | ax-helpers.ts | **FIX**: axScanDiagnostic truncates long element text to 40 chars — prevents multi-line paragraph text from flooding diagnostic output | Phase 5 |
+| 857 | ax-helpers.ts | **FIX**: trackSamples and trackNearby AppleScript truncate element text to 40 chars via `text 1 thru 40` — consistent with axScanDiagnostic TypeScript truncation | Phase 5 |
+| 858 | keyboard.ts | **FIX**: type_text clear+position conflict — position was silently ignored when clear was set; now errors with explanation | Phase 4 |
+| 859 | system.ts | **FIX**: open_spotlight waitTimeout without waitForApp — silently ignored, now errors | Phase 4 |
+| 860 | scroll.ts | **FIX**: scroll smooth+toLeft/toRight silently skipped — horizontal destination scrolls use single CGEvent, smooth only applies to vertical; now errors like smooth+toTop/toBottom | Phase 4 |
+| 861 | scroll.ts | **FIX**: scroll smooth+horizontalAmount — horizontal fires only on first step of smooth loop, making it abrupt; now errors | Phase 4 |
+| 862 | screenshot.ts | **FIX**: screenshot/screen_parse window without app silently ignored — now errors with clear message | Phase 4 |
 
-## Current Iteration: 855
+## Current Iteration: 862
 
 ## Key Lessons
 
