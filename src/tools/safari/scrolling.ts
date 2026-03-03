@@ -46,6 +46,9 @@ export function registerSafariScrollingTools(server: McpServer) {
       if (pages !== undefined && absolute) {
         return errorResult("Cannot combine pages and absolute — pages is relative (viewport heights), absolute means scrollTo a fixed pixel position. Use y with absolute:true for absolute positioning.");
       }
+      if (pages !== undefined && y !== undefined) {
+        return errorResult("Cannot combine pages and y — pages overrides y (converts viewport heights to pixels). Use pages alone, or y alone without pages.");
+      }
       const px = x ?? 0;
       const behavior = smooth ? "smooth" : "instant";
       const fn = absolute ? "scrollTo" : "scrollBy";
