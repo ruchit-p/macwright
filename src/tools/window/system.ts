@@ -103,9 +103,10 @@ end tell`;
         "Returns element coordinates (x, y, width, height) and role — ready for clicking without a follow-up read_ui call. " +
         "Use this after actions that trigger UI changes in native apps (e.g., clicking a button that opens a panel, waiting for a dialog). " +
         "Complements wait_for_element (web) with native app support. " +
-        "Use 'group' to scope search to a UI region (faster for complex apps).",
+        "Use 'group' to scope search to a UI region (faster for complex apps). " +
+        "Omit 'text' and use only 'role' to wait for any element of that role — e.g. role:'progress' with gone:true waits for loading spinners to disappear.",
       inputSchema: z.object({
-        text: z.string().describe("Text to search for in UI elements (case-insensitive substring match)"),
+        text: z.string().optional().describe("Text to search for in UI elements (case-insensitive substring match). Omit to match any element of the specified role."),
         texts: z.array(z.string()).optional()
           .describe("Alternative to 'text': wait for ANY of these texts to appear. Returns which text was found. Useful when expected state could be one of several options (e.g. ['Success', 'Error', 'Done'])."),
         app: z.string().optional().describe("App name to search in. Defaults to frontmost app."),
@@ -136,8 +137,12 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, pollInterval, notify, screenshot }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, pollInterval, notify, screenshot }) => {
+      const text = textParam ?? "";
       // Validate conflicting params
+      if (!text && !texts?.length && !role) {
+        return errorResult("Provide at least one of: 'text', 'texts', or 'role'. Without any filter, wait_for_ui would match all UI elements.");
+      }
       if (exact && regexMatch) {
         return errorResult("Cannot combine exact and regex — regex already does pattern matching.");
       }
@@ -239,7 +244,41 @@ return res
 end tell
 end tell` : "";
 
-      const script = regexMatch ? "" : `tell application "System Events"
+      // Role-only mode: when text is empty, skip text check and match any element passing role filter.
+      // Needed for AX elements with empty labels (e.g. AXProgressIndicator spinners).
+      const isRoleOnly = !text && !texts?.length;
+      const roleOnlyScript = isRoleOnly ? `tell application "System Events"
+${appTarget}
+tell process targetProc
+set w to window ${winIdx}
+set allEls to entire contents of ${waitScope}
+set dlm to ASCII character 9
+set matchIdx to 0
+repeat with el in allEls
+try
+set r to role of el as string
+set skip to false
+${roleCheck}
+if not skip then
+if matchIdx is ${targetIdx} then
+${expectedValue ? `set checkVal to ""
+try
+set checkVal to value of el as string
+end try
+if checkVal is ${JSON.stringify(expectedValue)} then` : ""}
+${axElPropsAS}
+return "FOUND" & dlm & "" & dlm & r & posStr & dlm & elVal & dlm & elEn
+${expectedValue ? "end if" : ""}
+end if
+set matchIdx to matchIdx + 1
+end if
+end try
+end repeat
+return "NOTFOUND"
+end tell
+end tell` : "";
+
+      const script = (regexMatch || isRoleOnly) ? "" : `tell application "System Events"
 ${appTarget}
 tell process targetProc
 set w to window ${winIdx}
@@ -302,8 +341,9 @@ end tell`;
         return "NOTFOUND";
       }
 
+      const elementDesc = text || (role ? `(${role})` : "(any element)");
       while (true) {
-        const activeScript = regexMatch ? bulkScript : script;
+        const activeScript = regexMatch ? bulkScript : isRoleOnly ? roleOnlyScript : script;
         const result = await execCommand("/usr/bin/osascript", ["-e", activeScript], { timeout: 10000 });
         let output = result.stdout.trimEnd();
 
@@ -320,11 +360,11 @@ end tell`;
             // Parallelize: notify + afterAction (both independent post-detection reads)
             const [, extra] = await Promise.all([
               notify ? execCommand("/usr/bin/osascript", ["-e",
-                `display notification "Gone: ${text.replace(/"/g, '\\"')}" with title "wait_for_ui"`
+                `display notification "Gone: ${elementDesc.replace(/"/g, '\\"')}" with title "wait_for_ui"`
               ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
               afterAction(undefined, screenshot),
             ]);
-            return textResult(`Element "${text}" is gone${app ? ` from ${app}` : ""}`, ...extra);
+            return textResult(`Element "${elementDesc}" is gone${app ? ` from ${app}` : ""}`, ...extra);
           }
         } else {
           // Wait for element to appear — parse tab-delimited: FOUND\ttext\trole[\tx\ty\tw\th]
@@ -407,11 +447,11 @@ end tell`;
           // Parallelize: notify + afterAction (both independent post-timeout reads)
           const [, timeoutExtra] = await Promise.all([
             notify ? execCommand("/usr/bin/osascript", ["-e",
-              `display notification "Timed out waiting for: ${text.replace(/"/g, '\\"')}" with title "wait_for_ui"`
+              `display notification "Timed out waiting for: ${elementDesc.replace(/"/g, '\\"')}" with title "wait_for_ui"`
             ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
             screenshot ? afterAction(undefined, true) : Promise.resolve([]),
           ]);
-          return errorResult(`Timed out after ${timeoutMs}ms waiting for "${text}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}`, ...timeoutExtra);
+          return errorResult(`Timed out after ${timeoutMs}ms waiting for "${elementDesc}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}`, ...timeoutExtra);
         }
 
         await new Promise(r => setTimeout(r, pollInterval ?? 500));
