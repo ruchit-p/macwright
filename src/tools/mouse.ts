@@ -59,17 +59,25 @@ async function simpleClickHandler(
   if (windowRelative && !app) {
     return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
   }
-  // Parallelize independent lookups: activate, resolve coords, get display bounds
-  const [appWarn, [rx, ry], displays] = await Promise.all([
+  // Parallelize independent lookups: activate, resolve coords, display bounds, window bounds (if window screenshot)
+  const [appWarn, [rx, ry], displays, wb] = await Promise.all([
     activateApp(app),
     resolveWindowRelative(rawX, rawY, app, windowRelative),
     getAllDisplayBounds(),
+    (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
   ]);
   let x = rx, y = ry;
   if (screenshotCoords) {
-    const scale = getScreenshotScale(displays);
-    x = Math.round(rawX * scale);
-    y = Math.round(rawY * scale);
+    if (wb) {
+      // Window screenshot: scale ss_px to screen coords using window dimensions
+      const scale = wb.width / 1280;
+      x = Math.round(wb.x + rawX * scale);
+      y = Math.round(wb.y + rawY * scale);
+    } else {
+      const scale = getScreenshotScale(displays);
+      x = Math.round(rawX * scale);
+      y = Math.round(rawY * scale);
+    }
   }
   const args = buildCliclickArgs(`${cmd}:${x},${y}`, modifiers);
   const result = await execCommand("cliclick", args);
@@ -93,7 +101,7 @@ export function registerMouseTools(server: McpServer) {
         x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, x/y are in screenshot pixel space (typically 1280px wide) and will be automatically scaled to logical screen coordinates. Eliminates the need to manually multiply by the scale factor shown in screenshot output."),
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to screen coordinates. When 'app' is also set, uses window-based scaling (screen_x = window.x + ss_x × window.width/1280) — just pass screenshot pixel coords from a screenshot(app:...) result directly without manual math. Without 'app', uses global display scale factor."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner instead of absolute screen coordinates. Useful when working with known positions within a specific app window."),
         hitTest: z.boolean().optional()
@@ -122,16 +130,23 @@ export function registerMouseTools(server: McpServer) {
       if (interval !== undefined && (clickCount ?? 1) <= 1) {
         return errorResult("interval requires count > 1 — it controls delay between repeated clicks.");
       }
-      const [appWarn, [rx, ry], displays] = await Promise.all([
+      const [appWarn, [rx, ry], displays, wb] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawX, rawY, app, windowRelative),
         getAllDisplayBounds(),
+        (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
       ]);
       let x = rx, y = ry;
       if (screenshotCoords) {
-        const scale = getScreenshotScale(displays);
-        x = Math.round(rawX * scale);
-        y = Math.round(rawY * scale);
+        if (wb) {
+          const scale = wb.width / 1280;
+          x = Math.round(wb.x + rawX * scale);
+          y = Math.round(wb.y + rawY * scale);
+        } else {
+          const scale = getScreenshotScale(displays);
+          x = Math.round(rawX * scale);
+          y = Math.round(rawY * scale);
+        }
       }
       // Long-press: mousedown, wait, mouseup (instead of click)
       const clickCmd = holdDuration
