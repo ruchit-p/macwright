@@ -1890,9 +1890,10 @@ end tell`;
         rightClickRow: z.boolean().optional().describe("When findRow matches, right-click the row center to open context menu. Returns {clicked:'right'} in result."),
         scrollToRow: z.boolean().optional().describe("When findRow matches, scroll the table so the row becomes visible before returning coords/clicking. Use when the target row may be scrolled off-screen."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
+        asMarkdown: z.boolean().optional().describe("If true, output the table as a markdown table string instead of JSON arrays. Useful for displaying results in responses or copying to clipboard. Headers become the markdown header row; missing headers use column numbers."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, columnName, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, columnName, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot, asMarkdown }) => {
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
         return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
@@ -2241,6 +2242,22 @@ end tell`;
       });
 
       const extra = await afterAction(undefined, screenshot);
+      if (asMarkdown) {
+        const getCells = (r: typeof rows[0]) => Array.isArray(r) ? r : (r as { cells: string[] }).cells;
+        const firstCells = rows[0] ? getCells(rows[0]) : [];
+        const headerRow = headers.length > 0 ? headers : firstCells.map((_: string, i: number) => `Col${i + 1}`);
+        const sep = headerRow.map(() => "---").join(" | ");
+        const mdRows = [
+          "| " + headerRow.join(" | ") + " |",
+          "| " + sep + " |",
+          ...rows.map(r => {
+            const cells = getCells(r);
+            return "| " + cells.map((c: string) => (c ?? "").replace(/\|/g, "\\|")).join(" | ") + " |";
+          }),
+        ];
+        const mdNote = totalRows > rowOffset + rows.length ? `\n\n_Showing rows ${rowOffset + 1}–${rowOffset + rows.length} of ${totalRows}. Use offset:${rowOffset + rows.length} for next page._` : "";
+        return textResult(mdRows.join("\n") + mdNote, ...extra);
+      }
       const result: Record<string, unknown> = {
         kind,
         totalRows,
