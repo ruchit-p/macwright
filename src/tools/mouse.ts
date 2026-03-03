@@ -530,6 +530,8 @@ export function registerMouseTools(server: McpServer) {
           .describe("Timeout in ms for thenClickText element lookup (default 2000ms)."),
         thenPressKeys: z.array(z.string()).optional()
           .describe("After hovering and waiting, press a sequence of named keys in order (80ms between each). E.g. thenPressKeys:['tab','return'] to navigate after hover-revealed focus. Cannot combine with thenClickText."),
+        thenReadAttr: z.string().optional()
+          .describe("After hovering and waiting, read the named AX attribute from the element at hover position via JXA hit-test. E.g. 'AXURL' for links, 'AXDocument' for file paths. Returns {thenReadAttr, thenReadAttrValue} in result."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         window: z.number().int().min(1).optional()
@@ -539,7 +541,7 @@ export function registerMouseTools(server: McpServer) {
         app: appSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app, thenClickText, thenClickExact, thenClickTimeout, thenPressKeys }) => {
+    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app, thenClickText, thenClickExact, thenClickTimeout, thenPressKeys, thenReadAttr: hoverThenReadAttr }) => {
       if (!hoverText && rawX === undefined) return errorResult("Provide x/y coordinates or text (AX element label) to hover over.");
       if (thenPressKeys !== undefined && thenClickText !== undefined) {
         return errorResult("Cannot combine thenPressKeys and thenClickText — both are post-hover actions. Use one or the other.");
@@ -640,6 +642,23 @@ export function registerMouseTools(server: McpServer) {
         hoverThenPressedKeys = thenPressKeys;
       }
 
+      // thenReadAttr: read named AX attribute from hover position via JXA hit-test
+      let hoverThenReadAttrValue: string | null | undefined;
+      if (hoverThenReadAttr !== undefined) {
+        const traName = JSON.stringify(hoverThenReadAttr);
+        const traScript =
+          `ObjC.import('ApplicationServices');` +
+          `var s=$.AXUIElementCreateSystemWide();var r=Ref();` +
+          `$.AXUIElementCopyElementAtPosition(s,${hoverX},${hoverY},r);` +
+          `var h=r[0];if(!h){'NOEL'}else{` +
+          `var vR=Ref();var c=$.AXUIElementCopyAttributeValue(h,${traName},vR);` +
+          `if(c!==0){'ERR:'+c}else{var v=ObjC.unwrap(vR[0]);` +
+          `v===null||v===undefined?'NULL':String(v)}}`;
+        const traR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", traScript], { timeout: 3000 });
+        const raw = traR.stdout.trim();
+        hoverThenReadAttrValue = raw === "NULL" ? null : (raw.startsWith("ERR:") || raw === "NOEL") ? undefined : raw;
+      }
+
       // Parallelize: axHitTest (if requested) + screenshot (both are read-only post-hover queries)
       const [hitData, extra] = await Promise.all([
         axRead ? axHitTest(hoverX, hoverY) : Promise.resolve(null),
@@ -650,7 +669,8 @@ export function registerMouseTools(server: McpServer) {
       const locDesc = hoverText ? `"${hoverText}" (${hoverX}, ${hoverY})` : `(${hoverX}, ${hoverY})`;
       const thenClickedNote = thenClicked ? `\nClicked: "${thenClicked}"` : "";
       const thenPressedNote = hoverThenPressedKeys ? `\nPressed keys: ${hoverThenPressedKeys.join(",")}` : "";
-      return textResult(`Hovered at ${locDesc} and waited ${hoverDelay}ms${warn}${axInfo}${thenClickedNote}${thenPressedNote}${axFoundNote}`, ...extra);
+      const thenReadNote = hoverThenReadAttrValue !== undefined ? `\n${hoverThenReadAttr}: ${hoverThenReadAttrValue}` : "";
+      return textResult(`Hovered at ${locDesc} and waited ${hoverDelay}ms${warn}${axInfo}${thenClickedNote}${thenPressedNote}${thenReadNote}${axFoundNote}`, ...extra);
     }
   );
 
