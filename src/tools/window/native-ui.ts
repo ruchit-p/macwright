@@ -294,6 +294,7 @@ export function registerNativeUITools(server: McpServer) {
       // axScript is hoisted so the waitEnabled retry loop (below) can reuse it
       let axScript = "";
       let lines: string[];
+      let scrollStepsUsed = 0; // tracks scroll steps used by scrollUntilFound
       if (resolvedNear) {
         // Near filter: collect ALL matching elements and pick the one closest to the given point.
         // Bypasses the cache since we need all matches, not just the first.
@@ -388,6 +389,7 @@ export function registerNativeUITools(server: McpServer) {
                   const scrollScr = `ObjC.import('CoreGraphics');var ev=$.CGEventCreateScrollWheelEvent(null,1,2,${-vertAmt},${-horizAmt});$.CGEventPost($.kCGHIDEventTap,ev);`;
                   await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", scrollScr], { timeout: 3000 });
                   await new Promise(res => setTimeout(res, 200));
+                  scrollStepsUsed = attempt + 1;
                   // Single AX find attempt (no retry loop)
                   const retryR = await execCommand("/usr/bin/osascript", ["-e", axScript], { timeout: 5000 });
                   if (retryR.exitCode === 0) {
@@ -621,6 +623,7 @@ export function registerNativeUITools(server: McpServer) {
         ...(verifyInfo ? { verify: verifyInfo } : {}),
         ...(goneInfo ? { waitForGone: goneInfo } : {}),
         ...(retryInfo ? { autoRetry: retryInfo } : {}),
+        ...(scrollStepsUsed > 0 ? { scrolledSteps: scrollStepsUsed } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
       }), ...extra);
