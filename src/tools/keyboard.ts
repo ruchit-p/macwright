@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
-import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry } from "./window/ax-helpers.js";
+import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic } from "./window/ax-helpers.js";
 
 // Map named keys to AppleScript key codes
 const KEY_CODE_MAP: Record<string, number> = {
@@ -200,7 +200,14 @@ export function registerKeyboardTools(server: McpServer) {
             text: field, roleFilter: "input", mode: "click",
           });
           const r = await axRetryLoop(findScript, "type_text", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
-          if ("error" in r) return r.error;
+          if ("error" in r) {
+            const diagSuffix = await axScanDiagnostic({ app });
+            if (diagSuffix) {
+              const c = r.error.content;
+              if (c[0]?.type === "text") (c[0] as { type: "text"; text: string }).text += diagSuffix;
+            }
+            return r.error;
+          }
           const fLines = r.output.split("\n");
           if (fLines[0] === "SKIPPED") {
             const count = parseInt(fLines[1], 10);

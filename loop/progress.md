@@ -685,8 +685,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 845 | dialog.ts | **FIX**: dismiss_sheet detect-only mode (no button/escape) silently ignored screenshot+wait — return path skipped afterAction call | Phase 4 |
 | 846 | keyboard.ts | **FIX**: type_text field='...' silent failure — when SKIPPED (index out of range) or unexpected AX result, was setting cx=-1 and typing into whatever had focus instead of erroring | Phase 4 |
 | 847 | native-ui.ts | **FIX**: ax_action setValue without value silently cleared field (used empty string fallback `value \|\| ""`) — now returns clear error requiring value param | Phase 4 |
+| 848 | read-ui.ts | **FIX**: sheet detection returned only buttons, missing message text — now collects static text lines and includes `message` in `{detected, buttons, message}`, consistent with dialog detection | Phase 4 |
+| 849 | native-ui.ts | **IMPROVE**: ax_click shows "Visible elements: role:text, ..." on element-not-found error — runs AX scan in parallel with screenshot for fast diagnostics | Phase 5 |
+| 850 | ax-helpers.ts, native-ui.ts | **REFACTOR**: extracted inline diagnostic into `axScanDiagnostic()` helper in ax-helpers.ts; updated `axErrorWithScreenshot` to accept diagOpts; both ax_click and ax_action now show visible elements on not-found | Phase 5 |
 
-## Current Iteration: 847
+## Current Iteration: 850
 
 ## Key Lessons
 
