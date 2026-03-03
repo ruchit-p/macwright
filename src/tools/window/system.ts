@@ -653,14 +653,22 @@ end tell`;
               await new Promise(r => setTimeout(r, 80));
               await execCommand("/usr/bin/osascript", ["-e", buildPressKeyAS(thenPress, app ? `process ${JSON.stringify(app)}` : undefined)], { timeout: 3000 });
             }
+            // thenPressKeys: press sequence of named keys after condition met
+            if (thenPressKeys !== undefined && thenPressKeys.length > 0) {
+              await new Promise(r => setTimeout(r, 100));
+              for (const key of thenPressKeys) {
+                await execCommand("/usr/bin/osascript", ["-e", buildPressKeyAS(key, app ? `process ${JSON.stringify(app)}` : undefined)], { timeout: 3000 });
+                await new Promise(r => setTimeout(r, 80));
+              }
+            }
             // Parallelize: notify + afterAction (both independent post-detection reads)
             const [, extra] = await Promise.all([
               notify ? execCommand("/usr/bin/osascript", ["-e",
                 `display notification "Gone: ${elementDesc.replace(/"/g, '\\"')}" with title "wait_for_ui"`
               ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
-              afterAction(thenClickText || thenPress !== undefined ? 200 : undefined, screenshot),
+              afterAction(thenClickText || thenPress !== undefined || thenPressKeys?.length ? 200 : undefined, screenshot),
             ]);
-            return textResult(`Element "${elementDesc}" is gone${app ? ` from ${app}` : ""}${thenClickedNote}${thenPress !== undefined ? ` (pressed ${thenPress})` : ""}`, ...extra);
+            return textResult(`Element "${elementDesc}" is gone${app ? ` from ${app}` : ""}${thenClickedNote}${thenPress !== undefined ? ` (pressed ${thenPress})` : ""}${thenPressKeys?.length ? ` (pressed keys: ${thenPressKeys.join(",")})` : ""}`, ...extra);
           }
         } else {
           // Wait for element to appear — parse tab-delimited: FOUND\ttext\trole[\tx\ty\tw\th]
