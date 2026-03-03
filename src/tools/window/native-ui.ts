@@ -70,7 +70,7 @@ const AX_KEY_CODES: Record<string, number> = {
   "arrow-up": 126, "arrow-down": 125, "arrow-left": 123, "arrow-right": 124,
   "home": 115, "end": 119, "page-up": 116, "page-down": 121,
 };
-function buildPressKeyAS(key: string, processCtx?: string): string {
+export function buildPressKeyAS(key: string, processCtx?: string): string {
   const lower = key.toLowerCase();
   const kc = AX_KEY_CODES[lower];
   const action = kc !== undefined ? `key code ${kc}` : `keystroke ${JSON.stringify(lower)}`;

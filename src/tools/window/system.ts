@@ -6,6 +6,7 @@ import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry, buildAXFindAllScript, buildAXProcessLine, axScanDiagnostic, buildAXFindScript, axRetryLoop } from "./ax-helpers.js";
+import { buildPressKeyAS } from "./native-ui.js";
 import { ensureOmniParser, omniParserRequest } from "../screenshot.js";
 
 // Static JXA scripts (hoisted — no template vars, avoids string reconstruction per call)
@@ -164,9 +165,11 @@ end tell`;
         scrollStep: z.number().int().min(1).max(100).optional()
           .describe("Lines to scroll per poll cycle when scrollUntilFound:true. Default: 5."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
+        thenPress: z.string().optional()
+          .describe("After wait condition is met (element found or gone), press this named key. Named keys: return, tab, space, delete, esc, escape, arrow-up, arrow-down, arrow-left, arrow-right, enter. Single chars also work. Use 'esc' to dismiss a dialog after waiting for it to appear, 'return' to confirm, 'space' to toggle. Cannot combine with typeAfter or clickAfter."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress }) => {
       const text = textParam ?? "";
       // Validate conflicting params
       if (!text && !texts?.length && !role) {
@@ -225,6 +228,12 @@ end tell`;
       }
       if ((scrollDirection || scrollStep !== undefined) && !scrollUntilFound) {
         return errorResult("scrollDirection/scrollStep require scrollUntilFound:true.");
+      }
+      if (thenPress !== undefined && typeAfter !== undefined) {
+        return errorResult("Cannot combine thenPress and typeAfter — typeAfter clicks the element and types text, thenPress presses a named key. Use one or the other.");
+      }
+      if (thenPress !== undefined && clickAfter) {
+        return errorResult("Cannot combine thenPress and clickAfter — clickAfter clicks the element, thenPress presses a key. If you need both, use clickAfter then a separate press_key call.");
       }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
@@ -510,14 +519,19 @@ end tell`;
                 }
               }
             }
+            // thenPress: press named key after condition met
+            if (thenPress !== undefined) {
+              await new Promise(r => setTimeout(r, 80));
+              await execCommand("/usr/bin/osascript", ["-e", buildPressKeyAS(thenPress, app ? `process ${JSON.stringify(app)}` : undefined)], { timeout: 3000 });
+            }
             // Parallelize: notify + afterAction (both independent post-detection reads)
             const [, extra] = await Promise.all([
               notify ? execCommand("/usr/bin/osascript", ["-e",
                 `display notification "Gone: ${elementDesc.replace(/"/g, '\\"')}" with title "wait_for_ui"`
               ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
-              afterAction(thenClickText ? 200 : undefined, screenshot),
+              afterAction(thenClickText || thenPress !== undefined ? 200 : undefined, screenshot),
             ]);
-            return textResult(`Element "${elementDesc}" is gone${app ? ` from ${app}` : ""}${thenClickedNote}`, ...extra);
+            return textResult(`Element "${elementDesc}" is gone${app ? ` from ${app}` : ""}${thenClickedNote}${thenPress !== undefined ? ` (pressed ${thenPress})` : ""}`, ...extra);
           }
         } else {
           // Wait for element to appear — parse tab-delimited: FOUND\ttext\trole[\tx\ty\tw\th]
@@ -635,13 +649,19 @@ end tell`;
                 info.thenClickError = `"${thenClickText}" not found after wait condition met`;
               }
             }
+            // thenPress: press named key after condition met
+            if (thenPress !== undefined) {
+              await new Promise(r => setTimeout(r, 80));
+              await execCommand("/usr/bin/osascript", ["-e", buildPressKeyAS(thenPress, app ? `process ${JSON.stringify(app)}` : undefined)], { timeout: 3000 });
+              info.thenPressed = thenPress;
+            }
             // Parallelize: notify + afterAction (both independent post-find reads)
             // Use 300ms post-click delay when clickAfter/typeAfter/thenClickText+screenshot — let UI react before capture
             const [, extra] = await Promise.all([
               notify ? execCommand("/usr/bin/osascript", ["-e",
                 `display notification "Found: ${foundText.replace(/"/g, '\\"')}" with title "wait_for_ui"`
               ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
-              afterAction((clickAfter || typeAfter !== undefined || thenClickText) && screenshot ? 300 : undefined, screenshot),
+              afterAction((clickAfter || typeAfter !== undefined || thenClickText || thenPress !== undefined) && screenshot ? 300 : undefined, screenshot),
             ]);
             return textResult(JSON.stringify(info), ...extra);
           }
