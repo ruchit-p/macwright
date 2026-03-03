@@ -87,7 +87,8 @@ export function resolveGroupPath(group: string): string {
 export const axRoleMap: Record<string, string[]> = {
   button: ["AXButton", "AXMenuButton"],
   checkbox: ["AXCheckBox"],
-  input: ["AXTextField", "AXTextArea"],
+  input: ["AXTextField", "AXTextArea", "AXSearchField"],
+  search: ["AXSearchField"],
   popup: ["AXPopUpButton", "AXComboBox"],
   slider: ["AXSlider"],
   radio: ["AXRadioButton"],
@@ -130,7 +131,7 @@ try
 set elText to description of el
 end try
 end if
-else if r is "AXTextField" or r is "AXTextArea" then
+else if r is "AXTextField" or r is "AXTextArea" or r is "AXSearchField" then
 try
 set elText to value of el
 end try

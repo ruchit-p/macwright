@@ -110,7 +110,7 @@ end tell`;
         texts: z.array(z.string()).optional()
           .describe("Alternative to 'text': wait for ANY of these texts to appear. Returns which text was found. Useful when expected state could be one of several options (e.g. ['Success', 'Error', 'Done'])."),
         app: z.string().optional().describe("App name to search in. Defaults to frontmost app."),
-        role: z.enum(["text", "button", "input", "checkbox", "popup", "slider", "radio", "image", "menu", "link", "progress", "disclosure", "tab"]).optional()
+        role: z.enum(["text", "button", "input", "search", "checkbox", "popup", "slider", "radio", "image", "menu", "link", "progress", "disclosure", "tab"]).optional()
           .describe("Filter by element role"),
         group: z.string().optional()
           .describe("Scope to UI group: 'toolbar', 'sidebar', 'content', or AX role like 'split group 1'. Use read_ui(group:'list') to discover groups."),

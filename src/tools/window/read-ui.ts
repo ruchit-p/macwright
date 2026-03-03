@@ -29,7 +29,7 @@ export function registerReadUITool(server: McpServer) {
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost window). Use 2 for second window, etc."),
         role: z.string().optional()
-          .describe("Filter by role: 'text', 'button', 'input', 'checkbox', 'popup', 'slider', 'radio', 'image', 'link', 'progress', 'disclosure' (expand/collapse triangles), 'tab' (tab control items)"),
+          .describe("Filter by role: 'text', 'button', 'input', 'search', 'checkbox', 'popup', 'slider', 'radio', 'image', 'link', 'progress', 'disclosure' (expand/collapse triangles), 'tab' (tab control items). 'search' targets AXSearchField; 'input' matches text fields, text areas, and search fields."),
         text: z.string().optional()
           .describe("Filter elements by text (case-insensitive substring match)"),
         exact: z.boolean().optional()
@@ -424,7 +424,7 @@ if t is not missing value and (length of (t as string)) > 0 then
 set v to value of el
 set line_ to "C" & dlm & (t as string) & dlm & (v as string)
 end if
-else if r is "AXTextField" or r is "AXTextArea" then
+else if r is "AXTextField" or r is "AXTextArea" or r is "AXSearchField" then
 set v to value of el
 set ph to ""
 try
