@@ -189,9 +189,11 @@ end tell`;
           .describe("After element is found, read the named AX attribute from it via JXA hit-test at its center coordinates. E.g. 'AXURL' to read a link's URL, 'AXDocument' for a document path, 'AXFilename' for a filename. Returns {thenReadAttr, thenReadAttrValue} in result. Cannot combine with gone."),
         thenScroll: z.number().optional()
           .describe("After element is found, scroll N lines at its center coordinates (positive=down, negative=up). Uses CGEvent scroll. 80ms settle before+after. Returns {thenScrolled:N} in result. Cannot combine with gone or scrollUntilFound."),
+        thenPressKeys: z.array(z.string()).optional()
+          .describe("After wait condition is met, press a sequence of named keys in order (80ms between each). E.g. thenPressKeys:['tab','tab','return'] to advance through fields and confirm. Uses AX_KEY_CODES map (same as press_key). Cannot combine with thenPress (use one or the other)."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr, thenScroll }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr, thenScroll, thenPressKeys }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -291,6 +293,9 @@ end tell`;
       }
       if (thenPress !== undefined && clickAfter) {
         return errorResult("Cannot combine thenPress and clickAfter — clickAfter clicks the element, thenPress presses a key. If you need both, use clickAfter then a separate press_key call.");
+      }
+      if (thenPressKeys !== undefined && thenPress !== undefined) {
+        return errorResult("Cannot combine thenPressKeys and thenPress — both press keys after the wait. Use thenPressKeys for a sequence, thenPress for a single key.");
       }
       if (allRequired) {
         if (!texts?.length) return errorResult("allRequired requires texts[] — provide multiple candidate texts to wait for all of them at once.");
@@ -787,6 +792,15 @@ end tell`;
               await new Promise(r => setTimeout(r, 80));
               await execCommand("/usr/bin/osascript", ["-e", buildPressKeyAS(thenPress, app ? `process ${JSON.stringify(app)}` : undefined)], { timeout: 3000 });
               info.thenPressed = thenPress;
+            }
+            // thenPressKeys: press sequence of named keys after condition met
+            if (thenPressKeys !== undefined && thenPressKeys.length > 0) {
+              await new Promise(r => setTimeout(r, 100));
+              for (const key of thenPressKeys) {
+                await execCommand("/usr/bin/osascript", ["-e", buildPressKeyAS(key, app ? `process ${JSON.stringify(app)}` : undefined)], { timeout: 3000 });
+                await new Promise(r => setTimeout(r, 80));
+              }
+              info.thenPressedKeys = thenPressKeys;
             }
             // thenFocus: set AX focus on the found element via JXA (no mouse move)
             if (thenFocus && info.center) {
