@@ -663,8 +663,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 823 | system.ts | **FIX**: wait_for_ui near conflict validations — near+texts (buildAXFindAllScript only handles single text), near+value (value not read by buildAXFindAllScript), near+index (conflicting disambiguation methods) | Phase 4 |
 | 824 | native-ui.ts | **FIX**: ax_click/ax_action near conflict validations — ax_click: near+index (silently ignored), near+scrollToVisible (not supported in near mode), near+waitEnabled (axScript empty in near path); ax_action: near+index (user index overwritten) | Phase 4 |
 | 825 | native-ui.ts | **FEAT**: ax_drag fromIndex/toIndex/timeout params — fromIndex/toIndex disambiguate when multiple elements share same label (passes to buildAXFindScript + axClickCacheKey); timeout enables retry on element not found | Phase 4 |
+| 826 | progress.md | **DOCS**: update progress.md for iterations 823-825 | Phase 5 |
+| 827 | read-ui.ts | **FIX**: read_ui conflict validations — focusedOnly+exact/regex (text filter silently ignored); screenshotCoords without bounds/near (silent no-op now errors) | Phase 4 |
+| 828 | mouse.ts, keyboard.ts | **FIX**: move_mouse missing screenshotCoords+windowRelative conflict (overwrites window-relative offset with scaled coords); type_text charDelay+paste silently ignores charDelay | Phase 4 |
+| 829 | scroll.ts | **FIX**: scroll pages+amount conflict (pages silently ignored); smooth+toTop/toBottom would cause ~100s timeout (3333 steps at 30ms each) | Phase 4 |
+| 830 | management.ts, window-actions.ts | **FIX**: resize_window: minimize/fullscreen+layout (early return leaves other params silent), center+layout modes (silently skipped); close_window: all+save (save silently ignored) | Phase 4 |
+| 831 | screenshot.ts | **FIX**: screenshot/screen_parse screenshotCoords without region is silent no-op — consistent with read_ui pattern, now errors with helpful message | Phase 4 |
 
-## Current Iteration: 825
+## Current Iteration: 831
 
 ## Key Lessons
 
