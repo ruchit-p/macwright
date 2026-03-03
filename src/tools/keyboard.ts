@@ -104,7 +104,7 @@ export function registerKeyboardTools(server: McpServer) {
       description:
         "Type the given text string at the current cursor position using simulated keystrokes. Requires Accessibility permissions for the terminal/app running the MCP server. Use click first to focus the target input field.",
       inputSchema: z.object({
-        text: z.string().describe("The text to type"),
+        text: z.string().optional().describe("The text to type. Required unless using 'fields' batch mode."),
         slowly: z
           .boolean()
           .optional()
@@ -165,9 +165,123 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after typing and include it in the response."),
+        fields: z.array(z.object({
+          field: z.string().describe("AX label/placeholder of the text field to target"),
+          value: z.string().describe("Text to type into this field"),
+          fieldIndex: z.number().optional().describe("0-based index when multiple fields share the same label"),
+          clear: z.boolean().optional().describe("Clear this field before typing (Cmd+A). Overrides the global clear param for this field."),
+          tab: z.boolean().optional().describe("Press Tab after this field to advance to the next. Overrides the global tab param for this field."),
+          paste: z.boolean().optional().describe("Use clipboard paste for this field instead of keystrokes. Overrides global paste param."),
+        })).optional()
+          .describe("Batch field filling: array of {field, value} objects. Each entry finds a named AX input field, clicks it, and types its value. Much faster than repeated type_text calls for multi-field forms. Cannot be combined with text, field, or at."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, fieldIndex, at, screenshotCoords, wait, paste, verify, returnValue, screenshot }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, fieldIndex, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, fields }) => {
+      // Require either text or fields
+      if (text === undefined && !fields) {
+        return errorResult("Provide 'text' to type a string, or 'fields' for batch form-filling (array of {field, value}).");
+      }
+      if (fields && text !== undefined) {
+        return errorResult("Cannot combine fields (batch mode) with text — use fields for batch filling, or text for single typing.");
+      }
+      if (fields && field) {
+        return errorResult("Cannot combine fields (batch mode) with field — each entry in fields has its own field name.");
+      }
+      if (fields && at) {
+        return errorResult("Cannot combine fields (batch mode) with at — each entry in fields uses its field name to locate the input.");
+      }
+
+      // Batch field filling mode
+      if (fields) {
+        const batchAppWarn = await activateApp(app);
+        const results: string[] = [];
+        for (const f of fields) {
+          // Find field via AX API (cache-aware)
+          const ck = axClickCacheKey(app, f.field, false, undefined, undefined, "input", f.fieldIndex);
+          const cached = getAXCacheEntry(ck);
+          let fcx: number, fcy: number;
+          if (cached) {
+            fcx = cached.rawCx; fcy = cached.rawCy;
+          } else {
+            const findScript = buildAXFindScript({
+              processLine: buildAXProcessLine(app),
+              text: f.field, roleFilter: "input", mode: "click", index: f.fieldIndex,
+            });
+            const fr = await execCommand("/usr/bin/osascript", ["-e", findScript], { timeout: 10000 });
+            if (fr.exitCode !== 0) return errorResult(`fields: cannot find field "${f.field}": ${fr.stderr}`);
+            const fLines = fr.stdout.trimEnd().split("\n");
+            if (fLines[0] === "SKIPPED") {
+              const count = parseInt(fLines[1], 10);
+              const samples = fLines.slice(2).join(", ");
+              return errorResult(`fields: field "${f.field}" index ${f.fieldIndex ?? 0} out of range — found ${count} matches: ${samples}`);
+            }
+            if (fLines[0] !== "FOUND" || fLines.length < 4) {
+              return errorResult(`fields: field "${f.field}" not found in ${app || "frontmost app"}`);
+            }
+            fcx = parseInt(fLines[2], 10); fcy = parseInt(fLines[3], 10);
+            if (fLines.length >= 10) {
+              setAXCacheEntry(ck, {
+                rawCx: fcx, rawCy: fcy,
+                ex: parseInt(fLines[4], 10), ey: parseInt(fLines[5], 10),
+                ew: parseInt(fLines[6], 10), eh: parseInt(fLines[7], 10),
+                role: fLines[8], enabled: fLines[9] !== "0", elText: fLines[1], ts: Date.now(),
+              });
+            }
+          }
+          // Click to focus
+          await execCommand("cliclick", [`c:${fcx},${fcy}`]);
+          await new Promise(r => setTimeout(r, 80));
+          // Clear if requested (per-field overrides global)
+          if ((f.clear ?? clear)) {
+            await execCommand("/usr/bin/osascript", ["-e",
+              'tell application "System Events" to keystroke "a" using command down',
+            ], { timeout: 3000 });
+            await new Promise(r => setTimeout(r, 30));
+          }
+          // Type the value
+          if (f.value.length > 0) {
+            const fHasNonAscii = /[^\x00-\x7F]/.test(f.value);
+            const fUsePaste = (f.paste ?? paste) || fHasNonAscii;
+            if (fUsePaste) {
+              await pbcopyText(f.value);
+              await execCommand("/usr/bin/osascript", ["-e",
+                'tell application "System Events" to keystroke "v" using command down',
+              ], { timeout: 5000 });
+            } else {
+              const fLines2 = f.value.split("\n");
+              const fScript = ['tell application "System Events"'];
+              for (let i = 0; i < fLines2.length; i++) {
+                if (fLines2[i].length > 0) {
+                  const esc = fLines2[i].replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+                  fScript.push(`  keystroke "${esc}"`);
+                }
+                if (i < fLines2.length - 1) fScript.push("  key code 36");
+              }
+              fScript.push("end tell");
+              await execCommand("/usr/bin/osascript", ["-e", fScript.join("\n")], { timeout: 10000 });
+            }
+          }
+          // Tab to advance (per-field overrides global)
+          if (f.tab ?? tab) {
+            await execCommand("cliclick", ["kp:tab"]);
+            await new Promise(r => setTimeout(r, 30));
+          }
+          const preview = f.value.length > 40 ? f.value.slice(0, 40) + "…" : f.value;
+          results.push(`"${f.field}": "${preview}"`);
+        }
+        if (submit) {
+          await execCommand("/usr/bin/osascript", ["-e",
+            'tell application "System Events" to key code 36',
+          ], { timeout: 3000 });
+        }
+        const [batchExtra] = await Promise.all([afterAction(wait, screenshot)]);
+        return textResult(
+          `Filled ${fields.length} field${fields.length !== 1 ? "s" : ""}:\n${results.join("\n")}${submit ? " (submitted)" : ""}${batchAppWarn}`,
+          ...batchExtra,
+        );
+      }
+
+      // From here: text is defined (fields mode returned early)
       // Validate conflicting params
       if (charDelay !== undefined && !slowly) {
         return errorResult("charDelay requires slowly:true — it controls the delay between individual character keystrokes.");
@@ -190,6 +304,9 @@ export function registerKeyboardTools(server: McpServer) {
       if (clear && position) {
         return errorResult("Cannot combine clear and position — clear selects all (Cmd+A) before typing, making position (jump to start/end) pointless. Use clear to replace all content, or position to insert at a specific location without clearing.");
       }
+
+      // At this point text is guaranteed defined (fields mode returned early, undefined+no-fields errored above)
+      const typedText = text as string;
 
       // Focus target app if specified
       const appWarn = await activateApp(app);
@@ -281,7 +398,7 @@ export function registerKeyboardTools(server: McpServer) {
 
       // Check if text contains non-ASCII characters (emoji, CJK, accents, etc.)
       // AppleScript keystroke only handles ASCII; use clipboard+paste for Unicode
-      const hasNonAscii = /[^\x00-\x7F]/.test(text);
+      const hasNonAscii = /[^\x00-\x7F]/.test(typedText);
       const usePaste = paste || hasNonAscii;
 
       if (slowly && !usePaste) {
@@ -289,7 +406,7 @@ export function registerKeyboardTools(server: McpServer) {
         const delaySeconds = ((charDelay ?? 50) / 1000).toFixed(3);
         const lines: string[] = [];
         lines.push(`tell application "System Events"`);
-        for (const ch of text) {
+        for (const ch of typedText) {
           if (ch === "\n") {
             lines.push(`  key code 36`); // Return key for newlines
             lines.push(`  delay ${delaySeconds}`);
@@ -302,13 +419,13 @@ export function registerKeyboardTools(server: McpServer) {
         lines.push(`end tell`);
         const script = lines.join("\n");
         const result = await execCommand("/usr/bin/osascript", ["-e", script], {
-          timeout: Math.max(10000, text.length * (charDelay ?? 50) * 1.5),
+          timeout: Math.max(10000, typedText.length * (charDelay ?? 50) * 1.5),
         });
         if (result.exitCode !== 0) return errorResult(`Slow type failed: ${result.stderr}`);
       } else if (usePaste) {
         // Clipboard-based approach: pbcopy + Cmd+V (works for all Unicode)
         // Must use spawn-based pbcopyText — execFile hangs because pbcopy reads until EOF
-        const copyResult = await pbcopyText(text);
+        const copyResult = await pbcopyText(typedText);
         if (copyResult.exitCode !== 0) return errorResult(`Failed to copy to clipboard: ${copyResult.stderr}`);
         const pasteResult = await execCommand("/usr/bin/osascript", [
           "-e",
@@ -318,7 +435,7 @@ export function registerKeyboardTools(server: McpServer) {
       } else {
         // ASCII path: AppleScript keystroke (preserves key events, works without focus quirks)
         // Split on newlines — keystroke can't type \n, must press Return key instead
-        const lines = text.split("\n");
+        const lines = typedText.split("\n");
         const scriptLines: string[] = [`tell application "System Events"`];
         for (let i = 0; i < lines.length; i++) {
           if (lines[i].length > 0) {
@@ -362,10 +479,10 @@ export function registerKeyboardTools(server: McpServer) {
         ], { timeout: 5000 });
         const clipResult = await execCommand("/usr/bin/pbpaste", [], { timeout: 3000 });
         const clipboard = clipResult.stdout;
-        if (clipboard === text) {
+        if (clipboard === typedText) {
           verifyNote = " [verified: match]";
         } else {
-          verifyNote = ` [verified: MISMATCH — expected "${text.length > 50 ? text.slice(0, 50) + "..." : text}", got "${clipboard.length > 50 ? clipboard.slice(0, 50) + "..." : clipboard}"]`;
+          verifyNote = ` [verified: MISMATCH — expected "${typedText.length > 50 ? typedText.slice(0, 50) + "..." : typedText}", got "${clipboard.length > 50 ? clipboard.slice(0, 50) + "..." : clipboard}"]`;
         }
       }
 
@@ -392,7 +509,7 @@ export function registerKeyboardTools(server: McpServer) {
       const slowlyNote = (slowly && usePaste) ? " (Note: slowly ignored — used clipboard paste)" : "";
       const pasteNote = (paste && !hasNonAscii) ? " (pasted)" : "";
       const tabNote = tab ? " (tabbed)" : "";
-      return textResult(`Typed: "${text}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${appWarn}`, ...extra);
+      return textResult(`Typed: "${typedText}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${appWarn}`, ...extra);
     }
   );
 
