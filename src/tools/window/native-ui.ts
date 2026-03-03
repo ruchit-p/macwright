@@ -454,13 +454,15 @@ export function registerNativeUITools(server: McpServer) {
           .describe("When multiple elements match, pick the one closest to this screen coordinate before performing the action. Useful when the same label appears multiple times (e.g. 'Delete' buttons in a list). Combine with screenshotCoords:true for screenshot pixel coords."),
         screenshotCoords: z.boolean().optional()
           .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates."),
+        waitForGone: z.number().optional()
+          .describe("After performing the action, poll until this element disappears from the AX tree. Value is max wait time in ms. Only meaningful for press/confirm actions that trigger navigation or removal. Returns {gone:true, goneAfterMs:N} or {gone:false}."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after action."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, near, screenshotCoords, wait, screenshot }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, screenshotCoords, wait, screenshot }) => {
       const text = textParam ?? "";
       // Validate action-specific params
       if (!text && regexMatch) {
@@ -489,6 +491,9 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (near && action === "pick") {
         return errorResult("Cannot combine near and action:'pick' — pick uses a different code path (AXShowMenu) that does not support proximity-based element selection.");
+      }
+      if (axActionWaitForGone !== undefined && action !== "press" && action !== "confirm") {
+        return errorResult(`waitForGone only makes sense with press/confirm actions that trigger UI removal — not '${action}'.`);
       }
       if (waitEnabled && (action === "getValue" || action === "scrollToVisible")) {
         return errorResult(`waitEnabled is not applicable to action '${action}' — it only retries when the element is disabled before performing destructive actions (press/setValue/etc). '${action}' works on disabled elements as-is.`);
@@ -733,6 +738,28 @@ end tell`;
       const newVal = lines.length > 4 ? lines[4] : undefined;
       // Parse coordinates (lines 5-10: cx, cy, x, y, w, h)
       const hasCoordsLines = lines.length >= 11;
+
+      // waitForGone: poll until element disappears from AX tree (confirms action caused removal)
+      let axActionGoneInfo: { gone: boolean; goneAfterMs?: number } | undefined;
+      if (axActionWaitForGone !== undefined) {
+        const goneScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: elText, exact: true, mode: "click",
+          group, window: windowIndex,
+        });
+        const goneDeadline = Date.now() + axActionWaitForGone;
+        const actionMs = Date.now();
+        while (Date.now() < goneDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const gr = await execCommand("/usr/bin/osascript", ["-e", goneScript], { timeout: 5000 });
+          if (gr.exitCode !== 0 || gr.stdout.trimEnd() === "NOTFOUND") {
+            axActionGoneInfo = { gone: true, goneAfterMs: Date.now() - actionMs };
+            break;
+          }
+        }
+        if (!axActionGoneInfo) axActionGoneInfo = { gone: false };
+      }
+
       const extra = await afterAction(wait, screenshot);
       // Build result value based on element type and action
       const resultValue: Record<string, unknown> = {};
@@ -759,6 +786,7 @@ end tell`;
           parseInt(lines[9], 10), parseInt(lines[10], 10),
         ) : {}),
         ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
+        ...(axActionGoneInfo ? { waitForGone: axActionGoneInfo } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
     }
