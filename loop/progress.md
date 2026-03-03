@@ -700,8 +700,12 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 860 | scroll.ts | **FIX**: scroll smooth+toLeft/toRight silently skipped — horizontal destination scrolls use single CGEvent, smooth only applies to vertical; now errors like smooth+toTop/toBottom | Phase 4 |
 | 861 | scroll.ts | **FIX**: scroll smooth+horizontalAmount — horizontal fires only on first step of smooth loop, making it abrupt; now errors | Phase 4 |
 | 862 | screenshot.ts | **FIX**: screenshot/screen_parse window without app silently ignored — now errors with clear message | Phase 4 |
+| 863 | management.ts | **FIX**: focus_window pid+title, pid+window, title+window conflict — later params silently ignored due to if/else branching | Phase 4 |
+| 864 | read-ui.ts | **FIX**: read_ui focusedOnly+valueFilter/checked/enabled silently ignored — added to focusedOnly conflict check | Phase 4 |
+| 865 | native-ui.ts | **IMPROVE**: ax_drag warns when from/to element is disabled — consistent with ax_click/ax_action disabled warning | Phase 5 |
+| 866 | management.ts | **FIX**: resize_window display without layout mode silently ignored — display only applies to half/third/quarter/maximize/center | Phase 4 |
 
-## Current Iteration: 862
+## Current Iteration: 866
 
 ## Key Lessons
 
