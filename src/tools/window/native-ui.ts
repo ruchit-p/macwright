@@ -974,10 +974,17 @@ end tell`;
         tableIndex: z.number().int().min(0).optional().describe("0-based index to select among multiple tables. Default 0 (first table)."),
         maxRows: z.number().int().min(1).max(500).optional().describe("Maximum rows to return (default 50). Increase for large lists."),
         coords: z.boolean().optional().describe("If true, include cx/cy center coordinates for each row. Useful for clicking specific rows after reading. Default false."),
+        findRow: z.string().optional().describe("Search ALL rows for one containing this text (case-insensitive). Returns the matching row with coords. Use with clickRow:true to click it. Much faster than reading all rows then searching client-side."),
+        clickRow: z.boolean().optional().describe("When findRow matches, click the row center after finding it. Returns {clicked:true} in result."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
       }),
     },
-    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, coords, screenshot }) => {
+    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, coords, findRow, clickRow, screenshot }) => {
+      // Validate conflicting params
+      if (findRow && clickRow === undefined && !coords) {
+        // default: include coords when findRow is used (user needs coords to act on the row)
+      }
+      if (clickRow && !findRow) return errorResult("clickRow requires findRow — specify the text to search for.");
       const appWarn = await activateApp(app);
       const processLine = buildAXProcessLine(app);
       const script = `
@@ -1086,7 +1093,62 @@ end try
 -- Read rows
 set allRows to every row of foundEl
 set totalRows to count of allRows
-set limitRows to totalRows
+${findRow ? `-- findRow mode: scan all rows for text match
+set searchTarget to ${JSON.stringify(findRow.toLowerCase())}
+set foundRowEl to missing value
+set foundRowIdx to 0
+repeat with i from 1 to totalRows
+set r to item i of allRows
+set rowText to ""
+try
+set rowUIs to every UI element of r
+repeat with u in rowUIs
+set cv to ""
+try
+set cv to name of u
+if cv is missing value then set cv to ""
+end try
+if cv is "" then
+try
+set cv to value of u
+if cv is missing value then set cv to ""
+end try
+end if
+set rowText to rowText & (cv as string) & " "
+end repeat
+end try
+ignoring case
+if rowText contains searchTarget then
+set foundRowEl to r
+set foundRowIdx to i
+exit repeat
+end if
+end ignoring
+end repeat
+if foundRowEl is missing value then return foundKind & lb & (totalRows as string) & lb & "ROWNOTFOUND"
+set rp to position of foundRowEl
+set rs to size of foundRowEl
+set rcx to (item 1 of rp) + ((item 1 of rs) div 2)
+set rcy to (item 2 of rp) + ((item 2 of rs) div 2)
+set rowLine to ""
+try
+set rowUIs to every UI element of foundRowEl
+repeat with u in rowUIs
+set cv to ""
+try
+set cv to name of u
+if cv is missing value then set cv to ""
+end try
+if cv is "" then
+try
+set cv to value of u
+if cv is missing value then set cv to ""
+end try
+end if
+set rowLine to rowLine & (cv as string) & tb
+end repeat
+end try
+return foundKind & lb & (totalRows as string) & lb & "ROWFOUND" & lb & (rcx as string) & lb & (rcy as string) & lb & (foundRowIdx as string) & lb & rowLine` : `set limitRows to totalRows
 if limitRows > ${maxRows} then set limitRows to ${maxRows}
 set output to ""
 repeat with i from 1 to limitRows
@@ -1120,7 +1182,7 @@ end repeat
 end try
 set output to output & rowLine & lb
 end repeat
-return foundKind & lb & (totalRows as string) & lb & headerLine & lb & output
+return foundKind & lb & (totalRows as string) & lb & headerLine & lb & output`}
 end tell
 end tell`;
       const r = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 15000 });
@@ -1134,6 +1196,30 @@ end tell`;
       const lines = out.split("\n");
       const kind = lines[0] || "table";
       const totalRows = parseInt(lines[1] || "0", 10);
+
+      // findRow mode: lines[2] is "ROWFOUND" or "ROWNOTFOUND"
+      if (findRow) {
+        const status = lines[2] || "";
+        if (status === "ROWNOTFOUND") return errorResult(`No row containing "${findRow}" found in ${kind} (${totalRows} total rows).`);
+        if (status !== "ROWFOUND") return errorResult(`ax_read_table findRow: unexpected response: ${status}`);
+        const cx = parseInt(lines[3] || "0", 10);
+        const cy = parseInt(lines[4] || "0", 10);
+        const rowIndex = parseInt(lines[5] || "0", 10);
+        const cellLine = lines[6] || "";
+        const parsedCells = cellLine.split("\t").map(s => s.trim()).filter((_, i, a) => i < a.length - 1 || a[i] !== "");
+        if (clickRow) {
+          await execCommand("/usr/local/bin/cliclick", [`c:${cx},${cy}`], { timeout: 3000 });
+        }
+        const extra = await afterAction(undefined, screenshot);
+        const result: Record<string, unknown> = {
+          kind, totalRows, found: true, rowIndex,
+          cx, cy, cells: parsedCells,
+          ...(clickRow ? { clicked: true } : {}),
+          ...(appWarn ? { appWarning: appWarn.trim() } : {}),
+        };
+        return textResult(JSON.stringify(result, null, 2), ...extra);
+      }
+
       const headerLine = lines[2] || "";
       const dataLines = lines.slice(3).filter(l => l.length > 0);
 
