@@ -592,7 +592,8 @@ export function registerNativeUITools(server: McpServer) {
         "For setValue, provide the 'value' param. This is more reliable than type_text for native apps " +
         "because it sets the value directly without keystroke timing issues. " +
         "Returns element value after action — for checkboxes/tabs returns checked:bool, for sliders returns numeric value. " +
-        "Use 'group' to scope search to a UI region (faster for complex apps).",
+        "Use 'group' to scope search to a UI region (faster for complex apps). " +
+        "Use 'nearText' to find an anchor element by text and use its center as the proximity anchor — one-call alternative to read_ui+near.",
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name. If omitted, uses frontmost app."),
@@ -626,6 +627,10 @@ export function registerNativeUITools(server: McpServer) {
           radius: z.number().optional().describe("Max distance in pixels (default 300). Only elements within this radius are considered."),
         }).optional()
           .describe("When multiple elements match, pick the one closest to this screen coordinate before performing the action. Useful when the same label appears multiple times (e.g. 'Delete' buttons in a list). Combine with screenshotCoords:true for screenshot pixel coords."),
+        nearText: z.string().optional()
+          .describe("Anchor element text — finds this element first and uses its center as the 'near' coordinate. One-call alternative to 'read_ui then near'. Cannot combine with near."),
+        nearTextExact: z.boolean().optional()
+          .describe("If true, nearText uses exact match. Default: substring."),
         screenshotCoords: z.boolean().optional()
           .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates."),
         waitForGone: z.number().optional()
@@ -636,14 +641,17 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, screenshotCoords, wait, screenshot }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, wait, screenshot }) => {
       const text = textParam ?? "";
       // Validate action-specific params
       if (!text && regexMatch) {
         return errorResult("regex requires non-empty text.");
       }
-      if (!text && !near) {
-        return errorResult("Provide 'text' to find the element by label, or 'near' + 'role' to find by position (text-free mode).");
+      if (!text && !near && !nearText) {
+        return errorResult("Provide 'text' to find the element by label, 'near' + 'role' to find by position (text-free mode), or 'nearText' to find by proximity to an anchor element.");
+      }
+      if (near && nearText) {
+        return errorResult("Cannot combine near and nearText — use one or the other.");
       }
       if (value !== undefined && action !== "setValue" && action !== "pick") {
         return errorResult(`'value' param is only for setValue and pick actions, not '${action}'.`);
@@ -660,8 +668,8 @@ export function registerNativeUITools(server: McpServer) {
       if (near && index !== undefined) {
         return errorResult("Cannot combine near and index — near picks by proximity so index-based disambiguation is redundant and would be silently ignored.");
       }
-      if (screenshotCoords && !near) {
-        return errorResult("screenshotCoords requires near — it scales near coordinates from screenshot pixels to screen pixels. Without near, screenshotCoords has no effect.");
+      if (screenshotCoords && !near && !nearText) {
+        return errorResult("screenshotCoords requires near or nearText — it scales near coordinates from screenshot pixels to screen pixels. Without near/nearText, screenshotCoords has no effect.");
       }
       if (near && action === "pick") {
         return errorResult("Cannot combine near and action:'pick' — pick uses a different code path (AXShowMenu) that does not support proximity-based element selection.");
@@ -687,11 +695,33 @@ export function registerNativeUITools(server: McpServer) {
         useExact = true;
         resolvedIndex = resolved.sameTextIndex;
       }
+      // nearText: resolve anchor element to coordinates, then use as near
+      let resolvedNearAction = near;
+      if (nearText && action !== "pick") {
+        const anchorScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: nearText,
+          exact: nearTextExact !== false ? nearTextExact : undefined,
+          mode: "click",
+          group,
+          window: windowIndex,
+        });
+        const anchorResult = await axRetryLoop(anchorScript, "ax_action nearText", { text: nearText, app, retryTimeout });
+        if ("error" in anchorResult) {
+          return errorResult(`nearText element "${nearText}" not found — cannot resolve anchor coordinates.`);
+        }
+        const anchorLines = anchorResult.output.split("\n");
+        const anchorCx = parseFloat(anchorLines[2]);
+        const anchorCy = parseFloat(anchorLines[3]);
+        if (!isNaN(anchorCx) && !isNaN(anchorCy)) {
+          resolvedNearAction = { x: anchorCx, y: anchorCy };
+        }
+      }
       // Near filter: collect all matching elements, pick closest, resolve to index for the main action flow.
       // Skipped for pick (popup-specific script) and regex mode (regex already resolves to unique element).
-      if (near && action !== "pick" && !regexMatch) {
-        let nearX = near.x, nearY = near.y;
-        if (screenshotCoords) {
+      if (resolvedNearAction && action !== "pick" && !regexMatch) {
+        let nearX = resolvedNearAction.x, nearY = resolvedNearAction.y;
+        if (screenshotCoords && near) { // screenshotCoords only scales explicit near coords (not nearText-resolved)
           const wb = app ? await getWindowBounds(app) : null;
           if (wb) {
             const scale = wb.width / 1280;
@@ -703,7 +733,7 @@ export function registerNativeUITools(server: McpServer) {
             nearY = Math.round(near.y * scale);
           }
         }
-        const nearRadius = near.radius ?? 300;
+        const nearRadius = resolvedNearAction.radius ?? 300;
         const allScript = buildAXFindAllScript({
           processLine: buildAXProcessLine(app),
           text: searchText,

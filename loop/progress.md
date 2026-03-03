@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 927
+## Current Iteration: 928
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1003,3 +1003,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Example**: `ax_click(text:'Delete', nearText:'My Document', app:'Finder')` — clicks Delete button next to "My Document" without knowing coords.
 - **Result**: Build succeeded. Added validations: nearText+near conflict, nearText+index, nearText+scrollToVisible, nearText+waitEnabled.
 - **Commit**: `[loop-926] feat: ax_click nearText param — anchor element text lookup for proximity-based clicking`
+
+### Iteration 927
+- **Task**: ax_action `nearText` param — consistent with ax_click nearText
+- **Approach**: Added `nearText` + `nearTextExact` to ax_action, same pattern as ax_click loop-926. Also updated description. Validates nearText+near conflict.
+- **Result**: Build succeeded.
+- **Commit**: `[loop-927] feat: ax_action nearText param — matches ax_click pattern for anchor-element proximity`
