@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 931
+## Current Iteration: 932
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -769,6 +769,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 928 | MEMORY.md | **DOCS**: update MEMORY.md with loops 924-927 features | Phase 5 |
 | 929 | system.ts | **FEAT**: wait_for_ui `thenClickText`+`thenClickExact` — after wait condition met (found/gone), click a DIFFERENT element. Eliminates wait→ax_click two-call pattern | Phase 4 |
 | 930 | management.ts | **FEAT**: open_app `waitForElement`+`waitForElementTimeout` — after launch, wait for specific AX element to appear (app fully loaded). Uses buildAXFindScript+axRetryLoop. Default 8s timeout. Returns {found, text, cx?, cy?} in waitedForElement field | Phase 4 |
+| 931 | native-ui.ts | **FEAT**: ax_click `scrollUntilFound`+`scrollDirection`+`scrollStep` — scroll window incrementally while searching for off-screen element. Up to 10 scroll+retry attempts. Works with any scrollable list (Finder, System Settings, etc.). Cannot combine with near/nearText | Phase 4 |
 | 901 | native-ui.ts | **FIX**: ax_read_table — remove extra `tell process targetProc` block (buildAXProcessLine already opens tell). Had 3 tell blocks but only 2 end tells → "Expected end of script" error. Tested loops 896-900 via test-tool.cjs: all PASS (ax_read_table returns Finder outline 21 rows, navigate_system_pref opened Displays, wait_for_ui typeAfter typed Privacy, type_text fields batch cleared+typed Display, type_text fieldIndex:0 typed Privacy) | Phase 4 |
 
 ## Key Lessons

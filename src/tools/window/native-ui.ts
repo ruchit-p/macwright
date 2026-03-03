@@ -185,9 +185,15 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true and element is not found in the AX tree, fall back to OmniParser visual detection to locate and click the element. Slower (~9s) but handles SwiftUI and other non-AX-accessible UIs. Requires 'app' param for window screenshot."),
         autoRetry: z.boolean().optional()
           .describe("If true, after clicking a binary-state element (checkbox/radio/tab/disclosure), checks if state changed. If unchanged (click may have missed), re-finds element with fresh AX lookup and retries once. Useful for elements that move or resize after initial find. Adds ~100ms overhead for the post-click verification."),
+        scrollUntilFound: z.boolean().optional()
+          .describe("If true and element is not found, scroll the app window (down by default) and retry — up to 10 times. Useful for long lists where the item is below the fold (Finder, Settings categories, etc.). Use 'scrollDirection' to change direction."),
+        scrollDirection: z.enum(["down", "up", "right", "left"]).optional()
+          .describe("Direction to scroll when scrollUntilFound:true. Default: 'down'."),
+        scrollStep: z.number().int().min(1).max(100).optional()
+          .describe("Lines to scroll per attempt when scrollUntilFound:true. Default: 10. Increase for long lists (20-30), decrease for short ones (5)."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep }) => {
       const text = textParam ?? "";
       // Validate: must provide text OR (near+role) to identify target element
       if (!text && !near && !nearText) {
@@ -236,6 +242,15 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (screenshotCoords && !near && !nearText) {
         return errorResult("screenshotCoords requires near or nearText — it scales near coordinates from screenshot pixels to screen pixels. Without near/nearText, screenshotCoords has no effect.");
+      }
+      if (scrollUntilFound && (near || nearText)) {
+        return errorResult("Cannot combine scrollUntilFound with near/nearText — scrollUntilFound uses the normal AX search path which is incompatible with proximity-based selection.");
+      }
+      if (scrollUntilFound && !text) {
+        return errorResult("scrollUntilFound requires text — it searches for the element by text label while scrolling.");
+      }
+      if ((scrollDirection || scrollStep !== undefined) && !scrollUntilFound) {
+        return errorResult("scrollDirection/scrollStep require scrollUntilFound:true — they control how the window is scrolled during the scroll-and-retry search.");
       }
       const t0 = Date.now();
 
@@ -355,36 +370,68 @@ export function registerNativeUITools(server: McpServer) {
           });
           const r = await axRetryLoop(axScript, "ax_click", { text, roleFilter, app, retryTimeout });
           if ("error" in r) {
-            // Try OmniParser visual fallback if AX search failed
-            if (fallbackToScreenParse && text && app) {
-              const clickMode = tripleClick ? "tc" : rightClick ? "rc" : doubleClick ? "dc" : "c";
-              const fb = await omniParserClickFallback(text, app, clickMode, offsetX, offsetY);
-              if (fb) {
-                const appWarnFb = await activateApp(app);
-                const clickArgsFb = buildCliclickArgs([`${clickMode}:${fb.cx},${fb.cy}`], modifiers);
-                const crFb = await execCommand("cliclick", clickArgsFb);
-                if (crFb.exitCode === 0) {
-                  const extraFb = await afterAction(wait, screenshot);
-                  return textResult(JSON.stringify({
-                    clicked: fb.label,
-                    method: "screen_parse_fallback",
-                    center: { x: fb.cx, y: fb.cy },
-                    ...(appWarnFb ? { appWarning: appWarnFb.trim() } : {}),
-                  }), ...extraFb);
+            // scrollUntilFound: scroll the window and retry AX search (up to 10 attempts)
+            let scrollFoundLines: string[] | null = null;
+            if (scrollUntilFound && app) {
+              const wb2 = await getWindowBounds(app);
+              if (wb2) {
+                const scrollCx = Math.round(wb2.x + wb2.width / 2);
+                const scrollCy = Math.round(wb2.y + wb2.height / 2);
+                const lineAmt = scrollStep ?? 10;
+                const dir = scrollDirection ?? "down";
+                const vertAmt = dir === "down" ? lineAmt : dir === "up" ? -lineAmt : 0;
+                const horizAmt = dir === "right" ? lineAmt : dir === "left" ? -lineAmt : 0;
+                await activateApp(app);
+                for (let attempt = 0; attempt < 10; attempt++) {
+                  // Scroll in specified direction
+                  await execCommand("cliclick", [`m:${scrollCx},${scrollCy}`]);
+                  const scrollScr = `ObjC.import('CoreGraphics');var ev=$.CGEventCreateScrollWheelEvent(null,1,2,${-vertAmt},${-horizAmt});$.CGEventPost($.kCGHIDEventTap,ev);`;
+                  await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", scrollScr], { timeout: 3000 });
+                  await new Promise(res => setTimeout(res, 200));
+                  // Single AX find attempt (no retry loop)
+                  const retryR = await execCommand("/usr/bin/osascript", ["-e", axScript], { timeout: 5000 });
+                  if (retryR.exitCode === 0) {
+                    const rl = retryR.stdout.trimEnd().split("\n");
+                    if (rl[0] === "FOUND") { scrollFoundLines = rl; break; }
+                  }
                 }
               }
             }
-            return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group, searchText: text || undefined });
-          }
-          lines = r.output.split("\n");
-          // Cache successful lookups — shared with wait_for_ui for cross-tool cache warming
-          if (canCache && lines[0] === "FOUND" && lines.length >= 10) {
-            setAXCacheEntry(ck, {
-              rawCx: parseInt(lines[2], 10), rawCy: parseInt(lines[3], 10),
-              ex: parseInt(lines[4], 10), ey: parseInt(lines[5], 10),
-              ew: parseInt(lines[6], 10), eh: parseInt(lines[7], 10),
-              role: lines[8], enabled: lines[9] !== "0", elText: lines[1], ts: Date.now(),
-            });
+            if (scrollFoundLines) {
+              lines = scrollFoundLines;
+            } else {
+              // Try OmniParser visual fallback if AX search failed
+              if (fallbackToScreenParse && text && app) {
+                const clickMode = tripleClick ? "tc" : rightClick ? "rc" : doubleClick ? "dc" : "c";
+                const fb = await omniParserClickFallback(text, app, clickMode, offsetX, offsetY);
+                if (fb) {
+                  const appWarnFb = await activateApp(app);
+                  const clickArgsFb = buildCliclickArgs([`${clickMode}:${fb.cx},${fb.cy}`], modifiers);
+                  const crFb = await execCommand("cliclick", clickArgsFb);
+                  if (crFb.exitCode === 0) {
+                    const extraFb = await afterAction(wait, screenshot);
+                    return textResult(JSON.stringify({
+                      clicked: fb.label,
+                      method: "screen_parse_fallback",
+                      center: { x: fb.cx, y: fb.cy },
+                      ...(appWarnFb ? { appWarning: appWarnFb.trim() } : {}),
+                    }), ...extraFb);
+                  }
+                }
+              }
+              return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group, searchText: text || undefined });
+            }
+          } else {
+            lines = r.output.split("\n");
+            // Cache successful lookups — shared with wait_for_ui for cross-tool cache warming
+            if (canCache && lines[0] === "FOUND" && lines.length >= 10) {
+              setAXCacheEntry(ck, {
+                rawCx: parseInt(lines[2], 10), rawCy: parseInt(lines[3], 10),
+                ex: parseInt(lines[4], 10), ey: parseInt(lines[5], 10),
+                ew: parseInt(lines[6], 10), eh: parseInt(lines[7], 10),
+                role: lines[8], enabled: lines[9] !== "0", elText: lines[1], ts: Date.now(),
+              });
+            }
           }
         }
       }
