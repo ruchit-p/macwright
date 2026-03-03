@@ -986,6 +986,8 @@ end tell`;
           .describe("If true, capture a screenshot after the action."),
         thenPress: z.string().optional()
           .describe("After performing the action, press this named key. Named keys: return, tab, space, delete, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, enter. Single characters also work. Useful for: press Return after setValue to confirm, press Escape to dismiss after a toggle, press Tab to advance focus after filling a field. Cannot combine with thenType."),
+        thenPressKeys: z.array(z.string()).optional()
+          .describe("After performing the action, press this sequence of named keys (one by one with 80ms delays). E.g. ['tab', 'tab', 'return'] to navigate and confirm. Cannot combine with thenPress. Same key names as thenPress."),
         thenType: z.string().optional()
           .describe("After performing the action, type this text into the focused element. Uses clipboard paste (Cmd+A+V) for reliable Unicode support. Overwrites clipboard. Useful for: ax_action(text:'Rename',action:'press',thenType:'New Name') renames in one call. Cannot combine with thenPress."),
         thenTypeSubmit: z.boolean().optional()
@@ -1010,7 +1012,7 @@ end tell`;
           .describe("After performing the action, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after pressing a disclosure triangle (scroll to see new items)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenPressKeys: axThenPressKeys, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -1134,6 +1136,9 @@ end tell`;
       }
       if (axThenType !== undefined && thenPress !== undefined) {
         return errorResult("Cannot combine thenType and thenPress — use thenTypeSubmit:true to press Return after typing, or use thenPress alone for other keys.");
+      }
+      if (axThenPressKeys !== undefined && thenPress !== undefined) {
+        return errorResult("Cannot combine thenPress and thenPressKeys — use thenPressKeys for multiple keys, thenPress for a single key.");
       }
       if (axThenTypeSubmit && axThenType === undefined) {
         return errorResult("thenTypeSubmit requires thenType — provide text to type before submitting.");
@@ -1889,6 +1894,18 @@ end tell`;
         await new Promise(r => setTimeout(r, 50));
       }
 
+      // thenPressKeys: press a sequence of named keys after the action (e.g. ['tab', 'tab', 'return'])
+      let axThenPressedKeys: string[] | undefined;
+      if (axThenPressKeys !== undefined && axThenPressKeys.length > 0) {
+        await new Promise(r => setTimeout(r, 100));
+        for (const key of axThenPressKeys) {
+          const kScript = buildPressKeyAS(key, app ? `process ${JSON.stringify(app)}` : undefined);
+          await execCommand("/usr/bin/osascript", ["-e", kScript], { timeout: 3000 });
+          await new Promise(r => setTimeout(r, 80));
+        }
+        axThenPressedKeys = axThenPressKeys;
+      }
+
       // thenClickText: click a different element by label after the action
       let axThenClicked: string | undefined;
       if (axThenClickText !== undefined) {
@@ -1965,6 +1982,7 @@ end tell`;
         ...(axThenTyped !== undefined ? { thenTyped: axThenTyped, submitted: axThenTypeSubmit === true } : {}),
         ...(axThenClicked !== undefined ? { thenClicked: axThenClicked } : {}),
         ...(axThenScrolled !== undefined ? { thenScrolled: axThenScrolled } : {}),
+        ...(axThenPressedKeys !== undefined ? { thenPressedKeys: axThenPressedKeys } : {}),
         ...(axScreenChanged !== undefined ? { screenChanged: axScreenChanged } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
