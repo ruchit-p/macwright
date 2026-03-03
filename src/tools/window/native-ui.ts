@@ -221,6 +221,8 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true along with thenType, press Return after typing to submit. Useful for search fields and dialogs."),
         thenPress: z.string().optional()
           .describe("After clicking, press this named key. Named keys: return, tab, space, delete, backspace, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, enter. Single characters also work (e.g. 'a'). Use 'space' to toggle checkboxes/selections, 'delete' to remove selected items, 'return' to confirm. Cannot combine with thenType (use thenTypeSubmit instead for Return after typing)."),
+        thenPressKeys: z.array(z.string()).optional()
+          .describe("After clicking, press this sequence of named keys (one by one with 80ms delays). E.g. ['tab', 'tab', 'return'] to move focus twice then confirm. Cannot combine with thenPress (use one or the other). Same key names as thenPress."),
         ifExists: z.boolean().optional()
           .describe("If true, return {exists:false} instead of an error when the element is not found. Useful for conditional interactions: click a button only if it is currently present (e.g. dismiss a notification, click 'Cancel' if a dialog appeared). On success, result includes exists:true."),
         thenClickText: z.string().optional()
@@ -235,7 +237,7 @@ export function registerNativeUITools(server: McpServer) {
           .describe("After clicking, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after clicking an expand toggle (scroll down to see new items) or after selecting a row (scroll to center it). Fires a CGEvent scroll at the element center."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, ifExists, thenClickText, thenClickExact, thenClickTimeout, verifyChange, thenScroll }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, thenPressKeys, ifExists, thenClickText, thenClickExact, thenClickTimeout, verifyChange, thenScroll }) => {
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -289,6 +291,12 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (thenPress !== undefined && (hoverOnly || rightClick || holdDuration !== undefined)) {
         return errorResult("thenPress cannot combine with hoverOnly, rightClick, or holdDuration — element must be clicked normally first.");
+      }
+      if (thenPressKeys !== undefined && thenPress !== undefined) {
+        return errorResult("Cannot combine thenPress and thenPressKeys — use thenPressKeys for multiple keys, thenPress for a single key.");
+      }
+      if (thenPressKeys !== undefined && (hoverOnly || rightClick || holdDuration !== undefined)) {
+        return errorResult("thenPressKeys cannot combine with hoverOnly, rightClick, or holdDuration — element must be clicked normally first.");
       }
       if (thenClickText !== undefined && hoverOnly) {
         return errorResult("thenClickText requires a click — cannot combine with hoverOnly.");
@@ -786,6 +794,18 @@ end tell`;
         await new Promise(r => setTimeout(r, 80));
       }
 
+      // thenPressKeys: press a sequence of named keys after clicking
+      let thenPressedKeys: string[] | undefined;
+      if (thenPressKeys !== undefined && thenPressKeys.length > 0) {
+        await new Promise(r => setTimeout(r, 100));
+        for (const key of thenPressKeys) {
+          const kScript = buildPressKeyAS(key, app ? `process ${JSON.stringify(app)}` : undefined);
+          await execCommand("/usr/bin/osascript", ["-e", kScript], { timeout: 3000 });
+          await new Promise(r => setTimeout(r, 80));
+        }
+        thenPressedKeys = thenPressKeys;
+      }
+
       // thenClickText: click a different element by label after the primary click
       let thenClicked: string | undefined;
       if (thenClickText !== undefined) {
@@ -873,6 +893,7 @@ end tell`;
         ...(scrollStepsUsed > 0 ? { scrolledSteps: scrollStepsUsed } : {}),
         ...(thenTyped !== undefined ? { thenTyped, submitted: thenTypeSubmit === true } : {}),
         ...(thenPressed !== undefined ? { thenPressed } : {}),
+        ...(thenPressedKeys !== undefined ? { thenPressedKeys } : {}),
         ...(thenClicked !== undefined ? { thenClicked } : {}),
         ...(thenScrolled !== undefined ? { thenScrolled } : {}),
         ...(screenChanged !== undefined ? { screenChanged } : {}),
