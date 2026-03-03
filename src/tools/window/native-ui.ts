@@ -223,9 +223,15 @@ export function registerNativeUITools(server: McpServer) {
           .describe("After clicking, press this named key. Named keys: return, tab, space, delete, backspace, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, enter. Single characters also work (e.g. 'a'). Use 'space' to toggle checkboxes/selections, 'delete' to remove selected items, 'return' to confirm. Cannot combine with thenType (use thenTypeSubmit instead for Return after typing)."),
         ifExists: z.boolean().optional()
           .describe("If true, return {exists:false} instead of an error when the element is not found. Useful for conditional interactions: click a button only if it is currently present (e.g. dismiss a notification, click 'Cancel' if a dialog appeared). On success, result includes exists:true."),
+        thenClickText: z.string().optional()
+          .describe("After clicking the primary element, click a DIFFERENT element by this text label. Useful for button-then-menu-item patterns (e.g. click 'File' then 'New Folder'). Uses AX tree lookup. Cannot combine with hoverOnly."),
+        thenClickExact: z.boolean().optional()
+          .describe("If true, thenClickText uses exact case-insensitive match. Default: substring match."),
+        thenClickTimeout: z.number().optional()
+          .describe("Retry timeout in ms for thenClickText element lookup (default: 2000ms). Use when the second element appears after a brief delay."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, ifExists }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, ifExists, thenClickText, thenClickExact, thenClickTimeout }) => {
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -279,6 +285,15 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (thenPress !== undefined && (hoverOnly || rightClick || holdDuration !== undefined)) {
         return errorResult("thenPress cannot combine with hoverOnly, rightClick, or holdDuration — element must be clicked normally first.");
+      }
+      if (thenClickText !== undefined && hoverOnly) {
+        return errorResult("thenClickText requires a click — cannot combine with hoverOnly.");
+      }
+      if (thenClickExact !== undefined && thenClickText === undefined) {
+        return errorResult("thenClickExact requires thenClickText — provide the element text to click after the primary click.");
+      }
+      if (thenClickTimeout !== undefined && thenClickText === undefined) {
+        return errorResult("thenClickTimeout requires thenClickText — provide the element text to click after the primary click.");
       }
       if (waitForGone !== undefined && hoverOnly) {
         return errorResult("waitForGone requires a click — it cannot be combined with hoverOnly.");
@@ -746,6 +761,22 @@ end tell`;
         await new Promise(r => setTimeout(r, 80));
       }
 
+      // thenClickText: click a different element by label after the primary click
+      let thenClicked: string | undefined;
+      if (thenClickText !== undefined) {
+        await new Promise(r => setTimeout(r, 100));
+        const thenClickScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app), text: thenClickText, mode: "click", exact: thenClickExact,
+        });
+        const thenClickResult = await axRetryLoop(thenClickScript, "ax_click:thenClickText", { text: thenClickText, app, retryTimeout: thenClickTimeout ?? 2000 });
+        if ("error" in thenClickResult) return thenClickResult.error;
+        const tcLines = thenClickResult.output.trimEnd().split("\n");
+        const { cx: tcCx, cy: tcCy } = parseFoundCoords(tcLines);
+        await execCommand("cliclick", [`c:${tcCx},${tcCy}`]);
+        thenClicked = tcLines[1] || thenClickText;
+        await new Promise(r => setTimeout(r, 80));
+      }
+
       // Parallelize: post-click verify (direct AX hit-test at known coords) + afterAction (both independent reads)
       const verifyPromise = verify
         ? (async (): Promise<Record<string, unknown> | undefined> => {
@@ -798,6 +829,7 @@ end tell`;
         ...(scrollStepsUsed > 0 ? { scrolledSteps: scrollStepsUsed } : {}),
         ...(thenTyped !== undefined ? { thenTyped, submitted: thenTypeSubmit === true } : {}),
         ...(thenPressed !== undefined ? { thenPressed } : {}),
+        ...(thenClicked !== undefined ? { thenClicked } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
       }), ...extra);
