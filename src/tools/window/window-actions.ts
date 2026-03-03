@@ -105,22 +105,29 @@ end tell`;
         const closed = allResult.exitCode === 0 ? parseInt(allResult.stdout.trim(), 10) || 0 : 0;
         return textResult(JSON.stringify({ closedAll: true, count: closed, app }), ...extra);
       }
+      if (save) {
+        // Merge close + delay + save-click into single osascript (saves 1 spawn + JS setTimeout overhead)
+        const appJson = JSON.stringify(app);
+        const winIdx = windowIndex ?? 1;
+        const btnJson = JSON.stringify(save === "yes" ? "Save" : "Don't Save");
+        const saveScript = title
+          ? `tell application "System Events"\ntell process ${appJson}\nset allWins to every window\nrepeat with w in allWins\nset wName to ""\ntry\nset wName to name of w as string\nend try\nignoring case\nif wName contains ${JSON.stringify(title)} then\nclick (first button of w whose subrole is "AXCloseButton")\ndelay 0.3\ntry\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${btnJson} then\nclick b\nreturn "clicked:" & wName\nend if\nend repeat\nend try\nreturn "no-sheet:" & wName\nend if\nend ignoring\nend repeat\nreturn "NOT_FOUND"\nend tell\nend tell`
+          : `tell application "System Events"\ntell process ${appJson}\nset w to window ${winIdx}\nset wName to ""\ntry\nset wName to name of w\nend try\nclick (first button of w whose subrole is "AXCloseButton")\ndelay 0.3\ntry\nset sheetBtns to buttons of sheet 1 of window 1\nrepeat with b in sheetBtns\nif name of b is ${btnJson} then\nclick b\nreturn "clicked:" & wName\nend if\nend repeat\nend try\nreturn "no-sheet:" & wName\nend tell\nend tell`;
+        const sr = await execCommand("/usr/bin/osascript", ["-e", saveScript], { timeout: 5000 });
+        if (sr.exitCode !== 0) return errorResult(`Failed to close window: ${sr.stderr}`);
+        const closeOut = sr.stdout.trim();
+        if (closeOut === "NOT_FOUND") return errorResult(`No window matching "${title}" found in ${app}`);
+        const saveClicked = closeOut.startsWith("clicked:") ? (save === "yes" ? "Save" : "Don't Save") : undefined;
+        const winTitle = closeOut.replace(/^(?:clicked:|no-sheet:)/, "") || `window ${winIdx}`;
+        const extra = await afterAction(wait, screenshot);
+        const info: Record<string, unknown> = { closed: winTitle, app };
+        if (saveClicked) info.saveDialog = `clicked ${saveClicked}`;
+        return textResult(JSON.stringify(info), ...extra);
+      }
       const r = await runWindowAction(app, `click (first button of w whose subrole is "AXCloseButton")`, "close window", title, windowIndex);
       if (!("winTitle" in r)) return r;
-      // Handle save-changes dialog if requested
-      let saveClicked: string | undefined;
-      if (save) {
-        const btnName = save === "yes" ? "Save" : "Don't Save";
-        await new Promise(r => setTimeout(r, 300)); // let sheet appear
-        const br = await execCommand("/usr/bin/osascript", ["-e", buildSaveDialogScript(app, btnName)], { timeout: 3000 });
-        if (br.exitCode === 0 && br.stdout.trim() === "clicked") {
-          saveClicked = btnName;
-        }
-      }
       const extra = await afterAction(wait, screenshot);
-      const info: Record<string, unknown> = { closed: r.winTitle, app };
-      if (saveClicked) info.saveDialog = `clicked ${saveClicked}`;
-      return textResult(JSON.stringify(info), ...extra);
+      return textResult(JSON.stringify({ closed: r.winTitle, app }), ...extra);
     }
   );
 
