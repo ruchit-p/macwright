@@ -698,6 +698,8 @@ export function registerMouseTools(server: McpServer) {
           .describe("After hovering and waiting, poll the AX tree until this text DISAPPEARS — confirms the hover cleared a UI element. Inverse of confirmText. Returns confirmGoneText:{confirmGone:bool, confirmGoneAfterMs?:N} in result."),
         confirmGoneTextTimeout: z.number().optional()
           .describe("Timeout in ms for confirmGoneText polling (default 3000ms)."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the same 'app' as the hover target. Use when hovering in one app triggers UI change in a different app."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after hovering to detect whether the UI changed (tooltip appeared, element highlighted, etc.). Returns screenChanged:bool in result. Adds ~400ms overhead."),
         windowRelative: z.boolean().optional()
@@ -709,7 +711,7 @@ export function registerMouseTools(server: McpServer) {
         app: appSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, near: hoverNear, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app, thenClickText, thenClickExact, thenClickTimeout, thenPressKeys, thenReadAttr: hoverThenReadAttr, confirmText: hoverConfirmText, confirmTextTimeout: hoverConfirmTextTimeout, confirmGoneText: hoverConfirmGoneText, confirmGoneTextTimeout: hoverConfirmGoneTextTimeout, verifyChange: hoverVerifyChange }) => {
+    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, near: hoverNear, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app, thenClickText, thenClickExact, thenClickTimeout, thenPressKeys, thenReadAttr: hoverThenReadAttr, confirmText: hoverConfirmText, confirmTextTimeout: hoverConfirmTextTimeout, confirmGoneText: hoverConfirmGoneText, confirmGoneTextTimeout: hoverConfirmGoneTextTimeout, confirmApp: hoverConfirmApp, verifyChange: hoverVerifyChange }) => {
       if (!hoverText && rawX === undefined) return errorResult("Provide x/y coordinates or text (AX element label) to hover over.");
       if (hoverNear && !hoverText) return errorResult("near requires text — it disambiguates when multiple AX elements share the same label. Without text, near has no effect.");
       if (hoverNear && !app) return errorResult("near requires app — the AX element lookup needs the app name to find candidates.");
@@ -890,12 +892,12 @@ export function registerMouseTools(server: McpServer) {
 
       // confirmText: poll AX tree until specified text APPEARS after hovering
       const hoverConfirmInfo = hoverConfirmText !== undefined
-        ? await pollAXConfirmText(hoverConfirmText, { app, timeoutMs: hoverConfirmTextTimeout })
+        ? await pollAXConfirmText(hoverConfirmText, { app: hoverConfirmApp ?? app, timeoutMs: hoverConfirmTextTimeout })
         : undefined;
 
       // confirmGoneText: poll AX tree until specified text DISAPPEARS after hovering
       const hoverConfirmGoneInfo = hoverConfirmGoneText !== undefined
-        ? await pollAXConfirmGoneText(hoverConfirmGoneText, { app, timeoutMs: hoverConfirmGoneTextTimeout })
+        ? await pollAXConfirmGoneText(hoverConfirmGoneText, { app: hoverConfirmApp ?? app, timeoutMs: hoverConfirmGoneTextTimeout })
         : undefined;
 
       // Parallelize: axHitTest (if requested) + screenshot (both are read-only post-hover queries)

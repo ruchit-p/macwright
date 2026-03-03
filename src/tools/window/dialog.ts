@@ -309,9 +309,11 @@ end tell`;
           .describe("After navigating, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}."),
         confirmGoneTextTimeout: z.number().int().min(100).optional()
           .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the 'app' param or frontmost app."),
       }),
     },
-    async ({ path: filePath, app, filename, confirm: doConfirm = true, submit: doSubmit, wait: waitMs, screenshot, confirmText: nfdConfirmText, confirmTextTimeout: nfdConfirmTextTimeout, confirmGoneText: nfdConfirmGoneText, confirmGoneTextTimeout: nfdConfirmGoneTextTimeout }) => {
+    async ({ path: filePath, app, filename, confirm: doConfirm = true, submit: doSubmit, wait: waitMs, screenshot, confirmText: nfdConfirmText, confirmTextTimeout: nfdConfirmTextTimeout, confirmGoneText: nfdConfirmGoneText, confirmGoneTextTimeout: nfdConfirmGoneTextTimeout, confirmApp: nfdConfirmApp }) => {
       if (nfdConfirmTextTimeout !== undefined && nfdConfirmText === undefined) {
         return errorResult("confirmTextTimeout requires confirmText.");
       }
@@ -381,10 +383,10 @@ end tell`;
 
       const extra = await afterAction(waitMs, screenshot);
       const nfdConfirmInfo = nfdConfirmText !== undefined
-        ? await pollAXConfirmText(nfdConfirmText, { app, timeoutMs: nfdConfirmTextTimeout })
+        ? await pollAXConfirmText(nfdConfirmText, { app: nfdConfirmApp ?? app, timeoutMs: nfdConfirmTextTimeout })
         : undefined;
       const nfdConfirmGoneInfo = nfdConfirmGoneText !== undefined
-        ? await pollAXConfirmGoneText(nfdConfirmGoneText, { app, timeoutMs: nfdConfirmGoneTextTimeout })
+        ? await pollAXConfirmGoneText(nfdConfirmGoneText, { app: nfdConfirmApp ?? app, timeoutMs: nfdConfirmGoneTextTimeout })
         : undefined;
       return textResult(JSON.stringify({
         navigated: true,

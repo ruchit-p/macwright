@@ -171,9 +171,11 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("After focusing, poll the AX tree until this text DISAPPEARS — confirms a loading element cleared. Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}."),
         confirmGoneTextTimeout: z.number().int().min(100).optional()
           .describe("Max ms to wait for confirmGoneText (default 3000). Requires confirmGoneText."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the 'app' being focused. Use when focusing one app triggers UI change in a different app."),
       }),
     },
-    async ({ app, pid, window: windowIndex, title, bounds, display, hide, hideOthers, wait, screenshot, confirmText: fwConfirmText, confirmTextTimeout: fwConfirmTextTimeout, confirmGoneText: fwConfirmGoneText, confirmGoneTextTimeout: fwConfirmGoneTextTimeout }) => {
+    async ({ app, pid, window: windowIndex, title, bounds, display, hide, hideOthers, wait, screenshot, confirmText: fwConfirmText, confirmTextTimeout: fwConfirmTextTimeout, confirmGoneText: fwConfirmGoneText, confirmGoneTextTimeout: fwConfirmGoneTextTimeout, confirmApp: fwConfirmApp }) => {
       if (fwConfirmTextTimeout !== undefined && fwConfirmText === undefined) {
         return errorResult("confirmTextTimeout requires confirmText.");
       }
@@ -292,10 +294,10 @@ end tell`], { timeout: 5000 });
       // Parallelize: screenshot capture + window info read (both read-only after modifications)
       const [extra, winInfo] = await Promise.all([afterAction(wait, screenshot), getWindowInfo(app)]);
       const fwConfirmInfo = fwConfirmText !== undefined
-        ? await pollAXConfirmText(fwConfirmText, { app, timeoutMs: fwConfirmTextTimeout })
+        ? await pollAXConfirmText(fwConfirmText, { app: fwConfirmApp ?? app, timeoutMs: fwConfirmTextTimeout })
         : undefined;
       const fwConfirmGoneInfo = fwConfirmGoneText !== undefined
-        ? await pollAXConfirmGoneText(fwConfirmGoneText, { app, timeoutMs: fwConfirmGoneTextTimeout })
+        ? await pollAXConfirmGoneText(fwConfirmGoneText, { app: fwConfirmApp ?? app, timeoutMs: fwConfirmGoneTextTimeout })
         : undefined;
       const info: Record<string, unknown> = {
         focused: app, ...winInfo,
