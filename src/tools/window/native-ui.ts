@@ -1567,12 +1567,24 @@ end tell`;
           .describe("Modifier keys to hold during drag (e.g. ['alt'] for Opt-drag copy in Finder, ['cmd'] for Cmd-drag rearrange)."),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1."),
+        windowTitle: z.string().optional()
+          .describe("Target window by title substring instead of index. Cannot combine with 'window'."),
         wait: z.number().optional().describe("Milliseconds to wait after dragging."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after dragging."),
       }),
     },
-    async ({ app, from: fromText, to: toText, toX: rawToX, toY: rawToY, screenshotCoords: toScreenshotCoords, fromExact, toExact, fromIndex, toIndex, steps, duration, modifiers, window: windowIndex, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, from: fromText, to: toText, toX: rawToX, toY: rawToY, screenshotCoords: toScreenshotCoords, fromExact, toExact, fromIndex, toIndex, steps, duration, modifiers, window: windowIndexRaw, windowTitle, timeout: retryTimeout, wait, screenshot }) => {
       const t0 = Date.now();
+      // Resolve windowTitle → windowIndex if needed
+      if (windowTitle !== undefined && windowIndexRaw !== undefined) {
+        return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
+      }
+      let windowIndex = windowIndexRaw;
+      if (windowTitle !== undefined) {
+        const resolved = await resolveWindowTitle(app, windowTitle);
+        if (resolved === null) return errorResult(`No window with title containing "${windowTitle}" found in ${app ?? "frontmost app"}.`);
+        windowIndex = resolved;
+      }
       // Validate: must have 'to' OR 'toX+toY', not both
       if (!toText && (rawToX === undefined || rawToY === undefined)) {
         return errorResult("Provide either 'to' (element label) or both 'toX' and 'toY' (screen coordinates) as the drag destination.");
@@ -1708,6 +1720,7 @@ end tell`;
       inputSchema: z.object({
         app: z.string().optional().describe("App name (e.g. 'Finder'). Defaults to frontmost app."),
         window: z.number().int().min(1).optional().describe("Window index (1-based). Default 1."),
+        windowTitle: z.string().optional().describe("Target window by title substring instead of index. Cannot combine with 'window'."),
         tableIndex: z.number().int().min(0).optional().describe("0-based index to select among multiple tables. Default 0 (first table)."),
         maxRows: z.number().int().min(1).max(500).optional().describe("Maximum rows to return (default 50). Increase for large lists."),
         offset: z.number().int().min(0).optional().describe("Skip this many rows before returning results. Use with maxRows for pagination of large tables. Example: offset:50, maxRows:50 returns rows 51-100."),
@@ -1723,7 +1736,17 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
       }),
     },
-    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
+      // Resolve windowTitle → windowIndex if needed
+      if (windowTitle !== undefined && windowIndexRaw !== undefined) {
+        return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
+      }
+      let windowIndex = windowIndexRaw ?? 1;
+      if (windowTitle !== undefined) {
+        const resolved = await resolveWindowTitle(app, windowTitle);
+        if (resolved === null) return errorResult(`No window with title containing "${windowTitle}" found in ${app ?? "frontmost app"}.`);
+        windowIndex = resolved;
+      }
       // Validate conflicting params
       const clickModes = [clickRow, doubleClickRow, rightClickRow].filter(Boolean).length;
       if (clickModes > 1) return errorResult("Cannot combine clickRow, doubleClickRow, rightClickRow — choose one click type.");

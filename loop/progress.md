@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 963
+## Current Iteration: 964
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -802,6 +802,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 960 | native-ui.ts | **FEAT**: ax_click `confirmText`+`confirmTextTimeout` — post-click verification: polls AX tree until specified text APPEARS (vs waitForGone which watches clicked element disappear). Confirms click triggered expected response ('Saved', new dialog, etc). Returns {confirmed:bool, confirmedAfterMs:N}. Cannot combine with waitForGone | Phase 4 |
 | 961 | native-ui.ts | **FEAT**: ax_action `confirmText`+`confirmTextTimeout` — same post-action verification as ax_click confirmText. Mirrors ax_click pattern (loop-960). Returns {confirmed:bool, confirmedAfterMs:N, confirmedText}. Cannot combine with waitForGone | Phase 4 |
 | 962 | ax-helpers.ts, native-ui.ts, read-ui.ts, system.ts | **FEAT**: `windowTitle` param on ax_click, ax_action, read_ui, wait_for_ui — target window by title substring instead of 1-based index. `resolveWindowTitle(app, title)` helper in ax-helpers.ts. Eliminates need for list_windows call to find window index when title is known. Conflict: window+windowTitle errors | Phase 5 |
+| 963 | native-ui.ts | **FEAT**: `windowTitle` param on ax_drag + ax_read_table — completes windowTitle coverage for all tools that support window index selection (6 tools total). ax_read_table default window:1 changed to explicit resolution logic | Phase 5 |
 
 ## Key Lessons
 
