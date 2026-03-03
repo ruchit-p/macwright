@@ -140,6 +140,8 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("AX text field label/placeholder to focus before typing. Finds the input field via Accessibility API and clicks it. Combines ax_click + type_text in one call. Example: field:'Search' types into the Search field."),
         fieldIndex: z.number().optional()
           .describe("0-based index when multiple fields share the same label/placeholder. field:'Name', fieldIndex:1 targets the second 'Name' field. Without fieldIndex the first match is used."),
+        fieldRole: z.string().optional()
+          .describe("AX role filter when searching for the field (default: 'input' matches all text inputs). Use 'search' to match only AXSearchField, 'textarea' for multi-line AXTextArea, 'text' for AXTextField only. Useful when an app has both a search field and a text field with the same label."),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based) to search for the field/fields in. Defaults to 1 (frontmost window). Use when an app has multiple windows with the same field labels."),
         windowTitle: z.string().optional()
@@ -185,7 +187,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("Batch field filling: array of {field|at, value} objects. Each entry either finds a named AX input (field:'Label') or clicks screen coords (at:{x,y}), then types the value. Much faster than repeated type_text calls for multi-field forms."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, fieldIndex, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, fields }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, fields }) => {
       // Require either text or fields
       if (text === undefined && !fields) {
         return errorResult("Provide 'text' to type a string, or 'fields' for batch form-filling (array of {field, value}).");
@@ -379,7 +381,8 @@ export function registerKeyboardTools(server: McpServer) {
 
       // If field specified, find and click the text field via AX API (cache-aware)
       if (field) {
-        const fieldCk = axClickCacheKey(app, field, false, undefined, windowIndex, "input", fieldIndex);
+        const effectiveFieldRole = fieldRole ?? "input";
+        const fieldCk = axClickCacheKey(app, field, false, undefined, windowIndex, effectiveFieldRole, fieldIndex);
         const cachedField = getAXCacheEntry(fieldCk);
         let cx: number, cy: number;
         if (cachedField) {
@@ -388,9 +391,9 @@ export function registerKeyboardTools(server: McpServer) {
         } else {
           const findScript = buildAXFindScript({
             processLine: buildAXProcessLine(app),
-            text: field, roleFilter: "input", mode: "click", index: fieldIndex, window: windowIndex,
+            text: field, roleFilter: effectiveFieldRole, mode: "click", index: fieldIndex, window: windowIndex,
           });
-          const r = await axRetryLoop(findScript, "type_text", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
+          const r = await axRetryLoop(findScript, "type_text", { text: field, roleFilter: effectiveFieldRole, app, retryTimeout: 3000 });
           if ("error" in r) {
             const diagSuffix = await axScanDiagnostic({ app, searchText: field });
             if (diagSuffix) {
