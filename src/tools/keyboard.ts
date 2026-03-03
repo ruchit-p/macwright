@@ -178,6 +178,14 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, captures a screen hash before and after typing to detect whether the UI changed. Returns screenChanged:bool in result. Adds ~400ms overhead. Cannot combine with fields."),
         thenReadAttr: z.string().optional()
           .describe("After typing, read the named AX attribute from the currently focused element (AXFocusedUIElement). E.g. 'AXValue' to confirm typed text was accepted, 'AXTitle' to verify focus. Returns thenReadAttr and value in result. Cannot combine with fields or returnValue."),
+        confirmText: z.string().optional()
+          .describe("After typing, poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?}. Useful for search-as-you-type: verify results loaded after input. Cannot combine with fields."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText to appear (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After typing, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful for verifying previous content cleared. Cannot combine with fields."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
         fields: z.array(z.object({
           field: z.string().optional().describe("AX label/placeholder of the text field to target. Either 'field' or 'at' must be provided per entry."),
           at: z.object({
@@ -194,7 +202,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("Batch field filling: array of {field|at, value} objects. Each entry either finds a named AX input (field:'Label') or clicks screen coords (at:{x,y}), then types the value. Much faster than repeated type_text calls for multi-field forms."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, preKeys: userPreKeys, app, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, verifyChange, thenReadAttr: ttThenReadAttr, fields }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, preKeys: userPreKeys, app, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, verifyChange, thenReadAttr: ttThenReadAttr, confirmText: ttConfirmText, confirmTextTimeout: ttConfirmTextTimeout, confirmGoneText: ttConfirmGoneText, confirmGoneTextTimeout: ttConfirmGoneTextTimeout, fields }) => {
       // Require either text or fields
       if (text === undefined && !fields) {
         return errorResult("Provide 'text' to type a string, or 'fields' for batch form-filling (array of {field, value}).");
@@ -222,6 +230,18 @@ export function registerKeyboardTools(server: McpServer) {
       }
       if (ttThenReadAttr !== undefined && returnValue) {
         return errorResult("Cannot combine thenReadAttr and returnValue — both read from the focused element after typing. Use thenReadAttr for a specific attribute, or returnValue for role/title/value summary.");
+      }
+      if (ttConfirmText !== undefined && fields) {
+        return errorResult("Cannot combine confirmText with fields — confirmText applies to single-text typing only.");
+      }
+      if (ttConfirmTextTimeout !== undefined && ttConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText.");
+      }
+      if (ttConfirmGoneText !== undefined && fields) {
+        return errorResult("Cannot combine confirmGoneText with fields — confirmGoneText applies to single-text typing only.");
+      }
+      if (ttConfirmGoneTextTimeout !== undefined && ttConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
       }
 
       // Resolve windowTitle → numeric index
@@ -626,7 +646,47 @@ export function registerKeyboardTools(server: McpServer) {
           ttReadNote = `\n${ttThenReadAttr}: ${ttReadAttrValue}`;
         }
       }
-      return textResult(`Typed: "${typedText}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${ttChangeNote}${ttReadNote}${appWarn}`, ...extra);
+      // confirmText: poll AX tree until specified text APPEARS after typing
+      let ttConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number } | undefined;
+      if (ttConfirmText !== undefined) {
+        const confirmScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: ttConfirmText, mode: "click",
+        });
+        const confirmDeadline = Date.now() + (ttConfirmTextTimeout ?? 3000);
+        const confirmMs = Date.now();
+        while (Date.now() < confirmDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
+          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
+            ttConfirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs };
+            break;
+          }
+        }
+        if (!ttConfirmInfo) ttConfirmInfo = { confirmed: false };
+      }
+      // confirmGoneText: poll AX tree until specified text DISAPPEARS after typing
+      let ttConfirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } | undefined;
+      if (ttConfirmGoneText !== undefined) {
+        const confirmGoneScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: ttConfirmGoneText, mode: "click",
+        });
+        const confirmGoneDeadline = Date.now() + (ttConfirmGoneTextTimeout ?? 3000);
+        const confirmGoneMs = Date.now();
+        while (Date.now() < confirmGoneDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
+          if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
+            ttConfirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
+            break;
+          }
+        }
+        if (!ttConfirmGoneInfo) ttConfirmGoneInfo = { confirmGone: false };
+      }
+      const confirmNote = ttConfirmInfo ? `\nconfirmText: ${JSON.stringify(ttConfirmInfo)}` : "";
+      const confirmGoneNote = ttConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(ttConfirmGoneInfo)}` : "";
+      return textResult(`Typed: "${typedText}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${ttChangeNote}${ttReadNote}${confirmNote}${confirmGoneNote}${appWarn}`, ...extra);
     }
   );
 

@@ -887,8 +887,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 
 | 1058 | mouse.ts | **FEAT**: hover_and_wait `confirmText`/`confirmGoneText` — after hovering, poll for DIFFERENT text to APPEAR or DISAPPEAR. Completes confirmText/confirmGoneText coverage: all 5 major interaction tools now support both params | Phase 4 |
 | 1059 | system.ts | **FEAT**: wait_for_ui `minCount`/`maxCount` — wait until at least N (or no more than N) elements match. Uses buildAXFindAllScript to count matches per poll cycle. Returns {matchCount, minCount?, maxCount?}. Useful for list-load and batch-delete verification | Phase 4 |
+| 1060 | keyboard.ts | **FEAT**: type_text `confirmText`/`confirmGoneText` — after typing, poll AX tree until text APPEARS or DISAPPEARS. Completes confirmText/confirmGoneText coverage across all 6 major interaction tools (ax_click, ax_action, click_menu_item, wait_for_ui, hover_and_wait, type_text) | Phase 4 |
 
-## Current Iteration: 1059
+## Current Iteration: 1060
 
 ## Key Lessons
 
