@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 996
+## Current Iteration: 1000
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -820,7 +820,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 978 | system.ts | **FEAT**: wait_for_ui `optional` — return `{exists:false, timedOutMs, element}` instead of error on timeout. Cannot combine with gone. Adds `exists:true` to normal found result when optional:true for consistent field | Phase 5 |
 | 979 | native-ui.ts | **FEAT**: ax_read_table `asMarkdown` — format rows as markdown table string. Uses headers[] for header row, falls back to Col1/Col2/... Handles both plain-array and coord-enriched rows. Includes pagination note when more rows exist | Phase 5 |
 
-## Current Iteration: 996
+## Current Iteration: 1000
 
 ## Key Lessons
 
@@ -1182,3 +1182,22 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Task**: ax_drag improvements
 - **Approach**: 993: Added `fromRole/toRole/fromGroup/toGroup` to second (duplicate) ax_drag. 994: Added `timeout` retry. 995: **Fixed duplicate ax_drag registration** — removed duplicate, merged all improvements (fromRole/toRole/fromGroup/toGroup) into canonical tool. 996: Added `fromOffsetX/fromOffsetY/toOffsetX/toOffsetY` pixel offsets from element centers.
 - **Commits**: `[loop-993]`, `[loop-994]`, `[loop-995] fix: remove duplicate ax_drag`, `[loop-996]`
+
+### Iteration 997
+- **Task**: Update progress.md with loops 984-996 (docs commit)
+- **Commit**: `[loop-997] docs: update progress.md and MEMORY.md with loops 984-996`
+
+### Iteration 998
+- **Task**: wait_for_ui valueContains — substring value matching
+- **Approach**: Added `valueContains: boolean` param to wait_for_ui. When true, uses case-insensitive `includes()` in TS path and `contains` + `ignoring case` in AppleScript paths. Added conflict validation against valueRegex. Simpler than valueRegex for plain substring checks.
+- **Commit**: `[loop-998] feat: wait_for_ui valueContains — substring match for element value`
+
+### Iteration 999
+- **Task**: ax_click thenClickText — click second element after primary click
+- **Approach**: Added `thenClickText`, `thenClickExact`, `thenClickTimeout` to ax_click. After main click (and thenType/thenPress), does AX lookup for thenClickText element using axRetryLoop (2s default timeout), then clicks center. Returns `thenClicked` in result. Conflict: cannot combine with hoverOnly.
+- **Commit**: `[loop-999] feat: ax_click thenClickText — click a second element after primary click`
+
+### Iteration 1000
+- **Task**: ax_action thenClickText — click element after action (matches ax_click)
+- **Approach**: Same pattern as loop-999. Added `thenClickText/thenClickExact/thenClickTimeout` to ax_action. Conflict validation: cannot combine with thenType. Execution after thenPress. Returns `thenClicked` in result.
+- **Commit**: `[loop-1000] feat: ax_action thenClickText — click element after action`
