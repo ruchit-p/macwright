@@ -175,9 +175,11 @@ end tell`;
           .describe("After wait condition is met (element found or gone), press this named key. Named keys: return, tab, space, delete, esc, escape, arrow-up, arrow-down, arrow-left, arrow-right, enter. Single chars also work. Use 'esc' to dismiss a dialog after waiting for it to appear, 'return' to confirm, 'space' to toggle. Cannot combine with typeAfter or clickAfter."),
         allRequired: z.boolean().optional()
           .describe("When texts[] is provided: wait until ALL of the candidate texts are present in the AX tree (not just any one). Use for form-load verification or multi-step confirmation (e.g. texts:['Name','Email','Submit']). Returns {allFound:true, foundTexts:[...]}. Cannot combine with gone, near, nearText, or scrollUntilFound."),
+        thenGone: z.number().optional()
+          .describe("After the element is found (or thenPress fires), continue polling until it DISAPPEARS — confirms a loading spinner settled, a dialog was dismissed, or a status message cleared. Value is the second-phase timeout in ms. Returns {found:..., thenGone:{gone:bool, goneAfterMs:N}}. Use with role:'progress' to monitor loading: wait for spinner to appear then disappear. Cannot combine with gone, clickAfter, typeAfter, or thenClickText."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -270,6 +272,12 @@ end tell`;
         if (gone) return errorResult("Cannot combine allRequired and gone — allRequired waits for all texts to appear, gone waits for disappearance.");
         if (near || nearText) return errorResult("Cannot combine allRequired with near/nearText — proximity mode requires a single resolved text.");
         if (scrollUntilFound) return errorResult("Cannot combine allRequired and scrollUntilFound — allRequired checks all texts in parallel and does not support progressive scrolling.");
+      }
+      if (thenGone !== undefined) {
+        if (gone) return errorResult("Cannot combine thenGone and gone — gone waits for disappearance from the start; thenGone first waits for appearance then disappearance. Use one or the other.");
+        if (clickAfter) return errorResult("Cannot combine thenGone and clickAfter — after clicking, the element may or may not disappear; use waitForGone in ax_click for click-triggered removal instead.");
+        if (typeAfter !== undefined) return errorResult("Cannot combine thenGone and typeAfter — typeAfter interacts with the element; thenGone watches it disappear. These actions conflict.");
+        if (thenClickText) return errorResult("Cannot combine thenGone and thenClickText — thenClickText clicks a different element after the wait, making thenGone's disappearance tracking ambiguous.");
       }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
@@ -732,6 +740,24 @@ end tell`;
               await new Promise(r => setTimeout(r, 80));
               await execCommand("/usr/bin/osascript", ["-e", buildPressKeyAS(thenPress, app ? `process ${JSON.stringify(app)}` : undefined)], { timeout: 3000 });
               info.thenPressed = thenPress;
+            }
+            // thenGone: second poll phase — wait for element to disappear after it was found
+            if (thenGone !== undefined) {
+              const thenGoneDeadline = Date.now() + thenGone;
+              const thenGoneScript = regexMatch ? bulkScript : isRoleOnly ? roleOnlyScript : script;
+              let goneDetected = false;
+              let thenGoneElapsed = 0;
+              const thenGoneT0 = Date.now();
+              while (Date.now() < thenGoneDeadline) {
+                await new Promise(r => setTimeout(r, pollInterval ?? 500));
+                const tgResult = await execCommand("/usr/bin/osascript", ["-e", thenGoneScript], { timeout: 10000 });
+                const tgOutput = tgResult.stdout.trimEnd();
+                const tgNotFound = tgResult.exitCode !== 0 || tgOutput === "NOTFOUND" || tgOutput === "EMPTY"
+                  || (regexMatch && regexParseBulk(tgOutput) === "NOTFOUND");
+                if (tgNotFound) { goneDetected = true; break; }
+              }
+              thenGoneElapsed = Date.now() - thenGoneT0;
+              info.thenGone = { gone: goneDetected, goneAfterMs: thenGoneElapsed };
             }
             // Parallelize: notify + afterAction (both independent post-find reads)
             // Use 300ms post-click delay when clickAfter/typeAfter/thenClickText+screenshot — let UI react before capture
