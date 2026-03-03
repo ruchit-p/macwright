@@ -1113,9 +1113,16 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true (default), capture a screenshot after navigating. Set false to skip."),
         timeout: z.number().int().min(1000).max(30000).optional().default(8000)
           .describe("Max time in ms to wait for the section to open (default 8000ms)."),
+        verify: z.string().optional()
+          .describe("After navigating, poll AX tree until this text APPEARS to confirm the section loaded. E.g. verify:'Wi-Fi' confirms the Wi-Fi toggle appeared. Returns verify:{verified, verifiedAfterMs?}. Default timeout 4000ms."),
+        verifyTimeout: z.number().int().min(100).max(30000).optional()
+          .describe("Max ms to wait for verify text to appear (default 4000). Requires verify."),
       }),
     },
-    async ({ section, subsection, screenshot: includeScreenshot = true, timeout: timeoutMs }) => {
+    async ({ section, subsection, screenshot: includeScreenshot = true, timeout: timeoutMs, verify, verifyTimeout }) => {
+      if (verifyTimeout !== undefined && verify === undefined) {
+        return errorResult("verifyTimeout requires verify — provide the text to wait for after navigation.");
+      }
       // Step 1: activate System Settings (launch if needed)
       const openResult = await execCommand("/usr/bin/open", ["-a", "System Settings"], { timeout: 10000 });
       if (openResult.exitCode !== 0) return errorResult(`Failed to open System Settings: ${openResult.stderr}`);
@@ -1321,11 +1328,23 @@ end tell`;
         }
       }
 
+      // Optionally verify the section appeared in AX tree
+      let verifyInfo: { verified: boolean; verifiedAfterMs?: number } | undefined;
+      if (verify !== undefined) {
+        const pollResult = await pollAXConfirmText(verify, {
+          app: "System Settings",
+          timeoutMs: verifyTimeout ?? 4000,
+          pollInterval: 400,
+        });
+        verifyInfo = { verified: pollResult.confirmed, ...(pollResult.confirmedAfterMs !== undefined ? { verifiedAfterMs: pollResult.confirmedAfterMs } : {}) };
+      }
+
       const extra = await afterAction(undefined, includeScreenshot);
       return textResult(JSON.stringify({
         opened: clickedText,
         ...(subClicked ? { subsection: subClicked } : {}),
         ...(subsection && !subClicked ? { subsectionWarning: `Could not find "${subsection}" — OmniParser may not be running or element not visible` } : {}),
+        ...(verifyInfo !== undefined ? { verify: verifyInfo } : {}),
         app: "System Settings",
       }), ...extra);
     }
