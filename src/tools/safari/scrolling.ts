@@ -43,13 +43,17 @@ export function registerSafariScrollingTools(server: McpServer) {
       }),
     },
     async ({ x, y, pages, smooth, absolute, wait, screenshot }) => {
+      if (pages !== undefined && absolute) {
+        return errorResult("Cannot combine pages and absolute — pages is relative (viewport heights), absolute means scrollTo a fixed pixel position. Use y with absolute:true for absolute positioning.");
+      }
       const px = x ?? 0;
       const behavior = smooth ? "smooth" : "instant";
       const fn = absolute ? "scrollTo" : "scrollBy";
       // pages param: scroll by viewport heights with 10% overlap for reading context
+      // For absolute mode with no y: preserve current scrollY instead of defaulting to top (0)
       const pyExpr = pages !== undefined
         ? `Math.round(${pages} * window.innerHeight * 0.9)`
-        : String(y ?? 0);
+        : absolute && y === undefined ? "window.scrollY" : String(y ?? 0);
       const code = `(function(){try{var _py=${pyExpr};window.${fn}({top:_py,left:${px},behavior:'${behavior}'});var o={x:Math.round(window.scrollX),y:Math.round(window.scrollY),ph:document.documentElement.scrollHeight,vh:window.innerHeight,scrolledY:_py};${buildVisibleTextJS(300, "window.innerHeight")}return JSON.stringify(o)}catch(e){return JSON.stringify({error:e.message+" (on "+location.href+")"})}})()`;
       const result = await runSafariJS(code, 5000);
       if (result.exitCode !== 0) return errorResult(`Scroll failed: ${result.stderr}`);

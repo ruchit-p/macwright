@@ -50,6 +50,9 @@ export function registerSafariWaitingTools(server: McpServer) {
       }),
     },
     async ({ selector, text: textFilter, href: hrefFilter, minCount, visible, gone, timeout = 5000, pollInterval = 200, screenshot }) => {
+      if (gone && minCount !== undefined) {
+        return errorResult("Cannot combine gone and minCount — gone waits for element disappearance, minCount counts appearances. Use them in separate calls.");
+      }
       const start = Date.now();
       const { expr: findElExpr, stmt: findElStmt } = buildFindElJS(selector, textFilter, hrefFilter);
       const jsCode = buildElementCheckJS(findElExpr, visible);
