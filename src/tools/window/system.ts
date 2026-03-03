@@ -183,9 +183,11 @@ end tell`;
           .describe("After the element is found (or thenPress fires), continue polling until it DISAPPEARS — confirms a loading spinner settled, a dialog was dismissed, or a status message cleared. Value is the second-phase timeout in ms. Returns {found:..., thenGone:{gone:bool, goneAfterMs:N}}. Use with role:'progress' to monitor loading: wait for spinner to appear then disappear. Cannot combine with gone, clickAfter, typeAfter, or thenClickText."),
         optional: z.boolean().optional()
           .describe("If true, return {exists:false} instead of an error when the element is not found on timeout. Useful for non-blocking 'does this element exist?' checks: wait_for_ui(text:'Premium', timeout:500, optional:true) returns {exists:false} if not found. Cannot combine with gone (use gone without optional — absence IS the expected state)."),
+        thenFocus: z.boolean().optional()
+          .describe("After element is found, set AX focus on it via JXA (sets AXFocused=true at element center). Moves keyboard focus without a mouse click. Useful for keyboard workflows: wait for a text field to appear, then focus it and press_key to interact. Returns {focused:bool} in result."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -772,6 +774,19 @@ end tell`;
               await new Promise(r => setTimeout(r, 80));
               await execCommand("/usr/bin/osascript", ["-e", buildPressKeyAS(thenPress, app ? `process ${JSON.stringify(app)}` : undefined)], { timeout: 3000 });
               info.thenPressed = thenPress;
+            }
+            // thenFocus: set AX focus on the found element via JXA (no mouse move)
+            if (thenFocus && info.center) {
+              const fc = info.center as { x: number; y: number };
+              const focusScript =
+                `ObjC.import('ApplicationServices');` +
+                `var s=$.AXUIElementCreateSystemWide();var r=Ref();` +
+                `$.AXUIElementCopyElementAtPosition(s,${fc.x},${fc.y},r);` +
+                `var h=r[0];if(!h){'NOEL'}else{` +
+                `var code=$.AXUIElementSetAttributeValue(h,ObjC.wrap('AXFocused'),ObjC.wrap(true));` +
+                `code===0?'OK':'ERR:'+code}`;
+              const focusR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", focusScript], { timeout: 3000 });
+              info.focused = focusR.exitCode === 0 && focusR.stdout.trim() === "OK";
             }
             // thenGone: second poll phase — wait for element to disappear after it was found
             if (thenGone !== undefined) {
