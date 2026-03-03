@@ -2308,9 +2308,10 @@ end tell`;
         scrollToRow: z.boolean().optional().describe("When findRow matches, scroll the table so the row becomes visible before returning coords/clicking. Use when the target row may be scrolled off-screen."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
         asMarkdown: z.boolean().optional().describe("If true, output the table as a markdown table string instead of JSON arrays. Useful for displaying results in responses or copying to clipboard. Headers become the markdown header row; missing headers use column numbers."),
+        columns: z.array(z.number().int().min(0)).optional().describe("0-based column indices to include in output. E.g. columns:[0,2] returns only the 1st and 3rd columns. Useful for wide tables where you only care about specific columns. Also filters the findRow result cells and markdown output."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, columnName, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot, asMarkdown }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, columnName, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot, asMarkdown, columns: columnFilter }) => {
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
         return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
@@ -2619,7 +2620,8 @@ end tell`;
         const cy = parseInt(lines[4] || "0", 10);
         const rowIndex = parseInt(lines[5] || "0", 10);
         const cellLine = lines[6] || "";
-        const parsedCells = cellLine.split("\t").map(s => s.trim()).filter((_, i, a) => i < a.length - 1 || a[i] !== "");
+        let parsedCells = cellLine.split("\t").map(s => s.trim()).filter((_, i, a) => i < a.length - 1 || a[i] !== "");
+        if (columnFilter !== undefined) parsedCells = parsedCells.filter((_, i) => columnFilter.includes(i));
         let clickedMode: string | undefined;
         if (clickRow) {
           await execCommand("/usr/local/bin/cliclick", [`c:${cx},${cy}`], { timeout: 3000 });
@@ -2658,31 +2660,39 @@ end tell`;
         return parseRow(line);
       });
 
+      // Apply column filter to headers and rows
+      const filteredHeaders = columnFilter !== undefined ? headers.filter((_, i) => columnFilter.includes(i)) : headers;
+      const filteredRows = columnFilter !== undefined
+        ? rows.map(r => Array.isArray(r)
+          ? r.filter((_, i) => columnFilter.includes(i))
+          : { ...(r as { cx: number; cy: number; cells: string[] }), cells: (r as { cells: string[] }).cells.filter((_, i) => columnFilter.includes(i)) })
+        : rows;
+
       const extra = await afterAction(undefined, screenshot);
       if (asMarkdown) {
-        const getCells = (r: typeof rows[0]) => Array.isArray(r) ? r : (r as { cells: string[] }).cells;
-        const firstCells = rows[0] ? getCells(rows[0]) : [];
-        const headerRow = headers.length > 0 ? headers : firstCells.map((_: string, i: number) => `Col${i + 1}`);
+        const getCells = (r: typeof filteredRows[0]) => Array.isArray(r) ? r : (r as { cells: string[] }).cells;
+        const firstCells = filteredRows[0] ? getCells(filteredRows[0]) : [];
+        const headerRow = filteredHeaders.length > 0 ? filteredHeaders : firstCells.map((_: string, i: number) => `Col${i + 1}`);
         const sep = headerRow.map(() => "---").join(" | ");
         const mdRows = [
           "| " + headerRow.join(" | ") + " |",
           "| " + sep + " |",
-          ...rows.map(r => {
+          ...filteredRows.map(r => {
             const cells = getCells(r);
             return "| " + cells.map((c: string) => (c ?? "").replace(/\|/g, "\\|")).join(" | ") + " |";
           }),
         ];
-        const mdNote = totalRows > rowOffset + rows.length ? `\n\n_Showing rows ${rowOffset + 1}–${rowOffset + rows.length} of ${totalRows}. Use offset:${rowOffset + rows.length} for next page._` : "";
+        const mdNote = totalRows > rowOffset + filteredRows.length ? `\n\n_Showing rows ${rowOffset + 1}–${rowOffset + filteredRows.length} of ${totalRows}. Use offset:${rowOffset + filteredRows.length} for next page._` : "";
         return textResult(mdRows.join("\n") + mdNote, ...extra);
       }
       const result: Record<string, unknown> = {
         kind,
         totalRows,
-        returnedRows: rows.length,
+        returnedRows: filteredRows.length,
         ...(rowOffset > 0 ? { offset: rowOffset } : {}),
-        ...(headers.length > 0 ? { headers } : {}),
-        rows,
-        ...(totalRows > rowOffset + rows.length ? { note: `Showing rows ${rowOffset + 1}-${rowOffset + rows.length} of ${totalRows}. Use offset:${rowOffset + rows.length} to get next page.` } : {}),
+        ...(filteredHeaders.length > 0 ? { headers: filteredHeaders } : {}),
+        rows: filteredRows,
+        ...(totalRows > rowOffset + filteredRows.length ? { note: `Showing rows ${rowOffset + 1}-${rowOffset + filteredRows.length} of ${totalRows}. Use offset:${rowOffset + filteredRows.length} to get next page.` } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
       };
       return textResult(JSON.stringify(result, null, 2), ...extra);
