@@ -205,6 +205,9 @@ export function registerScreenshotTools(server: McpServer) {
       if (app && display) {
         return errorResult("Cannot combine app and display — app auto-captures its window, display captures an entire screen.");
       }
+      if (windowIndex !== undefined && !app) {
+        return errorResult("window requires app — the window index selects which of the app's windows to capture. Without app, there is no window list to index into. Add app, or omit window to capture the full screen.");
+      }
       if (screenshotCoords && x === undefined) {
         return errorResult("screenshotCoords requires x/y/width/height region params — it scales screenshot pixel coords to screen coords for region capture.");
       }
@@ -351,6 +354,9 @@ export function registerScreenshotTools(server: McpServer) {
       }
       if (app && display) {
         return errorResult("Cannot combine app and display — app auto-captures its window, display captures an entire screen.");
+      }
+      if (windowIndex !== undefined && !app) {
+        return errorResult("window requires app — the window index selects which of the app's windows to capture. Without app, there is no window list to index into. Add app, or omit window to capture the full screen.");
       }
       if (screenshotCoords && x === undefined) {
         return errorResult("screenshotCoords requires x/y/width/height region params — it scales screenshot pixel coords to screen coords for region capture.");
