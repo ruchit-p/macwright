@@ -492,10 +492,18 @@ export function registerMouseTools(server: McpServer) {
           .describe("Window index (1-based) for screenshotCoords scaling. Default: 1."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after the drag to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead."),
+        confirmText: z.string().optional()
+          .describe("After dragging, poll AX tree until this text APPEARS. Returns {confirmed, confirmedAfterMs?}. Useful for file moves: drag file to folder, confirm folder label shows '2 items'."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After dragging, poll AX tree until this text DISAPPEARS. Returns {confirmGone, confirmGoneAfterMs?}. Useful after file moves: confirm source no longer shows the filename."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText (default 3000). Requires confirmGoneText."),
         ...afterActionSchema,
       }),
     },
-    async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, screenshotCoords, steps, duration, windowRelative, modifiers, app, window: dragWindowIndex, verifyChange, wait, screenshot }) => {
+    async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, screenshotCoords, steps, duration, windowRelative, modifiers, app, window: dragWindowIndex, verifyChange, confirmText: dragConfirmText, confirmTextTimeout: dragConfirmTextTimeout, confirmGoneText: dragConfirmGoneText, confirmGoneTextTimeout: dragConfirmGoneTextTimeout, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) {
         return errorResult("Cannot combine screenshotCoords with windowRelative — they are mutually exclusive coordinate modes.");
       }
@@ -510,6 +518,12 @@ export function registerMouseTools(server: McpServer) {
       }
       if (screenshotCoords && (dx !== undefined || dy !== undefined)) {
         return errorResult("Cannot combine screenshotCoords with dx/dy — screenshotCoords scales startX/Y and endX/Y from screenshot pixels to screen coordinates, but dx/dy offsets are not scaled and remain in screen pixels. This creates a mixed coordinate space where the start is scaled but the offset is raw. Use endX/endY instead of dx/dy when using screenshotCoords (both will be scaled correctly), or drop screenshotCoords and compute all coordinates in screen pixels.");
+      }
+      if (dragConfirmTextTimeout !== undefined && dragConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText.");
+      }
+      if (dragConfirmGoneTextTimeout !== undefined && dragConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
       }
       const dragBeforeHash = verifyChange ? await captureScreenHash() : "";
       const [appWarn, [rawResolvedStartX, rawResolvedStartY], displays, wbDrag] = await Promise.all([
@@ -567,7 +581,15 @@ export function registerMouseTools(server: McpServer) {
         const afterHash = await captureScreenHash();
         dragChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== dragBeforeHash}`;
       }
-      return textResult(`Dragged from (${startX}, ${startY}) to (${finalEndX}, ${finalEndY})${modStr}${dragChangeNote}${warn}${appWarn}`, ...extra);
+      const dragConfirmInfo = dragConfirmText !== undefined
+        ? await pollAXConfirmText(dragConfirmText, { app, timeoutMs: dragConfirmTextTimeout })
+        : undefined;
+      const dragConfirmGoneInfo = dragConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(dragConfirmGoneText, { app, timeoutMs: dragConfirmGoneTextTimeout })
+        : undefined;
+      const dragConfirmNote = dragConfirmInfo ? `\nconfirmText: ${JSON.stringify(dragConfirmInfo)}` : "";
+      const dragConfirmGoneNote = dragConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(dragConfirmGoneInfo)}` : "";
+      return textResult(`Dragged from (${startX}, ${startY}) to (${finalEndX}, ${finalEndY})${modStr}${dragChangeNote}${dragConfirmNote}${dragConfirmGoneNote}${warn}${appWarn}`, ...extra);
     }
   );
 
