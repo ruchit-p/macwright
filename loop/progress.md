@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 928
+## Current Iteration: 929
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1009,3 +1009,8 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Approach**: Added `nearText` + `nearTextExact` to ax_action, same pattern as ax_click loop-926. Also updated description. Validates nearText+near conflict.
 - **Result**: Build succeeded.
 - **Commit**: `[loop-927] feat: ax_action nearText param — matches ax_click pattern for anchor-element proximity`
+
+### Iteration 928
+- **Task**: Update MEMORY.md with loops 924-927 new features
+- **Changes**: Updated tools count (71), ax_click description (autoRetry, nearText, fallbackToScreenParse), ax_action description (nearText), hover_and_wait (text+app), wait_for_change
+- **Commit**: `[loop-928] docs: update MEMORY.md with loops 924-927 features`
