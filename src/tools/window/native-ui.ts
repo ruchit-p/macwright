@@ -710,7 +710,6 @@ export function registerNativeUITools(server: McpServer) {
       }
 
       // thenType: type text into focused element after clicking (clipboard paste for reliable Unicode)
-      // thenType: type text into focused element after clicking (clipboard paste for reliable Unicode)
       let thenTyped: string | undefined;
       if (thenType !== undefined) {
         await new Promise(r => setTimeout(r, 100)); // brief settle after click
@@ -878,7 +877,11 @@ end tell`;
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
         thenPress: z.string().optional()
-          .describe("After performing the action, press this named key. Named keys: return, tab, space, delete, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, enter. Single characters also work. Useful for: press Return after setValue to confirm, press Escape to dismiss after a toggle, press Tab to advance focus after filling a field."),
+          .describe("After performing the action, press this named key. Named keys: return, tab, space, delete, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, enter. Single characters also work. Useful for: press Return after setValue to confirm, press Escape to dismiss after a toggle, press Tab to advance focus after filling a field. Cannot combine with thenType."),
+        thenType: z.string().optional()
+          .describe("After performing the action, type this text into the focused element. Uses clipboard paste (Cmd+A+V) for reliable Unicode support. Overwrites clipboard. Useful for: ax_action(text:'Rename',action:'press',thenType:'New Name') renames in one call. Cannot combine with thenPress."),
+        thenTypeSubmit: z.boolean().optional()
+          .describe("If true along with thenType, press Return after typing to submit."),
         ensureValue: z.boolean().optional()
           .describe("For setValue only: read current value first; if it already matches 'value', skip the action and return {alreadyCorrect:true}. Prevents unnecessary AX value changes that may trigger events or animations. Uses a quick getValue call before the setValue."),
         confirmText: z.string().optional()
@@ -887,7 +890,7 @@ end tell`;
           .describe("Timeout in ms for confirmText polling (default 3000ms)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -990,6 +993,12 @@ end tell`;
       }
       if ((scrollDirection || scrollStep !== undefined) && !scrollUntilFound) {
         return errorResult("scrollDirection/scrollStep require scrollUntilFound:true.");
+      }
+      if (axThenType !== undefined && thenPress !== undefined) {
+        return errorResult("Cannot combine thenType and thenPress — use thenTypeSubmit:true to press Return after typing, or use thenPress alone for other keys.");
+      }
+      if (axThenTypeSubmit && axThenType === undefined) {
+        return errorResult("thenTypeSubmit requires thenType — provide text to type before submitting.");
       }
       if (waitForChange !== undefined && waitForChange <= 0) {
         return errorResult("waitForChange must be a positive number (ms timeout).");
@@ -1596,6 +1605,29 @@ end tell`;
         if (!waitForChangeResult) waitForChangeResult = { changed: false, waitedMs: Date.now() - changeStartMs };
       }
 
+      // thenType: type text into focused element after the action (clipboard paste for reliable Unicode)
+      let axThenTyped: string | undefined;
+      if (axThenType !== undefined) {
+        await new Promise(r => setTimeout(r, 100)); // brief settle after action
+        const { pbcopyText } = await import("../../utils/pbcopy.js");
+        await pbcopyText(axThenType);
+        const pasteScript = `tell application "System Events"
+${app ? `tell process ${JSON.stringify(app)}\n` : ""}keystroke "a" using command down
+delay 0.05
+keystroke "v" using command down${app ? "\nend tell" : ""}
+end tell`;
+        await execCommand("/usr/bin/osascript", ["-e", pasteScript], { timeout: 3000 });
+        axThenTyped = axThenType;
+        if (axThenTypeSubmit) {
+          await new Promise(r => setTimeout(r, 80));
+          const returnScript = `tell application "System Events"
+${app ? `tell process ${JSON.stringify(app)}\n` : ""}key code 36${app ? "\nend tell" : ""}
+end tell`;
+          await execCommand("/usr/bin/osascript", ["-e", returnScript], { timeout: 3000 });
+        }
+        await new Promise(r => setTimeout(r, 100));
+      }
+
       // thenPress: press a named key after the action (e.g. Return to confirm setValue, Tab to advance focus)
       let thenPressed: string | undefined;
       if (thenPress !== undefined) {
@@ -1646,6 +1678,7 @@ end tell`;
         } : {}),
         ...(axActionScrollSteps > 0 ? { scrolledSteps: axActionScrollSteps } : {}),
         ...(thenPressed !== undefined ? { thenPressed } : {}),
+        ...(axThenTyped !== undefined ? { thenTyped: axThenTyped, submitted: axThenTypeSubmit === true } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
     }
