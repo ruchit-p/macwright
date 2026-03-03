@@ -157,10 +157,16 @@ end tell`;
           .describe("After the wait condition is met (element found OR element gone), click a DIFFERENT element by this text label. Useful for 'wait for loading to finish, then click Next' patterns. Cannot combine with typeAfter."),
         thenClickExact: z.boolean().optional()
           .describe("If true, thenClickText uses exact match. Default: substring."),
+        scrollUntilFound: z.boolean().optional()
+          .describe("If true, scroll the app window on each poll cycle while waiting for the element. Useful when the element is below the fold in a long list. Cannot combine with gone."),
+        scrollDirection: z.enum(["down", "up", "right", "left"]).optional()
+          .describe("Direction to scroll when scrollUntilFound:true. Default: 'down'."),
+        scrollStep: z.number().int().min(1).max(100).optional()
+          .describe("Lines to scroll per poll cycle when scrollUntilFound:true. Default: 5."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, screenshot }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot }) => {
       const text = textParam ?? "";
       // Validate conflicting params
       if (!text && !texts?.length && !role) {
@@ -210,6 +216,15 @@ end tell`;
       }
       if (screenshotCoords && !near) {
         return errorResult("screenshotCoords requires near — it scales near coordinates from screenshot pixels to screen pixels. Without near, screenshotCoords has no effect.");
+      }
+      if (scrollUntilFound && gone) {
+        return errorResult("Cannot combine scrollUntilFound and gone — scrollUntilFound searches for an element to appear while scrolling; gone waits for it to disappear. These are contradictory.");
+      }
+      if (scrollUntilFound && !text && !texts?.length) {
+        return errorResult("scrollUntilFound requires text or texts — it scrolls while searching for the specified element.");
+      }
+      if ((scrollDirection || scrollStep !== undefined) && !scrollUntilFound) {
+        return errorResult("scrollDirection/scrollStep require scrollUntilFound:true.");
       }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
@@ -418,6 +433,12 @@ end tell`;
         exact,
         maxItems: 50,
       }) : "";
+
+      // Pre-fetch window bounds for scrollUntilFound (done once before the loop)
+      let scrollWinBounds: { x: number; y: number; width: number; height: number } | null = null;
+      if (scrollUntilFound && app) {
+        scrollWinBounds = await getWindowBounds(app);
+      }
 
       const elementDesc = text || (role ? `(${role})` : "(any element)");
       while (true) {
@@ -640,6 +661,19 @@ end tell`;
         }
 
         await new Promise(r => setTimeout(r, pollInterval ?? 500));
+
+        // scrollUntilFound: scroll the window once per poll cycle to reveal off-screen elements
+        if (scrollUntilFound && scrollWinBounds) {
+          const scrollCx = Math.round(scrollWinBounds.x + scrollWinBounds.width / 2);
+          const scrollCy = Math.round(scrollWinBounds.y + scrollWinBounds.height / 2);
+          const lineAmt = scrollStep ?? 5;
+          const dir = scrollDirection ?? "down";
+          const vertAmt = dir === "down" ? lineAmt : dir === "up" ? -lineAmt : 0;
+          const horizAmt = dir === "right" ? lineAmt : dir === "left" ? -lineAmt : 0;
+          await execCommand("cliclick", [`m:${scrollCx},${scrollCy}`]);
+          const scrollScr = `ObjC.import('CoreGraphics');var ev=$.CGEventCreateScrollWheelEvent(null,1,2,${-vertAmt},${-horizAmt});$.CGEventPost($.kCGHIDEventTap,ev);`;
+          await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", scrollScr], { timeout: 3000 });
+        }
       }
     }
   );
