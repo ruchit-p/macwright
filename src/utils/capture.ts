@@ -2,7 +2,7 @@ import { readFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { execCommand, errorResult } from "./exec.js";
+import { execCommand, errorResult, getAllDisplayBounds } from "./exec.js";
 import { isScreenLocked } from "./screen-lock.js";
 
 /** Zod schema fields for wait and screenshot params. Spread into tool inputSchema objects. */
@@ -56,10 +56,23 @@ async function captureScreenshot(): Promise<
     // Single sips call: resize to max 1280px + set quality 75 + read final dimensions
     // -Z: no upscaling, -s formatOptions 75: explicit JPEG quality (~20% smaller than sips default ~85)
     let dimStr = "";
-    const info = await execCommand("/usr/bin/sips", ["-Z", "1280", "-s", "formatOptions", "75", "-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 10000 });
+    let scaleNote = "";
+    // Parallelize: sips resize+dims + display bounds (display cache is 30s TTL, so usually free)
+    const [info, displays] = await Promise.all([
+      execCommand("/usr/bin/sips", ["-Z", "1280", "-s", "formatOptions", "75", "-g", "pixelWidth", "-g", "pixelHeight", tmpFile], { timeout: 10000 }),
+      getAllDisplayBounds(),
+    ]);
     const wm = info.stdout.match(/pixelWidth:\s*(\d+)/);
     const hm = info.stdout.match(/pixelHeight:\s*(\d+)/);
-    if (wm && hm) dimStr = ` ${wm[1]}×${hm[1]}`;
+    if (wm && hm) {
+      dimStr = ` ${wm[1]}×${hm[1]}`;
+      const imgW = parseInt(wm[1], 10);
+      const screenW = displays[0]?.width ?? 0;
+      if (screenW > 0 && imgW > 0 && imgW < screenW) {
+        const scale = (screenW / imgW).toFixed(2);
+        scaleNote = `. Coords: multiply by ${scale} (${imgW}px → ${screenW}px screen)`;
+      }
+    }
     // Parallelize: file read + lock check (independent)
     const [imageBuffer, locked] = await Promise.all([readFile(tmpFile), isScreenLocked()]);
     const sizeKB = Math.round(imageBuffer.length / 1024);
@@ -68,7 +81,7 @@ async function captureScreenshot(): Promise<
       : "";
     return [
       { type: "image", data: imageBuffer.toString("base64"), mimeType: "image/jpeg" },
-      { type: "text", text: `Screenshot captured (${sizeKB}KB jpg${dimStr})${lockWarning}` },
+      { type: "text", text: `Screenshot captured (${sizeKB}KB jpg${dimStr})${scaleNote}${lockWarning}` },
     ];
   } finally {
     await unlink(tmpFile).catch(() => {});
