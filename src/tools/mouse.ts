@@ -56,6 +56,9 @@ async function simpleClickHandler(
   wait: number | undefined, screenshot: boolean | undefined,
   screenshotCoords?: boolean,
 ) {
+  if (windowRelative && !app) {
+    return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
+  }
   // Parallelize independent lookups: activate, resolve coords, get display bounds
   const [appWarn, [rx, ry], displays] = await Promise.all([
     activateApp(app),
@@ -109,6 +112,9 @@ export function registerMouseTools(server: McpServer) {
     async ({ x: rawX, y: rawY, screenshotCoords, windowRelative, hitTest, holdDuration, count: clickCount, interval, modifiers, app, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) {
         return errorResult("Cannot combine screenshotCoords with windowRelative — they are mutually exclusive coordinate modes.");
+      }
+      if (windowRelative && !app) {
+        return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
       }
       if (holdDuration && (clickCount ?? 1) > 1) {
         return errorResult("Cannot combine holdDuration with count > 1 — holdDuration is for long-press, count is for rapid repeated clicks.");
@@ -274,6 +280,9 @@ export function registerMouseTools(server: McpServer) {
       if (screenshotCoords && x === undefined) {
         return errorResult("screenshotCoords requires x/y — it scales absolute x/y coordinates from screenshot pixels to screen pixels. For relative movement, use dx/dy without screenshotCoords.");
       }
+      if (windowRelative && !app) {
+        return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
+      }
       if (duration !== undefined && !steps) {
         return errorResult("duration requires steps — it controls total time for smooth movement.");
       }
@@ -359,6 +368,9 @@ export function registerMouseTools(server: McpServer) {
       }
       if (rawEndX === undefined && rawEndY === undefined && dx === undefined && dy === undefined) {
         return errorResult("Provide endX/endY (absolute) or dx/dy (relative) for drag destination.");
+      }
+      if (windowRelative && !app) {
+        return errorResult("windowRelative requires app — coordinates are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
       }
       const [appWarn, [rawResolvedStartX, rawResolvedStartY], displays] = await Promise.all([
         activateApp(app),
