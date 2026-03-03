@@ -575,7 +575,7 @@ export function registerMouseTools(server: McpServer) {
         }).optional()
           .describe("When multiple elements match 'text', pick the one closest to this screen coordinate. Requires text+app. Combine with screenshotCoords:true for screenshot pixel coords."),
         exact: z.boolean().optional()
-          .describe("If true (default), text must match exactly. If false, substring match."),
+          .describe("If true, text must match exactly. Default: substring match (consistent with ax_click). Pass exact:true to require a full-label match."),
         timeout: z.number().optional()
           .describe("Milliseconds to retry AX element lookup (for elements that take time to appear). Default: no retry."),
         screenshotCoords: z.boolean().optional()
@@ -652,7 +652,7 @@ export function registerMouseTools(server: McpServer) {
             text: hoverText,
             roleFilter: hoverRole,
             window: windowIndex,
-            exact: hoverExact !== false,
+            exact: hoverExact === true,
             maxItems: 50,
           });
           const deadline = hoverTimeout ? Date.now() + hoverTimeout : 0;
@@ -683,7 +683,7 @@ export function registerMouseTools(server: McpServer) {
           const findScript = buildAXFindScript({
             processLine: buildAXProcessLine(app),
             text: hoverText,
-            exact: hoverExact !== false,
+            exact: hoverExact === true,
             roleFilter: hoverRole,
             mode: "click",
             window: windowIndex,
