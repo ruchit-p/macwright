@@ -99,9 +99,13 @@ export function registerReadUITool(server: McpServer) {
           .describe("If true, read the AXHelp (tooltip) attribute for each element and include it as a 'help' field in the output. Also enables filtering by help text via the 'text' filter. Slightly slower (~5-10ms per element). Useful for discovering toolbar button tooltips without hovering."),
         asTable: z.boolean().optional()
           .describe("If true, format results as a compact markdown table (Role | Text | Position | State) instead of JSON. Easier to scan at a glance when reviewing many elements. Cannot combine with compact or countOnly."),
+        minWidth: z.number().int().min(0).optional()
+          .describe("Filter out elements narrower than this (logical pixels). Removes hidden or decorative elements with tiny/zero sizes. E.g. minWidth:20 removes invisible elements."),
+        minHeight: z.number().int().min(0).optional()
+          .describe("Filter out elements shorter than this (logical pixels). Removes hidden or decorative elements with tiny/zero sizes. E.g. minHeight:10 removes single-pixel lines."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, roles: rolesFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, valueRegex, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps, includeHelp, asTable }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, roles: rolesFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, valueRegex, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps, includeHelp, asTable, minWidth, minHeight }) => {
       const t0 = Date.now();
 
       // Resolve windowTitle → windowIndex if needed
@@ -939,6 +943,14 @@ end tell`;
           if (e.cx === undefined || e.cy === undefined) return false;
           return e.cx >= bx && e.cx <= bx2 && e.cy >= by && e.cy <= by2;
         });
+      }
+
+      // Filter by minimum size (removes hidden/decorative zero-size elements)
+      if (minWidth !== undefined) {
+        filtered = filtered.filter((e) => (e.width ?? 0) >= minWidth!);
+      }
+      if (minHeight !== undefined) {
+        filtered = filtered.filter((e) => (e.height ?? 0) >= minHeight!);
       }
 
       // Filter by proximity to a point and sort by distance
