@@ -973,10 +973,11 @@ end tell`;
         window: z.number().int().min(1).optional().describe("Window index (1-based). Default 1."),
         tableIndex: z.number().int().min(0).optional().describe("0-based index to select among multiple tables. Default 0 (first table)."),
         maxRows: z.number().int().min(1).max(500).optional().describe("Maximum rows to return (default 50). Increase for large lists."),
+        coords: z.boolean().optional().describe("If true, include cx/cy center coordinates for each row. Useful for clicking specific rows after reading. Default false."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
       }),
     },
-    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, screenshot }) => {
+    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, coords, screenshot }) => {
       const appWarn = await activateApp(app);
       const processLine = buildAXProcessLine(app);
       const script = `
@@ -1091,6 +1092,14 @@ set output to ""
 repeat with i from 1 to limitRows
 set r to item i of allRows
 set rowLine to ""
+${coords ? `-- Include row center coordinates
+try
+set rp to position of r
+set rs to size of r
+set rcx to (item 1 of rp) + ((item 1 of rs) div 2)
+set rcy to (item 2 of rp) + ((item 2 of rs) div 2)
+set rowLine to "COORD" & tb & (rcx as string) & tb & (rcy as string) & tb
+end try` : ""}
 -- Use UI elements of row (works for both AXTable and AXOutline)
 try
 set rowUIs to every UI element of r
@@ -1130,7 +1139,17 @@ end tell`;
 
       const parseRow = (line: string): string[] => { const parts = line.split("\t").map(s => s.trim()); if (parts.length > 0 && parts[parts.length - 1] === "") parts.pop(); return parts; };
       const headers = headerLine ? parseRow(headerLine) : [];
-      const rows = dataLines.map(parseRow);
+      type RowEntry = string[] | { cx: number; cy: number; cells: string[] };
+      const rows: RowEntry[] = dataLines.map(line => {
+        if (coords && line.startsWith("COORD\t")) {
+          const parts = line.split("\t").map(s => s.trim());
+          const cx = parseInt(parts[1] ?? "0", 10);
+          const cy = parseInt(parts[2] ?? "0", 10);
+          const cells = parts.slice(3).filter((_, i, a) => i < a.length - 1 || a[i] !== "");
+          return { cx, cy, cells };
+        }
+        return parseRow(line);
+      });
 
       const extra = await afterAction(undefined, screenshot);
       const result: Record<string, unknown> = {
