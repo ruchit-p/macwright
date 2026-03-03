@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 948
+## Current Iteration: 956
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -787,6 +787,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 946 | MEMORY.md + keyboard.ts | **DOCS+FEAT**: update MEMORY.md for loops 943-945 (AXStepper, thenType, ax_action trackChange/waitForChange/listOptions/pickIndex, readBeforeAction in buildAXFindScript). **FEAT**: type_text `fields` entries gain per-field `submit` (Return) and `escape` (Esc) params — mutually exclusive with tab, shown as "(submitted)"/"(escaped)" in result | Phase 5 |
 | 947 | native-ui.ts | **FIX+IMPROVE**: ax_action setValue result now shows `intended` (what was set) + `value` (read-back) + `verified:bool` — previously `value` ambiguously held either intended or read-back value (readback won via spread override). Now always: intended=target, value=actual, verified=match. Works because script already reads value after action (newVal=lines[4]) | Phase 4 |
 | 901 | native-ui.ts | **FIX**: ax_read_table — remove extra `tell process targetProc` block (buildAXProcessLine already opens tell). Had 3 tell blocks but only 2 end tells → "Expected end of script" error. Tested loops 896-900 via test-tool.cjs: all PASS (ax_read_table returns Finder outline 21 rows, navigate_system_pref opened Displays, wait_for_ui typeAfter typed Privacy, type_text fields batch cleared+typed Display, type_text fieldIndex:0 typed Privacy) | Phase 4 |
+| 948 | native-ui.ts | **IMPROVE**: ax_action ACTION_ERROR handler — adds `axErrorHints` lookup table mapping AX error codes -25200…-25214 to human-readable descriptions (general failure, stale element, action not supported, etc.). Code extracted from errMsg with regex. Appended as "(hint)" suffix to error message for diagnostics | Phase 4 |
+| 949 | keyboard.ts | **FEAT**: press_key `field`+`fieldIndex` params — find AX input field by label before pressing key (same pattern as type_text field). Clicks field center to focus it, then fires key. Conflict: field+at, fieldIndex without field | Phase 2 |
+| 950 | native-ui.ts | **FEAT**: ax_click `thenPress` — after clicking, press a named key (return/tab/esc/arrow-down etc). Uses `buildPressKeyAS(key, processCtx)` helper with `AX_KEY_CODES` map for key codes. Cannot combine with hoverOnly/rightClick/holdDuration/thenType | Phase 3 |
+| 951 | native-ui.ts | **FEAT**: ax_action `thenPress` — same press-key-after-action pattern as ax_click. Runs before afterAction. Reports `thenPressed` in result | Phase 3 |
+| 952 | native-ui.ts | **FEAT**: ax_read_table `offset` param — skip N rows before returning results (row pagination). startRow=offset+1 in AppleScript repeat. Cannot combine with findRow (which searches all rows). Result note shows row range | Phase 3 |
+| 953 | native-ui.ts | **FEAT**: ax_read_table `findRowExact`+`findRowIndex` — exact case-insensitive match (vs substring) + select Nth match 0-based. Trims trailing space before exact comparison. AppleScript matchCount counter + targetMatchIdx variable | Phase 3 |
+| 954 | system.ts, native-ui.ts | **FEAT**: wait_for_ui `thenPress` — press named key after element found/gone. `buildPressKeyAS` exported from native-ui.ts, imported in system.ts. Cannot combine with typeAfter/clickAfter. Works in both found and gone paths | Phase 3 |
+| 955 | native-ui.ts | **FEAT**: ax_read_table `findRowColumn` param — scope findRow search to specific 0-based column index. When set, only checks cell at column N instead of concatenating all cells. Useful for tables with repeated values across columns (e.g. Status="Active" only in column 1) | Phase 3 |
 
 ## Key Lessons
 
@@ -1045,3 +1053,70 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Example**: `wait_for_ui(text:'Loading...', gone:true, thenClickText:'Continue', app:'App')` — waits for loading indicator to disappear, then clicks Continue.
 - **Result**: Build succeeded. Applied to both found and gone paths.
 - **Commit**: `[loop-929] feat: wait_for_ui thenClickText — click different element after wait condition met`
+
+### Iteration 944
+- **Task**: ax_action trackChange — read before/after value to confirm change
+- **Approach**: Added `readBeforeAction` flag to `buildAXFindScript`. When set, reads element value before running the action and appends it as lines[11] of OK output. Added `trackChange` param to ax_action: reads beforeVal, runs action, reads afterVal, returns `{beforeValue, afterValue, changed}`. Added `parseAXVal` helper for typed conversion (checkbox→bool, slider/stepper→number, text→string).
+- **Result**: Build succeeded. ax_action can now confirm whether an action actually changed state.
+- **Commit**: `[loop-944] feat: ax_action trackChange — read before/after value to confirm change`
+
+### Iteration 945
+- **Task**: ax_action waitForChange — poll element value until it changes
+- **Approach**: Added `waitForChange: number` (ms) param to ax_action. When set, runs a polling loop every 200ms after the action, comparing current value against beforeVal. Stops when value differs or timeout reached. Returns `{waitForChange:{changed, newValue?, waitedMs}}`. `effectiveTrackChange = trackChange || waitForChange !== undefined` handles both cases.
+- **Result**: Build succeeded. Enables workflows where an action triggers async state change (e.g., toggle that takes time to update).
+- **Commit**: `[loop-945] feat: ax_action waitForChange — poll element value until it changes`
+
+### Iteration 946
+- **Task**: type_text fields per-field submit/escape
+- **Approach**: Added `submit` and `escape` params to each entry in the `fields` array. In the typing loop, after each field's text is typed: if `escape` → press Escape, if `submit` → press Return (key code 36 via osascript), else if `tab || f.tab` → press Tab. Mutually exclusive. Result suffix shows "(submitted)"/"(escaped)".
+- **Result**: Build succeeded. Enables filling out forms where some fields need Return and others need Tab or Escape.
+- **Commit**: `[loop-946] feat: type_text fields per-field submit/escape + MEMORY.md update`
+
+### Iteration 947
+- **Task**: Fix ax_action setValue result — intended vs readback ambiguity
+- **Problem**: For `action:'setValue'`, result used `...(isSetValue ? { value } : {})` before `...resultValue`. Since `resultValue` also sets `value` (the readback from the element after setValue), the JS spread override meant readback always won, but the field was still named `value` — ambiguous whether it's intended or actual.
+- **Fix**: Changed to `intended` for the setValue input, kept `value` for readback, added `verified: newVal === value` boolean.
+- **Result**: Build succeeded. Now result clearly shows what was set, what was read back, and whether they match.
+- **Commit**: `[loop-947] fix: ax_action setValue result shows intended+value+verified`
+
+### Iteration 948
+- **Task**: ax_action ACTION_ERROR AX error code hints
+- **Approach**: Added `axErrorHints` lookup table mapping known AX error codes (-25200 to -25214) to human-readable descriptions. After ACTION_ERROR, extract error number from errMsg with regex `/-\d{5}/`, look up hint, append as `(hint text)` suffix.
+- **Result**: Build succeeded. Errors like "Error -25206" now explain "action not supported on this element — check available actions".
+- **Commit**: `[loop-948] fix: ax_action ACTION_ERROR shows human-readable hint for known AX error codes`
+
+### Iteration 949
+- **Task**: press_key field+fieldIndex — focus named AX input before keypress
+- **Approach**: Added `field` + `fieldIndex` params to press_key schema, with `field+at` conflict validation and `fieldIndex+field` validation. Handler finds field via AX tree (same pattern as type_text), clicks to focus, then presses the key. Warms shared AX cache. Enables `press_key(key:'delete', field:'Search', app:'Finder')` without a separate ax_click call.
+- **Result**: Build succeeded. press_key and type_text now have feature parity for field targeting.
+- **Commit**: `[loop-949] feat: press_key field+fieldIndex — focus named AX input before keypress`
+
+### Iteration 950
+- **Task**: ax_click thenPress — press named key after clicking
+- **Approach**: Added `thenPress: string` to ax_click schema. After clicking, waits 100ms then presses the named key (return, space, delete, arrows, etc.) using `buildPressKeyAS` helper. Added minimal `AX_KEY_CODES` map inline in native-ui.ts for common named keys; falls back to `keystroke "x"` for single chars. Validates `thenPress+thenType` conflict and `thenPress+hoverOnly/rightClick/holdDuration` conflicts. Result includes `thenPressed` field.
+- **Result**: Build succeeded. Enables ax_click(text:'item', thenPress:'space') to toggle selection, thenPress:'delete' to remove, thenPress:'return' to confirm — all in one tool call.
+- **Commit**: `[loop-950] feat: ax_click thenPress — press named key after clicking (space/delete/return/arrows etc)`
+
+### Iteration 951
+- **Task**: ax_action thenPress — press named key after action (mirrors ax_click thenPress)
+- **Approach**: Added `thenPress: string` to ax_action schema. After performing the action (and optional waitForChange/waitForGone), waits 80ms then presses named key via `buildPressKeyAS`. Added to result JSON as `thenPressed`. Validates no conflicts (standalone param — no conflicts since it runs after the action not before).
+- **Result**: Build succeeded. Enables ax_action(action:'setValue', value:'5', thenPress:'return') to confirm the value, or ax_action(action:'increment', thenPress:'tab') to advance to next field.
+- **Commit**: `[loop-951] feat: ax_action thenPress — press named key after action (mirrors ax_click thenPress)`
+
+### Iteration 952
+- **Task**: ax_read_table offset param — row pagination
+- **Approach**: Added `offset: number` param (0-based row skip). In AppleScript, changed `repeat with i from 1 to limitRows` to `repeat with i from startRow to endRow` where `startRow = offset + 1`. Added conflict validation (offset + findRow). Updated result note to show page range and next-page offset.
+- **Result**: Build succeeded. Enables reading large tables in pages: offset:0 maxRows:50 → first 50 rows, offset:50 maxRows:50 → rows 51-100.
+- **Commit**: `[loop-952] feat: ax_read_table offset param — row pagination for large tables`
+
+### Iteration 953
+- **Task**: ax_read_table findRowExact+findRowIndex — exact match and multi-match selection
+- **Approach**: Added `findRowExact: boolean` (case-insensitive exact match instead of substring) and `findRowIndex: number` (0-based index among multiple matches). AppleScript uses `rowText is searchTarget` for exact vs `rowText contains searchTarget` for substring. Added `matchCount` counter with `targetMatchIdx` comparison to support findRowIndex. Trims trailing space from rowText before exact comparison.
+- **Result**: Build succeeded. Enables precise row targeting when text could match multiple rows.
+- **Commit**: `[loop-953] feat: ax_read_table findRowExact+findRowIndex — exact match and multi-match selection`
+
+### Iteration 954
+- **Task**: wait_for_ui thenPress — press named key after element found/gone
+- **Approach**: Added `thenPress: string` to wait_for_ui schema. Added `buildPressKeyAS` export in native-ui.ts and imported it in system.ts. Added conflict validations (thenPress+typeAfter, thenPress+clickAfter). Added thenPress execution in both "element gone" (NOTFOUND) and "element found" paths, before afterAction. Result includes `thenPressed` in info for found path, appends `(pressed X)` for gone path.
+- **Result**: Build succeeded. Enables wait_for_ui(text:'Error dialog', thenPress:'esc') to dismiss dialogs, or wait_for_ui(text:'Ready', role:'button', thenPress:'return') to activate a button without clicking.
+- **Commit**: `[loop-954] feat: wait_for_ui thenPress — press named key after element found/gone`

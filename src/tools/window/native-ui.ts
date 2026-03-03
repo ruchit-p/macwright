@@ -1551,9 +1551,10 @@ end tell`;
         maxRows: z.number().int().min(1).max(500).optional().describe("Maximum rows to return (default 50). Increase for large lists."),
         offset: z.number().int().min(0).optional().describe("Skip this many rows before returning results. Use with maxRows for pagination of large tables. Example: offset:50, maxRows:50 returns rows 51-100."),
         coords: z.boolean().optional().describe("If true, include cx/cy center coordinates for each row. Useful for clicking specific rows after reading. Default false."),
-        findRow: z.string().optional().describe("Search ALL rows for one containing this text (case-insensitive substring). Returns the matching row with coords. Use with clickRow/doubleClickRow/rightClickRow to act on it."),
+        findRow: z.string().optional().describe("Search ALL rows for one containing this text (case-insensitive substring). Returns the matching row with coords. Use with clickRow/doubleClickRow/rightClickRow to act on it. Add findRowColumn to scope search to a specific column."),
         findRowExact: z.boolean().optional().describe("If true, findRow uses exact case-insensitive match instead of substring. Useful when shorter text might match multiple rows (e.g. 'Safari' would also match 'Safari Extensions' without exact:true)."),
         findRowIndex: z.number().int().min(0).optional().describe("0-based index to select among multiple matching rows. Default 0 (first match). Use findRowIndex:1 to get the second match."),
+        findRowColumn: z.number().int().min(0).optional().describe("0-based column index to restrict the findRow search. Default: search all columns concatenated. Use findRowColumn:1 to match only against the second column value (e.g. find row where Status column = 'Active')."),
         clickRow: z.boolean().optional().describe("When findRow matches, single-click the row center. Returns {clicked:'single'} in result."),
         doubleClickRow: z.boolean().optional().describe("When findRow matches, double-click the row center (opens items in most apps). Returns {clicked:'double'} in result."),
         rightClickRow: z.boolean().optional().describe("When findRow matches, right-click the row center to open context menu. Returns {clicked:'right'} in result."),
@@ -1561,7 +1562,7 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
       }),
     },
-    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
+    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
       // Validate conflicting params
       const clickModes = [clickRow, doubleClickRow, rightClickRow].filter(Boolean).length;
       if (clickModes > 1) return errorResult("Cannot combine clickRow, doubleClickRow, rightClickRow — choose one click type.");
@@ -1569,6 +1570,7 @@ end tell`;
       if (rowOffset > 0 && findRow) return errorResult("Cannot combine offset and findRow — findRow searches ALL rows regardless of offset. Remove offset or use findRow without offset.");
       if (findRowExact && !findRow) return errorResult("findRowExact requires findRow — it controls whether findRow uses exact or substring matching.");
       if (findRowIndex !== undefined && !findRow) return errorResult("findRowIndex requires findRow — it selects the Nth matching row.");
+      if (findRowColumn !== undefined && !findRow) return errorResult("findRowColumn requires findRow — it scopes the column to search within.");
       const appWarn = await activateApp(app);
       const processLine = buildAXProcessLine(app);
       const script = `
@@ -1683,12 +1685,28 @@ set foundRowEl to missing value
 set foundRowIdx to 0
 set matchCount to 0
 set targetMatchIdx to ${findRowIndex ?? 0}
+${findRowColumn !== undefined ? `set targetCol to ${findRowColumn + 1}` : ""}
 repeat with i from 1 to totalRows
 set r to item i of allRows
 set rowText to ""
 try
 set rowUIs to every UI element of r
-repeat with u in rowUIs
+${findRowColumn !== undefined ? `-- column-scoped search: check only column ${findRowColumn + 1}
+if (count of rowUIs) >= targetCol then
+set u to item targetCol of rowUIs
+set cv to ""
+try
+set cv to name of u
+if cv is missing value then set cv to ""
+end try
+if cv is "" then
+try
+set cv to value of u
+if cv is missing value then set cv to ""
+end try
+end if
+set rowText to cv as string
+end if` : `repeat with u in rowUIs
 set cv to ""
 try
 set cv to name of u
@@ -1701,7 +1719,7 @@ if cv is missing value then set cv to ""
 end try
 end if
 set rowText to rowText & (cv as string) & " "
-end repeat
+end repeat`}
 end try
 -- Trim trailing space for exact comparison
 if length of rowText > 0 then
