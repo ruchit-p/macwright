@@ -160,6 +160,10 @@ export function registerMenuTools(server: McpServer) {
       if (modes.length > 1) {
         return errorResult(`Cannot combine ${modes.join(" and ")} — they are mutually exclusive modes.`);
       }
+      if (retryTimeout && (search || listMode || shortcutOnly)) {
+        const mode = search ? "search" : listMode ? "list" : "shortcutOnly";
+        return errorResult(`timeout only applies to click mode — it retries when the menu item is not found yet. In '${mode}' mode, the menu is read once without retrying.`);
+      }
 
       // Activate target app to ensure menu bar is accessible
       const appWarn = await activateApp(app);
