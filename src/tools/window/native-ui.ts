@@ -842,9 +842,13 @@ end tell`;
           .describe("After performing the action, press this named key. Named keys: return, tab, space, delete, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, enter. Single characters also work. Useful for: press Return after setValue to confirm, press Escape to dismiss after a toggle, press Tab to advance focus after filling a field."),
         ensureValue: z.boolean().optional()
           .describe("For setValue only: read current value first; if it already matches 'value', skip the action and return {alreadyCorrect:true}. Prevents unnecessary AX value changes that may trigger events or animations. Uses a quick getValue call before the setValue."),
+        confirmText: z.string().optional()
+          .describe("After performing the action, poll the AX tree until this text APPEARS — confirms the action triggered the expected response. Returns {confirmed:bool, confirmedAfterMs:N}. Useful for press/confirm actions that trigger UI changes."),
+        confirmTextTimeout: z.number().optional()
+          .describe("Timeout in ms for confirmText polling (default 3000ms)."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, ensureValue }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout }) => {
       const text = textParam ?? "";
       // Validate action-specific params
       if (!text && regexMatch) {
@@ -891,6 +895,12 @@ end tell`;
       }
       if (axActionWaitForGone !== undefined && action !== "press" && action !== "confirm") {
         return errorResult(`waitForGone only makes sense with press/confirm actions that trigger UI removal — not '${action}'.`);
+      }
+      if (axConfirmText !== undefined && axActionWaitForGone !== undefined) {
+        return errorResult("Cannot combine confirmText and waitForGone in ax_action — both are post-action verification methods. Use one or the other.");
+      }
+      if (axConfirmTextTimeout !== undefined && axConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText — provide the text to wait for after the action.");
       }
       if (waitEnabled && (action === "getValue" || action === "scrollToVisible")) {
         return errorResult(`waitEnabled is not applicable to action '${action}' — it only retries when the element is disabled before performing destructive actions (press/setValue/etc). '${action}' works on disabled elements as-is.`);
@@ -1386,6 +1396,27 @@ end tell`;
         if (!axActionGoneInfo) axActionGoneInfo = { gone: false };
       }
 
+      // confirmText: poll until a different element appears in the AX tree (post-action verification)
+      let axConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string } | undefined;
+      if (axConfirmText !== undefined) {
+        const confirmScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: axConfirmText, mode: "click", window: windowIndex, group,
+        });
+        const confirmDeadline = Date.now() + (axConfirmTextTimeout ?? 3000);
+        const confirmMs = Date.now();
+        while (Date.now() < confirmDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
+          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
+            const cLines = cr.stdout.trimEnd().split("\n");
+            axConfirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || axConfirmText };
+            break;
+          }
+        }
+        if (!axConfirmInfo) axConfirmInfo = { confirmed: false };
+      }
+
       // parseAXVal: convert raw AX string value to typed JS value based on role
       const parseAXVal = (raw: string | undefined): unknown => {
         if (raw === undefined || raw === "") return null;
@@ -1457,6 +1488,7 @@ end tell`;
         ) : {}),
         ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
         ...(axActionGoneInfo ? { waitForGone: axActionGoneInfo } : {}),
+        ...(axConfirmInfo ? { confirmText: axConfirmInfo } : {}),
         ...(beforeVal !== undefined && waitForChangeResult === undefined ? {
           beforeValue: parseAXVal(beforeVal),
           afterValue: parseAXVal(newVal),
