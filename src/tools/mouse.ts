@@ -372,6 +372,9 @@ export function registerMouseTools(server: McpServer) {
       if (windowRelative && !app) {
         return errorResult("windowRelative requires app — coordinates are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
       }
+      if (screenshotCoords && (dx !== undefined || dy !== undefined)) {
+        return errorResult("Cannot combine screenshotCoords with dx/dy — screenshotCoords scales startX/Y and endX/Y from screenshot pixels to screen coordinates, but dx/dy offsets are not scaled and remain in screen pixels. This creates a mixed coordinate space where the start is scaled but the offset is raw. Use endX/endY instead of dx/dy when using screenshotCoords (both will be scaled correctly), or drop screenshotCoords and compute all coordinates in screen pixels.");
+      }
       const [appWarn, [rawResolvedStartX, rawResolvedStartY], displays] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawStartX, rawStartY, app, windowRelative),
