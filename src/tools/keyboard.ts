@@ -245,7 +245,7 @@ export function registerKeyboardTools(server: McpServer) {
         let batchSsScale = 1;
         if (screenshotCoords && hasAtEntry) {
           if (app) {
-            batchWinBounds = await getWindowBounds(app);
+            batchWinBounds = await getWindowBounds(app, windowIndexRaw ?? 1);
           }
           if (!batchWinBounds) {
             const displays = await getAllDisplayBounds();
@@ -451,7 +451,7 @@ export function registerKeyboardTools(server: McpServer) {
       if (at && !field) {
         let atX = at.x, atY = at.y;
         if (screenshotCoords) {
-          const wb = app ? await getWindowBounds(app) : null;
+          const wb = app ? await getWindowBounds(app, windowIndexRaw ?? 1) : null;
           if (wb) {
             const scale = wb.width / 1280;
             atX = Math.round(wb.x + at.x * scale);
@@ -807,7 +807,7 @@ export function registerKeyboardTools(server: McpServer) {
         appWarn = await activateApp(app);
         let atX = at.x, atY = at.y;
         if (screenshotCoords) {
-          const wb = app ? await getWindowBounds(app) : null;
+          const wb = app ? await getWindowBounds(app, windowIndexRaw ?? 1) : null;
           if (wb) {
             const scale = wb.width / 1280;
             atX = Math.round(wb.x + at.x * scale);
