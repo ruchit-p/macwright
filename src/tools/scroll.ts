@@ -61,6 +61,12 @@ export function registerScrollTools(server: McpServer) {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
       if (toTop && toBottom) return errorResult("Cannot use both toTop and toBottom.");
       if (toLeft && toRight) return errorResult("Cannot use both toLeft and toRight.");
+      if (pages !== undefined && rawAmount !== undefined) {
+        return errorResult("Cannot combine amount and pages — use one or the other (pages is silently ignored when amount is provided).");
+      }
+      if (smooth && (toTop || toBottom)) {
+        return errorResult("Cannot combine smooth with toTop/toBottom — smooth breaks into 3-line increments (9999 lines ÷ 3 = 3333 steps × 30ms = ~100s). Use toTop/toBottom without smooth for an instant single-event scroll.");
+      }
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       const needsBounds = app && (rawX === undefined || rawY === undefined);
       const needsResolve = !screenshotCoords && windowRelative && rawX !== undefined && rawY !== undefined;
