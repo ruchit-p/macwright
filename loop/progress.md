@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 958
+## Current Iteration: 959
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -797,6 +797,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 955 | native-ui.ts | **FEAT**: ax_read_table `findRowColumn` param — scope findRow search to specific 0-based column index. When set, only checks cell at column N instead of concatenating all cells. Useful for tables with repeated values across columns (e.g. Status="Active" only in column 1) | Phase 3 |
 | 956 | read-ui.ts | **FEAT**: read_ui `nearText`+`nearTextExact` — anchor-based near filter: finds anchor element by label using buildAXFindScript, uses its cx/cy as near coord. Eliminates the need to know screen coordinates for proximity queries. Cannot combine with near or focusedOnly | Phase 5 |
 | 957 | system.ts | **FEAT**: wait_for_ui `nearText`+`nearTextExact` — anchor-based near: finds anchor element by label, uses its center as near coord for proximity-based wait. `hasNear` flag unifies near+nearText logic in poll loop. Cannot combine with near/gone/texts | Phase 5 |
+| 958 | native-ui.ts | **FEAT**: ax_click `setChecked` — idempotent toggle: reads current checkbox/tab/disclosure state via JXA hit-test before clicking; if already matches desired state, returns {alreadyCorrect:true} without clicking. setChecked:true ensures checked; setChecked:false ensures unchecked. Eliminates "check if checked then click" pattern | Phase 4 |
 
 ## Key Lessons
 

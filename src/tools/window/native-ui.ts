@@ -169,6 +169,8 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, perform AXScrollToVisible before clicking. Scrolls the parent scroll area to reveal off-screen elements. Essential for long lists in Finder, System Settings, etc."),
         verify: z.boolean().optional()
           .describe("If true, re-check the element after clicking and report its new state. Useful for verifying checkbox toggles, button presses."),
+        setChecked: z.boolean().optional()
+          .describe("Idempotent toggle: read element's current state first; if it already matches setChecked, skip the click and return {alreadyCorrect:true}. If not, click to toggle it. setChecked:true ensures the element is checked/selected; setChecked:false ensures it is unchecked/deselected. Works with AXCheckBox, AXRadioButton, AXTab, AXDisclosureTriangle."),
         count: z.number().int().min(1).max(20).optional()
           .describe("Click this many times with 100ms delay between clicks. Useful for stepper/increment buttons. Default: 1."),
         hoverOnly: z.boolean().optional()
@@ -213,7 +215,7 @@ export function registerNativeUITools(server: McpServer) {
           .describe("After clicking, press this named key. Named keys: return, tab, space, delete, backspace, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, enter. Single characters also work (e.g. 'a'). Use 'space' to toggle checkboxes/selections, 'delete' to remove selected items, 'return' to confirm. Cannot combine with thenType (use thenTypeSubmit instead for Return after typing)."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress }) => {
       const text = textParam ?? "";
       // Validate: must provide text OR (near+role) to identify target element
       if (!text && !near && !nearText) {
@@ -283,6 +285,12 @@ export function registerNativeUITools(server: McpServer) {
       }
       if ((scrollDirection || scrollStep !== undefined) && !scrollUntilFound) {
         return errorResult("scrollDirection/scrollStep require scrollUntilFound:true — they control how the window is scrolled during the scroll-and-retry search.");
+      }
+      if (setChecked !== undefined && (rightClick || tripleClick || hoverOnly || holdDuration !== undefined)) {
+        return errorResult("setChecked cannot combine with rightClick, tripleClick, hoverOnly, or holdDuration — it requires a normal click to toggle state.");
+      }
+      if (setChecked !== undefined && (clickCount ?? 1) > 1) {
+        return errorResult("setChecked cannot combine with count > 1 — count is for repeated clicks, setChecked is for idempotent single toggle.");
       }
       const t0 = Date.now();
 
@@ -518,6 +526,32 @@ export function registerNativeUITools(server: McpServer) {
           ...coordResult(cx, cy, ex, ey, ew, eh),
           ...(!elEnabled ? { enabled: false } : {}),
         }), ...extra);
+      }
+
+      // setChecked: read current toggle state; skip click if already correct
+      if (setChecked !== undefined) {
+        const vcx = ew > 0 ? ex + Math.round(ew / 2) : cx;
+        const vcy = eh > 0 ? ey + Math.round(eh / 2) : cy;
+        const readValScript =
+          `ObjC.import('ApplicationServices');var s=$.AXUIElementCreateSystemWide();var r=Ref();` +
+          `$.AXUIElementCopyElementAtPosition(s,${vcx},${vcy},r);` +
+          `var h=r[0];if(!h){'NOEL'}else{` +
+          `var vR=Ref();$.AXUIElementCopyAttributeValue(h,'AXValue',vR);` +
+          `var v=ObjC.unwrap(vR[0]);v===null||v===undefined?'NULL':String(v)}`;
+        const valR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", readValScript], { timeout: 2000 });
+        if (valR.exitCode === 0 && valR.stdout.trim() !== "NOEL" && valR.stdout.trim() !== "NULL") {
+          const rawVal = valR.stdout.trim();
+          const isChecked = rawVal === "1" || rawVal.toLowerCase() === "true";
+          if (isChecked === setChecked) {
+            const extra = await afterAction(wait, screenshot);
+            return textResult(JSON.stringify({
+              alreadyCorrect: true,
+              element: elText, role: axRole,
+              checked: isChecked,
+              ...coordResult(cx, cy, ex, ey, ew, eh),
+            }), ...extra);
+          }
+        }
       }
 
       // Build click command (holdDuration uses mousedown-wait-mouseup)
