@@ -76,12 +76,15 @@ export async function moveWindowToDisplay(appName: string, display: number): Pro
 
 // Resolve group shorthand to AX path fragment (no parent suffix).
 // Callers append "of window 1" or "of w" as needed.
+// resolveGroupPath returns an AppleScript expression that evaluates to the target container.
+// The expression assumes a variable `w` (the target window) is already defined in scope.
 export function resolveGroupPath(group: string): string {
   const g = group.toLowerCase().trim();
-  if (g === "toolbar") return "toolbar 1";
-  if (g === "sidebar") return "scroll area 1 of split group 1";
-  if (g === "content") return "scroll area 2 of split group 1";
-  return group; // direct AX role reference
+  if (g === "toolbar") return "toolbar 1 of w";
+  // "split group 1" is not valid AppleScript syntax — use UI element role filter instead
+  if (g === "sidebar") return "first UI element of (first UI element of w whose role is \"AXSplitGroup\") whose role is \"AXScrollArea\"";
+  if (g === "content") return "last UI element of (first UI element of w whose role is \"AXSplitGroup\") whose role is \"AXScrollArea\"";
+  return `${group} of w`; // direct AX role reference
 }
 
 export const axRoleMap: Record<string, string[]> = {
@@ -286,11 +289,13 @@ return "NOTFOUND_WITH_NEARBY" & lb & nearby
 end if
 return "NOTFOUND"`;
 
-  const winRef = `window ${winIdx ?? 1}`;
-  const scopeRef = group ? `${resolveGroupPath(group)} of ${winRef}` : winRef;
+  const winIdx1 = winIdx ?? 1;
+  // resolveGroupPath returns expressions that reference variable `w` (window)
+  const scopeRef = group ? resolveGroupPath(group) : "w";
 
   return `tell application "System Events"
 ${processLine}
+set w to window ${winIdx1}
 set allEls to entire contents of ${scopeRef}
 set matchIdx to 0
 set targetIdx to ${index ?? 0}
@@ -337,8 +342,8 @@ export function buildAXFindAllScript(opts: {
 }): string {
   const { processLine, text, roleFilter, group, window: winIdx, exact, maxItems = 20 } = opts;
   const roleCheck = buildAXRoleFilter(roleFilter);
-  const winRef = `window ${winIdx ?? 1}`;
-  const scopeRef = group ? `${resolveGroupPath(group)} of ${winRef}` : winRef;
+  const winIdx1 = winIdx ?? 1;
+  const scopeRef = group ? resolveGroupPath(group) : "w";
   const isRoleOnly = text === "";
   // Text-matching inner block (wrapped in the text+role check)
   const textCheckBody = isRoleOnly ? `-- role-only: collect any element passing role filter
@@ -380,6 +385,7 @@ end if
 end if`;
   return `tell application "System Events"
 ${processLine}
+set w to window ${winIdx1}
 set allEls to entire contents of ${scopeRef}
 set lb to ASCII character 10
 set results to ""
@@ -438,13 +444,14 @@ export async function resolveRegexToText(opts: {
   try { re = new RegExp(pattern, "i"); } catch { return { error: `Invalid regex: ${pattern}` }; }
 
   const roleCheck = buildAXRoleFilter(roleFilter);
-  const winRef = `window ${winIdx ?? 1}`;
-  const scopeRef = group ? `${resolveGroupPath(group)} of ${winRef}` : winRef;
+  const winIdx1 = winIdx ?? 1;
+  const scopeRef = group ? resolveGroupPath(group) : "w";
   const targetIdx = index ?? 0;
   const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
 
   const script = `tell application "System Events"
 ${processLine}
+set w to window ${winIdx1}
 set allEls to entire contents of ${scopeRef}
 set lb to ASCII character 10
 set res to ""
@@ -504,9 +511,11 @@ end tell`;
 // Used by ax_click and ax_action to show available elements when target not found.
 export async function axScanDiagnostic(opts: { app?: string; windowIndex?: number; group?: string }): Promise<string | null> {
   const { app, windowIndex = 1, group } = opts;
-  const scope = group ? `${resolveGroupPath(group)} of w` : "w";
+  // resolveGroupPath now returns complete expressions referencing `w`
+  const scope = group ? resolveGroupPath(group) : "w";
+  const procLine = buildAXProcessLine(app);
   // Also detect sheets/dialogs in parallel — common reason elements can't be found
-  const dialogScript = `tell application "System Events"\n${buildAXProcessLine(app)}\ntell process targetProc\n` +
+  const dialogScript = `tell application "System Events"\n${procLine}\n` +
     `set lb to ASCII character 10\nset res to ""\n` +
     `-- Check for sheets on the target window\ntry\nset w to window ${windowIndex}\n` +
     `set shts to every sheet of w\nif (count of shts) > 0 then\n` +
@@ -515,7 +524,7 @@ export async function axScanDiagnostic(opts: { app?: string; windowIndex?: numbe
     `-- Check for AXDialog windows (modal alerts)\ntry\nrepeat with w2 in windows\ntry\nif subrole of w2 is "AXDialog" then\n` +
     `set res to res & "DIALOG" & lb\ntry\nset btns to every button of w2\nrepeat with b in btns\ntry\nset res to res & "btn:" & name of b & lb\nend try\nend repeat\nend try\nend if\nend try\nend repeat\nend try\n` +
     `return res\nend tell\nend tell`;
-  const mainScript = `tell application "System Events"\n${buildAXProcessLine(app)}\ntell process targetProc\n` +
+  const mainScript = `tell application "System Events"\n${procLine}\n` +
     `set w to window ${windowIndex}\nset allEls to entire contents of ${scope}\n` +
     `set dlm to ASCII character 9\nset lb to ASCII character 10\nset res to ""\nset cnt to 0\n` +
     `repeat with el in allEls\nif cnt >= 15 then exit repeat\ntry\nset r to role of el as string\nset elText to ""\n` +

@@ -394,8 +394,7 @@ set focInfo to focR & focPosStr
 end if
 end if
 end try
-${groupScope ? `set scopeTarget to ${resolveGroupPath(groupScope)} of w
-set allEls to entire contents of scopeTarget` : "set allEls to entire contents of w"}
+${groupScope ? `set allEls to entire contents of ${resolveGroupPath(groupScope)}` : "set allEls to entire contents of w"}
 set elCount to count of allEls
 set output to ""
 set lb to ASCII character 10

@@ -602,7 +602,7 @@ export function registerNativeUITools(server: McpServer) {
         const pickScript = `tell application "System Events"
 ${buildAXProcessLine(app)}
 set w to window ${windowIndex ?? 1}
-set allEls to entire contents of ${group ? `${resolveGroupPath(group)} of w` : "w"}
+set allEls to entire contents of ${group ? resolveGroupPath(group) : "w"}
 set lb to ASCII character 10
 set searchStr to ${JSON.stringify(searchText)}
 set targetValue to ${JSON.stringify(value)}
