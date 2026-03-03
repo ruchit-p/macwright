@@ -54,13 +54,20 @@ async function simpleClickHandler(
   rawX: number, rawY: number, windowRelative: boolean | undefined,
   modifiers: string[] | undefined, app: string | undefined,
   wait: number | undefined, screenshot: boolean | undefined,
+  screenshotCoords?: boolean,
 ) {
   // Parallelize independent lookups: activate, resolve coords, get display bounds
-  const [appWarn, [x, y], displays] = await Promise.all([
+  const [appWarn, [rx, ry], displays] = await Promise.all([
     activateApp(app),
     resolveWindowRelative(rawX, rawY, app, windowRelative),
     getAllDisplayBounds(),
   ]);
+  let x = rx, y = ry;
+  if (screenshotCoords) {
+    const scale = displays[0].width / Math.min(displays[0].width, 1280);
+    x = Math.round(rawX * scale);
+    y = Math.round(rawY * scale);
+  }
   const args = buildCliclickArgs(`${cmd}:${x},${y}`, modifiers);
   const result = await execCommand("cliclick", args);
   if (result.exitCode !== 0) return errorResult(`${label} failed: ${result.stderr}${appWarn}`);
@@ -76,11 +83,14 @@ export function registerMouseTools(server: McpServer) {
     {
       title: "Click",
       description:
-        "Perform a left mouse click at the specified screen coordinates (x, y). Coordinates are in LOGICAL screen pixels (not screenshot pixels). If you captured a screenshot at 1280px width on a 1728px screen, multiply screenshot coords by 1728/1280 = 1.35. " +
+        "Perform a left mouse click at the specified screen coordinates (x, y). Coordinates are in LOGICAL screen pixels (not screenshot pixels). " +
+        "Use screenshotCoords:true to pass screenshot pixel coordinates directly — they will be automatically scaled to screen coordinates. " +
         "Use modifiers for Cmd-click (select multiple items), Shift-click (extend selection), etc.",
       inputSchema: z.object({
-        x: z.number().describe("X coordinate in screen pixels"),
-        y: z.number().describe("Y coordinate in screen pixels"),
+        x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, x/y are in screenshot pixel space (typically 1280px wide) and will be automatically scaled to logical screen coordinates. Eliminates the need to manually multiply by the scale factor shown in screenshot output."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner instead of absolute screen coordinates. Useful when working with known positions within a specific app window."),
         hitTest: z.boolean().optional()
@@ -96,18 +106,27 @@ export function registerMouseTools(server: McpServer) {
         ...afterActionSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, windowRelative, hitTest, holdDuration, count: clickCount, interval, modifiers, app, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, screenshotCoords, windowRelative, hitTest, holdDuration, count: clickCount, interval, modifiers, app, wait, screenshot }) => {
+      if (screenshotCoords && windowRelative) {
+        return errorResult("Cannot combine screenshotCoords with windowRelative — they are mutually exclusive coordinate modes.");
+      }
       if (holdDuration && (clickCount ?? 1) > 1) {
         return errorResult("Cannot combine holdDuration with count > 1 — holdDuration is for long-press, count is for rapid repeated clicks.");
       }
       if (interval !== undefined && (clickCount ?? 1) <= 1) {
         return errorResult("interval requires count > 1 — it controls delay between repeated clicks.");
       }
-      const [appWarn, [x, y], displays] = await Promise.all([
+      const [appWarn, [rx, ry], displays] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawX, rawY, app, windowRelative),
         getAllDisplayBounds(),
       ]);
+      let x = rx, y = ry;
+      if (screenshotCoords) {
+        const scale = displays[0].width / Math.min(displays[0].width, 1280);
+        x = Math.round(rawX * scale);
+        y = Math.round(rawY * scale);
+      }
       // Long-press: mousedown, wait, mouseup (instead of click)
       const clickCmd = holdDuration
         ? [`dd:${x},${y}`, `w:${holdDuration}`, `du:${x},${y}`]
@@ -152,8 +171,10 @@ export function registerMouseTools(server: McpServer) {
       description:
         "Perform a double left-click at the specified screen coordinates. Useful for opening files, selecting words, etc.",
       inputSchema: z.object({
-        x: z.number().describe("X coordinate in screen pixels"),
-        y: z.number().describe("Y coordinate in screen pixels"),
+        x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
@@ -161,8 +182,10 @@ export function registerMouseTools(server: McpServer) {
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, windowRelative, modifiers, app, wait, screenshot }) =>
-      simpleClickHandler("dc", "Double-clicked", x, y, windowRelative, modifiers, app, wait, screenshot)
+    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, wait, screenshot }) => {
+      if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
+      return simpleClickHandler("dc", "Double-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords);
+    }
   );
 
   server.registerTool(
@@ -172,8 +195,10 @@ export function registerMouseTools(server: McpServer) {
       description:
         "Perform a right-click (context menu click) at the specified screen coordinates.",
       inputSchema: z.object({
-        x: z.number().describe("X coordinate in screen pixels"),
-        y: z.number().describe("Y coordinate in screen pixels"),
+        x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
@@ -181,8 +206,10 @@ export function registerMouseTools(server: McpServer) {
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, windowRelative, modifiers, app, wait, screenshot }) =>
-      simpleClickHandler("rc", "Right-clicked", x, y, windowRelative, modifiers, app, wait, screenshot)
+    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, wait, screenshot }) => {
+      if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
+      return simpleClickHandler("rc", "Right-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords);
+    }
   );
 
   server.registerTool(
@@ -192,8 +219,10 @@ export function registerMouseTools(server: McpServer) {
       description:
         "Perform a triple-click at the specified screen coordinates. Selects an entire line or paragraph in text editors and text fields.",
       inputSchema: z.object({
-        x: z.number().describe("X coordinate in screen pixels"),
-        y: z.number().describe("Y coordinate in screen pixels"),
+        x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
@@ -201,8 +230,10 @@ export function registerMouseTools(server: McpServer) {
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, windowRelative, modifiers, app, wait, screenshot }) =>
-      simpleClickHandler("tc", "Triple-clicked", x, y, windowRelative, modifiers, app, wait, screenshot)
+    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, wait, screenshot }) => {
+      if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
+      return simpleClickHandler("tc", "Triple-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords);
+    }
   );
 
   server.registerTool(
