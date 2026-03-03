@@ -63,6 +63,20 @@ async function omniParserClickFallback(
   }
 }
 
+// Minimal key-code map for thenPress/thenKey in ax_click. Only named keys; single chars use keystroke.
+const AX_KEY_CODES: Record<string, number> = {
+  "return": 36, "enter": 76, "tab": 48, "space": 49, "delete": 51, "backspace": 51,
+  "esc": 53, "escape": 53, "fwd-delete": 117, "forward-delete": 117,
+  "arrow-up": 126, "arrow-down": 125, "arrow-left": 123, "arrow-right": 124,
+  "home": 115, "end": 119, "page-up": 116, "page-down": 121,
+};
+function buildPressKeyAS(key: string, processCtx?: string): string {
+  const lower = key.toLowerCase();
+  const kc = AX_KEY_CODES[lower];
+  const action = kc !== undefined ? `key code ${kc}` : `keystroke ${JSON.stringify(lower)}`;
+  return `tell application "System Events"\n${processCtx ? `tell ${processCtx}\n` : ""}${action}${processCtx ? "\nend tell" : ""}\nend tell`;
+}
+
 // Handle axRetryLoop error with optional screenshot and diagnostic scan
 async function axErrorWithScreenshot(
   r: { error: ReturnType<typeof errorResult> },
@@ -195,9 +209,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("After clicking, type this text into the focused element. Uses clipboard paste (Cmd+V) for reliable Unicode support. Overwrites clipboard. Cannot combine with hoverOnly, rightClick, or holdDuration."),
         thenTypeSubmit: z.boolean().optional()
           .describe("If true along with thenType, press Return after typing to submit. Useful for search fields and dialogs."),
+        thenPress: z.string().optional()
+          .describe("After clicking, press this named key. Named keys: return, tab, space, delete, backspace, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, enter. Single characters also work (e.g. 'a'). Use 'space' to toggle checkboxes/selections, 'delete' to remove selected items, 'return' to confirm. Cannot combine with thenType (use thenTypeSubmit instead for Return after typing)."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress }) => {
       const text = textParam ?? "";
       // Validate: must provide text OR (near+role) to identify target element
       if (!text && !near && !nearText) {
@@ -216,6 +232,12 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (thenTypeSubmit && thenType === undefined) {
         return errorResult("thenTypeSubmit requires thenType — provide text to type before submitting.");
+      }
+      if (thenPress !== undefined && thenType !== undefined) {
+        return errorResult("Cannot combine thenPress and thenType — use thenTypeSubmit:true to press Return after typing, or use thenPress alone for other keys.");
+      }
+      if (thenPress !== undefined && (hoverOnly || rightClick || holdDuration !== undefined)) {
+        return errorResult("thenPress cannot combine with hoverOnly, rightClick, or holdDuration — element must be clicked normally first.");
       }
       if (waitForGone !== undefined && hoverOnly) {
         return errorResult("waitForGone requires a click — it cannot be combined with hoverOnly.");
@@ -610,6 +632,16 @@ end tell`;
         await new Promise(r => setTimeout(r, 100));
       }
 
+      // thenPress: press a named key after clicking (for toggle, delete, confirm, navigation)
+      let thenPressed: string | undefined;
+      if (thenPress !== undefined) {
+        await new Promise(r => setTimeout(r, 100)); // brief settle after click
+        const pressScript = buildPressKeyAS(thenPress, app ? `process ${JSON.stringify(app)}` : undefined);
+        await execCommand("/usr/bin/osascript", ["-e", pressScript], { timeout: 3000 });
+        thenPressed = thenPress;
+        await new Promise(r => setTimeout(r, 80));
+      }
+
       // Parallelize: post-click verify (direct AX hit-test at known coords) + afterAction (both independent reads)
       const verifyPromise = verify
         ? (async (): Promise<Record<string, unknown> | undefined> => {
@@ -659,6 +691,7 @@ end tell`;
         ...(retryInfo ? { autoRetry: retryInfo } : {}),
         ...(scrollStepsUsed > 0 ? { scrolledSteps: scrollStepsUsed } : {}),
         ...(thenTyped !== undefined ? { thenTyped, submitted: thenTypeSubmit === true } : {}),
+        ...(thenPressed !== undefined ? { thenPressed } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
       }), ...extra);
