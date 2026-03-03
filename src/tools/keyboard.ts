@@ -442,6 +442,12 @@ export function registerKeyboardTools(server: McpServer) {
       if (screenshotCoords && !at) {
         return errorResult("screenshotCoords requires at — it scales the at x/y coordinates from screenshot pixels to screen pixels. Without at, screenshotCoords has no effect.");
       }
+      if (sequence && sequence.length > 0 && count > 1) {
+        return errorResult("Cannot combine sequence with count > 1 — sequence runs each step once. To repeat the whole sequence, call press_key multiple times or expand the sequence array.");
+      }
+      if (sequence && sequence.length > 0 && rawModifiers && rawModifiers.length > 0) {
+        return errorResult("Cannot combine sequence with modifiers — each step in sequence uses combo notation (e.g. 'cmd+a'). Add modifiers inline to each step instead.");
+      }
 
       let appWarn = "";
       // Click at coordinates to focus target before keypress
