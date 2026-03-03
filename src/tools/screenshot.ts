@@ -208,6 +208,9 @@ export function registerScreenshotTools(server: McpServer) {
       if (windowIndex !== undefined && !app) {
         return errorResult("window requires app — the window index selects which of the app's windows to capture. Without app, there is no window list to index into. Add app, or omit window to capture the full screen.");
       }
+      if (quality !== undefined && format === "png") {
+        return errorResult("quality only applies to jpg format — PNG is lossless and ignores quality. Use format:'jpg' with quality, or omit quality for PNG.");
+      }
       if (screenshotCoords && x === undefined) {
         return errorResult("screenshotCoords requires x/y/width/height region params — it scales screenshot pixel coords to screen coords for region capture.");
       }
