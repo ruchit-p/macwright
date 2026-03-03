@@ -128,6 +128,15 @@ export function registerNativeUITools(server: McpServer) {
       if (regexMatch && !text) {
         return errorResult("regex mode requires a non-empty text pattern.");
       }
+      if (near && index !== undefined) {
+        return errorResult("Cannot combine near and index — near picks by proximity so index-based disambiguation is redundant and would be silently ignored.");
+      }
+      if (near && scrollToVisible) {
+        return errorResult("Cannot combine near and scrollToVisible — near mode collects all matches at once and does not support scrolling individual elements into view.");
+      }
+      if (near && waitEnabled) {
+        return errorResult("Cannot combine near and waitEnabled — near mode cannot retry the enabled-state check after initial proximity search.");
+      }
       const t0 = Date.now();
       // Regex mode: resolve pattern to exact text first
       let searchText = text;
@@ -415,6 +424,9 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (exact && regexMatch) {
         return errorResult("Cannot combine exact and regex — regex already resolves to an exact match internally.");
+      }
+      if (near && index !== undefined) {
+        return errorResult("Cannot combine near and index — near picks by proximity so index-based disambiguation is redundant and would be silently ignored.");
       }
       const t0 = Date.now();
       // Regex mode: resolve pattern to exact text first
