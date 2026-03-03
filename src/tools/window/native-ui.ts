@@ -493,7 +493,13 @@ export function registerNativeUITools(server: McpServer) {
             } else {
               resolvedIndex = bestIdx;
             }
+          } else if (!text) {
+            // Role-only near: elements exist but none within radius — fail fast with helpful error
+            return errorResult(`No ${roleFilter || "element"} found within ${nearRadius}px of (${nearX}, ${nearY}). ${tokens.length} ${roleFilter || "element"}(s) found but all are outside the radius. Try increasing near.radius.`);
           }
+        } else if (!text) {
+          // Role-only near: no elements of this role found at all in the AX tree
+          return errorResult(`No ${roleFilter || "element"} found in ${app || "frontmost app"} for role-only near mode. Check the app is running and the role filter is correct.`);
         }
       }
       // Pick mode: open popup menu and select option by title

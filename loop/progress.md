@@ -658,8 +658,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 818 | native-ui.ts | **FEAT**: ax_action optional text — text-free mode (text omitted) requires near+role. Enables "click nearest checkbox/button by position without knowing its label". Validates regex+empty text. Consistent with ax_click optional text (813) | Phase 4 |
 | 819 | progress.md, MEMORY.md | **DOCS**: update docs for iterations 815-818 (wait_for_ui near, ax_action near, timeout diagnostics, optional text) | Phase 5 |
 | 820 | native-ui.ts | **FIX**: ax_action near role-only mode index mismatch — when text="" and nearest element has a label, extract that label + compute correct same-text index instead of using wrong all-elements index. Label-free near now errors helpfully. Fix text="" + pick validation | Phase 4 |
+| 821 | menu.ts | **FEAT**: click_menu_item search checks 2 levels of submenus — previously only 1. Now finds items like 'Edit > Find > Find Next' when searching 'Find Next'. Returns SUB2 format with full 4-element path | Phase 2 |
 
-## Current Iteration: 820
+## Current Iteration: 821
 
 ## Key Lessons
 
