@@ -905,8 +905,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1074 | dialog.ts | **IMPROVE**: navigate_file_dialog `submit` param — press Return after navigating to confirm the main Save/Open dialog button. Complete workflow: path+filename+submit:true does directory navigation + filename entry + dialog confirm in one call |
 | 1075 | native-ui.ts | **FIX**: ax_action stepTo overshoot bug — added pre-check (ensureValue pattern) that reads current value BEFORE any action and returns `{alreadyAtTarget:true,stepsUsed:0}` if already at/past target. Previous code had dead `alreadyAtTarget` check reading from `lines[11]` which was never populated (readBeforeAction only set for trackChange, which conflicts with stepTo). Cleaned up the dead code in the stepTo loop. |
 | 1076 | dialog.ts | **FEAT**: dismiss_sheet + navigate_file_dialog `confirmText`/`confirmGoneText` — after dismissing a dialog or navigating a file dialog, poll AX tree until text APPEARS or DISAPPEARS. Completes confirmText coverage for all dialog tools. Useful: dismiss save dialog → wait for "Saved" indicator; navigate file dialog → confirm directory name appears. |
+| 1077 | shell.ts | **FEAT**: run_shell `outputFilter` param — filter stdout lines by case-insensitive regex. E.g. `outputFilter:'python'` filters `ps aux` to only Python processes. `filterStderr:true` also filters stderr. Applied after tail, before truncation. Useful for verbose commands where you only care about specific lines. |
 
-## Current Iteration: 1076
+## Current Iteration: 1077
 
 ## Key Lessons
 

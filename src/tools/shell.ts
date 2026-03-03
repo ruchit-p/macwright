@@ -80,6 +80,10 @@ export function registerShellTools(server: McpServer) {
           .describe("Max bytes per output stream (stdout/stderr) before truncation. Default 51200 (50KB). Increase for commands with large output."),
         tail: z.number().int().min(1).max(1000).optional()
           .describe("Only return the last N lines of stdout. Useful for log files and long output."),
+        outputFilter: z.string().optional()
+          .describe("Regex pattern (case-insensitive) to filter stdout: only lines matching the pattern are returned. E.g. outputFilter:'python' filters 'ps aux' to Python processes. Cannot combine with tail (tail is applied first if both). Also filters stderr if filterStderr:true."),
+        filterStderr: z.boolean().optional()
+          .describe("If true, also apply outputFilter to stderr lines. Default: only filters stdout. Requires outputFilter."),
         retries: z.number().int().min(1).max(10).optional()
           .describe("Retry command up to N times if it exits with non-zero code. 2s delay between retries. Useful for flaky network commands."),
         wait: z.number().optional()
@@ -102,12 +106,15 @@ export function registerShellTools(server: McpServer) {
           .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to frontmost app."),
       }),
     },
-    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, retries, wait, notify, screenshot, verifyChange, confirmText: shellConfirmText, confirmTextTimeout: shellConfirmTextTimeout, confirmGoneText: shellConfirmGoneText, confirmGoneTextTimeout: shellConfirmGoneTextTimeout, confirmApp }) => {
+    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, outputFilter, filterStderr, retries, wait, notify, screenshot, verifyChange, confirmText: shellConfirmText, confirmTextTimeout: shellConfirmTextTimeout, confirmGoneText: shellConfirmGoneText, confirmGoneTextTimeout: shellConfirmGoneTextTimeout, confirmApp }) => {
       if (shellConfirmTextTimeout !== undefined && shellConfirmText === undefined) {
         return errorResult("confirmTextTimeout requires confirmText.");
       }
       if (shellConfirmGoneTextTimeout !== undefined && shellConfirmGoneText === undefined) {
         return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
+      }
+      if (filterStderr && !outputFilter) {
+        return errorResult("filterStderr requires outputFilter — provide a regex pattern to filter with.");
       }
       // Validate background mode conflicts
       if (background) {
@@ -153,6 +160,20 @@ export function registerShellTools(server: McpServer) {
         const lines = result.stdout.split("\n");
         if (lines.length > tail) {
           result.stdout = `... (${lines.length - tail} lines omitted)\n` + lines.slice(-tail).join("\n");
+        }
+      }
+
+      // Apply outputFilter: keep only lines matching the regex pattern (case-insensitive)
+      if (outputFilter) {
+        let filterRe: RegExp;
+        try { filterRe = new RegExp(outputFilter, "i"); } catch { return errorResult(`outputFilter: invalid regex pattern: ${outputFilter}`); }
+        if (result.stdout) {
+          const filtered = result.stdout.split("\n").filter(l => filterRe.test(l));
+          result.stdout = filtered.join("\n");
+        }
+        if (filterStderr && result.stderr) {
+          const filteredErr = result.stderr.split("\n").filter(l => filterRe.test(l));
+          result.stderr = filteredErr.join("\n");
         }
       }
 
