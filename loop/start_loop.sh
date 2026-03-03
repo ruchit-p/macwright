@@ -73,6 +73,14 @@ EXECUTION RULES:
 - If stuck on a task for 2 attempts, skip it and try the next.
 - Create skills as you discover useful patterns — add to .claude/skills/ for future sessions.
 
+MANDATORY TESTING RULE:
+- After implementing ANY code change, you MUST actually test it using the MCP tools.
+- You have access to macwright tools directly in this session (screenshot, ax_click, read_ui, etc.).
+- Test the EXACT new feature/param you added — invoke the tool with the new params and verify the output.
+- If the tool call fails or returns unexpected results, FIX the code, rebuild, and retest BEFORE committing.
+- Do NOT commit untested code. Build success (npm run build) is necessary but NOT sufficient.
+- Log test results (PASS/FAIL + what you observed) in progress.md alongside the implementation notes.
+
 Update loop/progress.md with iteration number, task, approach (native vs scripting), result, and insights.
 
 You must keep recursively improving and iterating until max iterations is reached.\" --max-iterations $MAX_ITERATIONS"

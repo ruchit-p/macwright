@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, textResult, errorResult, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
 import { axTextExtractAS, buildAXProcessLine } from "./window/ax-helpers.js";
 import { wakeDisplay } from "../utils/capture.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
@@ -357,9 +357,15 @@ export function registerScreenshotTools(server: McpServer) {
         timeout: z.number().optional().default(60000).describe("Max wait time for OmniParser in ms (default 60s)"),
         axAnnotate: z.boolean().optional()
           .describe("If true, cross-reference visual elements with nearby AX (Accessibility API) labels. Adds 'axLabel' field to elements that have a matching AX label within 60px. Useful for SwiftUI controls that show up visually but lack AX labels."),
+        clickAfter: z.string().optional()
+          .describe("After parsing, click the element best matching this text (case-insensitive substring, searched across label/caption/nearbyText/axLabel). Prefer shorter/exact matches. Returns 'clickedElement' with coords in result. Eliminates the need for a separate click() call after screen_parse."),
+        rightClickAfter: z.string().optional()
+          .describe("After parsing, right-click the best matching element (like clickAfter but right-click). Useful for opening context menus on visually-detected elements. Returns 'clickedElement'."),
+        doubleClickAfter: z.string().optional()
+          .describe("After parsing, double-click the best matching element (like clickAfter but double-click). Useful for opening files/apps in Finder or activating items. Returns 'clickedElement'."),
       }),
     },
-    async ({ app, window: windowIndex, display, x, y, width, height, screenshotCoords, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate }) => {
+    async ({ app, window: windowIndex, display, x, y, width, height, screenshotCoords, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate, clickAfter, rightClickAfter, doubleClickAfter }) => {
       // Validate partial region — all 4 params must be provided together
       const regionParams = [x !== undefined, y !== undefined, width !== undefined, height !== undefined];
       if (regionParams.some(Boolean) && !regionParams.every(Boolean)) {
@@ -532,6 +538,42 @@ export function registerScreenshotTools(server: McpServer) {
           });
         }
 
+        // clickAfter / rightClickAfter / doubleClickAfter: find best matching element and interact
+        const clickMode = clickAfter ? "c" : rightClickAfter ? "rc" : doubleClickAfter ? "dc" : null;
+        const clickTarget = clickAfter ?? rightClickAfter ?? doubleClickAfter;
+        let clickedElement: Record<string, unknown> | null = null;
+        let clickWarning: string | undefined;
+        if (clickMode && clickTarget) {
+          if ([clickAfter, rightClickAfter, doubleClickAfter].filter(Boolean).length > 1) {
+            return errorResult("Cannot combine clickAfter, rightClickAfter, and doubleClickAfter — choose one click mode.");
+          }
+          const needle = clickTarget.toLowerCase();
+          let bestScore = Infinity;
+          for (const el of elements) {
+            const texts = [el.label, el.caption, el.nearbyText, el.axLabel]
+              .filter(Boolean)
+              .map((t) => (t as string).toLowerCase());
+            for (const t of texts) {
+              if (t.includes(needle)) {
+                // Prefer exact matches and shorter labels (fewer extraneous chars)
+                const score = t === needle ? 0 : t.length - needle.length;
+                if (score < bestScore) {
+                  bestScore = score;
+                  clickedElement = el;
+                }
+                break; // found in this element, no need to check other text fields
+              }
+            }
+          }
+          if (clickedElement) {
+            // Activate app first so clicks register on the right window
+            if (app) await activateApp(app);
+            await execCommand("cliclick", [`${clickMode}:${clickedElement.x},${clickedElement.y}`]);
+          } else {
+            clickWarning = `No element matching "${clickTarget}" found in parsed results (${elements.length} elements checked)`;
+          }
+        }
+
         // Group by type for summary
         const textCount = elements.filter((e) => e.type === "text").length;
         const iconCount = elements.filter((e) => e.type === "icon").length;
@@ -548,6 +590,8 @@ export function registerScreenshotTools(server: McpServer) {
         if (hasRegion) output.region = app ? { app, x, y, width, height } : { x, y, width, height };
         if (displayBounds) output.display = { number: display, ...displayBounds };
         if (filter !== "all" || textFilter) output.totalUnfiltered = totalBefore;
+        if (clickedElement) output.clickedElement = { x: clickedElement.x, y: clickedElement.y, label: clickedElement.label ?? clickedElement.caption ?? clickedElement.nearbyText ?? clickedElement.axLabel };
+        if (clickWarning) output.clickWarning = clickWarning;
 
         const content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];
         // Include raw screenshot if requested (before annotated image for visual context)
