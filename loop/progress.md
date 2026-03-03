@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 891
+## Current Iteration: 894
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -731,6 +731,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 887 | mouse.ts, scroll.ts | **FIX**: extend window-based screenshotCoords scaling to move_mouse, drag, hover_and_wait, inspect_element, scroll — all now use win.x + ss_px × (win.width/1280) when app specified; falls back to global scale if window bounds unavailable | Phase 5 |
 | 886 | mouse.ts | **FIX**: click/double_click/right_click/triple_click screenshotCoords+app used wrong global scale — now uses window-based scaling (screen_x = win.x + ss_x × win.width/1280). Before: (625,158,app:'Safari') → (844,213) wrong; After: → (630,243) correct. getWindowBounds() parallelized with activateApp. | Phase 5 |
 | 885 | Phase 3 tests | **VERIFY**: Finder file management (open Finder → Desktop via ax_click → Cmd+Shift+N new folder → type_text rename → Cmd+Delete trash). Web form (DuckDuckGo: safari_url → screenshot → click at computed screen coords → type_text → return → verified results). All native, no scripting. | Phase 3 |
+| 892 | read-ui.ts | **IMPROVE**: read_ui `hint` field when filters return 0 results — role-only: "No 'button' elements. Available: text(12), button(5)"; text filter: "No buttons matching 'Submit'. Available: 'Save', 'Cancel'"; empty AX tree: suggests screen_parse | Phase 5 |
+| 893 | native-ui.ts | **FEAT**: ax_click `waitForGone` param — after clicking, polls AX tree every 300ms until element disappears. Returns {gone:true, goneAfterMs:N}. Confirms click triggered navigation/modal-close/deletion. Phase 4 verify_action pattern. | Phase 4 |
+| 894 | native-ui.ts | **FEAT**: ax_action `waitForGone` param — same as ax_click, for press/confirm actions. Validates only applies to press/confirm (not setValue/pick/etc.) | Phase 4 |
 
 ## Key Lessons
 
