@@ -153,6 +153,18 @@ export function registerSafariPageReadingTools(server: McpServer) {
       if (viewport && selector) {
         return errorResult("Cannot use both viewport:true and selector. Use viewport:true for full-page visible text, or selector to extract from a specific element.");
       }
+      if (section && !selector) {
+        return errorResult("section requires selector — it extracts content from a heading element to the next same-level heading. Without selector, there is no heading to start from (e.g. selector:'h2', text:'History', section:true).");
+      }
+      if (all && !selector) {
+        return errorResult("all requires selector — it returns text from ALL elements matching the selector. Without selector, there is nothing to match against (e.g. selector:'p', all:true).");
+      }
+      if (all && section) {
+        return errorResult("Cannot combine all and section — section extracts content from a single heading element, all returns text from multiple matching elements. Use one or the other.");
+      }
+      if (timeout && !selector) {
+        return errorResult("timeout requires selector — it waits for the selector element to appear before extracting text. Without selector, there is no element to wait for.");
+      }
       if (viewport) {
         const jsCode = `(function(){var vh=window.innerHeight;var _ct=document.querySelector("main")||document.querySelector("article")||document.querySelector("[role='main']")||document.body;var _ss=[];_ct.querySelectorAll("script,style,noscript").forEach(function(s){_ss.push({e:s,p:s.parentNode,n:s.nextSibling});s.remove()});var _fc=new Map();function _isFixed(el){if(_fc.has(el))return _fc.get(el);var p=el;while(p&&p!==_ct){var ps=getComputedStyle(p).position;if(ps==="fixed"||ps==="sticky"){_fc.set(el,true);return true}if(_fc.has(p)){var r2=_fc.get(p);_fc.set(el,r2);return r2}p=p.parentElement}_fc.set(el,false);return false}var _ch=null;var _allH=_ct.querySelectorAll("h1,h2,h3");for(var _hi=0;_hi<_allH.length;_hi++){if(_isFixed(_allH[_hi]))continue;var _ht=(_allH[_hi].innerText||"").replace(/\\s+/g," ").trim();if(!_ht)continue;var _hr=_allH[_hi].getBoundingClientRect();if(_hr.bottom<=0){_ch=_ht.slice(0,80)}else if(_hr.top<vh&&_hr.height>0){_ch=_ht.slice(0,80);break}else{break}}var _els=_ct.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,td,th,pre,blockquote,figcaption,dt,dd,span.mw-headline,div.mw-heading");var _tx=[];var _len=0;for(var i=0;i<_els.length&&_len<${maxLength};i++){if(_isFixed(_els[i]))continue;var r=_els[i].getBoundingClientRect();if(r.bottom>0&&r.top<vh&&r.height>0){var t=(_els[i].innerText||"").replace(/[ \\t]+/g," ").replace(/\\n{3,}/g,"\\n\\n").trim();if(t.length>5&&!_tx.includes(t)){_tx.push(t);_len+=t.length}}}_ss.forEach(function(s){if(s.n)s.p.insertBefore(s.e,s.n);else s.p.appendChild(s.e)});var o={viewport:true,scrollY:Math.round(window.scrollY),elements:_tx.length};if(_ch)o.currentHeading=_ch;var _nh=null;for(var _ni=0;_ni<_allH.length;_ni++){if(_isFixed(_allH[_ni]))continue;var _nht=(_allH[_ni].innerText||"").replace(/\\s+/g," ").trim();if(!_nht)continue;var _nr=_allH[_ni].getBoundingClientRect();if(_nr.top>=vh){_nh=_nht.slice(0,80);break}}if(_nh)o.nextHeading=_nh;var sh=document.documentElement.scrollHeight;var mx=sh-vh;o.position=mx<=0?"fits":window.scrollY<=0?"top":(window.scrollY+vh>=sh-1?"bottom":Math.round(window.scrollY/mx*100)+"%");var text=_tx.join("\\n").slice(0,${maxLength});return JSON.stringify({meta:o,text:text})})()`;
         const result = await runSafariJS(jsCode, 10000);
