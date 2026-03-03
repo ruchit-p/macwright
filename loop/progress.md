@@ -870,8 +870,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1043 | mouse.ts | **FEAT**: drag `verifyChange` — screen hash before/after drag to detect UI changes | Phase 4 |
 | 1044 | menu.ts | **FEAT**: click_menu_item `verifyChange` — screen hash before/after menu click to detect UI changes. Only click mode | Phase 4 |
 | 1045 | mouse.ts + shell.ts | **FEAT**: hover_and_wait + run_shell `verifyChange` — screen hash before/after to detect UI changes. hover_and_wait: parallelizes getAllDisplayBounds+captureScreenHash. run_shell: cannot combine with background | Phase 4 |
+| 1046 | mouse.ts | **FEAT**: move_mouse `verifyChange` — screen hash before/after mouse move to detect hover-triggered UI changes (highlights, tooltips, menu reveals). Parallelized with activateApp+getAllDisplayBounds. Completes verifyChange coverage across all mouse tools | Phase 4 |
 
-## Current Iteration: 1045
+## Current Iteration: 1046
 
 ## Key Lessons
 

@@ -304,11 +304,13 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         screenshotCoords: z.boolean().optional()
           .describe("If true, x/y are in screenshot pixel coordinates (max 1280px wide) and will be auto-scaled to screen coordinates. Mutually exclusive with windowRelative."),
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after moving the mouse to detect whether the UI changed (hover highlights, tooltip appearance, etc.). Returns screenChanged:bool in result. Adds ~400ms overhead."),
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, dx, dy, steps, duration, windowRelative, screenshotCoords, app, wait, screenshot }) => {
+    async ({ x, y, dx, dy, steps, duration, windowRelative, screenshotCoords, verifyChange: moveVerifyChange, app, wait, screenshot }) => {
       if (x === undefined && y === undefined && dx === undefined && dy === undefined) {
         return errorResult("Provide x/y (absolute) or dx/dy (relative) coordinates.");
       }
@@ -327,10 +329,11 @@ export function registerMouseTools(server: McpServer) {
       if (duration !== undefined && !steps) {
         return errorResult("duration requires steps — it controls total time for smooth movement.");
       }
-      const [appWarn, displays, wbMove] = await Promise.all([
+      const [appWarn, displays, wbMove, moveBeforeHash] = await Promise.all([
         activateApp(app),
         getAllDisplayBounds(),
         (screenshotCoords && app) ? getWindowBounds(app) : Promise.resolve(null),
+        moveVerifyChange ? captureScreenHash() : Promise.resolve(""),
       ]);
       const [resolvedX, resolvedY] = await resolveWindowRelative(x ?? 0, y ?? 0, app, windowRelative && x !== undefined);
       let finalX = windowRelative && x !== undefined ? resolvedX : (x ?? 0);
@@ -372,10 +375,16 @@ export function registerMouseTools(server: McpServer) {
         if (result.exitCode !== 0) return errorResult(`Move mouse failed: ${result.stderr}`);
       }
       const extra = await afterAction(wait, screenshot);
+      let moveChangeNote = "";
+      if (moveVerifyChange && moveBeforeHash) {
+        await new Promise(r => setTimeout(r, 300));
+        const afterHash = await captureScreenHash();
+        moveChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== moveBeforeHash}`;
+      }
       const warn = coordWarning(finalX, finalY, displays);
       const relNote = (dx !== undefined || dy !== undefined) ? ` (relative: dx=${dx ?? 0}, dy=${dy ?? 0})` : "";
       const smoothNote = steps ? ` (smooth: ${steps} steps)` : "";
-      return textResult(`Moved mouse to (${finalX}, ${finalY})${relNote}${smoothNote}${warn}${appWarn}`, ...extra);
+      return textResult(`Moved mouse to (${finalX}, ${finalY})${relNote}${smoothNote}${moveChangeNote}${warn}${appWarn}`, ...extra);
     }
   );
 
