@@ -976,9 +976,11 @@ end tell`;
           .describe("Retry timeout in ms for thenClickText lookup (default: 2000ms)."),
         verifyChange: z.boolean().optional()
           .describe("If true, take a screenshot before and after the action and compare them. Returns {screenChanged:bool} indicating whether any visual change was detected. Adds ~400ms overhead."),
+        thenScroll: z.number().optional()
+          .describe("After performing the action, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after pressing a disclosure triangle (scroll to see new items)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, pickIndex, pickRegex, count, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -1776,6 +1778,21 @@ end tell`;
         await new Promise(r => setTimeout(r, 80));
       }
 
+      // thenScroll: scroll at element center after action
+      let axThenScrolled: number | undefined;
+      if (axThenScroll !== undefined && hasCoordsLines) {
+        const elCx = parseInt(lines[5], 10), elCy = parseInt(lines[6], 10);
+        if (!isNaN(elCx) && !isNaN(elCy)) {
+          await new Promise(r => setTimeout(r, 80));
+          const scrollAmt = -axThenScroll;
+          await execCommand("cliclick", [`m:${elCx},${elCy}`]);
+          const scrollScr = `ObjC.import('CoreGraphics');var ev=$.CGEventCreateScrollWheelEvent(null,1,2,${scrollAmt},0);$.CGEventPost($.kCGHIDEventTap,ev);`;
+          await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", scrollScr], { timeout: 3000 });
+          axThenScrolled = axThenScroll;
+          await new Promise(r => setTimeout(r, 80));
+        }
+      }
+
       const extra = await afterAction(wait, screenshot);
       // Build result value based on element type and action
       const resultValue: Record<string, unknown> = {};
@@ -1819,6 +1836,7 @@ end tell`;
         ...(thenPressed !== undefined ? { thenPressed } : {}),
         ...(axThenTyped !== undefined ? { thenTyped: axThenTyped, submitted: axThenTypeSubmit === true } : {}),
         ...(axThenClicked !== undefined ? { thenClicked: axThenClicked } : {}),
+        ...(axThenScrolled !== undefined ? { thenScrolled: axThenScrolled } : {}),
         ...(axScreenChanged !== undefined ? { screenChanged: axScreenChanged } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
