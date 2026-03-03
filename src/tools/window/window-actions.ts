@@ -91,6 +91,9 @@ export function registerWindowActionTools(server: McpServer) {
       if (closeAll && save) {
         return errorResult("Cannot combine 'all' with 'save' — 'all' closes every window without save-dialog handling. Close windows individually with save to handle unsaved documents.");
       }
+      if (title && windowIndex) {
+        return errorResult("Cannot combine title and window — they are mutually exclusive window selectors. Use title to close by title substring, or window to close by index (1-based). When both are provided, window would be silently ignored.");
+      }
       // Close all windows
       if (closeAll) {
         const allScript = `tell application "System Events"
@@ -158,6 +161,9 @@ end tell`;
       }),
     },
     async ({ app, window: windowIndex, title, restore, wait: waitMs, screenshot }) => {
+      if (title && windowIndex) {
+        return errorResult("Cannot combine title and window — they are mutually exclusive window selectors. Use title to target by title substring, or window to target by index (1-based). When both are provided, window would be silently ignored.");
+      }
       const actionLine = restore
         ? `set value of attribute "AXMinimized" of w to false`
         : `click (first button of w whose subrole is "AXMinimizeButton")`;
@@ -188,6 +194,9 @@ end tell`;
       }),
     },
     async ({ app, window: windowIndex, title, wait: waitMs, screenshot }) => {
+      if (title && windowIndex) {
+        return errorResult("Cannot combine title and window — they are mutually exclusive window selectors. Use title to target by title substring, or window to target by index (1-based). When both are provided, window would be silently ignored.");
+      }
       const r = await runWindowAction(app, `click (first button of w whose subrole is "AXFullScreenButton")`, "toggle fullscreen", title, windowIndex);
       if (!("winTitle" in r)) return r;
       const extra = await afterAction(waitMs ?? 700, screenshot);
