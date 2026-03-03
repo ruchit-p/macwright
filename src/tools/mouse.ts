@@ -10,7 +10,7 @@ function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
     }
   }
   const main = displays[0];
-  return ` (WARNING: coords outside all displays — main is ${main.width}×${main.height}. If using screenshot coords, convert: screen_x = screenshot_x / scale)`;
+  return ` (WARNING: coords outside all displays — main is ${main.width}×${main.height}. If using screenshot pixel coords, pass screenshotCoords:true to auto-scale.)`;
 }
 
 const modifiersSchema = z.array(z.enum(["cmd", "ctrl", "alt", "shift", "fn"])).optional()
@@ -314,14 +314,17 @@ export function registerMouseTools(server: McpServer) {
       title: "Drag",
       description:
         "Click and drag from one screen coordinate to another. Useful for moving windows, selecting text regions, drawing, etc. " +
+        "Use screenshotCoords:true to pass screenshot pixel coords directly (auto-scaled to screen coordinates). " +
         "Use modifiers for Opt-drag (copy files in Finder), Cmd-drag (rearrange items), etc.",
       inputSchema: z.object({
-        startX: z.number().describe("Starting X coordinate"),
+        startX: z.number().describe("Starting X coordinate (screen pixels, or screenshot pixels if screenshotCoords:true)"),
         startY: z.number().describe("Starting Y coordinate"),
         endX: z.number().optional().describe("Ending X coordinate (absolute). Omit if using dx/dy."),
         endY: z.number().optional().describe("Ending Y coordinate (absolute). Omit if using dx/dy."),
-        dx: z.number().optional().describe("Relative horizontal offset from startX (alternative to endX). Positive = right."),
-        dy: z.number().optional().describe("Relative vertical offset from startY (alternative to endY). Positive = down."),
+        dx: z.number().optional().describe("Relative horizontal offset from startX (alternative to endX). Positive = right. Not scaled by screenshotCoords."),
+        dy: z.number().optional().describe("Relative vertical offset from startY (alternative to endY). Positive = down. Not scaled by screenshotCoords."),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, startX/startY and endX/endY are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
         steps: z.number().int().min(2).max(50).optional()
           .describe("Number of intermediate mouse-move steps during drag. More steps = smoother drag. Useful for sliders, drawing, and drag-sensitive UIs. Default: instant (no intermediate steps)."),
         duration: z.number().int().min(50).max(5000).optional()
@@ -333,23 +336,35 @@ export function registerMouseTools(server: McpServer) {
         ...afterActionSchema,
       }),
     },
-    async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, steps, duration, windowRelative, modifiers, app, wait, screenshot }) => {
+    async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, screenshotCoords, steps, duration, windowRelative, modifiers, app, wait, screenshot }) => {
+      if (screenshotCoords && windowRelative) {
+        return errorResult("Cannot combine screenshotCoords with windowRelative — they are mutually exclusive coordinate modes.");
+      }
       if ((rawEndX !== undefined || rawEndY !== undefined) && (dx !== undefined || dy !== undefined)) {
         return errorResult("Cannot combine endX/endY (absolute) with dx/dy (relative). Use one or the other.");
       }
       if (rawEndX === undefined && rawEndY === undefined && dx === undefined && dy === undefined) {
         return errorResult("Provide endX/endY (absolute) or dx/dy (relative) for drag destination.");
       }
-      const [appWarn, [startX, startY], displays] = await Promise.all([
+      const [appWarn, [rawResolvedStartX, rawResolvedStartY], displays] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawStartX, rawStartY, app, windowRelative),
         getAllDisplayBounds(),
       ]);
+      let startX = rawResolvedStartX, startY = rawResolvedStartY;
+      let scaledEndX = rawEndX, scaledEndY = rawEndY;
+      if (screenshotCoords) {
+        const scale = displays[0].width / Math.min(displays[0].width, 1280);
+        startX = Math.round(rawStartX * scale);
+        startY = Math.round(rawStartY * scale);
+        if (rawEndX !== undefined) scaledEndX = Math.round(rawEndX * scale);
+        if (rawEndY !== undefined) scaledEndY = Math.round(rawEndY * scale);
+      }
       // Resolve end coordinates from absolute or relative
-      const winOffsetX = startX - rawStartX; // 0 if not windowRelative
-      const winOffsetY = startY - rawStartY;
-      const finalEndX = rawEndX !== undefined ? (rawEndX + winOffsetX) : (startX + (dx ?? 0));
-      const finalEndY = rawEndY !== undefined ? (rawEndY + winOffsetY) : (startY + (dy ?? 0));
+      const winOffsetX = screenshotCoords ? 0 : (startX - rawStartX); // 0 if not windowRelative
+      const winOffsetY = screenshotCoords ? 0 : (startY - rawStartY);
+      const finalEndX = scaledEndX !== undefined ? (scaledEndX + winOffsetX) : (startX + (dx ?? 0));
+      const finalEndY = scaledEndY !== undefined ? (scaledEndY + winOffsetY) : (startY + (dy ?? 0));
       // Auto-compute steps from duration if duration set but steps not
       const effectiveSteps = steps ?? (duration ? Math.max(2, Math.round(duration / 30)) : undefined);
       // Build drag commands: dd:start, [dm:mid...], du:end — then wrap with modifier kd:/ku:
