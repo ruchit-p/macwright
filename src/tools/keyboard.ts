@@ -182,6 +182,9 @@ export function registerKeyboardTools(server: McpServer) {
       if (screenshotCoords && !at) {
         return errorResult("screenshotCoords requires at — it scales the at x/y coordinates from screenshot pixels to screen pixels. Without at, screenshotCoords has no effect.");
       }
+      if (clear && position) {
+        return errorResult("Cannot combine clear and position — clear selects all (Cmd+A) before typing, making position (jump to start/end) pointless. Use clear to replace all content, or position to insert at a specific location without clearing.");
+      }
 
       // Focus target app if specified
       const appWarn = await activateApp(app);
