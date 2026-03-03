@@ -37,6 +37,9 @@ export function registerSystemTools(server: McpServer) {
       if (noEnter && waitForApp) {
         return errorResult("noEnter:true prevents Enter from being pressed, so waitForApp would always timeout. Remove one of them.");
       }
+      if (waitTimeout !== undefined && !waitForApp) {
+        return errorResult("waitTimeout requires waitForApp — it controls how long to wait for the app to become frontmost. Without waitForApp, waitTimeout has no effect. Add waitForApp with the app name, or remove waitTimeout.");
+      }
       // Single AppleScript: Cmd+Space → type query → wait → optional arrow-down → Enter
       const delaySeconds = (delay / 1000).toFixed(2);
       const arrowDowns = (resultIndex && resultIndex > 0)
