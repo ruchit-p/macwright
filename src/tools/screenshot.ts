@@ -333,6 +333,8 @@ export function registerScreenshotTools(server: McpServer) {
         "Use this for native app automation or anti-bot websites where DOM-based tools can't work. " +
         "Requires OmniParser server running on port 8650. " +
         "Text elements have 'label' (OCR). Icon elements have 'caption' (Florence-2 AI description — often accurate for UI buttons/labels like 'About', 'Storage') and 'nearbyText' (closest OCR text). " +
+        "Each element has x/y (center) and 'bounds' {x,y,width,height} (full bounding box in screen pixels). " +
+        "Icon elements: x/y center is the center of the combined icon+label bbox. For clicking the icon itself (e.g., to double-click a file), use bounds.y + bounds.height*0.3 as the icon center (top third). " +
         "Use 'app' param to auto-capture a specific app's window (avoids edge-bleed from other windows). " +
         "Use 'text' filter to search across labels, captions, nearbyText, and axLabel. Use minTextLength to filter OCR noise. " +
         "Use 'axAnnotate:true' to cross-reference visual elements with Accessibility API labels — adds 'axLabel' and 'axRole' fields to elements near an AX label (within 60px). Useful for SwiftUI controls that are visually detected but lack AX metadata.",
@@ -461,6 +463,15 @@ export function registerScreenshotTools(server: McpServer) {
             x: screenCx,
             y: screenCy,
           };
+          // Expose bounding box as screen-pixel bounds for precise sub-element clicking
+          // bbox is [x1,y1,x2,y2] in ratio format (0-1). Icon elements: top of bbox is the icon, bottom is label text.
+          if (el.bbox && el.bbox.length === 4) {
+            const bx = Math.round(regionX + el.bbox[0] * regionW);
+            const by = Math.round(regionY + el.bbox[1] * regionH);
+            const bw = Math.round((el.bbox[2] - el.bbox[0]) * regionW);
+            const bh = Math.round((el.bbox[3] - el.bbox[1]) * regionH);
+            entry.bounds = { x: bx, y: by, width: bw, height: bh };
+          }
           if (el.type === "text" && el.label) entry.label = el.label;
           // Include Florence-2 caption for icons — marked separately since AI-generated
           if (el.type === "icon" && el.label) entry.caption = el.label;
@@ -543,6 +554,7 @@ export function registerScreenshotTools(server: McpServer) {
         const clickTarget = clickAfter ?? rightClickAfter ?? doubleClickAfter;
         let clickedElement: Record<string, unknown> | null = null;
         let clickWarning: string | undefined;
+        let actualClickX = 0, actualClickY = 0;
         if (clickMode && clickTarget) {
           if ([clickAfter, rightClickAfter, doubleClickAfter].filter(Boolean).length > 1) {
             return errorResult("Cannot combine clickAfter, rightClickAfter, and doubleClickAfter — choose one click mode.");
@@ -568,7 +580,16 @@ export function registerScreenshotTools(server: McpServer) {
           if (clickedElement) {
             // Activate app first so clicks register on the right window
             if (app) await activateApp(app);
-            await execCommand("cliclick", [`${clickMode}:${clickedElement.x},${clickedElement.y}`]);
+            // For doubleClick on icon elements: use top-third of bounds as icon center
+            // (OmniParser bbox covers icon+label; icon is in the upper portion)
+            actualClickX = clickedElement.x as number;
+            actualClickY = clickedElement.y as number;
+            if (clickMode === "dc" && clickedElement.type === "icon" && clickedElement.bounds) {
+              const b = clickedElement.bounds as { x: number; y: number; width: number; height: number };
+              actualClickX = Math.round(b.x + b.width / 2);
+              actualClickY = Math.round(b.y + b.height * 0.3);
+            }
+            await execCommand("cliclick", [`${clickMode}:${actualClickX},${actualClickY}`]);
           } else {
             clickWarning = `No element matching "${clickTarget}" found in parsed results (${elements.length} elements checked)`;
           }
@@ -590,7 +611,7 @@ export function registerScreenshotTools(server: McpServer) {
         if (hasRegion) output.region = app ? { app, x, y, width, height } : { x, y, width, height };
         if (displayBounds) output.display = { number: display, ...displayBounds };
         if (filter !== "all" || textFilter) output.totalUnfiltered = totalBefore;
-        if (clickedElement) output.clickedElement = { x: clickedElement.x, y: clickedElement.y, label: clickedElement.label ?? clickedElement.caption ?? clickedElement.nearbyText ?? clickedElement.axLabel };
+        if (clickedElement) output.clickedElement = { clickedAt: { x: actualClickX, y: actualClickY }, label: clickedElement.label ?? clickedElement.caption ?? clickedElement.nearbyText ?? clickedElement.axLabel };
         if (clickWarning) output.clickWarning = clickWarning;
 
         const content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];

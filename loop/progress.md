@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 916
+## Current Iteration: 917
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -742,6 +742,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 900 | system.ts | **FEAT**: wait_for_ui `typeAfter`+`submitAfter` — after finding element, click it and type text. Handles Unicode via clipboard. submitAfter presses Enter. Eliminates round trip for "dialog → type" pattern. | Phase 3 |
 | 907 | native-ui.ts | **FEAT**: ax_read_table `scrollToRow` — AXScrollToVisible before reading position coords. Ensures click/doubleClick work for rows currently scrolled off-screen. 200ms settle delay. | Phase 4 |
 | 910 | ax-helpers.ts/read-ui.ts/native-ui.ts | **FIX**: group:'sidebar'/'content' — "split group 1" is reserved AppleScript → -2741. Now uses `UI element whose role` filter. Also fixed: all callers appended extra `of w`; resolveGroupPath now self-contained. Also fixed: axScanDiagnostic had same tell-block triple-nesting bug. Tests: read_ui(group:'sidebar') and ax_click(group:'sidebar') PASS. | Phase 4 |
+| 917 | screenshot.ts | **FEAT**: screen_parse elements now include `bounds` {x,y,width,height} — full bounding box in screen pixels from OmniParser bbox. Fixes doubleClickAfter accuracy: icon elements use top-third of bounds (bounds.y + height×0.3) instead of element center (which lands on label text). TESTED: doubleClickAfter:"Screenshot" correctly opened Preview. clickedElement output now shows actual clickedAt:{x,y}. Description updated with icon-clicking guidance. | Phase 5 |
 | 916 | screenshot.ts | **FEAT**: screen_parse `clickAfter`/`rightClickAfter`/`doubleClickAfter` params — after parsing, finds best matching element (by label/caption/nearbyText/axLabel) and clicks/right-clicks/double-clicks it. Activates app before clicking. Eliminates separate click() call for parse-and-interact workflows. TESTED: clickAfter:"Desktop" navigated Finder sidebar; doubleClickAfter:"Screenshot" opened Preview at AX-verified coords. INSIGHT: OmniParser icon elements are centered at label text position (below icon); for accurate double-click on file icons, use AX coords (cx=316,cy=208 vs OmniParser y=234). | Phase 5 |
 | 915 | system.ts | **IMPROVE**: navigate_system_pref clears search after navigating — Cmd+F then Escape dismisses search bar completely, returning System Settings to clean sidebar state with section selected. Screenshot now shows all categories instead of search results. | Phase 5 |
 | 914 | system.ts | **FIX**: navigate_system_pref use cliclick instead of AppleScript `click el` — AX press on AXStaticText is silently ignored by SwiftUI; now returns FOUND+coords from AppleScript and TypeScript calls cliclick for real mouse event. Tested: Wi-Fi/Displays/Bluetooth all navigate correctly. Previously reported "CLICKED" but right panel never updated. | Phase 4 |
