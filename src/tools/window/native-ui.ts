@@ -193,6 +193,8 @@ export function registerNativeUITools(server: McpServer) {
           .describe("After clicking, wait for this text to DISAPPEAR from the AX tree — confirms the click cleared/dismissed a UI element (e.g. a status badge, loading text, or modal label). Inverse of confirmText. Returns {confirmGone:true, confirmGoneAfterMs:N} or {confirmGone:false} on timeout. Cannot combine with waitForGone."),
         confirmGoneTextTimeout: z.number().optional()
           .describe("Timeout in ms for confirmGoneText polling (default 3000ms)."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the same 'app' as the click target. Use when clicking in one app triggers a UI change in a different app (e.g. clicking a link opens Finder, clicking a dialog button updates a status bar in another window)."),
         near: z.object({
           x: z.number().describe("X coordinate (screen pixels by default, or screenshot pixels if screenshotCoords:true)"),
           y: z.number().describe("Y coordinate"),
@@ -250,7 +252,7 @@ export function registerNativeUITools(server: McpServer) {
           .describe("After clicking, read this named AX attribute from the clicked element. Returns {thenReadAttr, thenReadAttrValue} in result. E.g. thenReadAttr:'AXValue' reads value after clicking a radio/checkbox; thenReadAttr:'AXURL' reads URL after clicking a link. Runs JXA hit-test at element center."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, confirmGoneText, confirmGoneTextTimeout, near, nearText, nearTextExact, region, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, thenPressKeys, ifExists, thenClickText, thenClickExact, thenClickTimeout, verifyChange, thenScroll, thenReadAttr: clickThenReadAttr }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, confirmGoneText, confirmGoneTextTimeout, confirmApp: axClickConfirmApp, near, nearText, nearTextExact, region, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, thenPressKeys, ifExists, thenClickText, thenClickExact, thenClickTimeout, verifyChange, thenScroll, thenReadAttr: clickThenReadAttr }) => {
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -768,12 +770,12 @@ export function registerNativeUITools(server: McpServer) {
 
       // confirmText: poll until a DIFFERENT element appears in the AX tree (post-click verification)
       const confirmInfo = confirmText !== undefined
-        ? await pollAXConfirmText(confirmText, { app, timeoutMs: confirmTextTimeout, window: windowIndex, group })
+        ? await pollAXConfirmText(confirmText, { app: axClickConfirmApp ?? app, timeoutMs: confirmTextTimeout, window: windowIndex, group })
         : undefined;
 
       // confirmGoneText: poll until a DIFFERENT element DISAPPEARS from the AX tree (post-click verification)
       const confirmGoneInfo = confirmGoneText !== undefined
-        ? await pollAXConfirmGoneText(confirmGoneText, { app, timeoutMs: confirmGoneTextTimeout, window: windowIndex, group })
+        ? await pollAXConfirmGoneText(confirmGoneText, { app: axClickConfirmApp ?? app, timeoutMs: confirmGoneTextTimeout, window: windowIndex, group })
         : undefined;
 
       // autoRetry: for binary-state elements (checkbox/radio/tab/disclosure), detect click misses.
@@ -1100,6 +1102,8 @@ end tell`;
           .describe("After performing the action, poll the AX tree until this text DISAPPEARS — confirms the action dismissed/cleared a UI element. Inverse of confirmText. Returns {confirmGone:bool, confirmGoneAfterMs?:N}. Cannot combine with waitForGone."),
         confirmGoneTextTimeout: z.number().optional()
           .describe("Timeout in ms for confirmGoneText polling (default 3000ms)."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the same 'app' as the action target. Use when the action in one app triggers a UI change in a different app."),
         ifExists: z.boolean().optional()
           .describe("If true, return {exists:false} instead of an error when the element is not found. Useful for conditional actions: perform an action only if the element is currently present. On success, result includes exists:true."),
         thenClickText: z.string().optional()
@@ -1114,7 +1118,7 @@ end tell`;
           .describe("After performing the action, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after pressing a disclosure triangle (scroll to see new items)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, region: axRegion, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenPressKeys: axThenPressKeys, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, valueMode, thenReadAttr: axThenReadAttr, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, confirmGoneText: axConfirmGoneText, confirmGoneTextTimeout: axConfirmGoneTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, region: axRegion, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenPressKeys: axThenPressKeys, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, valueMode, thenReadAttr: axThenReadAttr, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, confirmGoneText: axConfirmGoneText, confirmGoneTextTimeout: axConfirmGoneTextTimeout, confirmApp: axActionConfirmApp, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -2114,12 +2118,12 @@ end tell`;
 
       // confirmText: poll until a different element appears in the AX tree (post-action verification)
       const axConfirmInfo = axConfirmText !== undefined
-        ? await pollAXConfirmText(axConfirmText, { app, timeoutMs: axConfirmTextTimeout, window: windowIndex, group })
+        ? await pollAXConfirmText(axConfirmText, { app: axActionConfirmApp ?? app, timeoutMs: axConfirmTextTimeout, window: windowIndex, group })
         : undefined;
 
       // confirmGoneText: poll until a DIFFERENT element DISAPPEARS from the AX tree (post-action verification)
       const axConfirmGoneInfo = axConfirmGoneText !== undefined
-        ? await pollAXConfirmGoneText(axConfirmGoneText, { app, timeoutMs: axConfirmGoneTextTimeout, window: windowIndex, group })
+        ? await pollAXConfirmGoneText(axConfirmGoneText, { app: axActionConfirmApp ?? app, timeoutMs: axConfirmGoneTextTimeout, window: windowIndex, group })
         : undefined;
 
       // parseAXVal: convert raw AX string value to typed JS value based on role
