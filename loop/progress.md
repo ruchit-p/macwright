@@ -848,7 +848,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1023 | native-ui.ts | **FEAT**: ax_action `thenReadAttr` — after action completes, JXA hit-test at element coords reads named AX attribute. Returns {thenReadAttr, thenReadAttrValue} | Phase 5 |
 | 1024 | native-ui.ts | **FEAT**: ax_click `thenReadAttr` — after click, JXA hit-test at element coords reads named AX attribute. Returns {thenReadAttr, thenReadAttrValue}. Mirrors ax_action thenReadAttr | Phase 5 |
 
-## Current Iteration: 1024
+| 1025 | system.ts | **FEAT**: wait_for_ui `thenReadAttr` — after element found, read named AX attribute via JXA hit-test at center coords. Returns {thenReadAttr, thenReadAttrValue}. Cannot combine with gone | Phase 5 |
+| 1026 | system.ts | **FEAT**: wait_for_ui `thenScroll` — scroll N lines at element center after finding it. CGEvent scroll. Returns {thenScrolled:N}. Cannot combine with gone or scrollUntilFound | Phase 4 |
+| 1027 | system.ts | **FEAT**: wait_for_ui `thenPressKeys` — press sequence of named keys after element found (found path). Cannot combine with thenPress | Phase 3 |
+| 1028 | system.ts | **FEAT**: wait_for_ui `thenPressKeys` in gone path — press key sequence when element disappears | Phase 3 |
+| 1029 | system.ts | **FEAT**: wait_for_ui `verifyChange` — screen hash comparison before/after wait condition. Returns screenChanged:bool in both found and gone paths | Phase 4 |
+
+## Current Iteration: 1029
 
 ## Key Lessons
 

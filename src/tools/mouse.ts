@@ -3,6 +3,7 @@ import { z } from "zod";
 import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, type DisplayBounds } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
 import { buildAXFindScript, buildAXProcessLine, axRetryLoop, resolveWindowTitle } from "./window/ax-helpers.js";
+import { buildPressKeyAS } from "./window/native-ui.js";
 
 function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
   for (const d of displays) {
@@ -527,6 +528,8 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true, thenClickText uses exact match instead of substring."),
         thenClickTimeout: z.number().optional()
           .describe("Timeout in ms for thenClickText element lookup (default 2000ms)."),
+        thenPressKeys: z.array(z.string()).optional()
+          .describe("After hovering and waiting, press a sequence of named keys in order (80ms between each). E.g. thenPressKeys:['tab','return'] to navigate after hover-revealed focus. Cannot combine with thenClickText."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         window: z.number().int().min(1).optional()
@@ -536,8 +539,11 @@ export function registerMouseTools(server: McpServer) {
         app: appSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app, thenClickText, thenClickExact, thenClickTimeout }) => {
+    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app, thenClickText, thenClickExact, thenClickTimeout, thenPressKeys }) => {
       if (!hoverText && rawX === undefined) return errorResult("Provide x/y coordinates or text (AX element label) to hover over.");
+      if (thenPressKeys !== undefined && thenClickText !== undefined) {
+        return errorResult("Cannot combine thenPressKeys and thenClickText — both are post-hover actions. Use one or the other.");
+      }
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
       if (windowRelative && !app) {
         return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
@@ -623,6 +629,17 @@ export function registerMouseTools(server: McpServer) {
         }
       }
 
+      // thenPressKeys: press sequence of named keys after hovering
+      let hoverThenPressedKeys: string[] | undefined;
+      if (thenPressKeys !== undefined && thenPressKeys.length > 0) {
+        await new Promise(r => setTimeout(r, 100));
+        for (const key of thenPressKeys) {
+          await execCommand("/usr/bin/osascript", ["-e", buildPressKeyAS(key, app ? `process ${JSON.stringify(app)}` : undefined)], { timeout: 3000 });
+          await new Promise(r => setTimeout(r, 80));
+        }
+        hoverThenPressedKeys = thenPressKeys;
+      }
+
       // Parallelize: axHitTest (if requested) + screenshot (both are read-only post-hover queries)
       const [hitData, extra] = await Promise.all([
         axRead ? axHitTest(hoverX, hoverY) : Promise.resolve(null),
@@ -632,7 +649,8 @@ export function registerMouseTools(server: McpServer) {
       const warn = coordWarning(hoverX, hoverY, displays);
       const locDesc = hoverText ? `"${hoverText}" (${hoverX}, ${hoverY})` : `(${hoverX}, ${hoverY})`;
       const thenClickedNote = thenClicked ? `\nClicked: "${thenClicked}"` : "";
-      return textResult(`Hovered at ${locDesc} and waited ${hoverDelay}ms${warn}${axInfo}${thenClickedNote}${axFoundNote}`, ...extra);
+      const thenPressedNote = hoverThenPressedKeys ? `\nPressed keys: ${hoverThenPressedKeys.join(",")}` : "";
+      return textResult(`Hovered at ${locDesc} and waited ${hoverDelay}ms${warn}${axInfo}${thenClickedNote}${thenPressedNote}${axFoundNote}`, ...extra);
     }
   );
 
