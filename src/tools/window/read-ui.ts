@@ -91,9 +91,11 @@ export function registerReadUITool(server: McpServer) {
           .describe("Lines to scroll per step when collectAll:true. Default: 5. Increase for faster collection on long lists, decrease for precision."),
         collectAllMaxSteps: z.number().int().min(1).max(100).optional()
           .describe("Max scroll steps for collectAll. Default: 20 (stops earlier if no new elements found). Total scroll ≈ collectAllStep × collectAllMaxSteps lines."),
+        includeHelp: z.boolean().optional()
+          .describe("If true, read the AXHelp (tooltip) attribute for each element and include it as a 'help' field in the output. Also enables filtering by help text via the 'text' filter. Slightly slower (~5-10ms per element). Useful for discovering toolbar button tooltips without hovering."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps, includeHelp }) => {
       const t0 = Date.now();
 
       // Resolve windowTitle → windowIndex if needed
@@ -337,6 +339,10 @@ end tell`;
       // Use AppleScript with `entire contents` — much faster than JXA per-element IPC
       // Each element gets position (x,y) and size (w,h) appended as tab-delimited fields
       const winIdx = windowIndex ?? 1;
+      // Help text (tooltip) reading code — injected when includeHelp:true
+      const helpAS = includeHelp
+        ? `set helpH to ""\ntry\nset helpH to help of el as string\nend try\nif helpH is not missing value and helpH is not "" and helpH does not contain (ASCII character 10) then\nset helpH to dlm & "H:" & helpH\nelse\nset helpH to ""\nend if\nset output to output & line_ & posStr & enStr & helpH & lb`
+        : `set output to output & line_ & posStr & enStr & lb`;
       const script = `tell application "System Events"
 ${buildAXProcessLine(app)}
 set appName to name
@@ -661,7 +667,7 @@ set p to position of el
 set s to size of el
 set posStr to dlm & (item 1 of p as string) & dlm & (item 2 of p as string) & dlm & (item 1 of s as string) & dlm & (item 2 of s as string)
 end try
-set output to output & line_ & posStr & enStr & lb
+${helpAS}
 end if
 end try
 end repeat
@@ -718,6 +724,7 @@ end tell`;
         cx?: number; cy?: number;
         enabled?: boolean;
         focused?: boolean;
+        help?: string;
       };
       const roleMap: Record<string, string> = {
         T: "text", B: "button", C: "checkbox", I: "input",
@@ -788,6 +795,10 @@ end tell`;
           }
           const disabledIdx = coordStart + (parts.length >= coordStart + 4 ? 4 : 0);
           if (parts[disabledIdx] === "D") el.enabled = false;
+          // Look for help text (H: prefix) appended after disabled flag
+          for (let pi = disabledIdx; pi < parts.length; pi++) {
+            if (parts[pi]?.startsWith("H:")) { el.help = parts[pi].slice(2); break; }
+          }
           if (fp && el.x === fp.x && el.y === fp.y && el.width === fp.w && el.height === fp.h) {
             el.focused = true;
           }
@@ -850,7 +861,7 @@ end tell`;
           try {
             const re = new RegExp(textFilter, "i");
             filtered = filtered.filter((e) =>
-              re.test(e.text) || re.test(e.placeholder || "") || re.test(e.label || "")
+              re.test(e.text) || re.test(e.placeholder || "") || re.test(e.label || "") || re.test(e.help || "")
             );
           } catch {
             return errorResult(`Invalid regex: ${textFilter}`);
@@ -861,9 +872,10 @@ end tell`;
             const t = e.text.toLowerCase();
             const p = e.placeholder?.toLowerCase() || "";
             const l = e.label?.toLowerCase() || "";
+            const h = e.help?.toLowerCase() || "";
             return exactMatch
-              ? (t === lower || p === lower || l === lower)
-              : (t.includes(lower) || p.includes(lower) || l.includes(lower));
+              ? (t === lower || p === lower || l === lower || h === lower)
+              : (t.includes(lower) || p.includes(lower) || l.includes(lower) || h.includes(lower));
           });
         }
       }
