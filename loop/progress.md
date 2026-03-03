@@ -914,3 +914,22 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Problem**: `display + x/y/width/height` was silently ignored in both `screenshot` and `screen_parse` tools (display was dropped when region params were present). This was inconsistent with `app + display` and `app + region` which both already errorResult. The documentation said "Ignored if region params are set" but there was no warning to the user.
 - **Fix**: Added `if (display && x !== undefined)` → `errorResult(...)` in both screenshot and screen_parse handlers. Message explains that region coordinates are already in absolute screen space (spanning all displays) so display is redundant and conflicting.
 - **Commit**: `[loop-880] fix: screenshot+screen_parse display+region silently ignored display — now errors (consistent with app+display and app+region validation)`
+
+### Iteration 877
+- **Task**: Fix screenshot + screen_parse app+region silent failure  
+- **Problem**: When `x/y/width/height` region provided WITH `app`, the `app` param was silently ignored. The check `if (app && x === undefined)` only activates when x is NOT set. If x IS set, app is dropped without warning.
+- **Fix**: Added `if (app && x !== undefined) → errorResult(...)` after the `app && display` check in both `screenshot` and `screen_parse` handlers.
+- **Commit**: `[loop-877] fix: screenshot+screen_parse app+region silent failure`
+
+### Iteration 878
+- **Task**: Fix safari_js iframe+await silent failure  
+- **Problem**: When `iframe` param was set and code contained top-level `await`, `hasAwait` was forced false (`const hasAwait = !iframe && ...`). Async handling was silently skipped, causing confusing runtime behavior.
+- **Fix**: Added early validation: `if (iframe && scanTopLevel(trimmed, (_ch, i, s) => !!s.slice(i).match(/^await[\s(]/))) → errorResult(...)`.
+- **Commit**: `[loop-878] fix: safari_js iframe+await silently skipped async`
+
+### Iteration 879
+- **Task**: Fix get_page_text text without selector; get_element_attr all+index silent failures  
+- **Problem 1**: `get_page_text` with `text` filter but no `selector` silently ignored `text`, returning all body text.
+- **Problem 2**: `get_element_attr` with `all:true` + `index` silently ignored `index` — `all` branch ran first.
+- **Fix**: Added errorResult for both cases with clear explanations of what params work together.
+- **Commit**: `[loop-879] fix: get_page_text text without selector silently ignored; get_element_attr all+index silently ignored index`
