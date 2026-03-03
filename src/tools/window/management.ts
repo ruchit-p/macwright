@@ -402,6 +402,10 @@ JSON.stringify(result);
       if (center && layoutModes.length > 0) {
         return errorResult(`Cannot combine center with ${layoutModes.join("/")} — layout modes position the window on one side; center would conflict.`);
       }
+      if (layoutModes.length > 0 && (x !== undefined || y !== undefined || width !== undefined || height !== undefined)) {
+        const coordsProvided = [x !== undefined && "x", y !== undefined && "y", width !== undefined && "width", height !== undefined && "height"].filter(Boolean);
+        return errorResult(`Cannot combine ${layoutModes[0]} with ${coordsProvided.join("/")} — layout modes compute their own bounds (${layoutModes[0]} fills a screen region); manual coordinates would be silently overridden. Remove the manual coordinates, or remove the layout mode.`);
+      }
       if (display !== undefined && layoutModes.length === 0 && !center) {
         return errorResult("display requires a layout mode — it controls which screen half/third/quarter/maximize/center uses. Without a layout mode, display has no effect. Add half/third/quarter/maximize/center, or move the window with focus_window(display:N) instead.");
       }
