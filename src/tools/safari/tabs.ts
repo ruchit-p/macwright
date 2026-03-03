@@ -38,6 +38,9 @@ export function registerSafariTabTools(server: McpServer) {
       }),
     },
     async ({ action, index, url, waitUntil, wait, screenshot }) => {
+      if (waitUntil && (action === "list" || action === "close")) {
+        return errorResult(`waitUntil is only supported for action='new' and 'select' — not '${action}'. Remove waitUntil or use a different action.`);
+      }
       let script: string;
 
       if (action === "list") {
