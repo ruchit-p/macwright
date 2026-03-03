@@ -32,6 +32,8 @@ export function registerReadUITool(server: McpServer) {
           .describe("Target window by title substring instead of index. E.g. windowTitle:'My Document' reads the window whose title contains 'My Document'. Cannot combine with 'window'."),
         role: z.string().optional()
           .describe("Filter by role: 'text', 'button', 'input', 'search', 'checkbox', 'popup', 'slider', 'radio', 'image', 'link', 'progress', 'disclosure' (expand/collapse triangles), 'tab' (tab control items), 'stepper' (AXStepper number spinners with up/down controls). 'search' targets AXSearchField; 'input' matches text fields, text areas, and search fields."),
+        roles: z.array(z.string()).optional()
+          .describe("Filter to multiple role types at once. E.g. roles:['button','checkbox'] returns both buttons and checkboxes. Same role names as 'role' param. Cannot combine with 'role'. More specific than interactiveOnly when you want a subset of interactive elements."),
         text: z.string().optional()
           .describe("Filter elements by text (case-insensitive substring match)"),
         exact: z.boolean().optional()
@@ -95,7 +97,7 @@ export function registerReadUITool(server: McpServer) {
           .describe("If true, read the AXHelp (tooltip) attribute for each element and include it as a 'help' field in the output. Also enables filtering by help text via the 'text' filter. Slightly slower (~5-10ms per element). Useful for discovering toolbar button tooltips without hovering."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps, includeHelp }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, roles: rolesFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps, includeHelp }) => {
       const t0 = Date.now();
 
       // Resolve windowTitle → windowIndex if needed
@@ -113,8 +115,11 @@ export function registerReadUITool(server: McpServer) {
       if (exactMatch && regexMatch) {
         return errorResult("Cannot combine exact and regex — regex already does pattern matching.");
       }
-      if (focusedOnly && (roleFilter || textFilter || exactMatch || regexMatch || groupScope || boundsFilter || nearFilter || interactiveOnly || countOnly || valueFilter || checkedFilter !== undefined || enabledFilter !== undefined)) {
-        return errorResult("focusedOnly returns only the focused element — cannot combine with role, text, exact, regex, group, bounds, near, interactiveOnly, countOnly, valueFilter, checked, or enabled filters.");
+      if (roleFilter && rolesFilter && rolesFilter.length > 0) {
+        return errorResult("Cannot combine role and roles — use one or the other. 'role' filters to a single type; 'roles' filters to multiple types at once.");
+      }
+      if (focusedOnly && (roleFilter || rolesFilter || textFilter || exactMatch || regexMatch || groupScope || boundsFilter || nearFilter || interactiveOnly || countOnly || valueFilter || checkedFilter !== undefined || enabledFilter !== undefined)) {
+        return errorResult("focusedOnly returns only the focused element — cannot combine with role, roles, text, exact, regex, group, bounds, near, interactiveOnly, countOnly, valueFilter, checked, or enabled filters.");
       }
       if (countOnly && (sort || offset !== undefined || compact)) {
         return errorResult("countOnly returns element counts only — cannot combine with sort, offset, or compact.");
@@ -187,8 +192,8 @@ export function registerReadUITool(server: McpServer) {
       }
 
       // List top-level groups mode — incompatible with element filters
-      if (groupScope === "list" && (textFilter || roleFilter || regexMatch)) {
-        return errorResult("group:'list' discovers available groups — cannot be combined with text/role/regex filters. Use a specific group name (e.g. group:'toolbar 1') to filter within a group.");
+      if (groupScope === "list" && (textFilter || roleFilter || rolesFilter || regexMatch)) {
+        return errorResult("group:'list' discovers available groups — cannot be combined with text/role/roles/regex filters. Use a specific group name (e.g. group:'toolbar 1') to filter within a group.");
       }
       if (groupScope === "list") {
         const winIdx = windowIndex ?? 1;
@@ -852,6 +857,10 @@ end tell`;
         const r = roleFilter.toLowerCase();
         filtered = filtered.filter((e) => e.type === r);
       }
+      if (rolesFilter && rolesFilter.length > 0) {
+        const roleSet = new Set(rolesFilter.map(r => r.toLowerCase()));
+        filtered = filtered.filter((e) => roleSet.has(e.type));
+      }
       if (interactiveOnly) {
         const interactive = new Set(["button", "input", "checkbox", "popup", "slider", "radio", "menu", "link", "disclosure", "tab", "stepper"]);
         filtered = filtered.filter((e) => interactive.has(e.type));
@@ -1029,24 +1038,27 @@ end tell`;
         const dButtons = colonIdx2 > 0 ? buttonPart.slice(colonIdx2 + 1).split(", ").filter(b => b.length > 0) : [];
         output.dialog = { detected: true, buttons: dButtons, ...(textPart ? { message: textPart } : {}) };
       }
-      if (roleFilter || textFilter || checkedFilter !== undefined || enabledFilter !== undefined || valueFilter || boundsFilter || nearFilter || interactiveOnly) output.totalUnfiltered = elements.length;
+      if (roleFilter || rolesFilter || textFilter || checkedFilter !== undefined || enabledFilter !== undefined || valueFilter || boundsFilter || nearFilter || interactiveOnly) output.totalUnfiltered = elements.length;
 
       // Hint when filters yield no results — helps diagnose why
       if (filtered.length === 0) {
-        const hasFilters = !!(roleFilter || textFilter || checkedFilter !== undefined || enabledFilter !== undefined || valueFilter || interactiveOnly);
+        const hasFilters = !!(roleFilter || rolesFilter || textFilter || checkedFilter !== undefined || enabledFilter !== undefined || valueFilter || interactiveOnly);
         if (elements.length === 0) {
           output.hint = "AX tree returned no elements — app may use custom rendering (Electron, game engine, etc.). Try screen_parse for visual detection.";
         } else if (hasFilters) {
-          if (roleFilter && !textFilter) {
+          if ((roleFilter || rolesFilter) && !textFilter) {
             // Show available roles when role filter returned nothing
             const roleCounts: Record<string, number> = {};
             for (const el of elements.slice(0, 100)) roleCounts[el.type] = (roleCounts[el.type] || 0) + 1;
             const topRoles = Object.entries(roleCounts).sort((a, b) => b[1] - a[1]).slice(0, 6)
               .map(([r, n]) => `${r}(${n})`).join(", ");
-            output.hint = `No "${roleFilter}" elements found. Available roles: ${topRoles}`;
+            const roleDesc = roleFilter ? `"${roleFilter}"` : `[${rolesFilter!.join(", ")}]`;
+            output.hint = `No ${roleDesc} elements found. Available roles: ${topRoles}`;
           } else if (textFilter) {
             // Show sample texts for the filtered role (or all roles if no role filter)
-            const pool = roleFilter ? elements.filter(e => e.type === roleFilter) : elements;
+            const pool = roleFilter ? elements.filter(e => e.type === roleFilter)
+              : rolesFilter ? elements.filter(e => (rolesFilter as string[]).includes(e.type))
+              : elements;
             const seen = new Set<string>();
             const samples: string[] = [];
             for (const el of pool.slice(0, 80)) {
@@ -1054,7 +1066,7 @@ end tell`;
               if (t && !seen.has(t)) { seen.add(t); samples.push(`"${t}"`); }
               if (samples.length >= 5) break;
             }
-            const what = roleFilter ? `${roleFilter}s` : "elements";
+            const what = roleFilter ? `${roleFilter}s` : rolesFilter ? `[${rolesFilter.join(",")}] elements` : "elements";
             output.hint = samples.length > 0
               ? `No ${what} matching "${textFilter}". Available ${what}: ${samples.join(", ")}`
               : `No ${what} matching "${textFilter}" found (${elements.length} total elements, none with matching text).`;
