@@ -202,8 +202,15 @@ export function registerKeyboardTools(server: McpServer) {
           const r = await axRetryLoop(findScript, "type_text", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
           if ("error" in r) return r.error;
           const fLines = r.output.split("\n");
-          if (fLines[0] !== "FOUND" || fLines.length < 4) { cx = -1; cy = -1; }
-          else {
+          if (fLines[0] === "SKIPPED") {
+            const count = parseInt(fLines[1], 10);
+            const samples = fLines.slice(2).join(", ");
+            return errorResult(`type_text field '${field}': index out of range — found ${count} matching inputs: ${samples}`);
+          }
+          if (fLines[0] !== "FOUND" || fLines.length < 4) {
+            return errorResult(`type_text field '${field}': unexpected AX result — field not found in ${app || "frontmost app"}`);
+          }
+          {
             cx = parseInt(fLines[2], 10); cy = parseInt(fLines[3], 10);
             // Warm the shared AX cache for future ax_click/type_text calls to same field
             if (fLines.length >= 10) {
