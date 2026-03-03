@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, textResult, errorResult, getWindowBounds, getAllDisplayBounds, getScreenshotScale } from "../../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, getWindowBounds, getAllDisplayBounds, getScreenshotScale } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { resolveGroupPath, buildAXProcessLine, axTextExtractAS, buildAXFindScript, axRetryLoop, resolveWindowTitle } from "./ax-helpers.js";
 
@@ -103,9 +103,11 @@ export function registerReadUITool(server: McpServer) {
           .describe("Filter out elements narrower than this (logical pixels). Removes hidden or decorative elements with tiny/zero sizes. E.g. minWidth:20 removes invisible elements."),
         minHeight: z.number().int().min(0).optional()
           .describe("Filter out elements shorter than this (logical pixels). Removes hidden or decorative elements with tiny/zero sizes. E.g. minHeight:10 removes single-pixel lines."),
+        clickResult: z.number().int().min(0).optional()
+          .describe("After reading, click the Nth matching element (0-based index, default 0 = first result). Uses element cx/cy center coordinates. Activates app first. Returns {clicked:{text,role,cx,cy}} added to output. Cannot combine with countOnly, compact, asTable, or collectAll."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, roles: rolesFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, valueRegex, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps, includeHelp, asTable, minWidth, minHeight }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, role: roleFilter, roles: rolesFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, valueRegex, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps, includeHelp, asTable, minWidth, minHeight, clickResult: clickResultIdx }) => {
       const t0 = Date.now();
 
       // Resolve windowTitle → windowIndex if needed
@@ -134,6 +136,9 @@ export function registerReadUITool(server: McpServer) {
       }
       if (asTable && (compact || countOnly)) {
         return errorResult("asTable cannot combine with compact or countOnly — they are alternative output formats.");
+      }
+      if (clickResultIdx !== undefined && (countOnly || compact || asTable || collectAll)) {
+        return errorResult("clickResult cannot combine with countOnly, compact, asTable, or collectAll — clickResult requires structured element output with cx/cy coordinates.");
       }
       if (valueRegex && !valueFilter) {
         return errorResult("valueRegex requires valueFilter — provide a regex pattern in valueFilter to use regex matching.");
@@ -1102,6 +1107,20 @@ end tell`;
 
       const elapsed = Date.now() - t0;
       if (elapsed >= 500) output.elapsed = `${(elapsed / 1000).toFixed(1)}s`;
+
+      // clickResult: click the Nth filtered element
+      if (clickResultIdx !== undefined && filtered.length > 0) {
+        const target = filtered[clickResultIdx];
+        if (!target) {
+          output.clickError = `Index ${clickResultIdx} out of range — only ${filtered.length} element${filtered.length === 1 ? "" : "s"} matched.`;
+        } else if (target.cx === undefined || target.cy === undefined) {
+          output.clickError = `Element at index ${clickResultIdx} has no coordinates — cannot click.`;
+        } else {
+          if (app) await activateApp(app);
+          await execCommand("cliclick", [`c:${target.cx},${target.cy}`]);
+          output.clicked = { text: target.text, role: target.type, cx: target.cx, cy: target.cy };
+        }
+      }
 
       // asTable: format filtered elements as a compact markdown table
       if (asTable) {
