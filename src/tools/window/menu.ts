@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
-import { afterAction } from "../../utils/capture.js";
+import { afterAction, captureScreenHash } from "../../utils/capture.js";
 import { buildAXFindScript, buildAXProcessLine } from "./ax-helpers.js";
 
 // Session-level shortcut cache — menu shortcuts don't change during a session, so shortcutOnly calls are cached forever
@@ -170,9 +170,11 @@ export function registerMenuTools(server: McpServer) {
           .describe("After clicking, poll the AX tree until this text APPEARS — confirms the action triggered the expected response (e.g. a dialog, new panel, status change). Returns {confirmed:bool, confirmedAfterMs:N}. Only applies to click mode."),
         confirmTextTimeout: z.number().optional()
           .describe("Timeout in ms for confirmText polling (default 3000ms)."),
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after clicking the menu item to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead. Only applies to click mode."),
       }),
     },
-    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot, allShortcuts, confirmText, confirmTextTimeout }) => {
+    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot, allShortcuts, confirmText, confirmTextTimeout, verifyChange }) => {
       // Validate mutually exclusive modes
       const modes = [search && "search", listMode && "list", shortcutOnly && "shortcutOnly", allShortcuts && "allShortcuts"].filter(Boolean);
       if (modes.length > 1) {
@@ -181,6 +183,10 @@ export function registerMenuTools(server: McpServer) {
       if (retryTimeout && (search || listMode || shortcutOnly || allShortcuts)) {
         const mode = search ? "search" : listMode ? "list" : shortcutOnly ? "shortcutOnly" : "allShortcuts";
         return errorResult(`timeout only applies to click mode — it retries when the menu item is not found yet. In '${mode}' mode, the menu is read once without retrying.`);
+      }
+      if (verifyChange && (listMode || shortcutOnly || allShortcuts)) {
+        const mode = listMode ? "list" : shortcutOnly ? "shortcutOnly" : "allShortcuts";
+        return errorResult(`verifyChange only applies to click mode — in '${mode}' mode no UI change occurs.`);
       }
       if (search && menuPath.length > 0) {
         return errorResult("Cannot combine search with a non-empty menuPath — search finds the item across all menus and ignores menuPath. Either use search alone, or use menuPath alone if you know the exact path.");
@@ -405,6 +411,7 @@ return output`);
         return errorResult("menuPath needs at least 2 elements to click (e.g. ['File', 'Save']). Use list:true with 1 element to see available items.");
       }
 
+      const menuBeforeHash = verifyChange ? await captureScreenHash() : "";
       const script = buildClickScript(processLine, menuPath);
       const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
       let result: { stdout: string; stderr: string; exitCode: number };
@@ -472,6 +479,11 @@ return output`);
       const info: Record<string, unknown> = { clicked: menuPath.join(" > ") };
       if (shortcut) info.shortcut = shortcut;
       if (confirmInfo) info.confirmText = confirmInfo;
+      if (verifyChange && menuBeforeHash) {
+        await new Promise(r => setTimeout(r, 300));
+        const afterHash = await captureScreenHash();
+        info.screenChanged = afterHash !== "" && afterHash !== menuBeforeHash;
+      }
       return textResult(JSON.stringify(info), ...extra);
     }
   );
