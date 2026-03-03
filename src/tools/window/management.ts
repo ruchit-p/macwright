@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult, formatClipboard } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { getWindowInfo, moveWindowToDisplay, getDisplayVisibleArea, buildAXFindScript, buildAXProcessLine, axRetryLoop } from "./ax-helpers.js";
+import { getWindowInfo, moveWindowToDisplay, getDisplayVisibleArea, buildAXFindScript, buildAXProcessLine, axRetryLoop, pollAXConfirmText } from "./ax-helpers.js";
 
 // Shared JXA preamble: compute screen bounds array (_sb) and whichDisplay helper (_wd).
 // Converts Cocoa bottom-left origin to screen top-left origin for all displays.
@@ -642,35 +642,42 @@ JSON.stringify(o);
       description:
         "Open System Settings and navigate to a specific section by typing in the search field. " +
         "Activates System Settings, focuses the search field (Cmd+F), clears it, types the section name, " +
-        "then presses Return to navigate to the first result. " +
+        "then presses Return to navigate to the first result. Optionally verifies the section appeared via AX tree poll. " +
         "Works for top-level sections like 'Wi-Fi', 'Bluetooth', 'Displays', 'Battery', 'Privacy & Security', " +
         "'Software Update', 'Network', 'Notifications', 'Sound', 'Appearance', 'Accessibility', etc. " +
         "Use screenshot:true to verify the result. Convenience wrapper around open_app + type_text + press_key.",
       inputSchema: z.object({
         section: z.string()
           .describe("Section name to navigate to (e.g. 'Wi-Fi', 'Bluetooth', 'Battery', 'Privacy & Security'). Case-insensitive."),
+        verify: z.string().optional()
+          .describe("After navigating, poll AX tree until this text APPEARS to confirm the section loaded. E.g. verify:'Wi-Fi' confirms the Wi-Fi toggle appeared. Returns {verified:bool, verifiedAfterMs?}. Default timeout 4000ms."),
+        verifyTimeout: z.number().int().min(100).max(30000).optional()
+          .describe("Max ms to wait for verify text to appear (default 4000). Requires verify."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after navigating to verify the result."),
         wait: z.number().int().min(0).max(5000).optional()
           .describe("Milliseconds to wait after navigating before screenshot. Default: 500ms for UI to settle."),
       }),
     },
-    async ({ section, screenshot, wait }) => {
+    async ({ section, verify, verifyTimeout, screenshot, wait }) => {
+      if (verifyTimeout !== undefined && verify === undefined) {
+        return errorResult("verifyTimeout requires verify — provide the text to wait for after navigation.");
+      }
       // Open or activate System Settings
       const openResult = await execCommand("open", ["-a", "System Settings"], { timeout: 8000 });
       if (openResult.exitCode !== 0) {
         return errorResult(`Failed to open System Settings: ${openResult.stderr}`);
       }
-      // Wait for app to be ready
-      await new Promise(r => setTimeout(r, 800));
+      // Wait for app to be ready (longer if cold-starting)
+      await new Promise(r => setTimeout(r, 1000));
 
       // Focus the search field (Cmd+F), clear it, and type the section name
       const searchScript = `tell application "System Events"
 tell process "System Settings"
 keystroke "f" using command down
-delay 0.3
+delay 0.4
 keystroke "a" using command down
-delay 0.05
+delay 0.1
 keystroke ${JSON.stringify(section)}
 delay 0.5
 key code 36
@@ -681,8 +688,21 @@ end tell`;
         return errorResult(`Failed to search in System Settings: ${searchResult.stderr}`);
       }
 
+      // Optionally verify the section appeared in AX tree
+      let verifyInfo: { verified: boolean; verifiedAfterMs?: number } | undefined;
+      if (verify !== undefined) {
+        const pollResult = await pollAXConfirmText(verify, {
+          app: "System Settings",
+          timeoutMs: verifyTimeout ?? 4000,
+          pollInterval: 400,
+        });
+        verifyInfo = { verified: pollResult.confirmed, ...(pollResult.confirmedAfterMs !== undefined ? { verifiedAfterMs: pollResult.confirmedAfterMs } : {}) };
+      }
+
       const extra = await afterAction(wait ?? 500, screenshot);
-      return textResult(JSON.stringify({ navigated: true, section }), ...extra);
+      const result: Record<string, unknown> = { navigated: true, section };
+      if (verifyInfo !== undefined) result.verify = verifyInfo;
+      return textResult(JSON.stringify(result), ...extra);
     }
   );
 
