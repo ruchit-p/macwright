@@ -2271,4 +2271,105 @@ end tell`;
       return textResult(JSON.stringify(result, null, 2), ...extra);
     }
   );
+
+  server.registerTool(
+    "ax_drag",
+    {
+      title: "Drag Between UI Elements by Label",
+      description:
+        "Find two native macOS UI elements by label text and drag from the first to the second. " +
+        "Useful for reordering list items, moving files between Finder panels, adjusting sliders by target label, rearranging sidebar items, etc. " +
+        "Uses Accessibility tree to locate element centers, then performs a smooth mouse drag. " +
+        "Use 'steps' or 'duration' for slower, more realistic drags (required by some apps). " +
+        "Use 'fromOffset'/'toOffset' to adjust start/end position relative to element center.",
+      inputSchema: z.object({
+        from: z.string()
+          .describe("Label text of the source element to drag from (case-insensitive substring match)."),
+        to: z.string()
+          .describe("Label text of the target element to drop onto (case-insensitive substring match)."),
+        app: z.string().optional()
+          .describe("App name (e.g. 'Finder'). If omitted, uses frontmost app."),
+        exact: z.boolean().optional()
+          .describe("If true, match text exactly (case-insensitive) for both from and to elements."),
+        fromIndex: z.number().int().min(0).optional()
+          .describe("0-based index when multiple elements match 'from' text. Default: 0."),
+        toIndex: z.number().int().min(0).optional()
+          .describe("0-based index when multiple elements match 'to' text. Default: 0."),
+        fromOffsetX: z.number().optional()
+          .describe("Horizontal offset from 'from' element center in pixels. Positive = right."),
+        fromOffsetY: z.number().optional()
+          .describe("Vertical offset from 'from' element center in pixels. Positive = down."),
+        toOffsetX: z.number().optional()
+          .describe("Horizontal offset from 'to' element center in pixels. Positive = right."),
+        toOffsetY: z.number().optional()
+          .describe("Vertical offset from 'to' element center in pixels. Positive = down."),
+        steps: z.number().int().min(0).max(200).optional()
+          .describe("Number of intermediate mouse-move steps. More steps = smoother drag. Default: 10. Set to 0 for instant drag."),
+        duration: z.number().int().min(100).max(10000).optional()
+          .describe("Total drag duration in ms. Implies steps if not set (1 step per 30ms). Use for drag-sensitive UIs."),
+        modifiers: z.array(z.enum(["cmd", "ctrl", "alt", "shift"])).optional()
+          .describe("Modifier keys during drag (e.g. ['alt'] for Opt-drag copy in Finder, ['cmd'] for Cmd-drag move)."),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after drag completes."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after the drag."),
+      }),
+    },
+    async ({ from: fromText, to: toText, app, exact, fromIndex, toIndex, fromOffsetX, fromOffsetY, toOffsetX, toOffsetY, steps, duration, modifiers, wait, screenshot }) => {
+      const appWarn = await activateApp(app);
+      const processLine = buildAXProcessLine(app);
+
+      // Find source element
+      const fromScript = buildAXFindScript({ processLine, text: fromText, mode: "click", exact, index: fromIndex ?? 0 });
+      const fromResult = await execCommand("/usr/bin/osascript", ["-e", fromScript], { timeout: 5000 });
+      if (fromResult.exitCode !== 0 || !fromResult.stdout.startsWith("FOUND")) {
+        const detail = fromResult.stdout.startsWith("NOTFOUND") ? ` — element not found` : fromResult.stderr ? `: ${fromResult.stderr}` : "";
+        return errorResult(`ax_drag: source "${fromText}" not found${detail}${appWarn}`);
+      }
+      const fromLines = fromResult.stdout.trimEnd().split("\n");
+      const { cx: rawFromCx, cy: rawFromCy } = parseFoundCoords(fromLines);
+      const fromCx = rawFromCx + (fromOffsetX ?? 0);
+      const fromCy = rawFromCy + (fromOffsetY ?? 0);
+
+      // Find target element
+      const toScript = buildAXFindScript({ processLine, text: toText, mode: "click", exact, index: toIndex ?? 0 });
+      const toResult = await execCommand("/usr/bin/osascript", ["-e", toScript], { timeout: 5000 });
+      if (toResult.exitCode !== 0 || !toResult.stdout.startsWith("FOUND")) {
+        const detail = toResult.stdout.startsWith("NOTFOUND") ? ` — element not found` : toResult.stderr ? `: ${toResult.stderr}` : "";
+        return errorResult(`ax_drag: target "${toText}" not found${detail}${appWarn}`);
+      }
+      const toLines = toResult.stdout.trimEnd().split("\n");
+      const { cx: rawToCx, cy: rawToCy } = parseFoundCoords(toLines);
+      const toCx = rawToCx + (toOffsetX ?? 0);
+      const toCy = rawToCy + (toOffsetY ?? 0);
+
+      // Build drag command: dd:start [dm:mid ...] du:end
+      const effectiveSteps = steps ?? (duration ? Math.max(1, Math.ceil(duration / 30)) : 10);
+      const dragCmds: string[] = [`dd:${fromCx},${fromCy}`];
+      for (let i = 1; i <= effectiveSteps; i++) {
+        const t = i / effectiveSteps;
+        const mx = Math.round(fromCx + (toCx - fromCx) * t);
+        const my = Math.round(fromCy + (toCy - fromCy) * t);
+        if (duration) {
+          const delayMs = Math.round(duration / effectiveSteps);
+          if (delayMs > 0) dragCmds.push(`w:${delayMs}`);
+        }
+        dragCmds.push(`dm:${mx},${my}`);
+      }
+      dragCmds.push(`du:${toCx},${toCy}`);
+
+      const args = buildCliclickArgs(dragCmds, modifiers);
+      const dragResult = await execCommand("cliclick", args, { timeout: Math.max(5000, (duration ?? 300) + 2000) });
+      if (dragResult.exitCode !== 0) {
+        return errorResult(`ax_drag: drag failed: ${dragResult.stderr}${appWarn}`);
+      }
+
+      const extra = await afterAction(wait, screenshot);
+      return textResult(JSON.stringify({
+        from: { text: fromText, x: fromCx, y: fromCy },
+        to: { text: toText, x: toCx, y: toCy },
+        steps: effectiveSteps,
+      }), ...extra);
+    }
+  );
 }
