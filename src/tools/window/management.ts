@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult, formatClipboard } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { getWindowInfo, moveWindowToDisplay, getDisplayVisibleArea } from "./ax-helpers.js";
+import { getWindowInfo, moveWindowToDisplay, getDisplayVisibleArea, buildAXFindScript, buildAXProcessLine, axRetryLoop } from "./ax-helpers.js";
 
 // Shared JXA preamble: compute screen bounds array (_sb) and whichDisplay helper (_wd).
 // Converts Cocoa bottom-left origin to screen top-left origin for all displays.
@@ -43,6 +43,10 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("Move the app's window to this display after launching (1=main, 2=secondary). Uses the display's visible area center. Use get_screen_size to see available displays."),
         waitForWindow: z.number().optional()
           .describe("Timeout in ms to wait for a window to appear after launch. Polls every 300ms. Useful for apps like System Settings that take time to show their window. More reliable than fixed 'wait'."),
+        waitForElement: z.string().optional()
+          .describe("AX element text to wait for after launch. Waits until this element appears in the app's UI (e.g. 'General' in System Settings). Confirms app is fully loaded and interactive. Requires app name."),
+        waitForElementTimeout: z.number().optional()
+          .describe("Timeout in ms for waitForElement polling (default: 8000). Separate from waitForWindow so you can wait briefly for the window, then longer for the UI to populate."),
         wait: z
           .number()
           .optional()
@@ -53,7 +57,7 @@ export function registerWindowManagementTools(server: McpServer) {
           .describe("If true, capture a screenshot after opening and include it in the response."),
       }),
     },
-    async ({ name, path, url, background, newInstance, args: appArgs, display, waitForWindow, wait, screenshot }) => {
+    async ({ name, path, url, background, newInstance, args: appArgs, display, waitForWindow, waitForElement, waitForElementTimeout, wait, screenshot }) => {
       if (url && path) {
         return errorResult("Cannot combine url and path — open only accepts one target. Use url for web pages, path for files/folders.");
       }
@@ -80,6 +84,25 @@ export function registerWindowManagementTools(server: McpServer) {
           await new Promise(r => setTimeout(r, 300));
         }
       }
+      // Wait for specific AX element to appear (app fully loaded and interactive)
+      let waitedForElement: Record<string, unknown> | null = null;
+      if (waitForElement) {
+        const elemTimeout = waitForElementTimeout ?? 8000;
+        const findScript = buildAXFindScript({
+          processLine: buildAXProcessLine(name),
+          text: waitForElement,
+          mode: "click",
+        });
+        const elemResult = await axRetryLoop(findScript, "open_app waitForElement", { text: waitForElement, app: name, retryTimeout: elemTimeout });
+        if ("error" in elemResult) {
+          waitedForElement = { found: false, text: waitForElement };
+        } else {
+          const lines = elemResult.output.split("\n");
+          const cx = parseFloat(lines[2]);
+          const cy = parseFloat(lines[3]);
+          waitedForElement = { found: true, text: waitForElement, ...((!isNaN(cx) && !isNaN(cy)) ? { cx, cy } : {}) };
+        }
+      }
       // Move window to target display if specified
       if (display) await moveWindowToDisplay(name, display);
       // Parallelize: screenshot + optional re-fetch (both read-only after modifications)
@@ -91,6 +114,7 @@ export function registerWindowManagementTools(server: McpServer) {
       if (refetchedInfo) winInfo = refetchedInfo;
       const info: Record<string, unknown> = { opened: name, ...winInfo };
       if (display) info.display = display;
+      if (waitedForElement) info.waitedForElement = waitedForElement;
       return textResult(JSON.stringify(info), ...extra);
     }
   );

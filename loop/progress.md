@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 930
+## Current Iteration: 931
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -762,6 +762,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 904 | native-ui.ts | **FEAT**: ax_read_table `findRow`+`clickRow` — search ALL rows for case-insensitive text match, returns {rowIndex, cx, cy, cells}; clickRow clicks the center. Enables "find process X and click it" without reading all rows first. | Phase 3 |
 | 903 | native-ui.ts | **FEAT**: ax_read_table `coords:true` — each row becomes {cx, cy, cells:[...]} with center screen coordinates for direct click. No extra round trips needed. | Phase 3 |
 | 902 | native-ui.ts | **FEAT**: ax_read_table deep fallback — scan first 500 AX elements of window when scroll-area patterns fail. Finds Activity Monitor process list (450 rows, 6 cols). Bounded to prevent hanging on huge trees. | Phase 3 |
+| 924 | native-ui.ts | **FEAT**: ax_click `autoRetry` — pre+post state comparison for binary-state elements (AXCheckBox/AXRadioButton/AXDisclosureTriangle/AXTab); re-finds and retries once if state unchanged after click | Phase 4 |
+| 925 | mouse.ts | **FEAT**: hover_and_wait `text`+`app` params — AX element lookup by label before hovering; x/y now optional when text provided | Phase 2 |
+| 926 | native-ui.ts | **FEAT**: ax_click `nearText`+`nearTextExact` — finds anchor element by label, uses its center as `near` coord for proximity-based clicking. One-call alternative to read_ui+near | Phase 4 |
+| 927 | native-ui.ts | **FEAT**: ax_action `nearText`+`nearTextExact` — same anchor-element pattern as ax_click (loop-926). `resolvedNearAction` internal var; screenshotCoords only scales explicit near, not nearText-resolved coords | Phase 4 |
+| 928 | MEMORY.md | **DOCS**: update MEMORY.md with loops 924-927 features | Phase 5 |
+| 929 | system.ts | **FEAT**: wait_for_ui `thenClickText`+`thenClickExact` — after wait condition met (found/gone), click a DIFFERENT element. Eliminates wait→ax_click two-call pattern | Phase 4 |
+| 930 | management.ts | **FEAT**: open_app `waitForElement`+`waitForElementTimeout` — after launch, wait for specific AX element to appear (app fully loaded). Uses buildAXFindScript+axRetryLoop. Default 8s timeout. Returns {found, text, cx?, cy?} in waitedForElement field | Phase 4 |
 | 901 | native-ui.ts | **FIX**: ax_read_table — remove extra `tell process targetProc` block (buildAXProcessLine already opens tell). Had 3 tell blocks but only 2 end tells → "Expected end of script" error. Tested loops 896-900 via test-tool.cjs: all PASS (ax_read_table returns Finder outline 21 rows, navigate_system_pref opened Displays, wait_for_ui typeAfter typed Privacy, type_text fields batch cleared+typed Display, type_text fieldIndex:0 typed Privacy) | Phase 4 |
 
 ## Key Lessons
