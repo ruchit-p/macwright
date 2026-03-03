@@ -704,8 +704,16 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 864 | read-ui.ts | **FIX**: read_ui focusedOnly+valueFilter/checked/enabled silently ignored — added to focusedOnly conflict check | Phase 4 |
 | 865 | native-ui.ts | **IMPROVE**: ax_drag warns when from/to element is disabled — consistent with ax_click/ax_action disabled warning | Phase 5 |
 | 866 | management.ts | **FIX**: resize_window display without layout mode silently ignored — display only applies to half/third/quarter/maximize/center | Phase 4 |
+| 867 | keyboard.ts | **FIX**: press_key delay without count>1 or sequence silently ignored — delay controls pause between repeats/sequence steps; now errors | Phase 4 |
+| 868 | mouse.ts, scroll.ts, keyboard.ts | **FIX**: windowRelative without app silently uses absolute coords in click/double_click/right_click/triple_click/drag/move_mouse/scroll; type_text slowly+paste silently skips slowly — both now error | Phase 4 |
+| 869 | system.ts, menu.ts | **FIX**: wait_for_ui text+texts silently ignores text — now errors; click_menu_item search+non-empty menuPath silently ignores menuPath — now errors | Phase 4 |
+| 870 | management.ts | **FIX**: resize_window layout mode (half/third/quarter/maximize) + x/y/width/height silently overrides manual coords — now errors with specific list of overridden params | Phase 4 |
+| 871 | screenshot.ts | **FIX**: screenshot quality with format:'png' silently ignored — PNG is lossless, quality only applies to jpg; now errors | Phase 4 |
+| 872 | clipboard.ts | **FIX**: get_clipboard maxLength with format:'clear'/'types'/'image' silently ignored — maxLength only truncates text/html; now errors | Phase 4 |
+| 873 | mouse.ts | **FIX**: hover_and_wait and inspect_element windowRelative without app silently uses absolute coords — now errors (missed in loop-868) | Phase 4 |
+| 874 | window-actions.ts | **FIX**: close_window/minimize_window/fullscreen_window title+window silently ignores window — buildWindowActionScript uses title exclusively when title is set; now errors | Phase 4 |
 
-## Current Iteration: 866
+## Current Iteration: 874
 
 ## Key Lessons
 
