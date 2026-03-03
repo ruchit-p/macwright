@@ -3,7 +3,7 @@ import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../utils/exec.js";
 import { afterAction, captureScreenHash } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
-import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic, resolveWindowTitle } from "./window/ax-helpers.js";
+import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic, resolveWindowTitle, pollAXConfirmText, pollAXConfirmGoneText } from "./window/ax-helpers.js";
 import { buildPressKeyAS } from "./window/native-ui.js";
 
 // Map named keys to AppleScript key codes
@@ -647,43 +647,13 @@ export function registerKeyboardTools(server: McpServer) {
         }
       }
       // confirmText: poll AX tree until specified text APPEARS after typing
-      let ttConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number } | undefined;
-      if (ttConfirmText !== undefined) {
-        const confirmScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: ttConfirmText, mode: "click",
-        });
-        const confirmDeadline = Date.now() + (ttConfirmTextTimeout ?? 3000);
-        const confirmMs = Date.now();
-        while (Date.now() < confirmDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
-          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
-            ttConfirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs };
-            break;
-          }
-        }
-        if (!ttConfirmInfo) ttConfirmInfo = { confirmed: false };
-      }
+      const ttConfirmInfo = ttConfirmText !== undefined
+        ? await pollAXConfirmText(ttConfirmText, { app, timeoutMs: ttConfirmTextTimeout })
+        : undefined;
       // confirmGoneText: poll AX tree until specified text DISAPPEARS after typing
-      let ttConfirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } | undefined;
-      if (ttConfirmGoneText !== undefined) {
-        const confirmGoneScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: ttConfirmGoneText, mode: "click",
-        });
-        const confirmGoneDeadline = Date.now() + (ttConfirmGoneTextTimeout ?? 3000);
-        const confirmGoneMs = Date.now();
-        while (Date.now() < confirmGoneDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
-          if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
-            ttConfirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
-            break;
-          }
-        }
-        if (!ttConfirmGoneInfo) ttConfirmGoneInfo = { confirmGone: false };
-      }
+      const ttConfirmGoneInfo = ttConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(ttConfirmGoneText, { app, timeoutMs: ttConfirmGoneTextTimeout })
+        : undefined;
       const confirmNote = ttConfirmInfo ? `\nconfirmText: ${JSON.stringify(ttConfirmInfo)}` : "";
       const confirmGoneNote = ttConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(ttConfirmGoneInfo)}` : "";
       return textResult(`Typed: "${typedText}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${ttChangeNote}${ttReadNote}${confirmNote}${confirmGoneNote}${appWarn}`, ...extra);
@@ -1006,43 +976,13 @@ export function registerKeyboardTools(server: McpServer) {
       }
       const changeNote = screenChanged !== undefined ? ` screenChanged:${screenChanged}` : "";
       // confirmText: poll AX tree until specified text APPEARS after keypress
-      let pkConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number } | undefined;
-      if (pkConfirmText !== undefined) {
-        const confirmScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: pkConfirmText, mode: "click",
-        });
-        const confirmDeadline = Date.now() + (pkConfirmTextTimeout ?? 3000);
-        const confirmMs = Date.now();
-        while (Date.now() < confirmDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
-          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
-            pkConfirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs };
-            break;
-          }
-        }
-        if (!pkConfirmInfo) pkConfirmInfo = { confirmed: false };
-      }
+      const pkConfirmInfo = pkConfirmText !== undefined
+        ? await pollAXConfirmText(pkConfirmText, { app, timeoutMs: pkConfirmTextTimeout })
+        : undefined;
       // confirmGoneText: poll AX tree until specified text DISAPPEARS after keypress
-      let pkConfirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } | undefined;
-      if (pkConfirmGoneText !== undefined) {
-        const confirmGoneScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: pkConfirmGoneText, mode: "click",
-        });
-        const confirmGoneDeadline = Date.now() + (pkConfirmGoneTextTimeout ?? 3000);
-        const confirmGoneMs = Date.now();
-        while (Date.now() < confirmGoneDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
-          if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
-            pkConfirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
-            break;
-          }
-        }
-        if (!pkConfirmGoneInfo) pkConfirmGoneInfo = { confirmGone: false };
-      }
+      const pkConfirmGoneInfo = pkConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(pkConfirmGoneText, { app, timeoutMs: pkConfirmGoneTextTimeout })
+        : undefined;
       const pkConfirmNote = pkConfirmInfo ? `\nconfirmText: ${JSON.stringify(pkConfirmInfo)}` : "";
       const pkConfirmGoneNote = pkConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(pkConfirmGoneInfo)}` : "";
       return textResult(`Pressed: ${desc}${countStr}${clipStr}${focusStr}${pkReadNote}${changeNote}${pkConfirmNote}${pkConfirmGoneNote}${appWarn}`, ...extra);

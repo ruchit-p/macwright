@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction, captureScreenHash } from "../../utils/capture.js";
-import { buildAXFindScript, buildAXProcessLine } from "./ax-helpers.js";
+import { pollAXConfirmText, pollAXConfirmGoneText } from "./ax-helpers.js";
 
 // Session-level shortcut cache — menu shortcuts don't change during a session, so shortcutOnly calls are cached forever
 const _shortcutCache = new Map<string, { shortcut: string | null; enabled: boolean }>();
@@ -460,50 +460,14 @@ return output`);
       }
 
       // confirmText: poll AX tree until specified text appears (post-click verification)
-      let confirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string; confirmedAt?: { cx: number; cy: number } } | undefined;
-      if (confirmText !== undefined) {
-        const confirmScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: confirmText, mode: "click",
-        });
-        const confirmDeadline = Date.now() + (confirmTextTimeout ?? 3000);
-        const confirmMs = Date.now();
-        while (Date.now() < confirmDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
-          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
-            const cLines = cr.stdout.trimEnd().split("\n");
-            const cCx = cLines.length >= 3 ? parseInt(cLines[2], 10) : NaN;
-            const cCy = cLines.length >= 4 ? parseInt(cLines[3], 10) : NaN;
-            confirmInfo = {
-              confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || confirmText,
-              ...(!isNaN(cCx) && !isNaN(cCy) ? { confirmedAt: { cx: cCx, cy: cCy } } : {}),
-            };
-            break;
-          }
-        }
-        if (!confirmInfo) confirmInfo = { confirmed: false };
-      }
+      const confirmInfo = confirmText !== undefined
+        ? await pollAXConfirmText(confirmText, { app, timeoutMs: confirmTextTimeout })
+        : undefined;
 
       // confirmGoneText: poll AX tree until specified text disappears (post-click verification)
-      let confirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } | undefined;
-      if (confirmGoneText !== undefined) {
-        const confirmGoneScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: confirmGoneText, mode: "click",
-        });
-        const confirmGoneDeadline = Date.now() + (confirmGoneTextTimeout ?? 3000);
-        const confirmGoneMs = Date.now();
-        while (Date.now() < confirmGoneDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
-          if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
-            confirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
-            break;
-          }
-        }
-        if (!confirmGoneInfo) confirmGoneInfo = { confirmGone: false };
-      }
+      const confirmGoneInfo = confirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(confirmGoneText, { app, timeoutMs: confirmGoneTextTimeout })
+        : undefined;
 
       const extra = await afterAction(wait, screenshot);
       const shortcut = result.stdout.trim();

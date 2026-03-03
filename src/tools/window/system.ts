@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
 import { afterAction, captureScreenHash } from "../../utils/capture.js";
-import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry, buildAXFindAllScript, buildAXProcessLine, axScanDiagnostic, buildAXFindScript, axRetryLoop, resolveWindowTitle } from "./ax-helpers.js";
+import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry, buildAXFindAllScript, buildAXProcessLine, axScanDiagnostic, buildAXFindScript, axRetryLoop, resolveWindowTitle, pollAXConfirmText, pollAXConfirmGoneText } from "./ax-helpers.js";
 import { buildPressKeyAS } from "./native-ui.js";
 import { ensureOmniParser, omniParserRequest } from "../screenshot.js";
 
@@ -1044,41 +1044,11 @@ end tell`;
             }
             // confirmText: poll until a DIFFERENT element APPEARS in the AX tree
             if (wfuConfirmText !== undefined) {
-              const confirmScript = buildAXFindScript({
-                processLine: buildAXProcessLine(app),
-                text: wfuConfirmText, mode: "click",
-              });
-              const confirmDeadline = Date.now() + (wfuConfirmTextTimeout ?? 3000);
-              const confirmMs = Date.now();
-              let wfuConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number } = { confirmed: false };
-              while (Date.now() < confirmDeadline) {
-                await new Promise(r => setTimeout(r, 300));
-                const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
-                if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
-                  wfuConfirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs };
-                  break;
-                }
-              }
-              info.confirmText = wfuConfirmInfo;
+              info.confirmText = await pollAXConfirmText(wfuConfirmText, { app, timeoutMs: wfuConfirmTextTimeout });
             }
             // confirmGoneText: poll until a DIFFERENT element DISAPPEARS from the AX tree
             if (wfuConfirmGoneText !== undefined) {
-              const confirmGoneScript = buildAXFindScript({
-                processLine: buildAXProcessLine(app),
-                text: wfuConfirmGoneText, mode: "click",
-              });
-              const confirmGoneDeadline = Date.now() + (wfuConfirmGoneTextTimeout ?? 3000);
-              const confirmGoneMs = Date.now();
-              let wfuConfirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } = { confirmGone: false };
-              while (Date.now() < confirmGoneDeadline) {
-                await new Promise(r => setTimeout(r, 300));
-                const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
-                if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
-                  wfuConfirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
-                  break;
-                }
-              }
-              info.confirmGoneText = wfuConfirmGoneInfo;
+              info.confirmGoneText = await pollAXConfirmGoneText(wfuConfirmGoneText, { app, timeoutMs: wfuConfirmGoneTextTimeout });
             }
             // Parallelize: notify + afterAction (both independent post-find reads)
             // Use 300ms post-click delay when clickAfter/typeAfter/thenClickText+screenshot — let UI react before capture

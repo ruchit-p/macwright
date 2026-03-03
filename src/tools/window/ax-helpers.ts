@@ -637,6 +637,57 @@ export async function readFocusedElement(app?: string): Promise<{ role: string; 
   return null;
 }
 
+// Poll AX tree until text APPEARS. Returns {confirmed:bool, confirmedAfterMs?:N, confirmedText?, confirmedAt?}.
+// Used by ax_click, ax_action, click_menu_item, wait_for_ui, hover_and_wait, type_text, press_key.
+export async function pollAXConfirmText(
+  text: string,
+  opts: { app?: string; timeoutMs?: number; pollInterval?: number; window?: number; group?: string } = {}
+): Promise<{ confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string; confirmedAt?: { cx: number; cy: number } }> {
+  const script = buildAXFindScript({
+    processLine: buildAXProcessLine(opts.app), text, mode: "click",
+    window: opts.window, group: opts.group,
+  });
+  const deadline = Date.now() + (opts.timeoutMs ?? 3000);
+  const startMs = Date.now();
+  while (Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, opts.pollInterval ?? 300));
+    const cr = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+    if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
+      const cLines = cr.stdout.trimEnd().split("\n");
+      const cCx = cLines.length >= 3 ? parseInt(cLines[2], 10) : NaN;
+      const cCy = cLines.length >= 4 ? parseInt(cLines[3], 10) : NaN;
+      return {
+        confirmed: true, confirmedAfterMs: Date.now() - startMs,
+        confirmedText: cLines[1] || text,
+        ...(!isNaN(cCx) && !isNaN(cCy) ? { confirmedAt: { cx: cCx, cy: cCy } } : {}),
+      };
+    }
+  }
+  return { confirmed: false };
+}
+
+// Poll AX tree until text DISAPPEARS. Returns {confirmGone:bool, confirmGoneAfterMs?:N}.
+// Used by ax_click, ax_action, click_menu_item, wait_for_ui, hover_and_wait, type_text, press_key.
+export async function pollAXConfirmGoneText(
+  text: string,
+  opts: { app?: string; timeoutMs?: number; pollInterval?: number; window?: number; group?: string } = {}
+): Promise<{ confirmGone: boolean; confirmGoneAfterMs?: number }> {
+  const script = buildAXFindScript({
+    processLine: buildAXProcessLine(opts.app), text, mode: "click",
+    window: opts.window, group: opts.group,
+  });
+  const deadline = Date.now() + (opts.timeoutMs ?? 3000);
+  const startMs = Date.now();
+  while (Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, opts.pollInterval ?? 300));
+    const cgr = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+    if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
+      return { confirmGone: true, confirmGoneAfterMs: Date.now() - startMs };
+    }
+  }
+  return { confirmGone: false };
+}
+
 // Resolve window by title substring match. Returns 1-based window index, or null if not found.
 // Used when callers provide windowTitle instead of a numeric window index.
 export async function resolveWindowTitle(app: string | undefined, windowTitle: string): Promise<number | null> {

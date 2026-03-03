@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, type DisplayBounds } from "../utils/exec.js";
 import { afterAction, afterActionSchema, captureScreenHash } from "../utils/capture.js";
-import { buildAXFindScript, buildAXFindAllScript, buildAXProcessLine, axRetryLoop, resolveWindowTitle } from "./window/ax-helpers.js";
+import { buildAXFindScript, buildAXFindAllScript, buildAXProcessLine, axRetryLoop, resolveWindowTitle, pollAXConfirmText, pollAXConfirmGoneText } from "./window/ax-helpers.js";
 import { buildPressKeyAS } from "./window/native-ui.js";
 
 function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
@@ -792,44 +792,14 @@ export function registerMouseTools(server: McpServer) {
       }
 
       // confirmText: poll AX tree until specified text APPEARS after hovering
-      let hoverConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number } | undefined;
-      if (hoverConfirmText !== undefined) {
-        const confirmScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: hoverConfirmText, mode: "click",
-        });
-        const confirmDeadline = Date.now() + (hoverConfirmTextTimeout ?? 3000);
-        const confirmMs = Date.now();
-        hoverConfirmInfo = { confirmed: false };
-        while (Date.now() < confirmDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
-          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
-            hoverConfirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs };
-            break;
-          }
-        }
-      }
+      const hoverConfirmInfo = hoverConfirmText !== undefined
+        ? await pollAXConfirmText(hoverConfirmText, { app, timeoutMs: hoverConfirmTextTimeout })
+        : undefined;
 
       // confirmGoneText: poll AX tree until specified text DISAPPEARS after hovering
-      let hoverConfirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } | undefined;
-      if (hoverConfirmGoneText !== undefined) {
-        const confirmGoneScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: hoverConfirmGoneText, mode: "click",
-        });
-        const confirmGoneDeadline = Date.now() + (hoverConfirmGoneTextTimeout ?? 3000);
-        const confirmGoneMs = Date.now();
-        hoverConfirmGoneInfo = { confirmGone: false };
-        while (Date.now() < confirmGoneDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
-          if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
-            hoverConfirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
-            break;
-          }
-        }
-      }
+      const hoverConfirmGoneInfo = hoverConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(hoverConfirmGoneText, { app, timeoutMs: hoverConfirmGoneTextTimeout })
+        : undefined;
 
       // Parallelize: axHitTest (if requested) + screenshot (both are read-only post-hover queries)
       const [hitData, extra] = await Promise.all([

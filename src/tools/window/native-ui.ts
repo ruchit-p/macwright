@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
 import { afterAction, captureScreenHash } from "../../utils/capture.js";
-import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, buildAXFindAllScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic, resolveWindowTitle } from "./ax-helpers.js";
+import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, buildAXFindAllScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic, resolveWindowTitle, pollAXConfirmText, pollAXConfirmGoneText } from "./ax-helpers.js";
 import { ensureOmniParser, omniParserRequest } from "../screenshot.js";
 
 // Visual fallback: use OmniParser to find an element by text and compute click coordinates.
@@ -767,50 +767,14 @@ export function registerNativeUITools(server: McpServer) {
       }
 
       // confirmText: poll until a DIFFERENT element appears in the AX tree (post-click verification)
-      let confirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string; confirmedAt?: { cx: number; cy: number } } | undefined;
-      if (confirmText !== undefined) {
-        const confirmScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: confirmText, mode: "click", window: windowIndex, group,
-        });
-        const confirmDeadline = Date.now() + (confirmTextTimeout ?? 3000);
-        const confirmMs = Date.now();
-        while (Date.now() < confirmDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
-          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
-            const cLines = cr.stdout.trimEnd().split("\n");
-            const cCx = cLines.length >= 3 ? parseInt(cLines[2], 10) : NaN;
-            const cCy = cLines.length >= 4 ? parseInt(cLines[3], 10) : NaN;
-            confirmInfo = {
-              confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || confirmText,
-              ...(!isNaN(cCx) && !isNaN(cCy) ? { confirmedAt: { cx: cCx, cy: cCy } } : {}),
-            };
-            break;
-          }
-        }
-        if (!confirmInfo) confirmInfo = { confirmed: false };
-      }
+      const confirmInfo = confirmText !== undefined
+        ? await pollAXConfirmText(confirmText, { app, timeoutMs: confirmTextTimeout, window: windowIndex, group })
+        : undefined;
 
       // confirmGoneText: poll until a DIFFERENT element DISAPPEARS from the AX tree (post-click verification)
-      let confirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } | undefined;
-      if (confirmGoneText !== undefined) {
-        const confirmGoneScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: confirmGoneText, mode: "click", window: windowIndex, group,
-        });
-        const confirmGoneDeadline = Date.now() + (confirmGoneTextTimeout ?? 3000);
-        const confirmGoneMs = Date.now();
-        while (Date.now() < confirmGoneDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
-          if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
-            confirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
-            break;
-          }
-        }
-        if (!confirmGoneInfo) confirmGoneInfo = { confirmGone: false };
-      }
+      const confirmGoneInfo = confirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(confirmGoneText, { app, timeoutMs: confirmGoneTextTimeout, window: windowIndex, group })
+        : undefined;
 
       // autoRetry: for binary-state elements (checkbox/radio/tab/disclosure), detect click misses.
       // Reads pre-click state via JXA hit-test, then post-click state. If unchanged, re-finds element
@@ -2118,50 +2082,14 @@ end tell`;
       }
 
       // confirmText: poll until a different element appears in the AX tree (post-action verification)
-      let axConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number; confirmedText?: string; confirmedAt?: { cx: number; cy: number } } | undefined;
-      if (axConfirmText !== undefined) {
-        const confirmScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: axConfirmText, mode: "click", window: windowIndex, group,
-        });
-        const confirmDeadline = Date.now() + (axConfirmTextTimeout ?? 3000);
-        const confirmMs = Date.now();
-        while (Date.now() < confirmDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
-          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
-            const cLines = cr.stdout.trimEnd().split("\n");
-            const cCx = cLines.length >= 3 ? parseInt(cLines[2], 10) : NaN;
-            const cCy = cLines.length >= 4 ? parseInt(cLines[3], 10) : NaN;
-            axConfirmInfo = {
-              confirmed: true, confirmedAfterMs: Date.now() - confirmMs, confirmedText: cLines[1] || axConfirmText,
-              ...(!isNaN(cCx) && !isNaN(cCy) ? { confirmedAt: { cx: cCx, cy: cCy } } : {}),
-            };
-            break;
-          }
-        }
-        if (!axConfirmInfo) axConfirmInfo = { confirmed: false };
-      }
+      const axConfirmInfo = axConfirmText !== undefined
+        ? await pollAXConfirmText(axConfirmText, { app, timeoutMs: axConfirmTextTimeout, window: windowIndex, group })
+        : undefined;
 
       // confirmGoneText: poll until a DIFFERENT element DISAPPEARS from the AX tree (post-action verification)
-      let axConfirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } | undefined;
-      if (axConfirmGoneText !== undefined) {
-        const confirmGoneScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: axConfirmGoneText, mode: "click", window: windowIndex, group,
-        });
-        const confirmGoneDeadline = Date.now() + (axConfirmGoneTextTimeout ?? 3000);
-        const confirmGoneMs = Date.now();
-        while (Date.now() < confirmGoneDeadline) {
-          await new Promise(r => setTimeout(r, 300));
-          const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
-          if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
-            axConfirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
-            break;
-          }
-        }
-        if (!axConfirmGoneInfo) axConfirmGoneInfo = { confirmGone: false };
-      }
+      const axConfirmGoneInfo = axConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(axConfirmGoneText, { app, timeoutMs: axConfirmGoneTextTimeout, window: windowIndex, group })
+        : undefined;
 
       // parseAXVal: convert raw AX string value to typed JS value based on role
       const parseAXVal = (raw: string | undefined): unknown => {
