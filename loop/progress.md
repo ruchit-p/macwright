@@ -864,8 +864,14 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1037 | capture.ts + 3 files | **REFACTOR**: DRY `captureScreenHash` — extract shared helper to capture.ts, replace 4 inline snapHash functions in native-ui.ts/system.ts/keyboard.ts. Net -48 lines | Phase 5 |
 | 1038 | scroll.ts | **FEAT**: scroll `verifyChange` — screen hash before/after scroll to detect content changes. Cannot combine with smooth | Phase 4 |
 | 1039 | mouse.ts | **FEAT**: click `verifyChange` — screen hash before/after click to detect UI changes. Returns screenChanged:bool | Phase 4 |
+| 1040 | applescript.ts | **FEAT**: run_applescript `verifyChange` — screen hash before/after script execution to detect UI changes | Phase 4 |
+| 1041 | keyboard.ts | **FEAT**: type_text `thenReadAttr` — read named AX attribute from focused element after typing. Cannot combine with fields or returnValue | Phase 5 |
+| 1042 | mouse.ts | **FEAT**: double_click/right_click/triple_click `verifyChange` via extended simpleClickHandler — one additional param added to handler | Phase 4 |
+| 1043 | mouse.ts | **FEAT**: drag `verifyChange` — screen hash before/after drag to detect UI changes | Phase 4 |
+| 1044 | menu.ts | **FEAT**: click_menu_item `verifyChange` — screen hash before/after menu click to detect UI changes. Only click mode | Phase 4 |
+| 1045 | mouse.ts + shell.ts | **FEAT**: hover_and_wait + run_shell `verifyChange` — screen hash before/after to detect UI changes. hover_and_wait: parallelizes getAllDisplayBounds+captureScreenHash. run_shell: cannot combine with background | Phase 4 |
 
-## Current Iteration: 1039
+## Current Iteration: 1045
 
 ## Key Lessons
 

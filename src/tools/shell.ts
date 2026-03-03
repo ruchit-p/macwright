@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { spawn } from "node:child_process";
 import { execCommand, textResult, errorResult } from "../utils/exec.js";
-import { afterAction } from "../utils/capture.js";
+import { afterAction, captureScreenHash } from "../utils/capture.js";
 
 function runCommand(
   command: string,
@@ -87,12 +87,14 @@ export function registerShellTools(server: McpServer) {
           .describe("If true, send a macOS notification when the command completes. Shows exit code and elapsed time. Useful for long-running commands."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the command completes."),
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after the command to detect whether the UI changed. Returns screenChanged:bool in result. Adds ~400ms overhead. Cannot combine with background."),
       }),
     },
-    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, retries, wait, notify, screenshot }) => {
+    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, retries, wait, notify, screenshot, verifyChange }) => {
       // Validate background mode conflicts
       if (background) {
-        const ignored = [input && "input", retries && "retries", tail && "tail", maxOutput && "maxOutput", notify && "notify", wait && "wait", screenshot && "screenshot"].filter(Boolean);
+        const ignored = [input && "input", retries && "retries", tail && "tail", maxOutput && "maxOutput", notify && "notify", wait && "wait", screenshot && "screenshot", verifyChange && "verifyChange"].filter(Boolean);
         if (ignored.length) {
           return errorResult(`background:true returns immediately — cannot use ${ignored.join(", ")} (they require waiting for output).`);
         }
@@ -110,6 +112,7 @@ export function registerShellTools(server: McpServer) {
         return textResult(JSON.stringify({ background: true, pid: child.pid, command }));
       }
 
+      const shellBeforeHash = verifyChange ? await captureScreenHash() : "";
       const t0 = Date.now();
       let result = await runCommand(command, {
         cwd,
@@ -162,7 +165,13 @@ export function registerShellTools(server: McpServer) {
           return execCommand("/usr/bin/osascript", ["-e", `display notification ${JSON.stringify(`${status} (${(elapsed / 1000).toFixed(1)}s)`)} with title "Shell Command" subtitle ${JSON.stringify(command.slice(0, 60))}`], { timeout: 3000 }).catch(() => {}); })()
         : Promise.resolve();
       const [, extra] = await Promise.all([notifPromise, afterAction(wait, screenshot)]);
-      return isError ? errorResult(text, ...extra) : textResult(text, ...extra);
+      let shellChangeNote = "";
+      if (verifyChange && shellBeforeHash) {
+        await new Promise(r => setTimeout(r, 300));
+        const afterHash = await captureScreenHash();
+        shellChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== shellBeforeHash}`;
+      }
+      return isError ? errorResult(text + shellChangeNote, ...extra) : textResult(text + shellChangeNote, ...extra);
     }
   );
 }
