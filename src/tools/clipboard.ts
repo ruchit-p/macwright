@@ -11,14 +11,14 @@ export function registerClipboardTools(server: McpServer) {
       description:
         "Read the current contents of the system clipboard. Supports plain text (default) and HTML formats.",
       inputSchema: z.object({
-        format: z.enum(["text", "html", "image", "types", "clear"]).optional().default("text")
-          .describe("Clipboard format: 'text' (default) for plain text, 'html' for HTML content, 'image' for image data, 'types' to list all available clipboard types, 'clear' to empty the clipboard."),
+        format: z.enum(["text", "html", "image", "types", "files", "clear"]).optional().default("text")
+          .describe("Clipboard format: 'text' (default) for plain text, 'html' for HTML content, 'image' for image data, 'types' to list all available clipboard types, 'files' to list file paths (when files are copied in Finder with Cmd+C), 'clear' to empty the clipboard."),
         maxLength: z.number().int().min(1).optional()
           .describe("Truncate text/html output to this many characters. Useful when clipboard may contain very large content. Shows total length and truncation note."),
       }),
     },
     async ({ format, maxLength }) => {
-      if (maxLength !== undefined && (format === "clear" || format === "types" || format === "image")) {
+      if (maxLength !== undefined && (format === "clear" || format === "types" || format === "image" || format === "files")) {
         return errorResult(`maxLength only applies to text/html formats — '${format}' does not produce truncatable text output. Remove maxLength, or use format:'text' or format:'html'.`);
       }
       if (format === "clear") {
@@ -33,6 +33,24 @@ export function registerClipboardTools(server: McpServer) {
         let types: string[];
         try { types = JSON.parse(result.stdout.trim()); } catch { return errorResult(`Failed to parse clipboard types`); }
         return textResult(JSON.stringify({ types, count: types.length }));
+      }
+      if (format === "files") {
+        // Read file URLs from clipboard (set by Finder Cmd+C or drag-and-drop)
+        const script = `ObjC.import('AppKit');ObjC.import('Foundation');` +
+          `var pb=$.NSPasteboard.generalPasteboard;` +
+          `var types=pb.types.js.map(t=>ObjC.unwrap(t));` +
+          `var hasFiles=types.some(t=>t==='public.file-url'||t==='NSFilenamesPboardType');` +
+          `if(!hasFiles){JSON.stringify({files:[],count:0})}else{` +
+          `var items=pb.readObjectsForClasses_options($.NSArray.arrayWithObject($.NSURL.class),$.NSDictionary.dictionary);` +
+          `var files=[];` +
+          `if(items&&items.count>0){for(var i=0;i<items.count;i++){var u=items.objectAtIndex(i);if(u.isFileURL){files.push(ObjC.unwrap(u.path));}}}` +
+          `JSON.stringify({files,count:files.length})}`;
+        const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
+        if (result.exitCode !== 0) return errorResult(`Failed to read file clipboard: ${result.stderr}`);
+        let parsed: { files: string[]; count: number };
+        try { parsed = JSON.parse(result.stdout.trim()); } catch { return errorResult(`Failed to parse file clipboard data`); }
+        if (parsed.count === 0) return textResult("No files on clipboard (clipboard contains text, image, or is empty)");
+        return textResult(JSON.stringify(parsed));
       }
       if (format === "image") {
         // Use JXA + AppKit to read image from clipboard and encode as base64
