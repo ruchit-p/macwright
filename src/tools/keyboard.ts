@@ -186,6 +186,8 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("After typing, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful for verifying previous content cleared. Cannot combine with fields."),
         confirmGoneTextTimeout: z.number().int().min(100).optional()
           .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the same 'app' as the typing target. Use when typing in one app triggers a UI change in a different app (e.g. type in Spotlight → results appear in a separate panel)."),
         fields: z.array(z.object({
           field: z.string().optional().describe("AX label/placeholder of the text field to target. Either 'field' or 'at' must be provided per entry."),
           at: z.object({
@@ -202,7 +204,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("Batch field filling: array of {field|at, value} objects. Each entry either finds a named AX input (field:'Label') or clicks screen coords (at:{x,y}), then types the value. Much faster than repeated type_text calls for multi-field forms."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, preKeys: userPreKeys, app, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, verifyChange, thenReadAttr: ttThenReadAttr, confirmText: ttConfirmText, confirmTextTimeout: ttConfirmTextTimeout, confirmGoneText: ttConfirmGoneText, confirmGoneTextTimeout: ttConfirmGoneTextTimeout, fields }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, preKeys: userPreKeys, app, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, verifyChange, thenReadAttr: ttThenReadAttr, confirmText: ttConfirmText, confirmTextTimeout: ttConfirmTextTimeout, confirmGoneText: ttConfirmGoneText, confirmGoneTextTimeout: ttConfirmGoneTextTimeout, confirmApp: ttConfirmApp, fields }) => {
       // Require either text or fields
       if (text === undefined && !fields) {
         return errorResult("Provide 'text' to type a string, or 'fields' for batch form-filling (array of {field, value}).");
@@ -648,11 +650,11 @@ export function registerKeyboardTools(server: McpServer) {
       }
       // confirmText: poll AX tree until specified text APPEARS after typing
       const ttConfirmInfo = ttConfirmText !== undefined
-        ? await pollAXConfirmText(ttConfirmText, { app, timeoutMs: ttConfirmTextTimeout })
+        ? await pollAXConfirmText(ttConfirmText, { app: ttConfirmApp ?? app, timeoutMs: ttConfirmTextTimeout })
         : undefined;
       // confirmGoneText: poll AX tree until specified text DISAPPEARS after typing
       const ttConfirmGoneInfo = ttConfirmGoneText !== undefined
-        ? await pollAXConfirmGoneText(ttConfirmGoneText, { app, timeoutMs: ttConfirmGoneTextTimeout })
+        ? await pollAXConfirmGoneText(ttConfirmGoneText, { app: ttConfirmApp ?? app, timeoutMs: ttConfirmGoneTextTimeout })
         : undefined;
       const confirmNote = ttConfirmInfo ? `\nconfirmText: ${JSON.stringify(ttConfirmInfo)}` : "";
       const confirmGoneNote = ttConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(ttConfirmGoneInfo)}` : "";
@@ -744,9 +746,11 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("After pressing the key, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful for: press Escape → wait for dialog to dismiss, press Delete → wait for item to vanish."),
         confirmGoneTextTimeout: z.number().int().min(100).optional()
           .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the same 'app' as the keypress target. Use when a keypress in one app triggers UI change in a different app."),
       }),
     },
-    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, thenReadAttr, verifyChange, confirmText: pkConfirmText, confirmTextTimeout: pkConfirmTextTimeout, confirmGoneText: pkConfirmGoneText, confirmGoneTextTimeout: pkConfirmGoneTextTimeout }) => {
+    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, thenReadAttr, verifyChange, confirmText: pkConfirmText, confirmTextTimeout: pkConfirmTextTimeout, confirmGoneText: pkConfirmGoneText, confirmGoneTextTimeout: pkConfirmGoneTextTimeout, confirmApp: pkConfirmApp }) => {
       // Validate conflicting params before any side effects
       if (sequence && sequence.length > 0 && rawKey) {
         return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
@@ -977,11 +981,11 @@ export function registerKeyboardTools(server: McpServer) {
       const changeNote = screenChanged !== undefined ? ` screenChanged:${screenChanged}` : "";
       // confirmText: poll AX tree until specified text APPEARS after keypress
       const pkConfirmInfo = pkConfirmText !== undefined
-        ? await pollAXConfirmText(pkConfirmText, { app, timeoutMs: pkConfirmTextTimeout })
+        ? await pollAXConfirmText(pkConfirmText, { app: pkConfirmApp ?? app, timeoutMs: pkConfirmTextTimeout })
         : undefined;
       // confirmGoneText: poll AX tree until specified text DISAPPEARS after keypress
       const pkConfirmGoneInfo = pkConfirmGoneText !== undefined
-        ? await pollAXConfirmGoneText(pkConfirmGoneText, { app, timeoutMs: pkConfirmGoneTextTimeout })
+        ? await pollAXConfirmGoneText(pkConfirmGoneText, { app: pkConfirmApp ?? app, timeoutMs: pkConfirmGoneTextTimeout })
         : undefined;
       const pkConfirmNote = pkConfirmInfo ? `\nconfirmText: ${JSON.stringify(pkConfirmInfo)}` : "";
       const pkConfirmGoneNote = pkConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(pkConfirmGoneInfo)}` : "";

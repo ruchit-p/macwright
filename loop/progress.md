@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 1075
+## Current Iteration: 1087
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -907,6 +907,15 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1076 | dialog.ts | **FEAT**: dismiss_sheet + navigate_file_dialog `confirmText`/`confirmGoneText` — after dismissing a dialog or navigating a file dialog, poll AX tree until text APPEARS or DISAPPEARS. Completes confirmText coverage for all dialog tools. Useful: dismiss save dialog → wait for "Saved" indicator; navigate file dialog → confirm directory name appears. |
 | 1077 | shell.ts | **FEAT**: run_shell `outputFilter` param — filter stdout lines by case-insensitive regex. E.g. `outputFilter:'python'` filters `ps aux` to only Python processes. `filterStderr:true` also filters stderr. Applied after tail, before truncation. Useful for verbose commands where you only care about specific lines. |
 | 1078 | shell.ts | **FEAT**: run_shell `head` param — return first N lines of stdout (symmetric with tail). Shows "N lines omitted" message. Conflict validation: cannot combine with tail. Applied before outputFilter. Useful for commands with header rows (df, ps) or long lists where top entries matter. |
+| 1079 | native-ui.ts | **FEAT**: ax_read_table `confirmText`/`confirmGoneText` — after clickRow/doubleClickRow/rightClickRow, poll AX tree until text APPEARS or DISAPPEARS. Requires a click action (validation error otherwise). Useful: find row, click it, wait for detail panel to update. Completes confirmText coverage for all table/list interaction tools. |
+| 1080 | applescript.ts | **FEAT**: run_applescript `retries` param — retry on error up to N times (2s delay). Useful for transient AppleScript failures: app not ready, timing-dependent UI. Max 10 retries. Symmetric with run_shell retries. |
+| 1081 | native-ui.ts | **FEAT**: ax_click + ax_action `confirmApp` param — the app to poll AX tree in for confirmText/confirmGoneText. Defaults to same app as click/action target. Use when interaction in one app triggers UI change in a different app. Completes confirmApp coverage for native AX interaction tools (run_shell + run_applescript already had it). |
+| 1082 | menu.ts | **FEAT**: click_menu_item `confirmApp` param — app to poll AX tree in for confirmText/confirmGoneText. Completes confirmApp coverage for all tools with confirmText (ax_click, ax_action, click_menu_item, run_shell, run_applescript). |
+| 1083 | clipboard.ts | **FEAT**: get_clipboard `waitForChange` — poll clipboard every 300ms until content changes, then return new text. Eliminates wait()+get_clipboard() pattern after Cmd+C. waitForChangeTimeout controls max wait (default 5s). Only for format:'text'. |
+| 1084 | system.ts + management.ts | **FEAT**: open_spotlight + focus_window `confirmText`/`confirmGoneText` — after spotlight launch or window focus, poll AX tree until text appears/disappears. open_spotlight also has confirmApp. Completes confirmText coverage for all window/app management tools. |
+| 1085 | shell.ts | **FEAT**: run_shell `parseJSON` — automatically parse stdout as JSON and return pretty-printed result. On parse failure returns raw stdout with error note. Useful for jq, system_profiler -json, npm ls --json, etc. |
+| 1086 | shell.ts | **FIX**: run_shell `cwd` tilde expansion — Node spawn() does not expand `~` in cwd. '~/path' now correctly resolves to $HOME/path. Also fixes background mode spawn. Was a silent bug (process would fail to start with "no such file"). |
+| 1087 | management.ts | **FIX**: open_app `path` tilde expansion — execFile does not expand `~` in args. '~/Documents/file.txt' would fail. Added manual tilde expansion for path param. |
 
 ## Current Iteration: 1078
 

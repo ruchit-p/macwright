@@ -68,9 +68,11 @@ export function registerScrollTools(server: McpServer) {
           .describe("After scrolling, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful for confirming content scrolled out of view."),
         confirmGoneTextTimeout: z.number().int().min(100).optional()
           .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the same 'app' as the scroll target. Use when scrolling in one area triggers content changes in a different app or panel."),
       }),
     },
-    async ({ x: rawX, y: rawY, screenshotCoords, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot, verifyChange, window: scrollWindowIndex, confirmText: scrollConfirmText, confirmTextTimeout: scrollConfirmTextTimeout, confirmGoneText: scrollConfirmGoneText, confirmGoneTextTimeout: scrollConfirmGoneTextTimeout }) => {
+    async ({ x: rawX, y: rawY, screenshotCoords, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot, verifyChange, window: scrollWindowIndex, confirmText: scrollConfirmText, confirmTextTimeout: scrollConfirmTextTimeout, confirmGoneText: scrollConfirmGoneText, confirmGoneTextTimeout: scrollConfirmGoneTextTimeout, confirmApp: scrollConfirmApp }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
       if (windowRelative && !app) {
         return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
@@ -209,11 +211,11 @@ $.CGEventPost($.kCGHIDEventTap, event);
       const scrollDesc = parts.length ? parts.join(", ") : "0 lines";
       // confirmText: poll AX tree until specified text APPEARS after scrolling
       const scrollConfirmInfo = scrollConfirmText !== undefined
-        ? await pollAXConfirmText(scrollConfirmText, { app, timeoutMs: scrollConfirmTextTimeout })
+        ? await pollAXConfirmText(scrollConfirmText, { app: scrollConfirmApp ?? app, timeoutMs: scrollConfirmTextTimeout })
         : undefined;
       // confirmGoneText: poll AX tree until specified text DISAPPEARS after scrolling
       const scrollConfirmGoneInfo = scrollConfirmGoneText !== undefined
-        ? await pollAXConfirmGoneText(scrollConfirmGoneText, { app, timeoutMs: scrollConfirmGoneTextTimeout })
+        ? await pollAXConfirmGoneText(scrollConfirmGoneText, { app: scrollConfirmApp ?? app, timeoutMs: scrollConfirmGoneTextTimeout })
         : undefined;
       const scrollConfirmNote = scrollConfirmInfo ? `\nconfirmText: ${JSON.stringify(scrollConfirmInfo)}` : "";
       const scrollConfirmGoneNote = scrollConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(scrollConfirmGoneInfo)}` : "";
