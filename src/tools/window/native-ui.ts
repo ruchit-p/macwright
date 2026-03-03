@@ -2369,9 +2369,14 @@ end tell`;
           .describe("Target window by title substring instead of index. Cannot combine with 'window'."),
         wait: z.number().optional().describe("Milliseconds to wait after dragging."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after dragging."),
+        confirmText: z.string().optional().describe("After dragging, poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?}. Useful for file moves: drag file to folder, confirm folder shows new content."),
+        confirmTextTimeout: z.number().int().min(100).optional().describe("Max ms to wait for confirmText (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional().describe("After dragging, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful after moves: confirm source item is gone."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional().describe("Max ms to wait for confirmGoneText (default 3000). Requires confirmGoneText."),
+        confirmApp: z.string().optional().describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the same 'app' as the drag. Use when dragging to a different app."),
       }),
     },
-    async ({ app, from: fromText, to: toText, toX: rawToX, toY: rawToY, screenshotCoords: toScreenshotCoords, fromExact, toExact, fromIndex, toIndex, fromRole, toRole, fromGroup, toGroup, fromOffsetX, fromOffsetY, toOffsetX, toOffsetY, steps, duration, modifiers, window: windowIndexRaw, windowTitle, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, from: fromText, to: toText, toX: rawToX, toY: rawToY, screenshotCoords: toScreenshotCoords, fromExact, toExact, fromIndex, toIndex, fromRole, toRole, fromGroup, toGroup, fromOffsetX, fromOffsetY, toOffsetX, toOffsetY, steps, duration, modifiers, window: windowIndexRaw, windowTitle, timeout: retryTimeout, wait, screenshot, confirmText: axDragConfirmText, confirmTextTimeout: axDragConfirmTextTimeout, confirmGoneText: axDragConfirmGoneText, confirmGoneTextTimeout: axDragConfirmGoneTextTimeout, confirmApp: axDragConfirmApp }) => {
       const t0 = Date.now();
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -2493,10 +2498,18 @@ end tell`;
       const dragResult = await execCommand("cliclick", args, { timeout: Math.max(5000, (duration ?? 300) + 2000) });
       if (dragResult.exitCode !== 0) return errorResult(`Drag failed: ${dragResult.stderr}`);
 
+      if (axDragConfirmTextTimeout !== undefined && axDragConfirmText === undefined) return errorResult("confirmTextTimeout requires confirmText.");
+      if (axDragConfirmGoneTextTimeout !== undefined && axDragConfirmGoneText === undefined) return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
       const extra = await afterAction(wait, screenshot);
       const elapsed = Date.now() - t0;
       const disabledWarning = (!fromEnabled || !toEnabled)
         ? `${!fromEnabled ? `"${fromLabel}" (from)` : ""}${!fromEnabled && !toEnabled ? " and " : ""}${!toEnabled ? `"${toLabel}" (to)` : ""} ${!fromEnabled && !toEnabled ? "are" : "is"} DISABLED — drag may have no effect`
+        : undefined;
+      const axDragConfirmInfo = axDragConfirmText !== undefined
+        ? await pollAXConfirmText(axDragConfirmText, { app: axDragConfirmApp ?? app, timeoutMs: axDragConfirmTextTimeout })
+        : undefined;
+      const axDragConfirmGoneInfo = axDragConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(axDragConfirmGoneText, { app: axDragConfirmApp ?? app, timeoutMs: axDragConfirmGoneTextTimeout })
         : undefined;
       return textResult(JSON.stringify({
         dragged: { from: fromLabel, to: toLabel },
@@ -2506,6 +2519,8 @@ end tell`;
         ...(disabledWarning ? { warning: disabledWarning } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
+        ...(axDragConfirmInfo ? { confirmText: axDragConfirmInfo } : {}),
+        ...(axDragConfirmGoneInfo ? { confirmGoneText: axDragConfirmGoneInfo } : {}),
       }), ...extra);
     }
   );
@@ -2547,9 +2562,10 @@ end tell`;
         confirmTextTimeout: z.number().int().min(100).optional().describe("Max ms to wait for confirmText to appear (default 3000). Requires confirmText."),
         confirmGoneText: z.string().optional().describe("After clicking a row, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Requires clickRow, doubleClickRow, or rightClickRow."),
         confirmGoneTextTimeout: z.number().int().min(100).optional().describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
+        confirmApp: z.string().optional().describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to the same 'app' as the table. Use when clicking a row triggers UI change in a different app."),
       }),
     },
-    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, columnName, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot, asMarkdown, columns: columnFilter, waitForRows, waitForRowsTimeout, confirmText: tableConfirmText, confirmTextTimeout: tableConfirmTextTimeout, confirmGoneText: tableConfirmGoneText, confirmGoneTextTimeout: tableConfirmGoneTextTimeout }) => {
+    async ({ app, window: windowIndexRaw, windowTitle, tableIndex = 0, maxRows = 50, offset: rowOffset = 0, coords, findRow, findRowExact, findRowIndex, findRowColumn, columnName, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot, asMarkdown, columns: columnFilter, waitForRows, waitForRowsTimeout, confirmText: tableConfirmText, confirmTextTimeout: tableConfirmTextTimeout, confirmGoneText: tableConfirmGoneText, confirmGoneTextTimeout: tableConfirmGoneTextTimeout, confirmApp: tableConfirmApp }) => {
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
         return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
@@ -2892,10 +2908,10 @@ end tell`;
         }
         const extra = await afterAction(undefined, screenshot);
         const tableConfirmInfo = tableConfirmText !== undefined && clickedMode
-          ? await pollAXConfirmText(tableConfirmText, { app, timeoutMs: tableConfirmTextTimeout })
+          ? await pollAXConfirmText(tableConfirmText, { app: tableConfirmApp ?? app, timeoutMs: tableConfirmTextTimeout })
           : undefined;
         const tableConfirmGoneInfo = tableConfirmGoneText !== undefined && clickedMode
-          ? await pollAXConfirmGoneText(tableConfirmGoneText, { app, timeoutMs: tableConfirmGoneTextTimeout })
+          ? await pollAXConfirmGoneText(tableConfirmGoneText, { app: tableConfirmApp ?? app, timeoutMs: tableConfirmGoneTextTimeout })
           : undefined;
         const result: Record<string, unknown> = {
           kind, totalRows, found: true, rowIndex,
