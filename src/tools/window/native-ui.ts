@@ -685,13 +685,19 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates."),
         waitForGone: z.number().optional()
           .describe("After performing the action, poll until this element disappears from the AX tree. Value is max wait time in ms. Only meaningful for press/confirm actions that trigger navigation or removal. Returns {gone:true, goneAfterMs:N} or {gone:false}."),
+        scrollUntilFound: z.boolean().optional()
+          .describe("If true and element is not found, scroll the app window (down by default) and retry — up to 10 times. Useful for actions on elements below the fold in long settings pages or lists."),
+        scrollDirection: z.enum(["down", "up", "right", "left"]).optional()
+          .describe("Direction to scroll when scrollUntilFound:true. Default: 'down'."),
+        scrollStep: z.number().int().min(1).max(100).optional()
+          .describe("Lines to scroll per attempt when scrollUntilFound:true. Default: 10."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after action."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, wait, screenshot }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, wait, screenshot }) => {
       const text = textParam ?? "";
       // Validate action-specific params
       if (!text && regexMatch) {
@@ -729,6 +735,18 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (waitEnabled && (action === "getValue" || action === "scrollToVisible")) {
         return errorResult(`waitEnabled is not applicable to action '${action}' — it only retries when the element is disabled before performing destructive actions (press/setValue/etc). '${action}' works on disabled elements as-is.`);
+      }
+      if (scrollUntilFound && (near || nearText)) {
+        return errorResult("Cannot combine scrollUntilFound with near/nearText — scrollUntilFound uses the normal AX search path which is incompatible with proximity-based selection.");
+      }
+      if (scrollUntilFound && !text) {
+        return errorResult("scrollUntilFound requires text — it searches for the element by text label while scrolling.");
+      }
+      if (scrollUntilFound && (action === "scrollToVisible" || action === "pick")) {
+        return errorResult(`scrollUntilFound cannot be combined with action '${action}'.`);
+      }
+      if ((scrollDirection || scrollStep !== undefined) && !scrollUntilFound) {
+        return errorResult("scrollDirection/scrollStep require scrollUntilFound:true.");
       }
       const t0 = Date.now();
       // Regex mode: resolve pattern to exact text first
@@ -962,9 +980,44 @@ end tell`;
       const enableDeadline = (waitEnabled && action !== "getValue" && action !== "scrollToVisible")
         ? Date.now() + waitEnabled : 0;
       let r: Awaited<ReturnType<typeof axRetryLoop>>;
+      let axActionScrollSteps = 0;
+      let axActionScrolled = false;
       while (true) {
         r = await axRetryLoop(script, "ax_action", { text: searchText, roleFilter, app, retryTimeout });
-        if ("error" in r) return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group, searchText: text || undefined });
+        if ("error" in r) {
+          // scrollUntilFound: scroll window and retry if element not yet found (only on first NOTFOUND)
+          if (scrollUntilFound && app && !axActionScrolled) {
+            axActionScrolled = true;
+            const wb2 = await getWindowBounds(app);
+            if (wb2) {
+              const scrollCx = Math.round(wb2.x + wb2.width / 2);
+              const scrollCy = Math.round(wb2.y + wb2.height / 2);
+              const lineAmt = scrollStep ?? 10;
+              const dir = scrollDirection ?? "down";
+              const vertAmt = dir === "down" ? lineAmt : dir === "up" ? -lineAmt : 0;
+              const horizAmt = dir === "right" ? lineAmt : dir === "left" ? -lineAmt : 0;
+              await activateApp(app);
+              const checkScript = buildAXFindScript({
+                processLine: buildAXProcessLine(app),
+                text: searchText, roleFilter, index: resolvedIndex, exact: useExact,
+                mode: "click", group, window: windowIndex,
+              });
+              for (let attempt = 0; attempt < 10; attempt++) {
+                await execCommand("cliclick", [`m:${scrollCx},${scrollCy}`]);
+                const scrollScr = `ObjC.import('CoreGraphics');var ev=$.CGEventCreateScrollWheelEvent(null,1,2,${-vertAmt},${-horizAmt});$.CGEventPost($.kCGHIDEventTap,ev);`;
+                await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", scrollScr], { timeout: 3000 });
+                await new Promise(res => setTimeout(res, 200));
+                axActionScrollSteps = attempt + 1;
+                const checkR = await execCommand("/usr/bin/osascript", ["-e", checkScript], { timeout: 5000 });
+                if (checkR.exitCode === 0 && checkR.stdout.trimEnd().split("\n")[0] === "FOUND") {
+                  break; // Element visible — proceed to retry the full action
+                }
+              }
+              continue; // retry main while loop (action script will now find the element)
+            }
+          }
+          return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group, searchText: text || undefined });
+        }
         const rLines = r.output.split("\n");
         // ACTION_ERROR with elEnabled="0" (lines[3]) → element disabled, action rejected → retry within deadline
         if (enableDeadline && rLines[0] === "ACTION_ERROR" && rLines[3] === "0") {
@@ -1041,6 +1094,7 @@ end tell`;
         ) : {}),
         ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — action may have no effect" } : {}),
         ...(axActionGoneInfo ? { waitForGone: axActionGoneInfo } : {}),
+        ...(axActionScrollSteps > 0 ? { scrolledSteps: axActionScrollSteps } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
     }

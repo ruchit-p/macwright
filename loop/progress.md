@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 934
+## Current Iteration: 935
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -772,6 +772,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 931 | native-ui.ts | **FEAT**: ax_click `scrollUntilFound`+`scrollDirection`+`scrollStep` — scroll window incrementally while searching for off-screen element. Up to 10 scroll+retry attempts. Works with any scrollable list (Finder, System Settings, etc.). Cannot combine with near/nearText | Phase 4 |
 | 932 | native-ui.ts | **IMPROVE**: ax_click scrollUntilFound result includes `scrolledSteps` — shows how many scroll+retry iterations were needed. scrollStepsUsed hoisted to outer scope. Increments after each scroll to give accurate count | Phase 5 |
 | 933 | MEMORY.md | **DOCS**: update MEMORY.md with loops 930-932 (open_app waitForElement, ax_click scrollUntilFound, hover_and_wait params update) | Phase 5 |
+| 934 | native-ui.ts | **FEAT**: ax_action `scrollUntilFound`+`scrollDirection`+`scrollStep` — same scroll-while-searching pattern as ax_click. Uses separate find script to detect when element visible, then continues main while loop to retry action. Cannot combine with near/nearText/pick/scrollToVisible | Phase 4 |
 | 901 | native-ui.ts | **FIX**: ax_read_table — remove extra `tell process targetProc` block (buildAXProcessLine already opens tell). Had 3 tell blocks but only 2 end tells → "Expected end of script" error. Tested loops 896-900 via test-tool.cjs: all PASS (ax_read_table returns Finder outline 21 rows, navigate_system_pref opened Displays, wait_for_ui typeAfter typed Privacy, type_text fields batch cleared+typed Display, type_text fieldIndex:0 typed Privacy) | Phase 4 |
 
 ## Key Lessons
