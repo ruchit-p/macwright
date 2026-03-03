@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 942
+## Current Iteration: 943
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -780,6 +780,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 939 | system.ts | **IMPROVE**: navigate_system_pref `subsection` — AX-first (2s timeout) before OmniParser fallback (~9s). Many System Settings content panes have AX labels (Privacy sections, etc.). Eliminates 9s OmniParser delay for AX-accessible subsections | Phase 2 |
 | 940 | native-ui.ts | **FEAT**: ax_click `thenType`+`thenTypeSubmit` — after clicking element, type text via clipboard paste (Cmd+A+V) then optionally submit (Return). Combines click+type into one call. Reports {thenTyped, submitted} in result | Phase 5 |
 | 941 | native-ui.ts | **FEAT**: ax_action `pick` now supports `pickIndex` (0-based) — select popup option by position instead of title. Useful when text is unknown or dynamic. Cannot combine with `value`. Error includes range info on out-of-range index | Phase 5 |
+| 942 | read-ui.ts | **FEAT**: read_ui now captures `AXStepper` elements (role:'stepper') — number spinners common in macOS dialogs (font size, page count, delay fields). Output includes current value in text, min/max range. Added to interactiveOnly set | Phase 1 |
 | 901 | native-ui.ts | **FIX**: ax_read_table — remove extra `tell process targetProc` block (buildAXProcessLine already opens tell). Had 3 tell blocks but only 2 end tells → "Expected end of script" error. Tested loops 896-900 via test-tool.cjs: all PASS (ax_read_table returns Finder outline 21 rows, navigate_system_pref opened Displays, wait_for_ui typeAfter typed Privacy, type_text fields batch cleared+typed Display, type_text fieldIndex:0 typed Privacy) | Phase 4 |
 
 ## Key Lessons

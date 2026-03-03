@@ -29,7 +29,7 @@ export function registerReadUITool(server: McpServer) {
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1 (frontmost window). Use 2 for second window, etc."),
         role: z.string().optional()
-          .describe("Filter by role: 'text', 'button', 'input', 'search', 'checkbox', 'popup', 'slider', 'radio', 'image', 'link', 'progress', 'disclosure' (expand/collapse triangles), 'tab' (tab control items). 'search' targets AXSearchField; 'input' matches text fields, text areas, and search fields."),
+          .describe("Filter by role: 'text', 'button', 'input', 'search', 'checkbox', 'popup', 'slider', 'radio', 'image', 'link', 'progress', 'disclosure' (expand/collapse triangles), 'tab' (tab control items), 'stepper' (AXStepper number spinners with up/down controls). 'search' targets AXSearchField; 'input' matches text fields, text areas, and search fields."),
         text: z.string().optional()
           .describe("Filter elements by text (case-insensitive substring match)"),
         exact: z.boolean().optional()
@@ -576,6 +576,29 @@ set v to value of el as string
 end try
 set line_ to "A" & dlm & (t as string) & dlm & v
 end if
+else if r is "AXStepper" then
+set t to ""
+try
+set t to title of el
+end try
+${asTitleFallback}
+set v to ""
+try
+set v to value of el as string
+end try
+set minV to ""
+set maxV to ""
+try
+set minV to (minimum value of el) as string
+end try
+try
+set maxV to (maximum value of el) as string
+end try
+if t is not missing value and (length of (t as string)) > 0 then
+set line_ to "X" & dlm & (t as string) & dlm & v & dlm & minV & dlm & maxV
+else if v is not missing value and v is not "" then
+set line_ to "X" & dlm & ("stepper:" & v) & dlm & v & dlm & minV & dlm & maxV
+end if
 end if
 if (length of line_) > 0 then
 -- Check enabled state for interactive elements (not text/image)
@@ -650,7 +673,7 @@ end tell`;
       };
       const roleMap: Record<string, string> = {
         T: "text", B: "button", C: "checkbox", I: "input",
-        P: "popup", S: "slider", R: "radio", G: "image", M: "menu", L: "link", W: "progress", D: "disclosure", A: "tab",
+        P: "popup", S: "slider", R: "radio", G: "image", M: "menu", L: "link", W: "progress", D: "disclosure", A: "tab", X: "stepper",
       };
 
       // Parse AX output lines into UIElement objects (inner helper, reused for collectAll)
@@ -688,12 +711,23 @@ end tell`;
             }
           }
           if (code === "S") {
+            // Slider: S, value, [min, max], x, y, w, h [,D]
             const nonDParts = parts.filter(p => p !== "D").length;
             if (nonDParts >= 8) {
               el.min = parseFloat(parts[2]);
               el.max = parseFloat(parts[3]);
               extraFields = 2;
             }
+          }
+          if (code === "X") {
+            // Stepper: X, label, value, min, max, x, y, w, h [,D]
+            const stepValue = parts[2] || "";
+            const stepMin = parseFloat(parts[3] || "");
+            const stepMax = parseFloat(parts[4] || "");
+            if (!isNaN(stepMin)) el.min = stepMin;
+            if (!isNaN(stepMax)) el.max = stepMax;
+            if (stepValue) el.text = stepValue ? `${el.text} (${stepValue})` : el.text;
+            extraFields = 3; // skip value, min, max before coords
           }
           const coordStart = (hasChecked ? 3 : 2) + extraFields;
           if (parts.length >= coordStart + 4) {
@@ -760,7 +794,7 @@ end tell`;
         filtered = filtered.filter((e) => e.type === r);
       }
       if (interactiveOnly) {
-        const interactive = new Set(["button", "input", "checkbox", "popup", "slider", "radio", "menu", "link", "disclosure", "tab"]);
+        const interactive = new Set(["button", "input", "checkbox", "popup", "slider", "radio", "menu", "link", "disclosure", "tab", "stepper"]);
         filtered = filtered.filter((e) => interactive.has(e.type));
       }
       if (textFilter) {
