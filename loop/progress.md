@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 880
+## Current Iteration: 882
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -717,6 +717,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 877 | screenshot.ts | **FIX**: screenshot+screen_parse app+region silently ignored app — when x/y/width/height region provided, app was silently dropped; now errors | Phase 4 |
 | 878 | safari/navigation.ts | **FIX**: safari_js iframe+await silently skipped async — hasAwait forced false when iframe set, giving confusing runtime error; now errors early with clear explanation | Phase 4 |
 | 879 | safari/page-reading.ts | **FIX**: get_page_text text without selector silently ignored (returned all body text); get_element_attr all+index silently ignored index — both now error | Phase 4 |
+| 880 | screenshot.ts | **FIX**: screenshot+screen_parse display+region silently ignored display — when region coords (x/y/w/h) provided, display param dropped; now errors (consistent with app+display and app+region) | Phase 4 |
+| 881 | scroll.ts | **FIX**: toTop/toBottom+amount/pages and toLeft/toRight+horizontalAmount silently overrode each other — now errors since they are contradictory instructions | Phase 4 |
+| 882 | mouse.ts | **FIX**: drag screenshotCoords+dx/dy mixed coordinate space — screenshotCoords scaled startX/Y and endX/Y but NOT dx/dy, creating inconsistent coords; now errors directing to endX/endY instead | Phase 4 |
+| 882+ | ALL FILES | **SCAN COMPLETE**: exhaustive silent-failure scan of all 29 tool source files complete. Phase 4 finished. | Phase 4 → 5 |
 
 ## Current Iteration: 879
 

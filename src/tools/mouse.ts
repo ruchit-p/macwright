@@ -344,10 +344,10 @@ export function registerMouseTools(server: McpServer) {
         startY: z.number().describe("Starting Y coordinate"),
         endX: z.number().optional().describe("Ending X coordinate (absolute). Omit if using dx/dy."),
         endY: z.number().optional().describe("Ending Y coordinate (absolute). Omit if using dx/dy."),
-        dx: z.number().optional().describe("Relative horizontal offset from startX (alternative to endX). Positive = right. Not scaled by screenshotCoords."),
-        dy: z.number().optional().describe("Relative vertical offset from startY (alternative to endY). Positive = down. Not scaled by screenshotCoords."),
+        dx: z.number().optional().describe("Relative horizontal offset from startX (alternative to endX). Positive = right. Cannot be combined with screenshotCoords — use endX instead when using screenshotCoords."),
+        dy: z.number().optional().describe("Relative vertical offset from startY (alternative to endY). Positive = down. Cannot be combined with screenshotCoords — use endY instead when using screenshotCoords."),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, startX/startY and endX/endY are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
+          .describe("If true, startX/startY and endX/endY are in screenshot pixel space and will be automatically scaled to logical screen coordinates. Cannot be combined with dx/dy."),
         steps: z.number().int().min(2).max(50).optional()
           .describe("Number of intermediate mouse-move steps during drag. More steps = smoother drag. Useful for sliders, drawing, and drag-sensitive UIs. Default: instant (no intermediate steps)."),
         duration: z.number().int().min(50).max(5000).optional()

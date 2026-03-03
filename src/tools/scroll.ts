@@ -32,17 +32,17 @@ export function registerScrollTools(server: McpServer) {
             "Horizontal scroll amount. Positive = right, negative = left."
           ),
         smooth: z.boolean().optional()
-          .describe("If true, break scroll into small 3-line increments with 30ms delays. Smoother animation and more reliable for apps that handle large scroll deltas poorly."),
+          .describe("If true, break scroll into small 3-line increments with 30ms delays. Smoother animation and more reliable for apps that handle large scroll deltas poorly. Cannot be combined with toTop/toBottom, toLeft/toRight, or horizontalAmount."),
         modifiers: z.array(z.enum(["cmd", "ctrl", "alt", "shift"])).optional()
           .describe("Modifier keys to hold while scrolling (e.g. ['ctrl'] for Ctrl+scroll = zoom in/out, ['shift'] for horizontal scroll in some apps)"),
         toTop: z.boolean().optional()
-          .describe("If true, scroll to top of content (sends large upward scroll). Overrides amount/pages."),
+          .describe("If true, scroll to top of content (sends large upward scroll). Cannot be combined with amount or pages."),
         toBottom: z.boolean().optional()
-          .describe("If true, scroll to bottom of content (sends large downward scroll). Overrides amount/pages."),
+          .describe("If true, scroll to bottom of content (sends large downward scroll). Cannot be combined with amount or pages."),
         toLeft: z.boolean().optional()
-          .describe("If true, scroll to left edge of content (sends large leftward scroll). Overrides horizontalAmount."),
+          .describe("If true, scroll to left edge of content (sends large leftward scroll). Cannot be combined with horizontalAmount."),
         toRight: z.boolean().optional()
-          .describe("If true, scroll to right edge of content (sends large rightward scroll). Overrides horizontalAmount."),
+          .describe("If true, scroll to right edge of content (sends large rightward scroll). Cannot be combined with horizontalAmount."),
         app: z.string().optional()
           .describe("App to scroll in. If provided, activates this app first to ensure it receives the scroll event."),
         windowRelative: z.boolean().optional()
