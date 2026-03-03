@@ -712,8 +712,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 872 | clipboard.ts | **FIX**: get_clipboard maxLength with format:'clear'/'types'/'image' silently ignored — maxLength only truncates text/html; now errors | Phase 4 |
 | 873 | mouse.ts | **FIX**: hover_and_wait and inspect_element windowRelative without app silently uses absolute coords — now errors (missed in loop-868) | Phase 4 |
 | 874 | window-actions.ts | **FIX**: close_window/minimize_window/fullscreen_window title+window silently ignores window — buildWindowActionScript uses title exclusively when title is set; now errors | Phase 4 |
+| 875 | safari/scrolling.ts | **FIX**: scroll_page pages+y silently ignores y — pages overrides y by converting viewport heights to pixels; now errors | Phase 4 |
+| 876 | safari/tabs.ts | **FIX**: safari_tabs select+index+url silently ignores url (index takes priority); close+url silently ignored; new+index silently ignored — all now error | Phase 4 |
 
-## Current Iteration: 874
+## Current Iteration: 876
 
 ## Key Lessons
 

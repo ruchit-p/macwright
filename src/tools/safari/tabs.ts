@@ -41,6 +41,15 @@ export function registerSafariTabTools(server: McpServer) {
       if (waitUntil && (action === "list" || action === "close")) {
         return errorResult(`waitUntil is only supported for action='new' and 'select' — not '${action}'. Remove waitUntil or use a different action.`);
       }
+      if (action === "select" && index !== undefined && url) {
+        return errorResult("Cannot combine index and url for select — they are mutually exclusive tab selectors. Use index to select by tab number (1-based), or url to select by URL/title substring match. When both are provided, index takes priority and url is silently ignored.");
+      }
+      if (action === "close" && url) {
+        return errorResult("url has no effect for action='close' — close works by tab index (index param) or closes the current tab. To close a tab by URL, first use action='select' with url to switch to it, then action='close'.");
+      }
+      if (action === "new" && index !== undefined) {
+        return errorResult("index has no effect for action='new' — new always opens a tab at the end. To open and navigate to an existing tab, use action='select' with index instead.");
+      }
       let script: string;
 
       if (action === "list") {
