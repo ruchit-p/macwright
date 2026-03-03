@@ -177,6 +177,8 @@ export function registerKeyboardTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after typing and include it in the response."),
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after typing to detect whether the UI changed. Returns screenChanged:bool in result. Adds ~400ms overhead. Cannot combine with fields."),
         fields: z.array(z.object({
           field: z.string().optional().describe("AX label/placeholder of the text field to target. Either 'field' or 'at' must be provided per entry."),
           at: z.object({
@@ -193,7 +195,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("Batch field filling: array of {field|at, value} objects. Each entry either finds a named AX input (field:'Label') or clicks screen coords (at:{x,y}), then types the value. Much faster than repeated type_text calls for multi-field forms."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, preKeys: userPreKeys, app, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, fields }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, preKeys: userPreKeys, app, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, verifyChange, fields }) => {
       // Require either text or fields
       if (text === undefined && !fields) {
         return errorResult("Provide 'text' to type a string, or 'fields' for batch form-filling (array of {field, value}).");
@@ -212,6 +214,9 @@ export function registerKeyboardTools(server: McpServer) {
       }
       if ((windowIndexRaw !== undefined || windowTitle !== undefined) && !field && !fields) {
         return errorResult("window/windowTitle requires field or fields — window targeting only applies to AX field lookup, not to coordinate-based typing (at).");
+      }
+      if (verifyChange && fields) {
+        return errorResult("Cannot combine verifyChange with fields — verifyChange applies to single-text typing only.");
       }
 
       // Resolve windowTitle → numeric index
@@ -457,6 +462,20 @@ export function registerKeyboardTools(server: McpServer) {
         await new Promise(r => setTimeout(r, 100)); // let focus settle
       }
 
+      // verifyChange: capture screen hash before typing
+      const ttSnapHash = async (): Promise<string> => {
+        const tmpF = join(tmpdir(), `macwright-tt-vc-${Date.now()}.jpg`);
+        try {
+          await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpF], { timeout: 5000 });
+          const buf = await readFile(tmpF);
+          let h = 0;
+          for (let i = 0; i < buf.length; i += 256) { h = (h * 31 + buf[i]) >>> 0; }
+          return String(h);
+        } catch { return ""; }
+        finally { await unlink(tmpF).catch(() => {}); }
+      };
+      const ttBeforeHash = verifyChange ? await ttSnapHash() : "";
+
       // Combine escape + clear/position into single osascript call (saves ~100-200ms)
       const preKeys: string[] = [];
       if (escape) { preKeys.push("key code 53", "delay 0.1"); }
@@ -593,7 +612,15 @@ export function registerKeyboardTools(server: McpServer) {
       const slowlyNote = (slowly && usePaste) ? " (Note: slowly ignored — used clipboard paste)" : "";
       const pasteNote = (paste && !hasNonAscii) ? " (pasted)" : "";
       const tabNote = tab ? " (tabbed)" : "";
-      return textResult(`Typed: "${typedText}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${appWarn}`, ...extra);
+      // verifyChange: capture after-hash and compare
+      let ttChangeNote = "";
+      if (verifyChange && ttBeforeHash) {
+        await new Promise(r => setTimeout(r, 300));
+        const afterHash = await ttSnapHash();
+        const screenChanged = afterHash !== "" && afterHash !== ttBeforeHash;
+        ttChangeNote = ` screenChanged:${screenChanged}`;
+      }
+      return textResult(`Typed: "${typedText}"${submit ? " (submitted)" : ""}${tabNote}${pasteNote}${slowlyNote}${verifyNote}${rvNote}${ttChangeNote}${appWarn}`, ...extra);
     }
   );
 
