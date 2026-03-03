@@ -41,7 +41,7 @@ export function registerReadUITool(server: McpServer) {
         offset: z.number().int().min(0).optional()
           .describe("Skip this many elements before returning results. Use with maxResults for pagination."),
         group: z.string().optional()
-          .describe("Scope to a specific top-level UI group: 'toolbar', 'sidebar' (split group 1), 'content' (split group 2), or an AX role like 'scroll area'. Use 'list' to see available top-level groups. Reduces query time and output noise."),
+          .describe("Scope to a specific UI group: 'toolbar', 'sidebar' (first AXScrollArea of AXSplitGroup), 'content' (second AXScrollArea), or an AX role like 'scroll area 1'. Use 'list' to discover groups. Reduces query time and noise."),
         timeout: z.number().optional()
           .describe("Retry timeout in ms. If no elements found (app still loading), retries every 500ms until timeout. Useful after open_app or focus_window."),
         screenshot: z.boolean().optional()
@@ -181,7 +181,7 @@ end tell`;
           if (sample) g.sampleText = sample;
           return g;
         });
-        return textResult(JSON.stringify({ groups, total: groups.length, hint: "Use role as 'group' param (e.g. 'toolbar 1', 'split group 1')" }, null, 2));
+        return textResult(JSON.stringify({ groups, total: groups.length, hint: "Use 'sidebar', 'content', 'toolbar' shortcuts, or an AX role like 'scroll area 1' as group param" }, null, 2));
       }
 
       // Fast path: focused element only
