@@ -891,8 +891,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1061 | keyboard.ts | **FEAT**: press_key `confirmText`/`confirmGoneText` — after pressing a key, poll AX tree until text APPEARS or DISAPPEARS. Completes confirmText/confirmGoneText coverage across all 7 major interaction tools (+ press_key). Useful for: Enter→wait for 'Success', Escape→wait for dialog to dismiss, Delete→wait for item to vanish | Phase 4 |
 | 1062 | ax-helpers.ts + 5 files | **REFACTOR**: Extract shared `pollAXConfirmText`/`pollAXConfirmGoneText` helpers to ax-helpers.ts. Eliminates ~140 lines of duplicated polling code across native-ui.ts, menu.ts, system.ts, mouse.ts, keyboard.ts. Helpers include window/group scoping + confirmedText/confirmedAt extraction | Phase 5 |
 | 1063 | scroll.ts | **FEAT**: scroll `confirmText`/`confirmGoneText` — after scrolling, poll AX tree until text APPEARS or DISAPPEARS. Completes confirmText/confirmGoneText coverage across all 8 major action tools. Useful for native apps (Finder sidebar, Notes, etc.) — not for web pages | Phase 4 |
+| 1064 | mouse.ts | **FEAT**: click (coordinate-based) `confirmText`/`confirmGoneText` — after clicking at coordinates, poll AX tree until text APPEARS or DISAPPEARS. Crucial for screen_parse+click workflows where coordinates come from OmniParser output | Phase 4 |
 
-## Current Iteration: 1063
+## Current Iteration: 1064
 
 ## Key Lessons
 

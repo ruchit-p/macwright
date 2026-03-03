@@ -129,10 +129,18 @@ export function registerMouseTools(server: McpServer) {
           .describe("Window index (1-based) to use for screenshotCoords scaling. When screenshotCoords:true and app is set, uses this window's bounds for the screenshot→screen coordinate transform. Default: 1 (frontmost window). Use when the screenshot was taken of a non-frontmost window (e.g. window:2)."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after the click to detect whether the UI changed. Returns screenChanged:bool in result. Adds ~400ms overhead."),
+        confirmText: z.string().optional()
+          .describe("After clicking, poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?,confirmedText?,confirmedAt?}. Useful after clicking a button to verify the resulting state (e.g. 'Saved', 'Loading...', a new dialog)."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText to appear (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After clicking, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful for confirming a dialog dismissed or content removed."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
         ...afterActionSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, screenshotCoords, windowRelative, hitTest, holdDuration, count: clickCount, interval, modifiers, app, window: clickWindowIndex, verifyChange, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, screenshotCoords, windowRelative, hitTest, holdDuration, count: clickCount, interval, modifiers, app, window: clickWindowIndex, verifyChange, confirmText: clickConfirmText, confirmTextTimeout: clickConfirmTextTimeout, confirmGoneText: clickConfirmGoneText, confirmGoneTextTimeout: clickConfirmGoneTextTimeout, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) {
         return errorResult("Cannot combine screenshotCoords with windowRelative — they are mutually exclusive coordinate modes.");
       }
@@ -144,6 +152,12 @@ export function registerMouseTools(server: McpServer) {
       }
       if (interval !== undefined && (clickCount ?? 1) <= 1) {
         return errorResult("interval requires count > 1 — it controls delay between repeated clicks.");
+      }
+      if (clickConfirmTextTimeout !== undefined && clickConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText.");
+      }
+      if (clickConfirmGoneTextTimeout !== undefined && clickConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
       }
       // verifyChange: capture screen hash before click
       const clickBeforeHash = verifyChange ? await captureScreenHash() : "";
@@ -204,7 +218,17 @@ export function registerMouseTools(server: McpServer) {
         const afterHash = await captureScreenHash();
         clickChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== clickBeforeHash}`;
       }
-      return textResult(`Clicked${totalClicks > 1 ? ` ${totalClicks}x` : ""} at (${x}, ${y})${modStr}${hitInfo}${clickChangeNote}${warn}${appWarn}`, ...extra);
+      // confirmText: poll AX tree until specified text APPEARS after clicking
+      const clickConfirmInfo = clickConfirmText !== undefined
+        ? await pollAXConfirmText(clickConfirmText, { app, timeoutMs: clickConfirmTextTimeout })
+        : undefined;
+      // confirmGoneText: poll AX tree until specified text DISAPPEARS after clicking
+      const clickConfirmGoneInfo = clickConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(clickConfirmGoneText, { app, timeoutMs: clickConfirmGoneTextTimeout })
+        : undefined;
+      const clickConfirmNote = clickConfirmInfo ? `\nconfirmText: ${JSON.stringify(clickConfirmInfo)}` : "";
+      const clickConfirmGoneNote = clickConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(clickConfirmGoneInfo)}` : "";
+      return textResult(`Clicked${totalClicks > 1 ? ` ${totalClicks}x` : ""} at (${x}, ${y})${modStr}${hitInfo}${clickChangeNote}${clickConfirmNote}${clickConfirmGoneNote}${warn}${appWarn}`, ...extra);
     }
   );
 
