@@ -712,6 +712,12 @@ end tell`;
           .describe("Text label of the target element to drag to (case-insensitive substring match)."),
         fromExact: z.boolean().optional().describe("Exact match for 'from' text."),
         toExact: z.boolean().optional().describe("Exact match for 'to' text."),
+        fromIndex: z.number().int().min(0).optional()
+          .describe("0-based index when multiple elements match 'from' text (default: 0, first match)."),
+        toIndex: z.number().int().min(0).optional()
+          .describe("0-based index when multiple elements match 'to' text (default: 0, first match)."),
+        timeout: z.number().optional()
+          .describe("Auto-retry timeout in ms — retries element lookup every 500ms until timeout. Useful if elements appear after a UI transition."),
         steps: z.number().int().min(2).max(50).optional()
           .describe("Smooth drag steps. More steps = smoother drag. Default: 10 for element drag."),
         duration: z.number().int().min(50).max(5000).optional()
@@ -724,14 +730,14 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture screenshot after dragging."),
       }),
     },
-    async ({ app, from: fromText, to: toText, fromExact, toExact, steps, duration, modifiers, window: windowIndex, wait, screenshot }) => {
+    async ({ app, from: fromText, to: toText, fromExact, toExact, fromIndex, toIndex, steps, duration, modifiers, window: windowIndex, timeout: retryTimeout, wait, screenshot }) => {
       const t0 = Date.now();
       const appWarn = await activateApp(app);
 
       // Look up both elements in parallel (independent AX tree lookups)
       const processLine = buildAXProcessLine(app);
-      const fromCk = axClickCacheKey(app, fromText, fromExact, undefined, windowIndex, undefined, undefined);
-      const toCk = axClickCacheKey(app, toText, toExact, undefined, windowIndex, undefined, undefined);
+      const fromCk = axClickCacheKey(app, fromText, fromExact, undefined, windowIndex, undefined, fromIndex);
+      const toCk = axClickCacheKey(app, toText, toExact, undefined, windowIndex, undefined, toIndex);
       const fromCached = getAXCacheEntry(fromCk);
       const toCached = getAXCacheEntry(toCk);
 
@@ -740,15 +746,15 @@ end tell`;
 
       // Build scripts for uncached elements, run in parallel
       const fromScript = fromCached ? null : buildAXFindScript({
-        processLine, text: fromText, mode: "click", window: windowIndex, exact: fromExact,
+        processLine, text: fromText, mode: "click", window: windowIndex, exact: fromExact, index: fromIndex,
       });
       const toScript = toCached ? null : buildAXFindScript({
-        processLine, text: toText, mode: "click", window: windowIndex, exact: toExact,
+        processLine, text: toText, mode: "click", window: windowIndex, exact: toExact, index: toIndex,
       });
 
       const [fromResult, toResult] = await Promise.all([
-        fromScript ? axRetryLoop(fromScript, "ax_drag", { text: fromText, app }) : Promise.resolve(null),
-        toScript ? axRetryLoop(toScript, "ax_drag", { text: toText, app }) : Promise.resolve(null),
+        fromScript ? axRetryLoop(fromScript, "ax_drag", { text: fromText, app, retryTimeout }) : Promise.resolve(null),
+        toScript ? axRetryLoop(toScript, "ax_drag", { text: toText, app, retryTimeout }) : Promise.resolve(null),
       ]);
 
       // Resolve from element
