@@ -363,7 +363,7 @@ export function registerKeyboardTools(server: McpServer) {
           });
           const r = await axRetryLoop(findScript, "type_text", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
           if ("error" in r) {
-            const diagSuffix = await axScanDiagnostic({ app });
+            const diagSuffix = await axScanDiagnostic({ app, searchText: field });
             if (diagSuffix) {
               const c = r.error.content;
               if (c[0]?.type === "text") (c[0] as { type: "text"; text: string }).text += diagSuffix;

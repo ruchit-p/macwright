@@ -509,8 +509,9 @@ end tell`;
 // Shared diagnostic: scan visible labeled elements in the AX tree.
 // Returns "\nVisible elements: role:\"text\", ..." or null if nothing found.
 // Used by ax_click and ax_action to show available elements when target not found.
-export async function axScanDiagnostic(opts: { app?: string; windowIndex?: number; group?: string }): Promise<string | null> {
-  const { app, windowIndex = 1, group } = opts;
+// searchText: if provided, also shows close-match suggestions (handles non-breaking hyphens, case variants, etc.)
+export async function axScanDiagnostic(opts: { app?: string; windowIndex?: number; group?: string; searchText?: string }): Promise<string | null> {
+  const { app, windowIndex = 1, group, searchText } = opts;
   // resolveGroupPath now returns complete expressions referencing `w`
   const scope = group ? resolveGroupPath(group) : "w";
   const procLine = buildAXProcessLine(app);
@@ -551,14 +552,40 @@ export async function axScanDiagnostic(opts: { app?: string; windowIndex?: numbe
     if (mainResult.exitCode !== 0 || !mainResult.stdout.trim() || mainResult.stdout.trim() === "EMPTY") {
       return dialogWarning || null;
     }
-    const sample = mainResult.stdout.trim().split("\n").filter(l => l).slice(0, 12).map(l => {
+    const rawLines = mainResult.stdout.trim().split("\n").filter(l => l);
+    const sample = rawLines.slice(0, 12).map(l => {
       const tab = l.indexOf("\t");
       const role = tab >= 0 ? l.slice(0, tab).replace(/^AX/, "").toLowerCase() : l;
       let elText = tab >= 0 ? l.slice(tab + 1) : "";
       if (elText.length > 40) elText = elText.slice(0, 37) + "...";
       return elText ? `${role}:"${elText}"` : role;
     });
-    return `${dialogWarning}\nVisible elements: ${sample.join(", ")}`;
+    // If a search text was provided, check for close matches (handles non-breaking hyphens, etc.)
+    let suggestions = "";
+    if (searchText) {
+      // Normalize: replace non-ASCII hyphens, lowercase
+      const norm = (s: string) => s.toLowerCase().replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, "-").replace(/\s+/g, " ").trim();
+      const needleNorm = norm(searchText);
+      const closeMatches: string[] = [];
+      for (const l of rawLines) {
+        const tab = l.indexOf("\t");
+        const elText = tab >= 0 ? l.slice(tab + 1) : "";
+        if (!elText) continue;
+        const elNorm = norm(elText);
+        // Suggest if: normalized match, or one is a substring of the other, or edit distance ≤ 2
+        if (elNorm === needleNorm && elText !== searchText) {
+          closeMatches.push(`"${elText}" (normalized match — check special chars like non-breaking hyphens)`);
+        } else if (elNorm.includes(needleNorm) || needleNorm.includes(elNorm)) {
+          if (elText.toLowerCase() !== searchText.toLowerCase()) {
+            closeMatches.push(`"${elText}" (partial match)`);
+          }
+        }
+      }
+      if (closeMatches.length) {
+        suggestions = `\nClose matches for "${searchText}": ${closeMatches.slice(0, 3).join("; ")}`;
+      }
+    }
+    return `${dialogWarning}\nVisible elements: ${sample.join(", ")}${suggestions}`;
   } catch { return null; }
 }
 

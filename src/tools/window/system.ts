@@ -584,7 +584,7 @@ end tell`;
               `display notification "Timed out waiting for: ${elementDesc.replace(/"/g, '\\"')}" with title "wait_for_ui"`
             ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
             screenshot ? afterAction(undefined, true) : Promise.resolve([]),
-            !gone ? axScanDiagnostic({ app, windowIndex, group }) : Promise.resolve(null),
+            !gone ? axScanDiagnostic({ app, windowIndex, group, searchText: text || undefined }) : Promise.resolve(null),
           ]);
           return errorResult(`Timed out after ${timeoutMs}ms waiting for "${elementDesc}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}${diagSuffix ?? ""}`, ...timeoutExtra);
         }

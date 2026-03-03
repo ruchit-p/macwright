@@ -67,7 +67,7 @@ async function omniParserClickFallback(
 async function axErrorWithScreenshot(
   r: { error: ReturnType<typeof errorResult> },
   screenshot?: boolean,
-  diagOpts?: { app?: string; windowIndex?: number; group?: string },
+  diagOpts?: { app?: string; windowIndex?: number; group?: string; searchText?: string },
 ) {
   const [diagSuffix, screenshotExtra] = await Promise.all([
     diagOpts ? axScanDiagnostic(diagOpts) : Promise.resolve(null),
@@ -332,7 +332,7 @@ export function registerNativeUITools(server: McpServer) {
                 }
               }
             }
-            return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group });
+            return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group, searchText: text || undefined });
           }
           lines = r.output.split("\n");
           // Cache successful lookups — shared with wait_for_ui for cross-tool cache warming
@@ -792,7 +792,7 @@ end tell`;
       let r: Awaited<ReturnType<typeof axRetryLoop>>;
       while (true) {
         r = await axRetryLoop(script, "ax_action", { text: searchText, roleFilter, app, retryTimeout });
-        if ("error" in r) return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group });
+        if ("error" in r) return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group, searchText: text || undefined });
         const rLines = r.output.split("\n");
         // ACTION_ERROR with elEnabled="0" (lines[3]) → element disabled, action rejected → retry within deadline
         if (enableDeadline && rLines[0] === "ACTION_ERROR" && rLines[3] === "0") {
