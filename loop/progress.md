@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 1000
+## Current Iteration: 1008
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -819,8 +819,19 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 977 | native-ui.ts | **FEAT**: ax_action `thenType`+`thenTypeSubmit` — after action fires, type text via clipboard paste (Cmd+A+V), optionally press Return. Completes symmetry with ax_click thenType (loop-940). Useful for press-then-rename patterns | Phase 5 |
 | 978 | system.ts | **FEAT**: wait_for_ui `optional` — return `{exists:false, timedOutMs, element}` instead of error on timeout. Cannot combine with gone. Adds `exists:true` to normal found result when optional:true for consistent field | Phase 5 |
 | 979 | native-ui.ts | **FEAT**: ax_read_table `asMarkdown` — format rows as markdown table string. Uses headers[] for header row, falls back to Col1/Col2/... Handles both plain-array and coord-enriched rows. Includes pagination note when more rows exist | Phase 5 |
+| 998 | system.ts | **FEAT**: wait_for_ui `valueContains` — substring value matching using case-insensitive `includes()` in TS + `contains/ignoring case` in AppleScript. Simpler than valueRegex for plain substring checks. Conflict: cannot combine with valueRegex or gone | Phase 5 |
+| 999 | native-ui.ts | **FEAT**: ax_click `thenClickText/thenClickExact/thenClickTimeout` — click second AX element by label after primary click. axRetryLoop with 2s default timeout. Returns thenClicked in result. Conflict: cannot combine with hoverOnly | Phase 4 |
+| 1000 | native-ui.ts | **FEAT**: ax_action `thenClickText/thenClickExact/thenClickTimeout` — same pattern as ax_click thenClickText. Placed after thenPress block. Returns thenClicked. Conflict: cannot combine with thenType | Phase 4 |
+| 1001 | docs | progress.md + MEMORY.md update with loops 997-1000 | Docs |
+| 1002 | keyboard.ts | **FEAT**: type_text `fieldRole` — override default 'input' AX role filter for field targeting. e.g. fieldRole:'search' for AXSearchField, fieldRole:'textarea'. effectiveFieldRole = fieldRole ?? 'input' | Phase 5 |
+| 1003 | keyboard.ts | **FEAT**: press_key `fieldRole` — same pattern as type_text fieldRole for field lookup in press_key | Phase 5 |
+| 1004 | native-ui.ts | **FEAT**: ax_click `verifyChange` — screenshot before/after click, compare pixel hashes (same technique as wait_for_change). Returns {screenChanged:bool}. snapHash fn with 256-sample rolling hash. Adds ~400ms overhead | Phase 4 |
+| 1005 | native-ui.ts | **FEAT**: ax_action `verifyChange` — same as ax_click verifyChange but for ax_action. axSnapHash captured before action, compared after. Returns screenChanged:bool | Phase 4 |
+| 1006 | native-ui.ts | **FEAT**: ax_click `thenScroll` — scroll N lines at element's screen coords after clicking (CGEvent scroll). Positive=down, negative=up. Returns thenScrolled:N. 80ms settle before+after | Phase 4 |
+| 1007 | native-ui.ts | **FEAT**: ax_action `thenScroll` — same as ax_click thenScroll but uses element center from action result lines[5/6]. Moves mouse to element first (cliclick m:) | Phase 4 |
+| 1008 | native-ui.ts | **FEAT**: ax_action `stepTo` — for increment/decrement sliders, keep stepping until value matches target. Numeric comparison (>=/<= for inc/dec). Max 200 steps. 30ms delay between. stepScript = singleAction. Conflict: count, trackChange, waitForChange | Phase 4 |
 
-## Current Iteration: 1000
+## Current Iteration: 1008
 
 ## Key Lessons
 
