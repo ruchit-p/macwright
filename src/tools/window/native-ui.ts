@@ -437,6 +437,9 @@ export function registerNativeUITools(server: McpServer) {
       if (screenshotCoords && !near) {
         return errorResult("screenshotCoords requires near — it scales near coordinates from screenshot pixels to screen pixels. Without near, screenshotCoords has no effect.");
       }
+      if (near && action === "pick") {
+        return errorResult("Cannot combine near and action:'pick' — pick uses a different code path (AXShowMenu) that does not support proximity-based element selection.");
+      }
       const t0 = Date.now();
       // Regex mode: resolve pattern to exact text first
       let searchText = text;
