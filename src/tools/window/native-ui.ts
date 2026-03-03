@@ -1276,8 +1276,9 @@ end tell`;
         action,
         element: elText,
         role: axRole,
-        ...(isSetValue ? { value } : {}),
+        ...(isSetValue ? { intended: value } : {}),
         ...resultValue,
+        ...(isSetValue && newVal !== undefined ? { verified: newVal === value } : {}),
         ...(hasCoordsLines ? coordResult(
           parseInt(lines[5], 10), parseInt(lines[6], 10),
           parseInt(lines[7], 10), parseInt(lines[8], 10),

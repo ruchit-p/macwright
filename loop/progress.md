@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 947
+## Current Iteration: 948
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -785,6 +785,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 944 | ax-helpers.ts + native-ui.ts | **FEAT**: ax_action `trackChange` param — reads element value BEFORE performing action (via new `readBeforeAction` flag in buildAXFindScript), appends as lines[11] to OK output. Returns {beforeValue, afterValue, changed:bool} alongside existing result. Handles typed values (checkbox→bool, slider/stepper→number, text→string). Phase 4 verify_action pattern | Phase 4 |
 | 945 | native-ui.ts | **FEAT**: ax_action `waitForChange` param — after action, polls element value every 200ms until it differs from pre-action value (implies trackChange). Returns {waitForChange:{changed, newValue?, waitedMs}}. Useful for async-updating UIs: progress bars, calculated fields, search auto-complete. Cannot combine with near/nearText (re-finds by exact label for polling). `effectiveTrackChange` var combines trackChange+waitForChange for readBeforeAction | Phase 4 |
 | 946 | MEMORY.md + keyboard.ts | **DOCS+FEAT**: update MEMORY.md for loops 943-945 (AXStepper, thenType, ax_action trackChange/waitForChange/listOptions/pickIndex, readBeforeAction in buildAXFindScript). **FEAT**: type_text `fields` entries gain per-field `submit` (Return) and `escape` (Esc) params — mutually exclusive with tab, shown as "(submitted)"/"(escaped)" in result | Phase 5 |
+| 947 | native-ui.ts | **FIX+IMPROVE**: ax_action setValue result now shows `intended` (what was set) + `value` (read-back) + `verified:bool` — previously `value` ambiguously held either intended or read-back value (readback won via spread override). Now always: intended=target, value=actual, verified=match. Works because script already reads value after action (newVal=lines[4]) | Phase 4 |
 | 901 | native-ui.ts | **FIX**: ax_read_table — remove extra `tell process targetProc` block (buildAXProcessLine already opens tell). Had 3 tell blocks but only 2 end tells → "Expected end of script" error. Tested loops 896-900 via test-tool.cjs: all PASS (ax_read_table returns Finder outline 21 rows, navigate_system_pref opened Displays, wait_for_ui typeAfter typed Privacy, type_text fields batch cleared+typed Display, type_text fieldIndex:0 typed Privacy) | Phase 4 |
 
 ## Key Lessons
