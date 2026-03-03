@@ -651,8 +651,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 811 | ax-helpers.ts, native-ui.ts | **FEAT**: `near` filter on `ax_click` — when multiple elements share the same label, picks the one closest to the given screen coordinate (radius default 300px). New `buildAXFindAllScript` in ax-helpers.ts collects all matching elements with positions. Supports `screenshotCoords:true` for near point | Phase 4 |
 | 812 | system.ts | **FEAT**: `wait_for_ui` optional text — role-only mode for waiting on any element of a role (e.g. `role:'progress', gone:true` waits for loading spinners to disappear). New `roleOnlyScript` skips text extraction entirely, matching AX elements with empty labels too | Phase 4 |
 | 813 | ax-helpers.ts, native-ui.ts | **FEAT**: `ax_click` optional text — role+near only mode (click closest button/checkbox to position without needing its label). `buildAXFindAllScript` updated to support role-only mode (no text filter). Validates text or near is required | Phase 4 |
+| 814 | MEMORY.md | **DOCS**: Updated MEMORY.md with all loop-801-813 changes: screenshotCoords on all tools, ax_click near+optional-text, wait_for_ui role-only mode, getScreenshotScale, buildAXFindAllScript in architecture section | Phase 5 |
+| 815 | system.ts | **FEAT**: `wait_for_ui` `near` filter — when multiple elements match, picks closest to given position (radius default 300px). Uses `buildAXFindAllScript` to collect all matches, parses "M\n" format, converts best to FOUND\t. Supports `screenshotCoords:true`. Validates near+gone conflict | Phase 4 |
+| 816 | native-ui.ts | **FEAT**: `ax_action` `near` filter — runs buildAXFindAllScript, picks closest match, resolves to that index in normal axRetryLoop flow. Supports screenshotCoords. Skipped for pick/regex (already unique). All error handling/waitEnabled/retry unchanged | Phase 4 |
+| 817 | system.ts | **FEAT**: wait_for_ui diagnostics on timeout — when element never appears, runs parallel diagnostic AX scan and appends visible elements to error message (button:"OK", statictext:"..."). Parallelized with notify+screenshot, zero overhead on success paths | Phase 4 |
+| 818 | native-ui.ts | **FEAT**: ax_action optional text — text-free mode (text omitted) requires near+role. Enables "click nearest checkbox/button by position without knowing its label". Validates regex+empty text. Consistent with ax_click optional text (813) | Phase 4 |
 
-## Current Iteration: 813
+## Current Iteration: 818
 
 ## Key Lessons
 
