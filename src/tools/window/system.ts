@@ -651,54 +651,71 @@ end tell`;
       let clicked = false;
       let clickedText = "";
       while (Date.now() < deadline) {
-        // Scan AX tree for buttons/links matching section name (search results appear as AXButton)
+        // Scan AX tree for matching section name
+        // System Settings search results are deeply nested AXStaticText elements
+        // Build two search variants: regular hyphens and non-breaking hyphens (U+2011, macOS uses these)
+        const searchLower = section.toLowerCase();
+        const searchRegular = searchLower.replace(/[\u2011\u2012\u2013\u2014]/g, "-");
+        const searchNbHyphen = searchLower.replace(/[-]/g, "\u2011");
         const scanScript = `tell application "System Events"
 ${processLine}
-tell process targetProc
 set lb to ASCII character 10
-set searchStr to ${JSON.stringify(section.toLowerCase())}
-set result to ""
+-- Two search variants: regular hyphens and non-breaking hyphens (U+2011, common in macOS labels)
+set searchStr to ${JSON.stringify(searchRegular)}
+set searchStrNb to ${JSON.stringify(searchNbHyphen)}
+-- Use entire contents to find nested static text (search results are nested in System Settings)
+-- Prefer: 1) exact match 2) starts-with 3) shortest partial containing searchStr
 try
-set allBtns to every button of window 1
-repeat with b in allBtns
+set allEls to entire contents of window 1
+set bestEl to missing value
+set bestName to ""
+set bestLen to 9999
+set bestKind to 3
+repeat with el in allEls
 try
-set bn to name of b
-if bn is not missing value then
-set lbn to bn
+set r to role of el as string
+if r is "AXStaticText" or r is "AXButton" then
+set tn to ""
+try
+if r is "AXStaticText" then
+set tn to value of el
+else
+set tn to name of el
+end if
+end try
+if tn is not missing value and tn is not "" then
+set ltnLen to length of tn
 ignoring case
-if lbn contains searchStr then
-set pos to position of b
-set sz to size of b
-click b
-return "CLICKED" & lb & bn & lb & (item 1 of pos as string) & lb & (item 2 of pos as string)
+if tn is equal to searchStr or tn is equal to searchStrNb then
+-- Exact match (either hyphen variant): take immediately
+set pos to position of el
+click el
+return "CLICKED" & lb & tn & lb & (item 1 of pos as string) & lb & (item 2 of pos as string)
+end if
+if tn contains searchStr or tn contains searchStrNb then
+-- Partial match: track best (shortest = most specific top-level section)
+set mk to 2
+try
+if tn starts with searchStr or tn starts with searchStrNb then set mk to 1
+end try
+if mk < bestKind or (mk = bestKind and ltnLen < bestLen) then
+set bestEl to el
+set bestName to tn
+set bestLen to ltnLen
+set bestKind to mk
+end if
 end if
 end ignoring
 end if
-end try
-end repeat
-end try
--- Also try AX group children (SwiftUI search results)
-try
-set allGrps to every group of window 1
-repeat with g in allGrps
-try
-set gbtns to every button of g
-repeat with b in gbtns
-try
-set bn to name of b
-if bn is not missing value then
-ignoring case
-if bn contains searchStr then
-set pos to position of b
-click b
-return "CLICKED" & lb & bn & lb & (item 1 of pos as string) & lb & (item 2 of pos as string)
-end if
-end ignoring
 end if
 end try
 end repeat
-end try
-end repeat
+-- Click best partial match found
+if bestEl is not missing value then
+set pos to position of bestEl
+click bestEl
+return "CLICKED" & lb & bestName & lb & (item 1 of pos as string) & lb & (item 2 of pos as string)
+end if
 end try
 return "NOTFOUND"
 end tell
