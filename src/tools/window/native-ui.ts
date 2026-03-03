@@ -602,13 +602,13 @@ end tell`;
         if (tl.length >= 10) setAXCacheEntry(toCk, { rawCx: toCx, rawCy: toCy, ex: parseInt(tl[4], 10), ey: parseInt(tl[5], 10), ew: parseInt(tl[6], 10), eh: parseInt(tl[7], 10), role: tl[8], enabled: tl[9] !== "0", elText: tl[1], ts: Date.now() });
       }
 
-      // Build smooth drag with intermediate steps
+      // Build smooth drag with intermediate steps (dm: = drag move with button held)
       const numSteps = steps ?? 10;
       const stepDelay = Math.max(1, Math.floor((duration ?? 300) / numSteps));
       const cmds: string[] = [`dd:${fromCx},${fromCy}`];
       for (let i = 1; i <= numSteps; i++) {
         const t = i / numSteps;
-        cmds.push(`m:${Math.round(fromCx + (toCx - fromCx) * t)},${Math.round(fromCy + (toCy - fromCy) * t)}`);
+        cmds.push(`dm:${Math.round(fromCx + (toCx - fromCx) * t)},${Math.round(fromCy + (toCy - fromCy) * t)}`);
         if (i < numSteps) cmds.push(`w:${stepDelay}`);
       }
       cmds.push(`du:${toCx},${toCy}`);
