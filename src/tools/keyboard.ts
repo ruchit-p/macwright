@@ -179,11 +179,11 @@ export function registerKeyboardTools(server: McpServer) {
         thenReadAttr: z.string().optional()
           .describe("After typing, read the named AX attribute from the currently focused element (AXFocusedUIElement). E.g. 'AXValue' to confirm typed text was accepted, 'AXTitle' to verify focus. Returns thenReadAttr and value in result. Cannot combine with fields or returnValue."),
         confirmText: z.string().optional()
-          .describe("After typing, poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?}. Useful for search-as-you-type: verify results loaded after input. Cannot combine with fields."),
+          .describe("After typing (or after batch fields fill), poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?}. Useful for search-as-you-type or post-form-submission verification."),
         confirmTextTimeout: z.number().int().min(100).optional()
           .describe("Max ms to wait for confirmText to appear (default 3000). Requires confirmText."),
         confirmGoneText: z.string().optional()
-          .describe("After typing, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful for verifying previous content cleared. Cannot combine with fields."),
+          .describe("After typing (or after batch fields fill), poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful for verifying a loading spinner disappeared after form fill."),
         confirmGoneTextTimeout: z.number().int().min(100).optional()
           .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
         confirmApp: z.string().optional()
@@ -233,14 +233,8 @@ export function registerKeyboardTools(server: McpServer) {
       if (ttThenReadAttr !== undefined && returnValue) {
         return errorResult("Cannot combine thenReadAttr and returnValue — both read from the focused element after typing. Use thenReadAttr for a specific attribute, or returnValue for role/title/value summary.");
       }
-      if (ttConfirmText !== undefined && fields) {
-        return errorResult("Cannot combine confirmText with fields — confirmText applies to single-text typing only.");
-      }
       if (ttConfirmTextTimeout !== undefined && ttConfirmText === undefined) {
         return errorResult("confirmTextTimeout requires confirmText.");
-      }
-      if (ttConfirmGoneText !== undefined && fields) {
-        return errorResult("Cannot combine confirmGoneText with fields — confirmGoneText applies to single-text typing only.");
       }
       if (ttConfirmGoneTextTimeout !== undefined && ttConfirmGoneText === undefined) {
         return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
@@ -381,8 +375,17 @@ export function registerKeyboardTools(server: McpServer) {
           ], { timeout: 3000 });
         }
         const [batchExtra] = await Promise.all([afterAction(wait, screenshot)]);
+        // confirmText/confirmGoneText also works in fields (batch) mode — fires after all fields filled
+        const batchConfirmInfo = ttConfirmText !== undefined
+          ? await pollAXConfirmText(ttConfirmText, { app: ttConfirmApp ?? app, timeoutMs: ttConfirmTextTimeout })
+          : undefined;
+        const batchConfirmGoneInfo = ttConfirmGoneText !== undefined
+          ? await pollAXConfirmGoneText(ttConfirmGoneText, { app: ttConfirmApp ?? app, timeoutMs: ttConfirmGoneTextTimeout })
+          : undefined;
+        const batchConfirmNote = batchConfirmInfo ? `\nconfirmText: ${JSON.stringify(batchConfirmInfo)}` : "";
+        const batchConfirmGoneNote = batchConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(batchConfirmGoneInfo)}` : "";
         return textResult(
-          `Filled ${fields.length} field${fields.length !== 1 ? "s" : ""}:\n${results.join("\n")}${submit ? " (submitted)" : ""}${batchAppWarn}`,
+          `Filled ${fields.length} field${fields.length !== 1 ? "s" : ""}:\n${results.join("\n")}${submit ? " (submitted)" : ""}${batchConfirmNote}${batchConfirmGoneNote}${batchAppWarn}`,
           ...batchExtra,
         );
       }
