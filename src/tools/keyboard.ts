@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard } from "../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard, getAllDisplayBounds } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
 import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry } from "./window/ax-helpers.js";
@@ -139,10 +139,12 @@ export function registerKeyboardTools(server: McpServer) {
         field: z.string().optional()
           .describe("AX text field label/placeholder to focus before typing. Finds the input field via Accessibility API and clicks it. Combines ax_click + type_text in one call. Example: field:'Search' types into the Search field."),
         at: z.object({
-          x: z.number().describe("X coordinate in screen pixels"),
-          y: z.number().describe("Y coordinate in screen pixels"),
+          x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+          y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         }).optional()
           .describe("Click at these screen coordinates before typing to focus the target field. Simpler than field param when you already know coordinates (e.g. from read_ui). Ignored if field is also provided."),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, the 'at' x/y coordinates are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
         wait: z
           .number()
           .optional()
@@ -163,7 +165,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, capture a screenshot after typing and include it in the response."),
       }),
     },
-    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, at, wait, paste, verify, returnValue, screenshot }) => {
+    async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, at, screenshotCoords, wait, paste, verify, returnValue, screenshot }) => {
       // Validate conflicting params
       if (charDelay !== undefined && !slowly) {
         return errorResult("charDelay requires slowly:true — it controls the delay between individual character keystrokes.");
@@ -214,7 +216,14 @@ export function registerKeyboardTools(server: McpServer) {
 
       // Click at coordinates to focus target field (if field param not used)
       if (at && !field) {
-        await execCommand("cliclick", [`c:${at.x},${at.y}`]);
+        let atX = at.x, atY = at.y;
+        if (screenshotCoords) {
+          const displays = await getAllDisplayBounds();
+          const scale = displays[0].width / Math.min(displays[0].width, 1280);
+          atX = Math.round(at.x * scale);
+          atY = Math.round(at.y * scale);
+        }
+        await execCommand("cliclick", [`c:${atX},${atY}`]);
         await new Promise(r => setTimeout(r, 100)); // let focus settle
       }
 
@@ -405,13 +414,15 @@ export function registerKeyboardTools(server: McpServer) {
           .optional()
           .describe("If true, report the currently focused AX element after the keypress. Shows role, title, value. Useful after Tab/Shift+Tab to verify focus moved to the right field."),
         at: z.object({
-          x: z.number().describe("X coordinate in screen pixels"),
-          y: z.number().describe("Y coordinate in screen pixels"),
+          x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+          y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         }).optional()
           .describe("Click at these screen coordinates before pressing the key. Useful for focusing a specific element before sending a keypress."),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, the 'at' x/y coordinates are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
       }),
     },
-    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, at }) => {
+    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, at, screenshotCoords }) => {
       // Validate conflicting params before any side effects
       if (sequence && sequence.length > 0 && rawKey) {
         return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
@@ -424,7 +435,14 @@ export function registerKeyboardTools(server: McpServer) {
       // Click at coordinates to focus target before keypress
       if (at) {
         appWarn = await activateApp(app);
-        await execCommand("cliclick", [`c:${at.x},${at.y}`]);
+        let atX = at.x, atY = at.y;
+        if (screenshotCoords) {
+          const displays = await getAllDisplayBounds();
+          const scale = displays[0].width / Math.min(displays[0].width, 1280);
+          atX = Math.round(at.x * scale);
+          atY = Math.round(at.y * scale);
+        }
+        await execCommand("cliclick", [`c:${atX},${atY}`]);
         await new Promise(r => setTimeout(r, 100));
       }
 
