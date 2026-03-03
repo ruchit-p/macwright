@@ -186,9 +186,11 @@ export function registerNativeUITools(server: McpServer) {
         // Parse matches: each is 10 lines starting with "M"
         const matchLines = allOutput.split("\n");
         let best: { lines: string[]; dist: number } | null = null;
+        let totalCount = 0;
         let mi = 0;
         while (mi < matchLines.length) {
           if (matchLines[mi] === "M" && mi + 9 < matchLines.length) {
+            totalCount++;
             const cx = parseInt(matchLines[mi + 2]), cy = parseInt(matchLines[mi + 3]);
             const dist = Math.sqrt((cx - nearX) ** 2 + (cy - nearY) ** 2);
             if (dist <= nearRadius && (!best || dist < best.dist)) {
@@ -201,8 +203,9 @@ export function registerNativeUITools(server: McpServer) {
           } else { mi++; }
         }
         if (!best) {
+          const countMsg = totalCount > 0 ? ` (${totalCount} match${totalCount > 1 ? "es" : ""} found outside radius — try increasing near.radius)` : " (no elements with this text were found)";
           const extra = screenshot ? await afterAction(undefined, true) : [];
-          return errorResult(`No element matching "${text}" found within ${nearRadius}px of (${nearX}, ${nearY})${screenshotCoords ? " (screen coords after scaling)" : ""}`, ...extra);
+          return errorResult(`No element matching "${text}" found within ${nearRadius}px of (${nearX}, ${nearY})${screenshotCoords ? " (screen coords after scaling)" : ""}${countMsg}`, ...extra);
         }
         lines = best.lines;
       } else {
