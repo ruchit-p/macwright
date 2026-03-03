@@ -59,6 +59,9 @@ export function registerScrollTools(server: McpServer) {
     },
     async ({ x: rawX, y: rawY, screenshotCoords, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
+      if (screenshotCoords && rawX === undefined) {
+        return errorResult("screenshotCoords requires x/y — it scales screenshot pixel coordinates to screen coordinates. Without x/y, there is no coordinate to scale (provide x/y, or use 'app' without screenshotCoords to auto-aim at window center).");
+      }
       if (toTop && toBottom) return errorResult("Cannot use both toTop and toBottom.");
       if (toLeft && toRight) return errorResult("Cannot use both toLeft and toRight.");
       if (pages !== undefined && rawAmount !== undefined) {

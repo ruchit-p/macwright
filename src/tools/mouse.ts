@@ -271,6 +271,9 @@ export function registerMouseTools(server: McpServer) {
       if (screenshotCoords && windowRelative) {
         return errorResult("Cannot combine screenshotCoords with windowRelative — they are mutually exclusive coordinate modes.");
       }
+      if (screenshotCoords && x === undefined) {
+        return errorResult("screenshotCoords requires x/y — it scales absolute x/y coordinates from screenshot pixels to screen pixels. For relative movement, use dx/dy without screenshotCoords.");
+      }
       if (duration !== undefined && !steps) {
         return errorResult("duration requires steps — it controls total time for smooth movement.");
       }
