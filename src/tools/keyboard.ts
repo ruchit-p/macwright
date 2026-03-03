@@ -465,6 +465,9 @@ export function registerKeyboardTools(server: McpServer) {
       if (sequence && sequence.length > 0 && rawModifiers && rawModifiers.length > 0) {
         return errorResult("Cannot combine sequence with modifiers — each step in sequence uses combo notation (e.g. 'cmd+a'). Add modifiers inline to each step instead.");
       }
+      if (keyDelay !== undefined && count <= 1 && !(sequence && sequence.length > 0)) {
+        return errorResult("delay requires count > 1 or sequence — it controls the pause between repeated keypresses or between sequence steps. Without repetition or a sequence, there is no delay to apply.");
+      }
 
       let appWarn = "";
       // Click at coordinates to focus target before keypress
