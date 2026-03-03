@@ -384,13 +384,21 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Auto-retry timeout in ms. If element not found, retries every 500ms until timeout."),
         waitEnabled: z.number().optional()
           .describe("If element is found but disabled, retry every 500ms up to this timeout (ms) before performing the action. Useful for buttons that become enabled after form completion or loading."),
+        near: z.object({
+          x: z.number().describe("X coordinate"),
+          y: z.number().describe("Y coordinate"),
+          radius: z.number().optional().describe("Max distance in pixels (default 300). Only elements within this radius are considered."),
+        }).optional()
+          .describe("When multiple elements match, pick the one closest to this screen coordinate before performing the action. Useful when the same label appears multiple times (e.g. 'Delete' buttons in a list). Combine with screenshotCoords:true for screenshot pixel coords."),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after action."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, wait, screenshot }) => {
+    async ({ app, text, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, near, screenshotCoords, wait, screenshot }) => {
       // Validate action-specific params
       if (value !== undefined && action !== "setValue" && action !== "pick") {
         return errorResult(`'value' param is only for setValue and pick actions, not '${action}'.`);
@@ -415,6 +423,48 @@ export function registerNativeUITools(server: McpServer) {
         searchText = resolved.text;
         useExact = true;
         resolvedIndex = resolved.sameTextIndex;
+      }
+      // Near filter: collect all matching elements, pick closest, resolve to index for the main action flow.
+      // Skipped for pick (popup-specific script) and regex mode (regex already resolves to unique element).
+      if (near && action !== "pick" && !regexMatch) {
+        let nearX = near.x, nearY = near.y;
+        if (screenshotCoords) {
+          const displays = await getAllDisplayBounds();
+          const scale = getScreenshotScale(displays);
+          nearX = Math.round(near.x * scale);
+          nearY = Math.round(near.y * scale);
+        }
+        const nearRadius = near.radius ?? 300;
+        const allScript = buildAXFindAllScript({
+          processLine: buildAXProcessLine(app),
+          text: searchText,
+          roleFilter,
+          group,
+          window: windowIndex,
+          exact: useExact,
+          maxItems: 50,
+        });
+        const allResult = await execCommand("/usr/bin/osascript", ["-e", allScript], { timeout: 10000 });
+        if (allResult.exitCode === 0 && allResult.stdout.trim() !== "NOTFOUND") {
+          const tokens = allResult.stdout.trimEnd().split("M\n").filter(t => t.trim());
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          let nearFound = false;
+          tokens.forEach((token, i) => {
+            const lines = token.split("\n");
+            if (lines.length < 3) return;
+            const cx = parseInt(lines[1], 10);
+            const cy = parseInt(lines[2], 10);
+            if (isNaN(cx) || isNaN(cy)) return;
+            const dist = Math.sqrt((cx - nearX) ** 2 + (cy - nearY) ** 2);
+            if (dist <= nearRadius && dist < bestDist) {
+              bestDist = dist;
+              bestIdx = i;
+              nearFound = true;
+            }
+          });
+          if (nearFound) resolvedIndex = bestIdx;
+        }
       }
       // Pick mode: open popup menu and select option by title
       // Single script: find popup → AXShowMenu → delay 0.2 → find and click menu item (1 AX traversal instead of 2)
