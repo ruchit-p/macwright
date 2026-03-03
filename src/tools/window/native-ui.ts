@@ -360,8 +360,8 @@ export function registerNativeUITools(server: McpServer) {
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name. If omitted, uses frontmost app."),
-        text: z.string()
-          .describe("Text to search for (case-insensitive substring match on element label/value/description)"),
+        text: z.string().optional()
+          .describe("Text to search for (case-insensitive substring match on element label/value/description). Omit to use role+near positioning (text-free mode requires near+role)."),
         exact: z.boolean().optional()
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
         regex: z.boolean().optional()
@@ -398,8 +398,15 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, near, screenshotCoords, wait, screenshot }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, action, value, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, near, screenshotCoords, wait, screenshot }) => {
+      const text = textParam ?? "";
       // Validate action-specific params
+      if (!text && regexMatch) {
+        return errorResult("regex requires non-empty text.");
+      }
+      if (!text && !near) {
+        return errorResult("Provide 'text' to find the element by label, or 'near' + 'role' to find by position (text-free mode).");
+      }
       if (value !== undefined && action !== "setValue" && action !== "pick") {
         return errorResult(`'value' param is only for setValue and pick actions, not '${action}'.`);
       }
