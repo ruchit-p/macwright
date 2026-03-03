@@ -208,6 +208,9 @@ export function registerScreenshotTools(server: McpServer) {
       if (app && x !== undefined) {
         return errorResult("Cannot combine app with x/y/width/height region — app auto-detects window bounds for capture, while x/y/width/height specify an explicit screen region. Use one or the other: app to capture the app's window, or x/y/width/height for a fixed screen region.");
       }
+      if (display && x !== undefined) {
+        return errorResult("Cannot combine display with x/y/width/height region — region coordinates are already in absolute screen space (spanning all displays). The display param selects an entire monitor to capture, which conflicts with an explicit region. Use display alone to capture a full monitor, or x/y/width/height alone to capture a specific area.");
+      }
       if (windowIndex !== undefined && !app) {
         return errorResult("window requires app — the window index selects which of the app's windows to capture. Without app, there is no window list to index into. Add app, or omit window to capture the full screen.");
       }
@@ -363,6 +366,9 @@ export function registerScreenshotTools(server: McpServer) {
       }
       if (app && x !== undefined) {
         return errorResult("Cannot combine app with x/y/width/height region — app auto-detects window bounds for capture, while x/y/width/height specify an explicit screen region. Use one or the other: app to capture the app's window, or x/y/width/height for a fixed screen region.");
+      }
+      if (display && x !== undefined) {
+        return errorResult("Cannot combine display with x/y/width/height region — region coordinates are already in absolute screen space (spanning all displays). The display param selects an entire monitor to parse, which conflicts with an explicit region. Use display alone to parse a full monitor, or x/y/width/height alone to parse a specific area.");
       }
       if (windowIndex !== undefined && !app) {
         return errorResult("window requires app — the window index selects which of the app's windows to capture. Without app, there is no window list to index into. Add app, or omit window to capture the full screen.");

@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 877
+## Current Iteration: 880
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -908,3 +908,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Problem**: In all three exit paths of wait_for_ui (element found, element gone, timeout), the `notify` osascript call (sends a macOS notification) ran sequentially before `afterAction` (screenshot). Both are independent read-only post-detection operations.
 - **Fix**: Wrapped `notify` execCommand + `afterAction` in `Promise.all` in all three paths. When both `notify: true` and `screenshot: true` are used, saves ~100-200ms per call. Pattern: `const [, extra] = await Promise.all([notifyPromise, afterAction(...)])`.
 - **Commit**: `[loop-769] perf: wait_for_ui parallelize notify+afterAction in found/gone/timeout paths — saves ~100-200ms when notify+screenshot both used`
+
+### Iteration 880
+- **Task**: Fix screenshot+screen_parse display+region silent failure
+- **Problem**: `display + x/y/width/height` was silently ignored in both `screenshot` and `screen_parse` tools (display was dropped when region params were present). This was inconsistent with `app + display` and `app + region` which both already errorResult. The documentation said "Ignored if region params are set" but there was no warning to the user.
+- **Fix**: Added `if (display && x !== undefined)` → `errorResult(...)` in both screenshot and screen_parse handlers. Message explains that region coordinates are already in absolute screen space (spanning all displays) so display is redundant and conflicting.
+- **Commit**: `[loop-880] fix: screenshot+screen_parse display+region silently ignored display — now errors (consistent with app+display and app+region validation)`
