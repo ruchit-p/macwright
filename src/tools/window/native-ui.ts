@@ -1,8 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs } from "../../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry } from "./ax-helpers.js";
+import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, buildAXFindAllScript, axRetryLoop, resolveRegexToText, axClickCacheKey, getAXCacheEntry, setAXCacheEntry } from "./ax-helpers.js";
 
 // Handle axRetryLoop error with optional screenshot attachment
 async function axErrorWithScreenshot(r: { error: ReturnType<typeof errorResult> }, screenshot?: boolean) {
@@ -49,7 +49,8 @@ export function registerNativeUITools(server: McpServer) {
         "Uses case-insensitive substring matching (use 'exact' for exact match). " +
         "Use modifiers for Cmd-click, Shift-click, etc. Use offsetX/offsetY to click relative to center. " +
         "Use 'verify' to re-check element state after clicking (checkbox/tab toggle verification — reports checked/selected state). " +
-        "Use 'group' to scope search to toolbar/sidebar/content (faster for complex apps).",
+        "Use 'group' to scope search to toolbar/sidebar/content (faster for complex apps). " +
+        "Use 'near' to disambiguate when multiple elements share the same label — picks the one closest to the given screen coordinate.",
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
@@ -93,13 +94,21 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Hold mouse button for this many ms before releasing. Triggers long-press/force-click menus. Uses mousedown-wait-mouseup pattern."),
         waitEnabled: z.number().optional()
           .describe("If element is found but disabled, retry every 500ms up to this timeout (ms). Useful for buttons that become enabled after form completion."),
+        near: z.object({
+          x: z.number().describe("X coordinate (screen pixels by default, or screenshot pixels if screenshotCoords:true)"),
+          y: z.number().describe("Y coordinate"),
+          radius: z.number().optional().describe("Max distance in pixels (default 300). Only elements within this radius are considered."),
+        }).optional()
+          .describe("When multiple elements match the text, pick the one closest to this screen coordinate. Useful for disambiguating repeated labels (e.g. multiple 'Delete' buttons in a list). Combine with screenshotCoords:true for screenshot pixel coords."),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, 'near' coordinates are in screenshot pixel space (max 1280px wide) and will be auto-scaled to screen coordinates."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, near, screenshotCoords, timeout: retryTimeout, wait, screenshot }) => {
       // Validate mutually exclusive click types
       const clickTypes = [doubleClick && "doubleClick", rightClick && "rightClick", tripleClick && "tripleClick", holdDuration && "holdDuration", hoverOnly && "hoverOnly"].filter(Boolean);
       if (clickTypes.length > 1) {
@@ -126,35 +135,86 @@ export function registerNativeUITools(server: McpServer) {
         useExact = true; // use exact match to target the resolved element
         regexResolvedIdx = resolved.sameTextIndex;
       }
-      // Try element position cache (skips AX traversal for rapid repeat clicks on same element)
-      // Not used when scrollToVisible/waitEnabled/regex require a fresh AX lookup
-      const canCache = !scrollToVisible && !waitEnabled && !regexMatch;
-      const ck = canCache ? axClickCacheKey(app, searchText, useExact, group, windowIndex, roleFilter, regexMatch ? regexResolvedIdx : index) : "";
-      const hit = canCache ? getAXCacheEntry(ck) : undefined;
-
       // axScript is hoisted so the waitEnabled retry loop (below) can reuse it
       let axScript = "";
       let lines: string[];
-      if (hit) {
-        // Cache hit: reconstruct lines from cached entry, skip AX tree traversal (~200-500ms saved)
-        lines = ["FOUND", hit.elText, String(hit.rawCx), String(hit.rawCy), String(hit.ex), String(hit.ey), String(hit.ew), String(hit.eh), hit.role, hit.enabled ? "1" : "0"];
-      } else {
-        // scrollToVisible is handled in the AX script itself — find + scroll + re-read coords in one walk
-        axScript = buildAXFindScript({
+      if (near) {
+        // Near filter: collect ALL matching elements and pick the one closest to the given point.
+        // Bypasses the cache since we need all matches, not just the first.
+        let nearX = near.x, nearY = near.y;
+        if (screenshotCoords) {
+          const displays = await getAllDisplayBounds();
+          const scale = getScreenshotScale(displays);
+          nearX = Math.round(near.x * scale);
+          nearY = Math.round(near.y * scale);
+        }
+        const nearRadius = near.radius ?? 300;
+        const allScript = buildAXFindAllScript({
           processLine: buildAXProcessLine(app),
-          text: searchText, roleFilter, index: regexMatch ? regexResolvedIdx : index, mode: "click", group, window: windowIndex, exact: useExact, scrollToVisible,
+          text: searchText, roleFilter, group, window: windowIndex, exact: useExact,
         });
-        const r = await axRetryLoop(axScript, "ax_click", { text, roleFilter, app, retryTimeout });
-        if ("error" in r) return axErrorWithScreenshot(r, screenshot);
-        lines = r.output.split("\n");
-        // Cache successful lookups — shared with wait_for_ui for cross-tool cache warming
-        if (canCache && lines[0] === "FOUND" && lines.length >= 10) {
-          setAXCacheEntry(ck, {
-            rawCx: parseInt(lines[2], 10), rawCy: parseInt(lines[3], 10),
-            ex: parseInt(lines[4], 10), ey: parseInt(lines[5], 10),
-            ew: parseInt(lines[6], 10), eh: parseInt(lines[7], 10),
-            role: lines[8], enabled: lines[9] !== "0", elText: lines[1], ts: Date.now(),
+        const deadline = retryTimeout ? Date.now() + retryTimeout : 0;
+        let allOutput = "";
+        while (true) {
+          const r = await execCommand("/usr/bin/osascript", ["-e", allScript], { timeout: 15000 });
+          if (r.exitCode !== 0) {
+            if (deadline && Date.now() < deadline) { await new Promise(res => setTimeout(res, 500)); continue; }
+            return axErrorWithScreenshot({ error: errorResult(`ax_click (near) failed: ${r.stderr}`) }, screenshot);
+          }
+          allOutput = r.stdout.trimEnd();
+          if (allOutput !== "NOTFOUND") break;
+          if (deadline && Date.now() < deadline) { await new Promise(res => setTimeout(res, 500)); continue; }
+          return axErrorWithScreenshot({ error: errorResult(`No element found matching "${text}" in ${app || "frontmost app"}${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}`) }, screenshot);
+        }
+        // Parse matches: each is 10 lines starting with "M"
+        const matchLines = allOutput.split("\n");
+        let best: { lines: string[]; dist: number } | null = null;
+        let mi = 0;
+        while (mi < matchLines.length) {
+          if (matchLines[mi] === "M" && mi + 9 < matchLines.length) {
+            const cx = parseInt(matchLines[mi + 2]), cy = parseInt(matchLines[mi + 3]);
+            const dist = Math.sqrt((cx - nearX) ** 2 + (cy - nearY) ** 2);
+            if (dist <= nearRadius && (!best || dist < best.dist)) {
+              best = {
+                lines: ["FOUND", matchLines[mi+1], matchLines[mi+2], matchLines[mi+3], matchLines[mi+4], matchLines[mi+5], matchLines[mi+6], matchLines[mi+7], matchLines[mi+8], matchLines[mi+9]],
+                dist,
+              };
+            }
+            mi += 10;
+          } else { mi++; }
+        }
+        if (!best) {
+          const extra = screenshot ? await afterAction(undefined, true) : [];
+          return errorResult(`No element matching "${text}" found within ${nearRadius}px of (${nearX}, ${nearY})${screenshotCoords ? " (screen coords after scaling)" : ""}`, ...extra);
+        }
+        lines = best.lines;
+      } else {
+        // Try element position cache (skips AX traversal for rapid repeat clicks on same element)
+        // Not used when scrollToVisible/waitEnabled/regex require a fresh AX lookup
+        const canCache = !scrollToVisible && !waitEnabled && !regexMatch;
+        const ck = canCache ? axClickCacheKey(app, searchText, useExact, group, windowIndex, roleFilter, regexMatch ? regexResolvedIdx : index) : "";
+        const hit = canCache ? getAXCacheEntry(ck) : undefined;
+        if (hit) {
+          // Cache hit: reconstruct lines from cached entry, skip AX tree traversal (~200-500ms saved)
+          lines = ["FOUND", hit.elText, String(hit.rawCx), String(hit.rawCy), String(hit.ex), String(hit.ey), String(hit.ew), String(hit.eh), hit.role, hit.enabled ? "1" : "0"];
+        } else {
+          // scrollToVisible is handled in the AX script itself — find + scroll + re-read coords in one walk
+          axScript = buildAXFindScript({
+            processLine: buildAXProcessLine(app),
+            text: searchText, roleFilter, index: regexMatch ? regexResolvedIdx : index, mode: "click", group, window: windowIndex, exact: useExact, scrollToVisible,
           });
+          const r = await axRetryLoop(axScript, "ax_click", { text, roleFilter, app, retryTimeout });
+          if ("error" in r) return axErrorWithScreenshot(r, screenshot);
+          lines = r.output.split("\n");
+          // Cache successful lookups — shared with wait_for_ui for cross-tool cache warming
+          if (canCache && lines[0] === "FOUND" && lines.length >= 10) {
+            setAXCacheEntry(ck, {
+              rawCx: parseInt(lines[2], 10), rawCy: parseInt(lines[3], 10),
+              ex: parseInt(lines[4], 10), ey: parseInt(lines[5], 10),
+              ew: parseInt(lines[6], 10), eh: parseInt(lines[7], 10),
+              role: lines[8], enabled: lines[9] !== "0", elText: lines[1], ts: Date.now(),
+            });
+          }
         }
       }
 
