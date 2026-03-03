@@ -352,6 +352,34 @@ end tell`;
         return "NOTFOUND";
       }
 
+      // Diagnostic script: collect sample of current elements for timeout error messages.
+      // Only run on non-gone timeouts (element never appeared) — helps diagnose wrong text/app.
+      const diagScript = `tell application "System Events"
+${appTarget}
+tell process targetProc
+set w to window ${winIdx}
+set allEls to entire contents of ${waitScope}
+set dlm to ASCII character 9
+set lb to ASCII character 10
+set res to ""
+set cnt to 0
+repeat with el in allEls
+if cnt >= 15 then exit repeat
+try
+set r to role of el as string
+set elText to ""
+${axTextExtractAS}
+if elText is not "" and elText is not missing value then
+set res to res & r & dlm & elText & lb
+set cnt to cnt + 1
+end if
+end try
+end repeat
+if cnt is 0 then return "EMPTY"
+return res
+end tell
+end tell`;
+
       // Pre-compute near coords (scale screenshot px → logical screen px)
       let nearX = near?.x ?? 0, nearY = near?.y ?? 0;
       if (near && screenshotCoords) {
@@ -507,14 +535,28 @@ end tell`;
 
         if (Date.now() >= deadline) {
           const action = gone ? "disappear" : "appear";
-          // Parallelize: notify + afterAction (both independent post-timeout reads)
+          // For non-gone timeouts: run diagnostic scan to show available elements (helps debug wrong text/app).
+          // Parallelize: notify + afterAction + diagnostic (all independent reads)
+          let diagSuffix = "";
           const [, timeoutExtra] = await Promise.all([
             notify ? execCommand("/usr/bin/osascript", ["-e",
               `display notification "Timed out waiting for: ${elementDesc.replace(/"/g, '\\"')}" with title "wait_for_ui"`
             ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
             screenshot ? afterAction(undefined, true) : Promise.resolve([]),
+            !gone ? execCommand("/usr/bin/osascript", ["-e", diagScript], { timeout: 5000 })
+              .then(dr => {
+                if (dr.exitCode === 0 && dr.stdout.trim() && dr.stdout.trim() !== "EMPTY") {
+                  const sample = dr.stdout.trim().split("\n").filter(l => l).slice(0, 12).map(l => {
+                    const tab = l.indexOf("\t");
+                    const r2 = tab >= 0 ? l.slice(0, tab).replace(/^AX/, "").toLowerCase() : l;
+                    const t2 = tab >= 0 ? l.slice(tab + 1) : "";
+                    return t2 ? `${r2}:"${t2}"` : r2;
+                  });
+                  diagSuffix = `\nVisible elements: ${sample.join(", ")}`;
+                }
+              }).catch(() => {}) : Promise.resolve(),
           ]);
-          return errorResult(`Timed out after ${timeoutMs}ms waiting for "${elementDesc}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}`, ...timeoutExtra);
+          return errorResult(`Timed out after ${timeoutMs}ms waiting for "${elementDesc}" to ${action}${app ? ` in ${app}` : ""}${role ? ` (role: ${role})` : ""}${diagSuffix}`, ...timeoutExtra);
         }
 
         await new Promise(r => setTimeout(r, pollInterval ?? 500));
