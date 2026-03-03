@@ -69,6 +69,9 @@ export function registerSafariNavigationTools(server: McpServer) {
       }),
     },
     async ({ url, waitUntil, wait, screenshot }) => {
+      if (waitUntil && !url) {
+        return errorResult("waitUntil requires url — it waits for a page to load after navigation. Without url, safari_url just reads the current URL and there is nothing to wait for.");
+      }
       if (url) {
         // Capture current URL before navigating (for reliable navigation-start detection)
         let prevUrl: string | undefined;
