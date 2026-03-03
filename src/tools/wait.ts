@@ -41,12 +41,13 @@ export function registerWaitTools(server: McpServer) {
     {
       title: "Wait for Screen Change",
       description:
-        "Take a baseline screenshot and poll until the screen visually changes. " +
-        "Uses MD5 hash comparison to detect any pixel-level change. " +
+        "Take a baseline screenshot and poll until the screen visually changes (or becomes stable). " +
+        "Uses image sampling to detect pixel-level changes. " +
         "Returns when change detected (with optional screenshot) or errors on timeout. " +
         "Useful for detecting UI transitions, loading completion, animations, popup appearance, or any async screen update. " +
         "Use 'app' to monitor only that app's window — faster and avoids noise from other apps. " +
-        "Use 'region' to monitor a specific screen area {x,y,width,height} in logical pixels.",
+        "Use 'region' to monitor a specific screen area {x,y,width,height} in logical pixels. " +
+        "Use 'stable:true' to wait until the screen STOPS changing (useful after triggering an animation — waits for it to settle).",
       inputSchema: z.object({
         app: z.string().optional()
           .describe("App name — captures only this app's window. If omitted, monitors full screen."),
@@ -61,11 +62,13 @@ export function registerWaitTools(server: McpServer) {
           .describe("Max wait time in ms (default 10000). Returns error if no change detected."),
         interval: z.number().min(100).max(5000).optional()
           .describe("Poll interval in ms (default 500). How often to check for changes."),
+        stable: z.boolean().optional()
+          .describe("If true, wait until the screen STOPS changing rather than until it changes. Polls until two consecutive screenshots are identical, confirming animation/loading has settled."),
         screenshot: z.boolean().optional()
           .describe("If true, include a screenshot in the result when change is detected."),
       }),
     },
-    async ({ app, region, timeout = 10000, interval = 500, screenshot }) => {
+    async ({ app, region, timeout = 10000, interval = 500, stable, screenshot }) => {
       if (app && region) {
         return errorResult("Cannot combine app and region — app captures the app's window bounds, region specifies explicit coordinates. Use one or the other.");
       }
@@ -89,10 +92,10 @@ export function registerWaitTools(server: McpServer) {
           }
           await execFileP("/usr/sbin/screencapture", [...args, tmpFile], { timeout: 5000 });
           const buf = await readFile(tmpFile);
-          // Simple hash: use byte sum of first 4KB as fast change proxy (md5 is slower to spawn)
-          let sum = 0;
-          const sample = buf.slice(0, 4096);
-          for (let i = 0; i < sample.length; i++) sum = (sum * 31 + sample[i]) >>> 0;
+          // Sample bytes from start, middle, end + include file size for reliable change detection
+          let sum = buf.length; // file size as first discriminant
+          const step = Math.max(1, Math.floor(buf.length / 256));
+          for (let i = 0; i < buf.length; i += step) sum = (sum * 31 + buf[i]) >>> 0;
           return String(sum);
         } catch { return ""; }
         finally { await unlink(tmpFile).catch(() => {}); }
@@ -103,6 +106,26 @@ export function registerWaitTools(server: McpServer) {
 
       const deadline = Date.now() + timeout;
       let elapsed = 0;
+
+      if (stable) {
+        // Stable mode: wait until two consecutive screenshots match (animation/loading settled)
+        let prevHash = baselineHash;
+        while (Date.now() < deadline) {
+          await new Promise(r => setTimeout(r, interval));
+          elapsed += interval;
+          const newHash = await getHash();
+          if (newHash && newHash === prevHash) {
+            const extra = screenshot ? await afterAction(undefined, true) : [];
+            return textResult(JSON.stringify({
+              stable: true,
+              settledAfterMs: elapsed,
+            }), ...extra);
+          }
+          if (newHash) prevHash = newHash;
+        }
+        const extra = screenshot ? await afterAction(undefined, true) : [];
+        return errorResult(`Screen did not stabilize within ${timeout}ms — still changing after last poll`, ...extra);
+      }
 
       while (Date.now() < deadline) {
         await new Promise(r => setTimeout(r, interval));
