@@ -6,3 +6,16 @@ omniparser/.venv/
 omniparser/weights/
 omniparser/__pycache__/
 omniparser/util/__pycache__/
+
+# macOS
+.DS_Store
+
+# Claude Code local config
+.claude/*.local.md
+.mcp.json
+
+# Internal dev loop files
+loop/
+PROMPT.md
+SELFIMPROVE.md
+ralph-loop-command.txt

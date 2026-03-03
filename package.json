@@ -2,6 +2,23 @@
   "name": "macwright",
   "version": "0.1.0",
   "description": "MCP server for macOS desktop control",
+  "license": "MIT",
+  "author": "Ruchit Patel",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ruchit-p/macwright"
+  },
+  "keywords": [
+    "mcp",
+    "macos",
+    "automation",
+    "accessibility",
+    "safari",
+    "applescript"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "type": "module",
   "main": "dist/index.js",
   "bin": {

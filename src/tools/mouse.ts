@@ -380,7 +380,7 @@ export function registerMouseTools(server: McpServer) {
         dy: z.number().optional().describe("Relative vertical movement from current position. Positive = down."),
         steps: z.number().int().min(2).max(100).optional()
           .describe("Number of intermediate positions for smooth movement. Creates a linear path from current to target position. Useful for triggering hover detection in native apps. Each step has a small delay (duration/steps ms)."),
-        duration: z.number().int().min(50).max(5000).optional().default(300)
+        duration: z.number().int().min(50).max(5000).optional()
           .describe("Total duration in ms for smooth movement when 'steps' is provided. Default 300ms."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),

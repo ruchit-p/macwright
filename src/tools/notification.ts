@@ -8,7 +8,7 @@ export function registerNotificationTools(server: McpServer) {
     {
       title: "Send Notification",
       description:
-        "Display a macOS notification banner. Useful for alerting the user that a task is complete or needs attention. No special permissions required.",
+        "Display a macOS notification banner. Useful for alerting the user that a task is complete or needs attention. Requires notifications to be enabled for Script Editor in System Settings > Notifications. No extra installs needed.",
       inputSchema: z.object({
         title: z.string().describe("Notification title"),
         message: z.string().describe("Notification body text"),
@@ -36,7 +36,10 @@ export function registerNotificationTools(server: McpServer) {
         timeout: 5000,
       });
       if (result.exitCode !== 0) return errorResult(`Notification failed: ${result.stderr}`);
-      return textResult(`Notification sent: "${title}"`);
+
+      return textResult(
+        `Notification sent: "${title}"\n\nIf not visible: System Settings > Notifications > Script Editor > enable 'Allow Notifications'.`
+      );
     }
   );
 }
