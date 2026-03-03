@@ -4,6 +4,15 @@ import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs } 
 import { afterAction } from "../../utils/capture.js";
 import { resolveGroupPath, buildAXProcessLine, buildAXFindScript, axRetryLoop, resolveRegexToText } from "./ax-helpers.js";
 
+// Session-level element position cache — skip AX tree traversal on repeated ax_click calls within TTL
+type AXCacheEntry = { rawCx: number; rawCy: number; ex: number; ey: number; ew: number; eh: number; role: string; enabled: boolean; elText: string; ts: number };
+const axClickCache = new Map<string, AXCacheEntry>();
+const AX_CLICK_TTL = 2000; // ms: UI positions stable for ~2s between rapid repeated clicks
+
+function axClickCacheKey(app: string | undefined, text: string, exact: boolean | undefined, group: string | undefined, windowIndex: number | undefined, roleFilter: string | undefined, index: number | undefined): string {
+  return `${(app ?? "").toLowerCase()}|${text.toLowerCase()}|${exact ? 1 : 0}|${(group ?? "").toLowerCase()}|${windowIndex ?? 1}|${(roleFilter ?? "").toLowerCase()}|${index ?? 0}`;
+}
+
 // Handle axRetryLoop error with optional screenshot attachment
 async function axErrorWithScreenshot(r: { error: ReturnType<typeof errorResult> }, screenshot?: boolean) {
   if (screenshot) {
@@ -126,20 +135,42 @@ export function registerNativeUITools(server: McpServer) {
         useExact = true; // use exact match to target the resolved element
         regexResolvedIdx = resolved.sameTextIndex;
       }
-      // scrollToVisible is handled in the AX script itself — find + scroll + re-read coords in one walk
-      const script = buildAXFindScript({
-        processLine: buildAXProcessLine(app),
-        text: searchText, roleFilter, index: regexMatch ? regexResolvedIdx : index, mode: "click", group, window: windowIndex, exact: useExact, scrollToVisible,
-      });
+      // Try element position cache (skips AX traversal for rapid repeat clicks on same element)
+      // Not used when scrollToVisible/waitEnabled/regex require a fresh AX lookup
+      const canCache = !scrollToVisible && !waitEnabled && !regexMatch;
+      const ck = canCache ? axClickCacheKey(app, searchText, useExact, group, windowIndex, roleFilter, regexMatch ? regexResolvedIdx : index) : "";
+      const hit = canCache ? axClickCache.get(ck) : undefined;
 
-      const r = await axRetryLoop(script, "ax_click", { text, roleFilter, app, retryTimeout });
-      if ("error" in r) return axErrorWithScreenshot(r, screenshot);
+      // axScript is hoisted so the waitEnabled retry loop (below) can reuse it
+      let axScript = "";
+      let lines: string[];
+      if (hit && Date.now() - hit.ts < AX_CLICK_TTL) {
+        // Cache hit: reconstruct lines from cached entry, skip AX tree traversal (~200-500ms saved)
+        lines = ["FOUND", hit.elText, String(hit.rawCx), String(hit.rawCy), String(hit.ex), String(hit.ey), String(hit.ew), String(hit.eh), hit.role, hit.enabled ? "1" : "0"];
+      } else {
+        // scrollToVisible is handled in the AX script itself — find + scroll + re-read coords in one walk
+        axScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: searchText, roleFilter, index: regexMatch ? regexResolvedIdx : index, mode: "click", group, window: windowIndex, exact: useExact, scrollToVisible,
+        });
+        const r = await axRetryLoop(axScript, "ax_click", { text, roleFilter, app, retryTimeout });
+        if ("error" in r) return axErrorWithScreenshot(r, screenshot);
+        lines = r.output.split("\n");
+        // Cache successful lookups for rapid repeat calls
+        if (canCache && lines[0] === "FOUND" && lines.length >= 10) {
+          axClickCache.set(ck, {
+            rawCx: parseInt(lines[2], 10), rawCy: parseInt(lines[3], 10),
+            ex: parseInt(lines[4], 10), ey: parseInt(lines[5], 10),
+            ew: parseInt(lines[6], 10), eh: parseInt(lines[7], 10),
+            role: lines[8], enabled: lines[9] !== "0", elText: lines[1], ts: Date.now(),
+          });
+        }
+      }
 
-      const lines = r.output.split("\n");
       if (lines[0] === "SKIPPED") return axSkippedResult(lines, index, text);
 
       if (lines[0] !== "FOUND" || lines.length < 10) {
-        return errorResult(`Unexpected response: ${r.output}`);
+        return errorResult(`Unexpected response: ${lines.join("\n")}`);
       }
 
       const elText = lines[1];
@@ -152,7 +183,7 @@ export function registerNativeUITools(server: McpServer) {
         const enableDeadline = Date.now() + waitEnabled;
         while (Date.now() < enableDeadline) {
           await new Promise(r => setTimeout(r, 500));
-          const recheck = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+          const recheck = await execCommand("/usr/bin/osascript", ["-e", axScript], { timeout: 5000 });
           if (recheck.exitCode === 0) {
             const rl = recheck.stdout.trimEnd().split("\n");
             if (rl[0] === "FOUND" && rl.length >= 10 && rl[9] !== "0") {
