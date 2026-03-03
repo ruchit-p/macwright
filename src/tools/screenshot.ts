@@ -205,6 +205,9 @@ export function registerScreenshotTools(server: McpServer) {
       if (app && display) {
         return errorResult("Cannot combine app and display — app auto-captures its window, display captures an entire screen.");
       }
+      if (screenshotCoords && x === undefined) {
+        return errorResult("screenshotCoords requires x/y/width/height region params — it scales screenshot pixel coords to screen coords for region capture.");
+      }
       // Scale screenshot pixel coords to screen coords if requested
       if (screenshotCoords && x !== undefined && y !== undefined && width !== undefined && height !== undefined) {
         const displays = await getAllDisplayBounds();
@@ -348,6 +351,9 @@ export function registerScreenshotTools(server: McpServer) {
       }
       if (app && display) {
         return errorResult("Cannot combine app and display — app auto-captures its window, display captures an entire screen.");
+      }
+      if (screenshotCoords && x === undefined) {
+        return errorResult("screenshotCoords requires x/y/width/height region params — it scales screenshot pixel coords to screen coords for region capture.");
       }
       // Scale screenshot pixel coords to screen coords if requested
       if (screenshotCoords && x !== undefined && y !== undefined && width !== undefined && height !== undefined) {
