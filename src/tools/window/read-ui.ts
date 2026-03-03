@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult, getWindowBounds, getAllDisplayBounds, getScreenshotScale } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { resolveGroupPath, buildAXProcessLine, axTextExtractAS } from "./ax-helpers.js";
+import { resolveGroupPath, buildAXProcessLine, axTextExtractAS, buildAXFindScript, axRetryLoop } from "./ax-helpers.js";
 
 // Shared AppleScript: fallback from title to description (used 7+ times in read_ui script)
 const asTitleFallback = `if t is missing value or (length of (t as string)) is 0 then
@@ -67,6 +67,10 @@ export function registerReadUITool(server: McpServer) {
           radius: z.number().optional().describe("Max distance in pixels (default 200)"),
         }).optional()
           .describe("Find elements near a screen coordinate, sorted by distance from the point. Only returns elements whose center is within radius pixels. Useful for 'what's near this point?' queries."),
+        nearText: z.string().optional()
+          .describe("Anchor element text — find this element first and use its center as the 'near' coordinate. Alternative to near:{x,y}: e.g. nearText:'Delete' finds buttons adjacent to the Delete label without knowing its screen position. Cannot combine with near."),
+        nearTextExact: z.boolean().optional()
+          .describe("If true, nearText uses exact case-insensitive match. Default: substring."),
         checked: z.boolean().optional()
           .describe("Filter checkboxes/radios/disclosures/tabs by checked/selected state. true = only checked/selected, false = only unchecked/unselected."),
         enabled: z.boolean().optional()
@@ -87,7 +91,7 @@ export function registerReadUITool(server: McpServer) {
           .describe("Max scroll steps for collectAll. Default: 20 (stops earlier if no new elements found). Total scroll ≈ collectAllStep × collectAllMaxSteps lines."),
       }),
     },
-    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps }) => {
+    async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, nearText, nearTextExact, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords, collectAll, collectAllStep, collectAllMaxSteps }) => {
       const t0 = Date.now();
 
       // Validate conflicting params
@@ -102,6 +106,15 @@ export function registerReadUITool(server: McpServer) {
       }
       if (screenshotCoords && !boundsFilter && !nearFilter) {
         return errorResult("screenshotCoords requires 'bounds' or 'near' filter — it scales spatial filter coordinates from screenshot pixels to screen pixels. Provide bounds:{} or near:{} with screenshotCoords:true.");
+      }
+      if (nearText && nearFilter) {
+        return errorResult("Cannot combine near and nearText — near provides explicit coordinates; nearText resolves an anchor element to coordinates. Use one or the other.");
+      }
+      if (nearText && focusedOnly) {
+        return errorResult("Cannot combine nearText and focusedOnly — focusedOnly returns only the focused element, nearText proximity filter would have no effect.");
+      }
+      if (nearTextExact && !nearText) {
+        return errorResult("nearTextExact requires nearText — it controls whether nearText uses exact or substring matching.");
       }
       if (collectAll && !app) {
         return errorResult("collectAll requires 'app' — needs app window bounds to scroll.");
@@ -134,6 +147,28 @@ export function registerReadUITool(server: McpServer) {
             ...(nearFilter.radius !== undefined ? { radius: Math.round(nearFilter.radius * scale) } : {}),
           };
         }
+      }
+
+      // nearText: resolve anchor element to coordinates, use as near filter
+      if (nearText) {
+        const anchorScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: nearText,
+          exact: nearTextExact,
+          window: windowIndex,
+          mode: "click",
+        });
+        const anchorResult = await axRetryLoop(anchorScript, "read_ui nearText", { text: nearText, app, retryTimeout });
+        if ("error" in anchorResult) {
+          return errorResult(`nearText element "${nearText}" not found — cannot resolve anchor coordinates for near-based filtering.`);
+        }
+        const anchorLines = anchorResult.output.split("\n");
+        const anchorCx = parseFloat(anchorLines[2]);
+        const anchorCy = parseFloat(anchorLines[3]);
+        if (isNaN(anchorCx) || isNaN(anchorCy)) {
+          return errorResult(`nearText element "${nearText}" found but coordinates missing.`);
+        }
+        nearFilter = { x: anchorCx, y: anchorCy };
       }
 
       // List top-level groups mode — incompatible with element filters

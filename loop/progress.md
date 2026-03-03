@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 956
+## Current Iteration: 957
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -795,6 +795,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 953 | native-ui.ts | **FEAT**: ax_read_table `findRowExact`+`findRowIndex` — exact case-insensitive match (vs substring) + select Nth match 0-based. Trims trailing space before exact comparison. AppleScript matchCount counter + targetMatchIdx variable | Phase 3 |
 | 954 | system.ts, native-ui.ts | **FEAT**: wait_for_ui `thenPress` — press named key after element found/gone. `buildPressKeyAS` exported from native-ui.ts, imported in system.ts. Cannot combine with typeAfter/clickAfter. Works in both found and gone paths | Phase 3 |
 | 955 | native-ui.ts | **FEAT**: ax_read_table `findRowColumn` param — scope findRow search to specific 0-based column index. When set, only checks cell at column N instead of concatenating all cells. Useful for tables with repeated values across columns (e.g. Status="Active" only in column 1) | Phase 3 |
+| 956 | read-ui.ts | **FEAT**: read_ui `nearText`+`nearTextExact` — anchor-based near filter: finds anchor element by label using buildAXFindScript, uses its cx/cy as near coord. Eliminates the need to know screen coordinates for proximity queries. Cannot combine with near or focusedOnly | Phase 5 |
 
 ## Key Lessons
 
