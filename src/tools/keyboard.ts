@@ -766,9 +766,17 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("After pressing the key, read the named AX attribute from the currently focused element (AXFocusedUIElement). E.g. 'AXTitle' to read selected item name after arrow-down, 'AXPlaceholderValue' to identify the next field after Tab. Returns {thenReadAttr, thenReadAttrValue} in result. Cannot combine with focusedElement."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after the keypress to detect whether the UI changed. Returns {screenChanged:bool} in result. Adds ~400ms overhead."),
+        confirmText: z.string().optional()
+          .describe("After pressing the key, poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?}. Useful for: press Enter to submit → wait for 'Success', press Delete → wait for confirmation dialog."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText to appear (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After pressing the key, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful for: press Escape → wait for dialog to dismiss, press Delete → wait for item to vanish."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
       }),
     },
-    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, thenReadAttr, verifyChange }) => {
+    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords, thenReadAttr, verifyChange, confirmText: pkConfirmText, confirmTextTimeout: pkConfirmTextTimeout, confirmGoneText: pkConfirmGoneText, confirmGoneTextTimeout: pkConfirmGoneTextTimeout }) => {
       // Validate conflicting params before any side effects
       if (sequence && sequence.length > 0 && rawKey) {
         return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
@@ -805,6 +813,12 @@ export function registerKeyboardTools(server: McpServer) {
       }
       if (verifyChange && sequence && sequence.length > 0) {
         return errorResult("Cannot combine verifyChange with sequence — verifyChange applies to single keypresses only.");
+      }
+      if (pkConfirmTextTimeout !== undefined && pkConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText.");
+      }
+      if (pkConfirmGoneTextTimeout !== undefined && pkConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
       }
 
       // Resolve windowTitle → numeric index
@@ -991,7 +1005,47 @@ export function registerKeyboardTools(server: McpServer) {
         }
       }
       const changeNote = screenChanged !== undefined ? ` screenChanged:${screenChanged}` : "";
-      return textResult(`Pressed: ${desc}${countStr}${clipStr}${focusStr}${pkReadNote}${changeNote}${appWarn}`, ...extra);
+      // confirmText: poll AX tree until specified text APPEARS after keypress
+      let pkConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number } | undefined;
+      if (pkConfirmText !== undefined) {
+        const confirmScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: pkConfirmText, mode: "click",
+        });
+        const confirmDeadline = Date.now() + (pkConfirmTextTimeout ?? 3000);
+        const confirmMs = Date.now();
+        while (Date.now() < confirmDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
+          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
+            pkConfirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs };
+            break;
+          }
+        }
+        if (!pkConfirmInfo) pkConfirmInfo = { confirmed: false };
+      }
+      // confirmGoneText: poll AX tree until specified text DISAPPEARS after keypress
+      let pkConfirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } | undefined;
+      if (pkConfirmGoneText !== undefined) {
+        const confirmGoneScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: pkConfirmGoneText, mode: "click",
+        });
+        const confirmGoneDeadline = Date.now() + (pkConfirmGoneTextTimeout ?? 3000);
+        const confirmGoneMs = Date.now();
+        while (Date.now() < confirmGoneDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
+          if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
+            pkConfirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
+            break;
+          }
+        }
+        if (!pkConfirmGoneInfo) pkConfirmGoneInfo = { confirmGone: false };
+      }
+      const pkConfirmNote = pkConfirmInfo ? `\nconfirmText: ${JSON.stringify(pkConfirmInfo)}` : "";
+      const pkConfirmGoneNote = pkConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(pkConfirmGoneInfo)}` : "";
+      return textResult(`Pressed: ${desc}${countStr}${clipStr}${focusStr}${pkReadNote}${changeNote}${pkConfirmNote}${pkConfirmGoneNote}${appWarn}`, ...extra);
     }
   );
 }
