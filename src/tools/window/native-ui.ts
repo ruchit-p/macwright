@@ -137,6 +137,9 @@ export function registerNativeUITools(server: McpServer) {
       if (near && waitEnabled) {
         return errorResult("Cannot combine near and waitEnabled — near mode cannot retry the enabled-state check after initial proximity search.");
       }
+      if (screenshotCoords && !near) {
+        return errorResult("screenshotCoords requires near — it scales near coordinates from screenshot pixels to screen pixels. Without near, screenshotCoords has no effect.");
+      }
       const t0 = Date.now();
       // Regex mode: resolve pattern to exact text first
       let searchText = text;
@@ -430,6 +433,9 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (near && index !== undefined) {
         return errorResult("Cannot combine near and index — near picks by proximity so index-based disambiguation is redundant and would be silently ignored.");
+      }
+      if (screenshotCoords && !near) {
+        return errorResult("screenshotCoords requires near — it scales near coordinates from screenshot pixels to screen pixels. Without near, screenshotCoords has no effect.");
       }
       const t0 = Date.now();
       // Regex mode: resolve pattern to exact text first

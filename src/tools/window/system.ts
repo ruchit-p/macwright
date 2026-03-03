@@ -178,6 +178,9 @@ end tell`;
       if (near && matchIndex !== undefined) {
         return errorResult("Cannot combine near and index — near already selects by proximity so index-based disambiguation is redundant and conflicting.");
       }
+      if (screenshotCoords && !near) {
+        return errorResult("screenshotCoords requires near — it scales near coordinates from screenshot pixels to screen pixels. Without near, screenshotCoords has no effect.");
+      }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
 
