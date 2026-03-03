@@ -2304,6 +2304,14 @@ end tell`;
           .describe("0-based index when multiple elements match 'from' text. Default: 0."),
         toIndex: z.number().int().min(0).optional()
           .describe("0-based index when multiple elements match 'to' text. Default: 0."),
+        fromRole: z.string().optional()
+          .describe("AX role filter for source element (e.g. 'button', 'cell', 'row', 'image'). Narrows search when multiple elements share the same label."),
+        toRole: z.string().optional()
+          .describe("AX role filter for target element (e.g. 'button', 'cell', 'row', 'image'). Narrows search when multiple elements share the same label."),
+        fromGroup: z.string().optional()
+          .describe("Scope source element search to a UI group: 'toolbar', 'sidebar', 'content', or any AX role. Avoids matching elements in wrong panel."),
+        toGroup: z.string().optional()
+          .describe("Scope target element search to a UI group: 'toolbar', 'sidebar', 'content', or any AX role. Avoids matching elements in wrong panel."),
         fromOffsetX: z.number().optional()
           .describe("Horizontal offset from 'from' element center in pixels. Positive = right."),
         fromOffsetY: z.number().optional()
@@ -2324,12 +2332,12 @@ end tell`;
           .describe("If true, capture a screenshot after the drag."),
       }),
     },
-    async ({ from: fromText, to: toText, app, exact, fromIndex, toIndex, fromOffsetX, fromOffsetY, toOffsetX, toOffsetY, steps, duration, modifiers, wait, screenshot }) => {
+    async ({ from: fromText, to: toText, app, exact, fromIndex, toIndex, fromRole, toRole, fromGroup, toGroup, fromOffsetX, fromOffsetY, toOffsetX, toOffsetY, steps, duration, modifiers, wait, screenshot }) => {
       const appWarn = await activateApp(app);
       const processLine = buildAXProcessLine(app);
 
       // Find source element
-      const fromScript = buildAXFindScript({ processLine, text: fromText, mode: "click", exact, index: fromIndex ?? 0 });
+      const fromScript = buildAXFindScript({ processLine, text: fromText, mode: "click", exact, index: fromIndex ?? 0, roleFilter: fromRole, group: fromGroup });
       const fromResult = await execCommand("/usr/bin/osascript", ["-e", fromScript], { timeout: 5000 });
       if (fromResult.exitCode !== 0 || !fromResult.stdout.startsWith("FOUND")) {
         const detail = fromResult.stdout.startsWith("NOTFOUND") ? ` — element not found` : fromResult.stderr ? `: ${fromResult.stderr}` : "";
@@ -2341,7 +2349,7 @@ end tell`;
       const fromCy = rawFromCy + (fromOffsetY ?? 0);
 
       // Find target element
-      const toScript = buildAXFindScript({ processLine, text: toText, mode: "click", exact, index: toIndex ?? 0 });
+      const toScript = buildAXFindScript({ processLine, text: toText, mode: "click", exact, index: toIndex ?? 0, roleFilter: toRole, group: toGroup });
       const toResult = await execCommand("/usr/bin/osascript", ["-e", toScript], { timeout: 5000 });
       if (toResult.exitCode !== 0 || !toResult.stdout.startsWith("FOUND")) {
         const detail = toResult.stdout.startsWith("NOTFOUND") ? ` — element not found` : toResult.stderr ? `: ${toResult.stderr}` : "";
