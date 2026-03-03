@@ -221,9 +221,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true along with thenType, press Return after typing to submit. Useful for search fields and dialogs."),
         thenPress: z.string().optional()
           .describe("After clicking, press this named key. Named keys: return, tab, space, delete, backspace, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, home, end, page-up, page-down, enter. Single characters also work (e.g. 'a'). Use 'space' to toggle checkboxes/selections, 'delete' to remove selected items, 'return' to confirm. Cannot combine with thenType (use thenTypeSubmit instead for Return after typing)."),
+        ifExists: z.boolean().optional()
+          .describe("If true, return {exists:false} instead of an error when the element is not found. Useful for conditional interactions: click a button only if it is currently present (e.g. dismiss a notification, click 'Cancel' if a dialog appeared). On success, result includes exists:true."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, ifExists }) => {
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -413,6 +415,7 @@ export function registerNativeUITools(server: McpServer) {
           allOutput = r.stdout.trimEnd();
           if (allOutput !== "NOTFOUND") break;
           if (deadline && Date.now() < deadline) { await new Promise(res => setTimeout(res, 500)); continue; }
+          if (ifExists) { const xtr = await afterAction(wait, screenshot); return textResult(JSON.stringify({ exists: false, text }), ...xtr); }
           return axErrorWithScreenshot({ error: errorResult(`No element found matching "${text}" in ${app || "frontmost app"}${retryTimeout ? ` (timed out after ${retryTimeout}ms)` : ""}`) }, screenshot);
         }
         // Parse matches: each is 10 lines starting with "M"
@@ -507,6 +510,7 @@ export function registerNativeUITools(server: McpServer) {
                   }
                 }
               }
+              if (ifExists) { const xtr = await afterAction(wait, screenshot); return textResult(JSON.stringify({ exists: false, text }), ...xtr); }
               return axErrorWithScreenshot(r, screenshot, { app, windowIndex, group, searchText: text || undefined });
             }
           } else {
@@ -780,6 +784,7 @@ end tell`;
       const elapsed = Date.now() - t0;
       const [verifyInfo, extra] = await Promise.all([verifyPromise, afterAction(wait, screenshot)]);
       return textResult(JSON.stringify({
+        ...(ifExists ? { exists: true } : {}),
         clicked: elText,
         role: axRole,
         ...coordResult(cx, cy, ex, ey, ew, eh),
