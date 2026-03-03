@@ -58,6 +58,7 @@ export function registerNativeUITools(server: McpServer) {
         "Uses case-insensitive substring matching (use 'exact' for exact match). " +
         "Use modifiers for Cmd-click, Shift-click, etc. Use offsetX/offsetY to click relative to center. " +
         "Use 'verify' to re-check element state after clicking (checkbox/tab toggle verification — reports checked/selected state). " +
+        "Use 'waitForGone' to poll until the clicked element disappears (confirms navigation/modal-close/deletion occurred). " +
         "Use 'group' to scope search to toolbar/sidebar/content (faster for complex apps). " +
         "Use 'near' to disambiguate when multiple elements share the same label — picks the one closest to the given screen coordinate.",
       inputSchema: z.object({
@@ -103,6 +104,8 @@ export function registerNativeUITools(server: McpServer) {
           .describe("Hold mouse button for this many ms before releasing. Triggers long-press/force-click menus. Uses mousedown-wait-mouseup pattern."),
         waitEnabled: z.number().optional()
           .describe("If element is found but disabled, retry every 500ms up to this timeout (ms). Useful for buttons that become enabled after form completion."),
+        waitForGone: z.number().optional()
+          .describe("After clicking, poll until this element disappears from the AX tree — confirms the click triggered navigation, modal dismissal, or deletion. Value is max wait time in ms. Returns {gone:true, goneAfterMs:N} on success or {gone:false} on timeout."),
         near: z.object({
           x: z.number().describe("X coordinate (screen pixels by default, or screenshot pixels if screenshotCoords:true)"),
           y: z.number().describe("Y coordinate"),
@@ -117,7 +120,7 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, capture a screenshot after the action."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, near, screenshotCoords, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, role: roleFilter, group, window: windowIndex, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, near, screenshotCoords, timeout: retryTimeout, wait, screenshot }) => {
       const text = textParam ?? "";
       // Validate: must provide text OR (near+role) to identify target element
       if (!text && !near) {
@@ -130,6 +133,12 @@ export function registerNativeUITools(server: McpServer) {
       }
       if (hoverOnly && (modifiers?.length || verify || (clickCount ?? 1) > 1)) {
         return errorResult("hoverOnly cannot be combined with modifiers, verify, or count — it only moves the mouse without clicking.");
+      }
+      if (waitForGone !== undefined && hoverOnly) {
+        return errorResult("waitForGone requires a click — it cannot be combined with hoverOnly.");
+      }
+      if (waitForGone !== undefined && verify) {
+        return errorResult("Cannot combine waitForGone and verify — they are alternative post-click verification strategies. Use waitForGone to confirm element disappeared, or verify to check its new state.");
       }
       if (exact && regexMatch) {
         return errorResult("Cannot combine exact and regex — regex already resolves to an exact match internally.");
@@ -323,6 +332,28 @@ export function registerNativeUITools(server: McpServer) {
         return errorResult(`Found "${elText}" at (${cx},${cy}) but click failed: ${clickResult.stderr}`);
       }
 
+      // waitForGone: poll until element disappears from AX tree (confirms click worked)
+      let goneInfo: { gone: boolean; goneAfterMs?: number } | undefined;
+      if (waitForGone !== undefined) {
+        // Check if the element is gone by searching for it with exact match on its actual text
+        const goneScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: elText, exact: true, mode: "click",
+          group, window: windowIndex,
+        });
+        const goneDeadline = Date.now() + waitForGone;
+        const clickedMs = Date.now();
+        while (Date.now() < goneDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const gr = await execCommand("/usr/bin/osascript", ["-e", goneScript], { timeout: 5000 });
+          if (gr.exitCode !== 0 || gr.stdout.trimEnd() === "NOTFOUND") {
+            goneInfo = { gone: true, goneAfterMs: Date.now() - clickedMs };
+            break;
+          }
+        }
+        if (!goneInfo) goneInfo = { gone: false };
+      }
+
       // Parallelize: post-click verify (direct AX hit-test at known coords) + afterAction (both independent reads)
       const verifyPromise = verify
         ? (async (): Promise<Record<string, unknown> | undefined> => {
@@ -368,6 +399,7 @@ export function registerNativeUITools(server: McpServer) {
         ...(modifiers?.length ? { modifiers } : {}),
         ...(!elEnabled ? { enabled: false, warning: "Element is DISABLED — click may have no effect" } : {}),
         ...(verifyInfo ? { verify: verifyInfo } : {}),
+        ...(goneInfo ? { waitForGone: goneInfo } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
       }), ...extra);
