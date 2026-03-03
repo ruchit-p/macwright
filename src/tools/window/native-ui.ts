@@ -547,13 +547,15 @@ end tell`;
           .describe("Smooth drag steps. More steps = smoother drag. Default: 10 for element drag."),
         duration: z.number().int().min(50).max(5000).optional()
           .describe("Total drag duration in ms. Default 300ms."),
+        modifiers: z.array(z.enum(["cmd", "ctrl", "alt", "shift"])).optional()
+          .describe("Modifier keys to hold during drag (e.g. ['alt'] for Opt-drag copy in Finder, ['cmd'] for Cmd-drag rearrange)."),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based). Defaults to 1."),
         wait: z.number().optional().describe("Milliseconds to wait after dragging."),
         screenshot: z.boolean().optional().describe("If true, capture screenshot after dragging."),
       }),
     },
-    async ({ app, from: fromText, to: toText, fromExact, toExact, steps, duration, window: windowIndex, wait, screenshot }) => {
+    async ({ app, from: fromText, to: toText, fromExact, toExact, steps, duration, modifiers, window: windowIndex, wait, screenshot }) => {
       const t0 = Date.now();
       const appWarn = await activateApp(app);
 
@@ -612,7 +614,8 @@ end tell`;
         if (i < numSteps) cmds.push(`w:${stepDelay}`);
       }
       cmds.push(`du:${toCx},${toCy}`);
-      const dragResult = await execCommand("cliclick", cmds, { timeout: Math.max(5000, (duration ?? 300) + 2000) });
+      const args = buildCliclickArgs(cmds, modifiers);
+      const dragResult = await execCommand("cliclick", args, { timeout: Math.max(5000, (duration ?? 300) + 2000) });
       if (dragResult.exitCode !== 0) return errorResult(`Drag failed: ${dragResult.stderr}`);
 
       const extra = await afterAction(wait, screenshot);
@@ -621,6 +624,7 @@ end tell`;
         dragged: { from: fromLabel, to: toLabel },
         fromCenter: { x: fromCx, y: fromCy },
         toCenter: { x: toCx, y: toCy },
+        ...(modifiers?.length ? { modifiers } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
