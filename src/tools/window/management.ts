@@ -384,6 +384,15 @@ JSON.stringify(result);
       if (minimize !== undefined && fullscreen !== undefined) {
         return errorResult("Cannot combine minimize and fullscreen. Use only one.");
       }
+      if (minimize !== undefined && (layoutModes.length > 0 || center || x !== undefined || y !== undefined || width !== undefined || height !== undefined || display)) {
+        return errorResult("Cannot combine minimize with layout params (half/third/quarter/maximize/center/bounds/display) — minimize/restore is a standalone action.");
+      }
+      if (fullscreen !== undefined && (layoutModes.length > 0 || center || x !== undefined || y !== undefined || width !== undefined || height !== undefined || display)) {
+        return errorResult("Cannot combine fullscreen with layout params (half/third/quarter/maximize/center/bounds/display) — fullscreen toggle is a standalone action.");
+      }
+      if (center && layoutModes.length > 0) {
+        return errorResult(`Cannot combine center with ${layoutModes.join("/")} — layout modes position the window on one side; center would conflict.`);
+      }
       // Minimize/restore
       if (minimize !== undefined) {
         const minScript = `tell application "System Events" to tell process ${JSON.stringify(app)} to set value of attribute "AXMinimized" of window ${winIdx} to ${minimize}`;

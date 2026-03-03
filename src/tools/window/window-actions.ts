@@ -88,6 +88,9 @@ export function registerWindowActionTools(server: McpServer) {
       if (closeAll && (title || windowIndex)) {
         return errorResult("Cannot combine 'all' with 'title' or 'window' — 'all' closes every window.");
       }
+      if (closeAll && save) {
+        return errorResult("Cannot combine 'all' with 'save' — 'all' closes every window without save-dialog handling. Close windows individually with save to handle unsaved documents.");
+      }
       // Close all windows
       if (closeAll) {
         const allScript = `tell application "System Events"
