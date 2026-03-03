@@ -7,22 +7,23 @@ MCP server for macOS desktop control. 52 tools for screenshots, mouse, keyboard,
 ```bash
 git clone <repo>
 cd macwright
-npm install
-npm run build
-brew install cliclick   # required for mouse/keyboard tools
+npm run setup
 ```
 
-## Permissions Required
+`npm run setup` handles everything: installs `cliclick` via Homebrew, builds the project, checks Accessibility permission (opens System Settings if needed), and prints the exact config to paste into Claude Desktop.
 
-| Permission | Tools | How to Grant |
-|------------|-------|-------------|
-| Accessibility | type_text, press_key, click, drag, scroll | System Settings > Privacy & Security > Accessibility → add your terminal |
-| (none) | screenshot, get_screen_size, get_frontmost_app, list_windows, clipboard, open_app, focus_window, run_applescript, wait, send_notification, safari_url | Works out of the box |
-| Safari > Allow JavaScript from Apple Events | safari_js | Safari > Settings > Advanced > Show features for web developers, then Safari > Develop > Allow JavaScript from Apple Events |
+### Manual steps (if you prefer)
+
+```bash
+npm install && npm run build
+brew install cliclick
+```
+
+Then grant **Accessibility** permission to your terminal in System Settings > Privacy & Security > Accessibility.
 
 ## Configure with Claude Desktop
 
-Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
+Paste into `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json
 {
@@ -34,6 +35,16 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
   }
 }
 ```
+
+`npm run setup` prints this with the correct absolute path filled in.
+
+## Permissions
+
+| Permission | Tools | How to Grant |
+|------------|-------|-------------|
+| Accessibility | click, type_text, press_key, drag, scroll | System Settings > Privacy & Security > Accessibility → add your terminal. `npm run setup` opens this page automatically. |
+| (none required) | screenshot, clipboard, windows, safari_url, applescript | Works out of the box |
+| Safari > Allow JavaScript from Apple Events | safari_js tools | Safari > Settings > Advanced > enable developer features, then Safari > Develop > Allow JavaScript from Apple Events |
 
 ## Tools
 

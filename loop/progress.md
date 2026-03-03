@@ -683,8 +683,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 843 | scroll.ts, mouse.ts | **FIX**: screenshotCoords without coordinates in scroll (no x/y) and move_mouse (dx/dy mode) silently ignored — scaling code checked `x !== undefined` so no-op without coords | Phase 4 |
 | 844 | menu.ts | **FIX**: click_menu_item timeout silently ignored in search/list/shortcutOnly modes — deadline only used in click mode; other modes return early without checking it | Phase 4 |
 | 845 | dialog.ts | **FIX**: dismiss_sheet detect-only mode (no button/escape) silently ignored screenshot+wait — return path skipped afterAction call | Phase 4 |
+| 846 | keyboard.ts | **FIX**: type_text field='...' silent failure — when SKIPPED (index out of range) or unexpected AX result, was setting cx=-1 and typing into whatever had focus instead of erroring | Phase 4 |
+| 847 | native-ui.ts | **FIX**: ax_action setValue without value silently cleared field (used empty string fallback `value \|\| ""`) — now returns clear error requiring value param | Phase 4 |
 
-## Current Iteration: 845
+## Current Iteration: 847
 
 ## Key Lessons
 
