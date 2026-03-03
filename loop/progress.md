@@ -892,8 +892,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1062 | ax-helpers.ts + 5 files | **REFACTOR**: Extract shared `pollAXConfirmText`/`pollAXConfirmGoneText` helpers to ax-helpers.ts. Eliminates ~140 lines of duplicated polling code across native-ui.ts, menu.ts, system.ts, mouse.ts, keyboard.ts. Helpers include window/group scoping + confirmedText/confirmedAt extraction | Phase 5 |
 | 1063 | scroll.ts | **FEAT**: scroll `confirmText`/`confirmGoneText` — after scrolling, poll AX tree until text APPEARS or DISAPPEARS. Completes confirmText/confirmGoneText coverage across all 8 major action tools. Useful for native apps (Finder sidebar, Notes, etc.) — not for web pages | Phase 4 |
 | 1064 | mouse.ts | **FEAT**: click (coordinate-based) `confirmText`/`confirmGoneText` — after clicking at coordinates, poll AX tree until text APPEARS or DISAPPEARS. Crucial for screen_parse+click workflows where coordinates come from OmniParser output | Phase 4 |
+| 1065 | mouse.ts | **FEAT**: double_click/right_click/triple_click `confirmText`/`confirmGoneText` — added to simpleClickHandler and all 3 click variants. Completes confirmText/confirmGoneText across ALL click tools. right_click+confirmText is especially useful to verify context menu appeared | Phase 4 |
 
-## Current Iteration: 1064
+## Current Iteration: 1065
 
 ## Key Lessons
 

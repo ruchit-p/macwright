@@ -59,6 +59,8 @@ async function simpleClickHandler(
   screenshotCoords?: boolean,
   verifyChange?: boolean,
   windowIndex?: number,
+  confirmText?: string, confirmTextTimeout?: number,
+  confirmGoneText?: string, confirmGoneTextTimeout?: number,
 ) {
   if (windowRelative && !app) {
     return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
@@ -96,7 +98,15 @@ async function simpleClickHandler(
     const afterHash = await captureScreenHash();
     scChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== scBeforeHash}`;
   }
-  return textResult(`${label} at (${x}, ${y})${modStr}${scChangeNote}${warn}${appWarn}`, ...extra);
+  const scConfirmInfo = confirmText !== undefined
+    ? await pollAXConfirmText(confirmText, { app, timeoutMs: confirmTextTimeout })
+    : undefined;
+  const scConfirmGoneInfo = confirmGoneText !== undefined
+    ? await pollAXConfirmGoneText(confirmGoneText, { app, timeoutMs: confirmGoneTextTimeout })
+    : undefined;
+  const scConfirmNote = scConfirmInfo ? `\nconfirmText: ${JSON.stringify(scConfirmInfo)}` : "";
+  const scConfirmGoneNote = scConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(scConfirmGoneInfo)}` : "";
+  return textResult(`${label} at (${x}, ${y})${modStr}${scChangeNote}${scConfirmNote}${scConfirmGoneNote}${warn}${appWarn}`, ...extra);
 }
 
 export function registerMouseTools(server: McpServer) {
@@ -251,12 +261,22 @@ export function registerMouseTools(server: McpServer) {
           .describe("Window index (1-based) for screenshotCoords scaling. Default: 1."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after the double-click to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead."),
+        confirmText: z.string().optional()
+          .describe("After double-clicking, poll AX tree until this text APPEARS. Returns {confirmed, confirmedAfterMs?}. Useful for verifying file opened or dialog appeared."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After double-clicking, poll AX tree until this text DISAPPEARS. Returns {confirmGone, confirmGoneAfterMs?}."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText (default 3000). Requires confirmGoneText."),
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, window: dcWin, verifyChange, wait, screenshot }) => {
+    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, window: dcWin, verifyChange, confirmText: dcConfirmText, confirmTextTimeout: dcConfirmTextTimeout, confirmGoneText: dcConfirmGoneText, confirmGoneTextTimeout: dcConfirmGoneTextTimeout, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
-      return simpleClickHandler("dc", "Double-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords, verifyChange, dcWin);
+      if (dcConfirmTextTimeout !== undefined && dcConfirmText === undefined) return errorResult("confirmTextTimeout requires confirmText.");
+      if (dcConfirmGoneTextTimeout !== undefined && dcConfirmGoneText === undefined) return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
+      return simpleClickHandler("dc", "Double-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords, verifyChange, dcWin, dcConfirmText, dcConfirmTextTimeout, dcConfirmGoneText, dcConfirmGoneTextTimeout);
     }
   );
 
@@ -279,12 +299,22 @@ export function registerMouseTools(server: McpServer) {
           .describe("Window index (1-based) for screenshotCoords scaling. Default: 1."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after the right-click to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead."),
+        confirmText: z.string().optional()
+          .describe("After right-clicking, poll AX tree until this text APPEARS. Returns {confirmed, confirmedAfterMs?}. Useful for verifying a context menu item appeared (e.g. 'Copy', 'Delete')."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After right-clicking, poll AX tree until this text DISAPPEARS. Returns {confirmGone, confirmGoneAfterMs?}."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText (default 3000). Requires confirmGoneText."),
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, window: rcWin, verifyChange, wait, screenshot }) => {
+    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, window: rcWin, verifyChange, confirmText: rcConfirmText, confirmTextTimeout: rcConfirmTextTimeout, confirmGoneText: rcConfirmGoneText, confirmGoneTextTimeout: rcConfirmGoneTextTimeout, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
-      return simpleClickHandler("rc", "Right-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords, verifyChange, rcWin);
+      if (rcConfirmTextTimeout !== undefined && rcConfirmText === undefined) return errorResult("confirmTextTimeout requires confirmText.");
+      if (rcConfirmGoneTextTimeout !== undefined && rcConfirmGoneText === undefined) return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
+      return simpleClickHandler("rc", "Right-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords, verifyChange, rcWin, rcConfirmText, rcConfirmTextTimeout, rcConfirmGoneText, rcConfirmGoneTextTimeout);
     }
   );
 
@@ -307,12 +337,22 @@ export function registerMouseTools(server: McpServer) {
           .describe("Window index (1-based) for screenshotCoords scaling. Default: 1."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after the triple-click to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead."),
+        confirmText: z.string().optional()
+          .describe("After triple-clicking, poll AX tree until this text APPEARS. Returns {confirmed, confirmedAfterMs?}."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After triple-clicking, poll AX tree until this text DISAPPEARS. Returns {confirmGone, confirmGoneAfterMs?}."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText (default 3000). Requires confirmGoneText."),
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, window: tcWin, verifyChange, wait, screenshot }) => {
+    async ({ x, y, screenshotCoords, windowRelative, modifiers, app, window: tcWin, verifyChange, confirmText: tcConfirmText, confirmTextTimeout: tcConfirmTextTimeout, confirmGoneText: tcConfirmGoneText, confirmGoneTextTimeout: tcConfirmGoneTextTimeout, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
-      return simpleClickHandler("tc", "Triple-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords, verifyChange, tcWin);
+      if (tcConfirmTextTimeout !== undefined && tcConfirmText === undefined) return errorResult("confirmTextTimeout requires confirmText.");
+      if (tcConfirmGoneTextTimeout !== undefined && tcConfirmGoneText === undefined) return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
+      return simpleClickHandler("tc", "Triple-clicked", x, y, windowRelative, modifiers, app, wait, screenshot, screenshotCoords, verifyChange, tcWin, tcConfirmText, tcConfirmTextTimeout, tcConfirmGoneText, tcConfirmGoneTextTimeout);
     }
   );
 
