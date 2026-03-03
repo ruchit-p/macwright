@@ -928,8 +928,8 @@ end tell`;
           .describe("If true, match text exactly (case-insensitive) instead of substring."),
         regex: z.boolean().optional()
           .describe("If true, text is treated as a regex pattern (case-insensitive). Overrides 'exact'. Use for complex matching like 'Save.*As' or '\\\\d+ items'."),
-        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick", "focus", "getValue", "listOptions", "readAttr"])
-          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element. 'getValue' reads the element's current value without performing any action (useful for verification). 'listOptions' reads all available options from a popup/combobox without opening it — returns an options[] array. 'readAttr' reads a named AX attribute — provide the attribute name in 'attr' (e.g. AXURL, AXDocument, AXFilename, AXTitle, AXHelp, AXIdentifier, AXDescription)."),
+        action: z.enum(["press", "confirm", "showMenu", "increment", "decrement", "setValue", "scrollToVisible", "pick", "focus", "getValue", "listOptions", "readAttr", "readAll"])
+          .describe("AX action to perform. 'scrollToVisible' scrolls the parent scroll area to make the element visible. 'pick' selects a specific option from a popup button — provide the option text in 'value'. 'focus' sets AX focus on the element. 'getValue' reads the element's current value without performing any action (useful for verification). 'listOptions' reads all available options from a popup/combobox without opening it — returns an options[] array. 'readAttr' reads a named AX attribute — provide the attribute name in 'attr' (e.g. AXURL, AXDocument, AXFilename, AXTitle, AXHelp, AXIdentifier, AXDescription). 'readAll' reads ALL AX attributes of the element and returns them as a {attributes:Record<string,string>} object — use for debugging unknown elements to discover what attributes are available."),
         value: z.string().optional()
           .describe("Value to set (for 'setValue' on text fields, or for 'pick' to select a popup option by its title)"),
         attr: z.string().optional()
@@ -1495,6 +1495,55 @@ end tell`;
           role: raLines[2],
           attr: attr!,
           value: attrValue,
+          ...(ifExists ? { exists: true } : {}),
+        }), ...extra);
+      }
+
+      if (action === "readAll") {
+        if (!text) {
+          return errorResult("'readAll' action requires 'text' to identify the element.");
+        }
+        // Find element to get coordinates, then JXA hit-test to read all AX attributes
+        const readAllFindScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: searchText, roleFilter, index: resolvedIndex, mode: "action",
+          actionLine: `log ""`, // no-op to get element coordinates
+          group, window: windowIndex, exact: useExact,
+        });
+        const readAllR = await axRetryLoop(readAllFindScript, "ax_action readAll", { text: searchText, roleFilter, app, retryTimeout });
+        if ("error" in readAllR) {
+          if (ifExists) { const xtr = await afterAction(wait, screenshot); return textResult(JSON.stringify({ exists: false, text }), ...xtr); }
+          return axErrorWithScreenshot(readAllR, screenshot, { app, windowIndex, group, searchText: text || undefined });
+        }
+        const raAllLines = readAllR.output.split("\n");
+        if (raAllLines[0] !== "OK" || raAllLines.length < 6) return errorResult(`Unexpected response for readAll: ${readAllR.output}`);
+        const raAllCx = parseInt(raAllLines[5], 10), raAllCy = parseInt(raAllLines[6], 10);
+        const readAllScript =
+          `ObjC.import('ApplicationServices');` +
+          `var s=$.AXUIElementCreateSystemWide();var r=Ref();` +
+          `$.AXUIElementCopyElementAtPosition(s,${raAllCx},${raAllCy},r);` +
+          `var h=r[0];if(!h){'NOEL'}else{` +
+          `var nR=Ref();$.AXUIElementCopyAttributeNames(h,nR);` +
+          `var names=ObjC.unwrap(nR[0])||[];` +
+          `var result={};` +
+          `for(var i=0;i<names.length;i++){` +
+          `var name=names[i];var vR=Ref();` +
+          `var code=$.AXUIElementCopyAttributeValue(h,name,vR);` +
+          `if(code===0){var v=ObjC.unwrap(vR[0]);` +
+          `if(v!==null&&v!==undefined){var sv=String(v);` +
+          `result[name]=sv.length>100?sv.slice(0,100)+'\u2026':sv;}}` +
+          `}JSON.stringify(result)}`;
+        const hitAllR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", readAllScript], { timeout: 5000 });
+        const extra = await afterAction(wait, screenshot);
+        if (hitAllR.exitCode !== 0) return errorResult(`readAll failed: ${hitAllR.stderr}`, ...extra);
+        const rawAll = hitAllR.stdout.trim();
+        if (rawAll === "NOEL") return errorResult(`No element found at coordinates (${raAllCx},${raAllCy}) — element may not be visible`, ...extra);
+        let attributes: Record<string, unknown>;
+        try { attributes = JSON.parse(rawAll); } catch { return errorResult(`readAll parse error: ${rawAll}`, ...extra); }
+        return textResult(JSON.stringify({
+          element: raAllLines[1],
+          role: raAllLines[2],
+          attributes,
           ...(ifExists ? { exists: true } : {}),
         }), ...extra);
       }
