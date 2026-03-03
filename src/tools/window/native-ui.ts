@@ -1721,6 +1721,14 @@ end tell`;
           .describe("0-based index when multiple elements match 'from' text (default: 0, first match)."),
         toIndex: z.number().int().min(0).optional()
           .describe("0-based index when multiple elements match 'to' text (default: 0, first match)."),
+        fromRole: z.string().optional()
+          .describe("AX role filter for source element (e.g. 'button', 'cell', 'row', 'image'). Narrows search when multiple elements share the same label."),
+        toRole: z.string().optional()
+          .describe("AX role filter for target element (e.g. 'button', 'cell', 'row', 'image'). Narrows search when multiple elements share the same label."),
+        fromGroup: z.string().optional()
+          .describe("Scope source element search to a UI group: 'toolbar', 'sidebar', 'content', or any AX role."),
+        toGroup: z.string().optional()
+          .describe("Scope target element search to a UI group: 'toolbar', 'sidebar', 'content', or any AX role."),
         timeout: z.number().optional()
           .describe("Auto-retry timeout in ms — retries element lookup every 500ms until timeout. Useful if elements appear after a UI transition."),
         steps: z.number().int().min(2).max(50).optional()
@@ -1737,7 +1745,7 @@ end tell`;
         screenshot: z.boolean().optional().describe("If true, capture screenshot after dragging."),
       }),
     },
-    async ({ app, from: fromText, to: toText, toX: rawToX, toY: rawToY, screenshotCoords: toScreenshotCoords, fromExact, toExact, fromIndex, toIndex, steps, duration, modifiers, window: windowIndexRaw, windowTitle, timeout: retryTimeout, wait, screenshot }) => {
+    async ({ app, from: fromText, to: toText, toX: rawToX, toY: rawToY, screenshotCoords: toScreenshotCoords, fromExact, toExact, fromIndex, toIndex, fromRole, toRole, fromGroup, toGroup, steps, duration, modifiers, window: windowIndexRaw, windowTitle, timeout: retryTimeout, wait, screenshot }) => {
       const t0 = Date.now();
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -1792,10 +1800,10 @@ end tell`;
 
       // Build scripts for uncached elements, run in parallel (from always needed; to only if label mode)
       const fromScript = fromCached ? null : buildAXFindScript({
-        processLine, text: fromText, mode: "click", window: windowIndex, exact: fromExact, index: fromIndex,
+        processLine, text: fromText, mode: "click", window: windowIndex, exact: fromExact, index: fromIndex, roleFilter: fromRole, group: fromGroup,
       });
       const toScript = (toText && !toCached) ? buildAXFindScript({
-        processLine, text: toText, mode: "click", window: windowIndex, exact: toExact, index: toIndex,
+        processLine, text: toText, mode: "click", window: windowIndex, exact: toExact, index: toIndex, roleFilter: toRole, group: toGroup,
       }) : null;
 
       const [fromResult, toResult] = await Promise.all([
@@ -2281,108 +2289,4 @@ end tell`;
     }
   );
 
-  server.registerTool(
-    "ax_drag",
-    {
-      title: "Drag Between UI Elements by Label",
-      description:
-        "Find two native macOS UI elements by label text and drag from the first to the second. " +
-        "Useful for reordering list items, moving files between Finder panels, adjusting sliders by target label, rearranging sidebar items, etc. " +
-        "Uses Accessibility tree to locate element centers, then performs a smooth mouse drag. " +
-        "Use 'steps' or 'duration' for slower, more realistic drags (required by some apps). " +
-        "Use 'fromOffset'/'toOffset' to adjust start/end position relative to element center.",
-      inputSchema: z.object({
-        from: z.string()
-          .describe("Label text of the source element to drag from (case-insensitive substring match)."),
-        to: z.string()
-          .describe("Label text of the target element to drop onto (case-insensitive substring match)."),
-        app: z.string().optional()
-          .describe("App name (e.g. 'Finder'). If omitted, uses frontmost app."),
-        exact: z.boolean().optional()
-          .describe("If true, match text exactly (case-insensitive) for both from and to elements."),
-        fromIndex: z.number().int().min(0).optional()
-          .describe("0-based index when multiple elements match 'from' text. Default: 0."),
-        toIndex: z.number().int().min(0).optional()
-          .describe("0-based index when multiple elements match 'to' text. Default: 0."),
-        fromRole: z.string().optional()
-          .describe("AX role filter for source element (e.g. 'button', 'cell', 'row', 'image'). Narrows search when multiple elements share the same label."),
-        toRole: z.string().optional()
-          .describe("AX role filter for target element (e.g. 'button', 'cell', 'row', 'image'). Narrows search when multiple elements share the same label."),
-        fromGroup: z.string().optional()
-          .describe("Scope source element search to a UI group: 'toolbar', 'sidebar', 'content', or any AX role. Avoids matching elements in wrong panel."),
-        toGroup: z.string().optional()
-          .describe("Scope target element search to a UI group: 'toolbar', 'sidebar', 'content', or any AX role. Avoids matching elements in wrong panel."),
-        fromOffsetX: z.number().optional()
-          .describe("Horizontal offset from 'from' element center in pixels. Positive = right."),
-        fromOffsetY: z.number().optional()
-          .describe("Vertical offset from 'from' element center in pixels. Positive = down."),
-        toOffsetX: z.number().optional()
-          .describe("Horizontal offset from 'to' element center in pixels. Positive = right."),
-        toOffsetY: z.number().optional()
-          .describe("Vertical offset from 'to' element center in pixels. Positive = down."),
-        steps: z.number().int().min(0).max(200).optional()
-          .describe("Number of intermediate mouse-move steps. More steps = smoother drag. Default: 10. Set to 0 for instant drag."),
-        duration: z.number().int().min(100).max(10000).optional()
-          .describe("Total drag duration in ms. Implies steps if not set (1 step per 30ms). Use for drag-sensitive UIs."),
-        modifiers: z.array(z.enum(["cmd", "ctrl", "alt", "shift"])).optional()
-          .describe("Modifier keys during drag (e.g. ['alt'] for Opt-drag copy in Finder, ['cmd'] for Cmd-drag move)."),
-        timeout: z.number().optional()
-          .describe("Retry timeout in ms for element lookup. If from/to elements are not found immediately, retries every 500ms until timeout. Useful for elements appearing after animation or loading."),
-        wait: z.number().optional()
-          .describe("Milliseconds to wait after drag completes."),
-        screenshot: z.boolean().optional()
-          .describe("If true, capture a screenshot after the drag."),
-      }),
-    },
-    async ({ from: fromText, to: toText, app, exact, fromIndex, toIndex, fromRole, toRole, fromGroup, toGroup, fromOffsetX, fromOffsetY, toOffsetX, toOffsetY, steps, duration, modifiers, timeout: retryTimeout, wait, screenshot }) => {
-      const appWarn = await activateApp(app);
-      const processLine = buildAXProcessLine(app);
-
-      // Find source element (with optional retry)
-      const fromScript = buildAXFindScript({ processLine, text: fromText, mode: "click", exact, index: fromIndex ?? 0, roleFilter: fromRole, group: fromGroup });
-      const fromLoopResult = await axRetryLoop(fromScript, "ax_drag", { text: fromText, app, retryTimeout });
-      if ("error" in fromLoopResult) return fromLoopResult.error;
-      const fromLines = fromLoopResult.output.trimEnd().split("\n");
-      const { cx: rawFromCx, cy: rawFromCy } = parseFoundCoords(fromLines);
-      const fromCx = rawFromCx + (fromOffsetX ?? 0);
-      const fromCy = rawFromCy + (fromOffsetY ?? 0);
-
-      // Find target element (with optional retry)
-      const toScript = buildAXFindScript({ processLine, text: toText, mode: "click", exact, index: toIndex ?? 0, roleFilter: toRole, group: toGroup });
-      const toLoopResult = await axRetryLoop(toScript, "ax_drag", { text: toText, app, retryTimeout });
-      if ("error" in toLoopResult) return toLoopResult.error;
-      const toLines = toLoopResult.output.trimEnd().split("\n");
-      const { cx: rawToCx, cy: rawToCy } = parseFoundCoords(toLines);
-      const toCx = rawToCx + (toOffsetX ?? 0);
-      const toCy = rawToCy + (toOffsetY ?? 0);
-
-      // Build drag command: dd:start [dm:mid ...] du:end
-      const effectiveSteps = steps ?? (duration ? Math.max(1, Math.ceil(duration / 30)) : 10);
-      const dragCmds: string[] = [`dd:${fromCx},${fromCy}`];
-      for (let i = 1; i <= effectiveSteps; i++) {
-        const t = i / effectiveSteps;
-        const mx = Math.round(fromCx + (toCx - fromCx) * t);
-        const my = Math.round(fromCy + (toCy - fromCy) * t);
-        if (duration) {
-          const delayMs = Math.round(duration / effectiveSteps);
-          if (delayMs > 0) dragCmds.push(`w:${delayMs}`);
-        }
-        dragCmds.push(`dm:${mx},${my}`);
-      }
-      dragCmds.push(`du:${toCx},${toCy}`);
-
-      const args = buildCliclickArgs(dragCmds, modifiers);
-      const dragResult = await execCommand("cliclick", args, { timeout: Math.max(5000, (duration ?? 300) + 2000) });
-      if (dragResult.exitCode !== 0) {
-        return errorResult(`ax_drag: drag failed: ${dragResult.stderr}${appWarn}`);
-      }
-
-      const extra = await afterAction(wait, screenshot);
-      return textResult(JSON.stringify({
-        from: { text: fromText, x: fromCx, y: fromCy },
-        to: { text: toText, x: toCx, y: toCy },
-        steps: effectiveSteps,
-      }), ...extra);
-    }
-  );
 }
