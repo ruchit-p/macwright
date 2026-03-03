@@ -146,6 +146,10 @@ end tell`;
           radius: z.number().optional().describe("Max distance in pixels (default 300). Only elements within this radius are considered."),
         }).optional()
           .describe("When multiple elements match, pick the one closest to this screen coordinate. Useful for position-specific waits (e.g. wait for a save button near a specific dialog). Combine with screenshotCoords:true for screenshot pixel coords."),
+        nearText: z.string().optional()
+          .describe("Anchor element text — find this element first and use its center as the near coordinate. Alternative to near:{x,y}: e.g. nearText:'Save dialog' to wait for the button nearest a labeled container. Cannot combine with near or gone."),
+        nearTextExact: z.boolean().optional()
+          .describe("If true, nearText uses exact case-insensitive match. Default: substring."),
         screenshotCoords: z.boolean().optional()
           .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         notify: z.boolean().optional()
@@ -169,7 +173,7 @@ end tell`;
           .describe("After wait condition is met (element found or gone), press this named key. Named keys: return, tab, space, delete, esc, escape, arrow-up, arrow-down, arrow-left, arrow-right, enter. Single chars also work. Use 'esc' to dismiss a dialog after waiting for it to appear, 'return' to confirm, 'space' to toggle. Cannot combine with typeAfter or clickAfter."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress }) => {
       const text = textParam ?? "";
       // Validate conflicting params
       if (!text && !texts?.length && !role) {
@@ -219,6 +223,18 @@ end tell`;
       }
       if (screenshotCoords && !near) {
         return errorResult("screenshotCoords requires near — it scales near coordinates from screenshot pixels to screen pixels. Without near, screenshotCoords has no effect.");
+      }
+      if (nearText && near) {
+        return errorResult("Cannot combine near and nearText — near provides explicit coordinates; nearText resolves an anchor element to coordinates. Use one or the other.");
+      }
+      if (nearText && gone) {
+        return errorResult("Cannot combine nearText and gone — gone waits for disappearance, nearText proximity requires finding a positioned element.");
+      }
+      if (nearText && texts?.length) {
+        return errorResult("Cannot combine nearText and texts — nearText only works with a single 'text' filter.");
+      }
+      if (nearTextExact && !nearText) {
+        return errorResult("nearTextExact requires nearText — it controls whether nearText uses exact or substring matching.");
       }
       if (scrollUntilFound && gone) {
         return errorResult("Cannot combine scrollUntilFound and gone — scrollUntilFound searches for an element to appear while scrolling; gone waits for it to disappear. These are contradictory.");
@@ -421,6 +437,7 @@ end tell`;
 
       // Pre-compute near coords (scale screenshot px → logical screen px)
       let nearX = near?.x ?? 0, nearY = near?.y ?? 0;
+      const nearRadius = near?.radius ?? 300;
       if (near && screenshotCoords) {
         const wb = app ? await getWindowBounds(app) : null;
         if (wb) {
@@ -433,7 +450,30 @@ end tell`;
           nearY = Math.round(near.y * scale);
         }
       }
-      const nearScript = near ? buildAXFindAllScript({
+      // nearText: resolve anchor element → get center coords → use as near
+      if (nearText) {
+        const anchorScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: nearText,
+          exact: nearTextExact,
+          window: windowIndex,
+          mode: "click",
+        });
+        const anchorResult = await axRetryLoop(anchorScript, "wait_for_ui nearText", { text: nearText, app, retryTimeout: 3000 });
+        if ("error" in anchorResult) {
+          return errorResult(`nearText element "${nearText}" not found — cannot resolve anchor coordinates for near-based wait.`);
+        }
+        const aLines = anchorResult.output.split("\n");
+        const aCx = parseFloat(aLines[2]);
+        const aCy = parseFloat(aLines[3]);
+        if (isNaN(aCx) || isNaN(aCy)) {
+          return errorResult(`nearText element "${nearText}" found but coordinates missing.`);
+        }
+        nearX = aCx;
+        nearY = aCy;
+      }
+      const hasNear = !!(near || nearText);
+      const nearScript = hasNear ? buildAXFindAllScript({
         processLine: buildAXProcessLine(app),
         text,
         roleFilter,
@@ -451,14 +491,13 @@ end tell`;
 
       const elementDesc = text || (role ? `(${role})` : "(any element)");
       while (true) {
-        const activeScript = regexMatch ? bulkScript : near ? nearScript : isRoleOnly ? roleOnlyScript : script;
+        const activeScript = regexMatch ? bulkScript : hasNear ? nearScript : isRoleOnly ? roleOnlyScript : script;
         const result = await execCommand("/usr/bin/osascript", ["-e", activeScript], { timeout: 10000 });
         let output = result.stdout.trimEnd();
 
         // For near mode: parse "M\n" format (from buildAXFindAllScript), find closest element within radius,
         // convert best match to FOUND\t tab-delimited format for the standard parsing path below.
-        if (near && result.exitCode === 0 && output !== "NOTFOUND") {
-          const nearRadius = near.radius ?? 300;
+        if (hasNear && result.exitCode === 0 && output !== "NOTFOUND") {
           // Split on "M\n" — first token (before first M) is empty, rest are per-element blocks
           const tokens = output.split("M\n").filter(t => t.trim());
           let bestLines: string[] | null = null;
