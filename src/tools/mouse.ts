@@ -195,7 +195,7 @@ export function registerMouseTools(server: McpServer) {
         x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
@@ -219,7 +219,7 @@ export function registerMouseTools(server: McpServer) {
         x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
@@ -243,7 +243,7 @@ export function registerMouseTools(server: McpServer) {
         x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
@@ -507,7 +507,7 @@ export function registerMouseTools(server: McpServer) {
         x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         delay: z.number().optional().default(800).describe("Milliseconds to wait after hover for tooltip to appear. Default 800ms."),
         axRead: z.boolean().optional()
           .describe("If true, also read the AX element at hover position after waiting. Returns element role, title, and value alongside the screenshot."),
@@ -568,7 +568,7 @@ export function registerMouseTools(server: McpServer) {
         x: z.number().describe("X coordinate in logical screen pixels (or screenshot pixels if screenshotCoords:true)"),
         y: z.number().describe("Y coordinate in logical screen pixels (or screenshot pixels if screenshotCoords:true)"),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         parent: z.boolean().optional()
           .describe("If true, also walk up the AX parent hierarchy (up to 5 levels). Shows role+title of each ancestor. Useful for understanding element context."),
         children: z.boolean().optional()

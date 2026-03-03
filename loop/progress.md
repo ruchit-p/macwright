@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 889
+## Current Iteration: 890
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -724,6 +724,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 883 | mouse.ts, scroll.ts | **DOCS**: Update descriptions — drag dx/dy cannot combine with screenshotCoords; scroll smooth/toTop/toBottom/toLeft/toRight cannot combine | Phase 5 |
 | 884 | ax-helpers.ts | **FIX**: resolveGroupPath sidebar used "splitter group" (AXSplitter divider bar = AS keyword, causes syntax error); sidebar→scroll area 1 of split group 1, content→scroll area 2 of split group 1 (correct left/right panes) | Phase 4 |
 | 884 | Phase 3 test | **VERIFY**: Open System Settings → navigate Wi‑Fi via native AX only (open_spotlight + ax_click). Both work without scripting. group:'sidebar' was broken (syntax error), now fixed | Phase 3 |
+| 890 | screenshot.ts, mouse.ts, scroll.ts, keyboard.ts, native-ui.ts, system.ts, read-ui.ts | **DOCS**: screenshot now shows computed scale factor (win.width/imgWidth) instead of "image_width" placeholder + mentions screenshotCoords:true; updated all screenshotCoords param descriptions to mention window-based scaling formula | Phase 5 |
 | 889 | read-ui.ts, native-ui.ts, system.ts | **FIX**: complete window-based screenshotCoords scaling — read_ui bounds/near, ax_click near, ax_action near, wait_for_ui near all now use win.x + ss_px × (win.width/1280) when app provided. All coordinate-bearing tools now consistent. | Phase 5 |
 | 888 | keyboard.ts | **FIX**: type_text/press_key `at` param with screenshotCoords+app now uses window-based scaling (win.x + ss_px × win.width/1280), consistent with all other coordinate tools | Phase 5 |
 | 887 | mouse.ts, scroll.ts | **FIX**: extend window-based screenshotCoords scaling to move_mouse, drag, hover_and_wait, inspect_element, scroll — all now use win.x + ss_px × (win.width/1280) when app specified; falls back to global scale if window bounds unavailable | Phase 5 |

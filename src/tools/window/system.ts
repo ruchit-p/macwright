@@ -142,7 +142,7 @@ end tell`;
         }).optional()
           .describe("When multiple elements match, pick the one closest to this screen coordinate. Useful for position-specific waits (e.g. wait for a save button near a specific dialog). Combine with screenshotCoords:true for screenshot pixel coords."),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates."),
+          .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         notify: z.boolean().optional()
           .describe("If true, send a macOS notification when element is found (or times out). Useful for long waits."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),

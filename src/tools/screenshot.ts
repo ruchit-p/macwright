@@ -311,7 +311,11 @@ export function registerScreenshotTools(server: McpServer) {
         const lockWarning = locked
           ? "\n⚠️ Screen is LOCKED — this shows the lock screen, not the active app. Native clicks/keystrokes will go to the lock screen. JS-based Safari tools still work."
           : "";
-        return textResult(`${tag ? `[${tag}] ` : ""}Screenshot captured (${sizeKB}KB ${ext}${dimStr})${display && !appBounds && x === undefined ? ` — display ${display}` : ""}${appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appBounds.width}/image_width, screen_y = ${appBounds.y} + screenshot_y × ${appBounds.height}/image_height` : scaleNote}${lockWarning}`, { type: "image", data: base64String, mimeType });
+        const appScale = appBounds && imgWidth > 0 ? (appBounds.width / imgWidth).toFixed(3) : "";
+        const appScaleNote = appBounds && appScale
+          ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}. To click: screen_x = ${appBounds.x} + screenshot_x × ${appScale}, screen_y = ${appBounds.y} + screenshot_y × ${appScale}. Or use screenshotCoords:true + app in click/type_text/scroll/etc.`
+          : appBounds ? ` — app window at (${appBounds.x},${appBounds.y}) ${appBounds.width}×${appBounds.height}` : "";
+        return textResult(`${tag ? `[${tag}] ` : ""}Screenshot captured (${sizeKB}KB ${ext}${dimStr})${display && !appBounds && x === undefined ? ` — display ${display}` : ""}${appScaleNote || scaleNote}${lockWarning}`, { type: "image", data: base64String, mimeType });
       } finally {
         await unlink(tmpFile).catch(() => {});
       }

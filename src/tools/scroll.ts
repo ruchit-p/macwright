@@ -14,7 +14,7 @@ export function registerScrollTools(server: McpServer) {
         x: z.number().optional().describe("X coordinate to scroll at (screen pixels, or screenshot pixels if screenshotCoords:true). Optional when 'app' is provided (auto-aims at window center)."),
         y: z.number().optional().describe("Y coordinate to scroll at. Optional when 'app' is provided (auto-aims at window center)."),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         amount: z
           .number()
           .optional()

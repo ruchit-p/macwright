@@ -78,7 +78,7 @@ export function registerReadUITool(server: McpServer) {
         windowRelative: z.boolean().optional()
           .describe("If true, report element coordinates as window-relative (0,0 = top-left of window). Use these coords directly with click(windowRelative:true, app:'...')."),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, the 'bounds' and 'near' filter coordinates are in screenshot pixel space and will be automatically scaled to logical screen coordinates. Useful when you have a screenshot-pixel region you want to filter AX elements by."),
+          .describe("If true, the 'bounds' and 'near' filter coordinates are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280). Useful when filtering AX elements by a region from a screenshot."),
       }),
     },
     async ({ app, window: windowIndex, role: roleFilter, text: textFilter, exact: exactMatch, regex: regexMatch, maxResults, offset, group: groupScope, timeout: retryTimeout, screenshot, interactiveOnly, sort, compact, countOnly, bounds: boundsFilter, near: nearFilter, checked: checkedFilter, enabled: enabledFilter, valueFilter, focusedOnly, windowRelative, screenshotCoords }) => {

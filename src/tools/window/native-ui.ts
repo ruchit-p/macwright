@@ -110,7 +110,7 @@ export function registerNativeUITools(server: McpServer) {
         }).optional()
           .describe("When multiple elements match the text, pick the one closest to this screen coordinate. Useful for disambiguating repeated labels (e.g. multiple 'Delete' buttons in a list). Combine with screenshotCoords:true for screenshot pixel coords."),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, 'near' coordinates are in screenshot pixel space (max 1280px wide) and will be auto-scaled to screen coordinates."),
+          .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         wait: z.number().optional()
           .describe("Milliseconds to wait after clicking."),
         screenshot: z.boolean().optional()

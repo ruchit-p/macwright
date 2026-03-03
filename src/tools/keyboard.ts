@@ -144,7 +144,7 @@ export function registerKeyboardTools(server: McpServer) {
         }).optional()
           .describe("Click at these screen coordinates before typing to focus the target field. Simpler than field param when you already know coordinates (e.g. from read_ui). Ignored if field is also provided."),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, the 'at' x/y coordinates are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
+          .describe("If true, the 'at' x/y coordinates are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         wait: z
           .number()
           .optional()
@@ -455,7 +455,7 @@ export function registerKeyboardTools(server: McpServer) {
         }).optional()
           .describe("Click at these screen coordinates before pressing the key. Useful for focusing a specific element before sending a keypress."),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, the 'at' x/y coordinates are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
+          .describe("If true, the 'at' x/y coordinates are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
       }),
     },
     async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, at, screenshotCoords }) => {
