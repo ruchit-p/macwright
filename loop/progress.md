@@ -874,8 +874,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1047 | native-ui.ts | **FEAT**: ax_click `region:{x,y,width,height}` bounding box filter — click the FIRST element whose center falls inside the rectangle. Complements near (circular radius) with rectangular spatial selection. Supports screenshotCoords. Conflict: near, nearText, scrollUntilFound. region without text requires role | Phase 4 |
 | 1048 | native-ui.ts | **FEAT**: ax_action `region:{x,y,width,height}` bounding box filter — same as ax_click region but for actions. Resolves to first matching element within rectangle, then uses standard action flow. Cannot combine with near/nearText/scrollUntilFound | Phase 4 |
 | 1049 | system.ts | **FEAT**: wait_for_ui `region:{x,y,width,height}` bounding box filter — wait for first element whose center falls inside the rectangle. Mirrors ax_click/ax_action region: buildAXFindAllScript → filter cx/cy → convert to FOUND format for standard parsing. screenshotCoords:true scales coords. Cannot combine with near/nearText/gone/scrollUntilFound/texts | Phase 4 |
+| 1050 | mouse.ts | **FEAT**: hover_and_wait `near:{x,y,radius?}` — disambiguate when multiple elements share same label. Uses buildAXFindAllScript, picks closest match within radius. screenshotCoords scales near coords. Also removed unused outsideCount from wait_for_ui region block | Phase 5 |
 
-## Current Iteration: 1049
+## Current Iteration: 1050
 
 ## Key Lessons
 

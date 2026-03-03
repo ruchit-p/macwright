@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, type DisplayBounds } from "../utils/exec.js";
 import { afterAction, afterActionSchema, captureScreenHash } from "../utils/capture.js";
-import { buildAXFindScript, buildAXProcessLine, axRetryLoop, resolveWindowTitle } from "./window/ax-helpers.js";
+import { buildAXFindScript, buildAXFindAllScript, buildAXProcessLine, axRetryLoop, resolveWindowTitle } from "./window/ax-helpers.js";
 import { buildPressKeyAS } from "./window/native-ui.js";
 
 function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
@@ -555,12 +555,18 @@ export function registerMouseTools(server: McpServer) {
           .describe("AX element label to hover over. If provided (with app), finds the element via accessibility tree and hovers over its center. Overrides x/y if element is found."),
         role: z.string().optional()
           .describe("AX role filter for text-based hover (e.g. 'button', 'menuitem'). Combined with text to narrow matches."),
+        near: z.object({
+          x: z.number().describe("X coordinate"),
+          y: z.number().describe("Y coordinate"),
+          radius: z.number().optional().describe("Max distance in pixels (default 300)."),
+        }).optional()
+          .describe("When multiple elements match 'text', pick the one closest to this screen coordinate. Requires text+app. Combine with screenshotCoords:true for screenshot pixel coords."),
         exact: z.boolean().optional()
           .describe("If true (default), text must match exactly. If false, substring match."),
         timeout: z.number().optional()
           .describe("Milliseconds to retry AX element lookup (for elements that take time to appear). Default: no retry."),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
+          .describe("If true, x/y and near coordinates are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
         delay: z.number().optional().default(800).describe("Milliseconds to wait after hover for tooltip to appear. Default 800ms."),
         axRead: z.boolean().optional()
           .describe("If true, also read the AX element at hover position after waiting. Returns element role, title, and value alongside the screenshot."),
@@ -585,8 +591,10 @@ export function registerMouseTools(server: McpServer) {
         app: appSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app, thenClickText, thenClickExact, thenClickTimeout, thenPressKeys, thenReadAttr: hoverThenReadAttr, verifyChange: hoverVerifyChange }) => {
+    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, near: hoverNear, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app, thenClickText, thenClickExact, thenClickTimeout, thenPressKeys, thenReadAttr: hoverThenReadAttr, verifyChange: hoverVerifyChange }) => {
       if (!hoverText && rawX === undefined) return errorResult("Provide x/y coordinates or text (AX element label) to hover over.");
+      if (hoverNear && !hoverText) return errorResult("near requires text — it disambiguates when multiple AX elements share the same label. Without text, near has no effect.");
+      if (hoverNear && !app) return errorResult("near requires app — the AX element lookup needs the app name to find candidates.");
       if (thenPressKeys !== undefined && thenClickText !== undefined) {
         return errorResult("Cannot combine thenPressKeys and thenClickText — both are post-hover actions. Use one or the other.");
       }
@@ -610,24 +618,74 @@ export function registerMouseTools(server: McpServer) {
       let axFoundNote = "";
       if (hoverText && app) {
         const appWarmup = await activateApp(app);
-        const findScript = buildAXFindScript({
-          processLine: buildAXProcessLine(app),
-          text: hoverText,
-          exact: hoverExact !== false,
-          roleFilter: hoverRole,
-          mode: "click",
-          window: windowIndex,
-        });
-        const found = await axRetryLoop(findScript, "hover_and_wait", { text: hoverText, app, retryTimeout: hoverTimeout });
-        if ("error" in found) return found.error;
-        // Output: "FOUND\n<elText>\n<cx>\n<cy>\n..."
-        const lines = found.output.split("\n");
-        const cx = parseFloat(lines[2]);
-        const cy = parseFloat(lines[3]);
-        if (isNaN(cx) || isNaN(cy)) return errorResult(`Could not parse element coordinates for "${hoverText}".`);
-        hoverX = cx;
-        hoverY = cy;
-        axFoundNote = appWarmup;
+        if (hoverNear) {
+          // near: resolve coords (possibly scaled from screenshot), then find closest matching element
+          let nearX = hoverNear.x, nearY = hoverNear.y;
+          const nearRadius = hoverNear.radius ?? 300;
+          if (screenshotCoords) {
+            const wb = await getWindowBounds(app);
+            if (wb) {
+              const scale = wb.width / 1280;
+              nearX = Math.round(wb.x + hoverNear.x * scale);
+              nearY = Math.round(wb.y + hoverNear.y * scale);
+            } else {
+              const scale = getScreenshotScale(await getAllDisplayBounds());
+              nearX = Math.round(hoverNear.x * scale);
+              nearY = Math.round(hoverNear.y * scale);
+            }
+          }
+          const allScript = buildAXFindAllScript({
+            processLine: buildAXProcessLine(app),
+            text: hoverText,
+            roleFilter: hoverRole,
+            window: windowIndex,
+            exact: hoverExact !== false,
+            maxItems: 50,
+          });
+          const deadline = hoverTimeout ? Date.now() + hoverTimeout : 0;
+          let bestLines: string[] | null = null;
+          while (true) {
+            const allResult = await execCommand("/usr/bin/osascript", ["-e", allScript], { timeout: 10000 });
+            if (allResult.exitCode === 0 && allResult.stdout.trim() !== "NOTFOUND") {
+              const tokens = allResult.stdout.split("M\n").filter(t => t.trim());
+              let bestDist = Infinity;
+              for (const token of tokens) {
+                const tlines = token.split("\n");
+                if (tlines.length < 9) continue;
+                const cx = parseInt(tlines[1], 10), cy = parseInt(tlines[2], 10);
+                if (isNaN(cx) || isNaN(cy)) continue;
+                const dist = Math.sqrt((cx - nearX) ** 2 + (cy - nearY) ** 2);
+                if (dist <= nearRadius && dist < bestDist) { bestDist = dist; bestLines = tlines; }
+              }
+              if (bestLines) break;
+            }
+            if (!deadline || Date.now() >= deadline) break;
+            await new Promise(r => setTimeout(r, 500));
+          }
+          if (!bestLines) return errorResult(`No element matching "${hoverText}" found within ${nearRadius}px of (${nearX},${nearY}).`);
+          const cx = parseInt(bestLines[1], 10), cy = parseInt(bestLines[2], 10);
+          hoverX = cx; hoverY = cy;
+          axFoundNote = appWarmup;
+        } else {
+          const findScript = buildAXFindScript({
+            processLine: buildAXProcessLine(app),
+            text: hoverText,
+            exact: hoverExact !== false,
+            roleFilter: hoverRole,
+            mode: "click",
+            window: windowIndex,
+          });
+          const found = await axRetryLoop(findScript, "hover_and_wait", { text: hoverText, app, retryTimeout: hoverTimeout });
+          if ("error" in found) return found.error;
+          // Output: "FOUND\n<elText>\n<cx>\n<cy>\n..."
+          const lines = found.output.split("\n");
+          const cx = parseFloat(lines[2]);
+          const cy = parseFloat(lines[3]);
+          if (isNaN(cx) || isNaN(cy)) return errorResult(`Could not parse element coordinates for "${hoverText}".`);
+          hoverX = cx;
+          hoverY = cy;
+          axFoundNote = appWarmup;
+        }
       } else {
         const [appWarm, [rx, ry], displays, wbHover] = await Promise.all([
           activateApp(app),

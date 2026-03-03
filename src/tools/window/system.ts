@@ -680,7 +680,6 @@ end tell`;
         if (hasRegion && result.exitCode === 0 && output !== "NOTFOUND") {
           const tokens = output.split("M\n").filter(t => t.trim());
           let firstInRegion: string[] | null = null;
-          let outsideCount = 0;
           for (const token of tokens) {
             const lines = token.split("\n");
             if (lines.length < 9) continue;
@@ -689,8 +688,6 @@ end tell`;
             if (isNaN(cx) || isNaN(cy)) continue;
             if (cx >= regionX && cx <= regionX + regionW && cy >= regionY && cy <= regionY + regionH) {
               if (!firstInRegion) firstInRegion = lines;
-            } else {
-              outsideCount++;
             }
           }
           if (firstInRegion) {
