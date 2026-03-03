@@ -1055,8 +1055,15 @@ end tell`;
           .describe("Anchor element text — finds this element first and uses its center as the 'near' coordinate. One-call alternative to 'read_ui then near'. Cannot combine with near."),
         nearTextExact: z.boolean().optional()
           .describe("If true, nearText uses exact match. Default: substring."),
+        region: z.object({
+          x: z.number().describe("Left edge (screen pixels, or screenshot pixels if screenshotCoords:true)"),
+          y: z.number().describe("Top edge"),
+          width: z.number().describe("Width of the bounding box"),
+          height: z.number().describe("Height of the bounding box"),
+        }).optional()
+          .describe("Bounding box filter: perform action on the FIRST matching element whose center falls within this rectangle. Same concept as near but rectangular instead of circular. Useful for rows/columns of repeated controls (e.g. checkboxes in a specific column). Cannot combine with near, nearText, or scrollUntilFound."),
         screenshotCoords: z.boolean().optional()
-          .describe("If true, 'near' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates."),
+          .describe("If true, 'near' or 'region' coordinates are in screenshot pixel space and will be auto-scaled to screen coordinates."),
         waitForGone: z.number().optional()
           .describe("After performing the action, poll until this element disappears from the AX tree. Value is max wait time in ms. Only meaningful for press/confirm actions that trigger navigation or removal. Returns {gone:true, goneAfterMs:N} or {gone:false}."),
         scrollUntilFound: z.boolean().optional()
@@ -1105,7 +1112,7 @@ end tell`;
           .describe("After performing the action, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after pressing a disclosure triangle (scroll to see new items)."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenPressKeys: axThenPressKeys, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, valueMode, thenReadAttr: axThenReadAttr, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, action, value: valueParm, attr, pickIndex, pickRegex, count, stepTo, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, region: axRegion, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress, thenPressKeys: axThenPressKeys, thenType: axThenType, thenTypeSubmit: axThenTypeSubmit, ensureValue, valueMode, thenReadAttr: axThenReadAttr, confirmText: axConfirmText, confirmTextTimeout: axConfirmTextTimeout, ifExists, thenClickText: axThenClickText, thenClickExact: axThenClickExact, thenClickTimeout: axThenClickTimeout, verifyChange: axVerifyChange, thenScroll: axThenScroll }) => {
       let value = valueParm;
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
@@ -1141,8 +1148,20 @@ end tell`;
       if (!text && regexMatch) {
         return errorResult("regex requires non-empty text.");
       }
-      if (!text && !near && !nearText) {
-        return errorResult("Provide 'text' to find the element by label, 'texts' with candidate labels, 'near' + 'role' to find by position (text-free mode), or 'nearText' to find by proximity to an anchor element.");
+      if (!text && !near && !nearText && !axRegion) {
+        return errorResult("Provide 'text' to find the element by label, 'texts' with candidate labels, 'near' + 'role' to find by position (text-free mode), 'nearText' to find by proximity to an anchor element, or 'region' to find by bounding box.");
+      }
+      if (axRegion && !text && !roleFilter) {
+        return errorResult("region without text requires role — specify which element type to target within the region (e.g. role:'button', role:'checkbox').");
+      }
+      if (axRegion && near) {
+        return errorResult("Cannot combine region and near — both are spatial filters. Use one or the other.");
+      }
+      if (axRegion && nearText) {
+        return errorResult("Cannot combine region and nearText — both are spatial filters. Use one or the other.");
+      }
+      if (axRegion && scrollUntilFound) {
+        return errorResult("Cannot combine region and scrollUntilFound — region collects all matches at once and does not support iterative scrolling.");
       }
       if (near && nearText) {
         return errorResult("Cannot combine near and nearText — use one or the other.");
@@ -1200,8 +1219,8 @@ end tell`;
       if (near && index !== undefined) {
         return errorResult("Cannot combine near and index — near picks by proximity so index-based disambiguation is redundant and would be silently ignored.");
       }
-      if (screenshotCoords && !near && !nearText) {
-        return errorResult("screenshotCoords requires near or nearText — it scales near coordinates from screenshot pixels to screen pixels. Without near/nearText, screenshotCoords has no effect.");
+      if (screenshotCoords && !near && !nearText && !axRegion) {
+        return errorResult("screenshotCoords requires near, nearText, or region — it scales spatial coordinates from screenshot pixels to screen pixels. Without these params, screenshotCoords has no effect.");
       }
       if (near && action === "pick") {
         return errorResult("Cannot combine near and action:'pick' — pick uses a different code path (AXShowMenu) that does not support proximity-based element selection.");
@@ -1368,6 +1387,63 @@ end tell`;
         } else if (!text) {
           // Role-only near: no elements of this role found at all in the AX tree
           return errorResult(`No ${roleFilter || "element"} found in ${app || "frontmost app"} for role-only near mode. Check the app is running and the role filter is correct.`);
+        }
+      }
+      // Region filter: collect all matching elements, pick first with center inside bounding box,
+      // resolve to searchText+resolvedIndex for the main action flow (same as near).
+      if (axRegion && action !== "pick" && !regexMatch) {
+        let rx = axRegion.x, ry = axRegion.y, rw = axRegion.width, rh = axRegion.height;
+        if (screenshotCoords) {
+          const wb = app ? await getWindowBounds(app) : null;
+          if (wb) {
+            const scale = wb.width / 1280;
+            rx = Math.round(wb.x + axRegion.x * scale);
+            ry = Math.round(wb.y + axRegion.y * scale);
+            rw = Math.round(axRegion.width * scale);
+            rh = Math.round(axRegion.height * scale);
+          } else {
+            const scale = getScreenshotScale(await getAllDisplayBounds());
+            rx = Math.round(axRegion.x * scale);
+            ry = Math.round(axRegion.y * scale);
+            rw = Math.round(axRegion.width * scale);
+            rh = Math.round(axRegion.height * scale);
+          }
+        }
+        const allScript = buildAXFindAllScript({
+          processLine: buildAXProcessLine(app),
+          text: searchText, roleFilter, group, window: windowIndex, exact: useExact, maxItems: 50,
+        });
+        const allResult = await execCommand("/usr/bin/osascript", ["-e", allScript], { timeout: 10000 });
+        if (allResult.exitCode !== 0 || allResult.stdout.trim() === "NOTFOUND") {
+          return errorResult(`No element matching "${text || roleFilter}" found in ${app || "frontmost app"} for region filter.`);
+        }
+        const tokens = allResult.stdout.trimEnd().split("M\n").filter(t => t.trim());
+        let firstInRegion: number | null = null;
+        let firstText = "";
+        for (let i = 0; i < tokens.length; i++) {
+          const tLines = tokens[i].split("\n");
+          const cx = parseInt(tLines[1], 10), cy = parseInt(tLines[2], 10);
+          if (!isNaN(cx) && !isNaN(cy) && cx >= rx && cx <= rx + rw && cy >= ry && cy <= ry + rh) {
+            firstInRegion = i;
+            firstText = tLines[0] || "";
+            break;
+          }
+        }
+        if (firstInRegion === null) {
+          return errorResult(`No element matching "${text || roleFilter}" found within region (${rx},${ry},${rw}×${rh})${screenshotCoords ? " (screen coords after scaling)" : ""}. ${tokens.length} match(es) found outside region.`);
+        }
+        if (!text && firstText) {
+          // Resolve to index among same-text elements
+          let sameIdx = 0;
+          for (let i = 0; i < firstInRegion; i++) {
+            const t = (tokens[i].split("\n")[0] || "").toLowerCase();
+            if (t === firstText.toLowerCase()) sameIdx++;
+          }
+          searchText = firstText;
+          useExact = true;
+          resolvedIndex = sameIdx;
+        } else {
+          resolvedIndex = firstInRegion;
         }
       }
       // Pick mode: open popup menu and select option by title or index

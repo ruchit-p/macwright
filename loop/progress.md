@@ -872,8 +872,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1045 | mouse.ts + shell.ts | **FEAT**: hover_and_wait + run_shell `verifyChange` — screen hash before/after to detect UI changes. hover_and_wait: parallelizes getAllDisplayBounds+captureScreenHash. run_shell: cannot combine with background | Phase 4 |
 | 1046 | mouse.ts | **FEAT**: move_mouse `verifyChange` — screen hash before/after mouse move to detect hover-triggered UI changes (highlights, tooltips, menu reveals). Parallelized with activateApp+getAllDisplayBounds. Completes verifyChange coverage across all mouse tools | Phase 4 |
 | 1047 | native-ui.ts | **FEAT**: ax_click `region:{x,y,width,height}` bounding box filter — click the FIRST element whose center falls inside the rectangle. Complements near (circular radius) with rectangular spatial selection. Supports screenshotCoords. Conflict: near, nearText, scrollUntilFound. region without text requires role | Phase 4 |
+| 1048 | native-ui.ts | **FEAT**: ax_action `region:{x,y,width,height}` bounding box filter — same as ax_click region but for actions. Resolves to first matching element within rectangle, then uses standard action flow. Cannot combine with near/nearText/scrollUntilFound | Phase 4 |
 
-## Current Iteration: 1047
+## Current Iteration: 1048
 
 ## Key Lessons
 
