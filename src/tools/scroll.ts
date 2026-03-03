@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
-import { afterAction } from "../utils/capture.js";
+import { afterAction, captureScreenHash } from "../utils/capture.js";
 
 export function registerScrollTools(server: McpServer) {
   server.registerTool(
@@ -55,9 +55,11 @@ export function registerScrollTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after scrolling and include it in the response."),
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after scrolling to detect whether the content changed. Returns screenChanged:bool. Adds ~400ms overhead. Cannot combine with smooth."),
       }),
     },
-    async ({ x: rawX, y: rawY, screenshotCoords, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, screenshotCoords, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot, verifyChange }) => {
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
       if (windowRelative && !app) {
         return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
@@ -87,6 +89,9 @@ export function registerScrollTools(server: McpServer) {
       }
       if (smooth && horizontalAmount !== undefined) {
         return errorResult("Cannot combine smooth with horizontalAmount — smooth scroll only distributes vertical lines across incremental steps; the horizontalAmount would only fire on the first step, making horizontal movement abrupt. Use smooth for vertical-only scrolling, or omit smooth for combined scroll.");
+      }
+      if (verifyChange && smooth) {
+        return errorResult("Cannot combine verifyChange with smooth — smooth scroll runs many steps; capture hash before the first step and after the last for an accurate comparison instead.");
       }
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       const needsBounds = app && (rawX === undefined || rawY === undefined);
@@ -121,6 +126,9 @@ export function registerScrollTools(server: McpServer) {
         return errorResult("x and y coordinates are required (or provide 'app' to auto-aim at window center)");
       }
       if (resolved) { [x, y] = resolved; }
+
+      // verifyChange: capture screen hash before scroll
+      const scrollBeforeHash = verifyChange ? await captureScreenHash() : "";
 
       // Move mouse to position first
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
@@ -163,6 +171,13 @@ $.CGEventPost($.kCGHIDEventTap, event);
       }
 
       const extra = await afterAction(wait, screenshot);
+      // verifyChange: capture after-hash and compare
+      let scrollChangeNote = "";
+      if (verifyChange && scrollBeforeHash) {
+        await new Promise(r => setTimeout(r, 300));
+        const afterHash = await captureScreenHash();
+        scrollChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== scrollBeforeHash}`;
+      }
       const modStr = formatModifiers(modifiers);
       const parts: string[] = [];
       if (toTop) parts.push("to top");
@@ -175,7 +190,7 @@ $.CGEventPost($.kCGHIDEventTap, event);
       else if (toRight) parts.push("to right edge");
       else if (hAmount !== 0) parts.push(`${hAmount > 0 ? "right" : "left"} ${Math.abs(hAmount)} lines`);
       const scrollDesc = parts.length ? parts.join(", ") : "0 lines";
-      return textResult(`Scrolled ${scrollDesc} at (${x}, ${y})${modStr}${appWarn}`, ...extra);
+      return textResult(`Scrolled ${scrollDesc} at (${x}, ${y})${modStr}${scrollChangeNote}${appWarn}`, ...extra);
     }
   );
 }
