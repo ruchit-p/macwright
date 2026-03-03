@@ -114,11 +114,15 @@ return htmlStr`;
         text: z.string().optional().describe("Text to copy to the clipboard (plain text). Required unless 'file' or 'image' is provided."),
         html: z.string().optional().describe("HTML content to also set on clipboard. When pasting into rich text editors (Mail, Notes, Pages), the HTML formatting is preserved."),
         file: z.string().optional().describe("File path to copy to clipboard as a file reference. Finder and other apps can then paste the file. Shell ~ expansion is supported."),
+        files: z.array(z.string()).optional().describe("Array of file paths to copy to clipboard as file references. Use to copy multiple files at once (equivalent to Cmd+C on multiple selected files in Finder). Cannot combine with 'file'."),
         image: z.string().optional().describe("Image file path to copy image DATA to clipboard. The image is loaded and placed on the clipboard so it can be pasted into image editors, chat apps, etc. Supports PNG, JPEG, TIFF. Shell ~ expansion supported."),
       }),
     },
-    async ({ text, html, file, image }) => {
-      const modes = [text && "text", file && "file", image && "image"].filter(Boolean);
+    async ({ text, html, file, files: filesArr, image }) => {
+      const modes = [text && "text", (file || (filesArr && filesArr.length > 0)) && "file(s)", image && "image"].filter(Boolean);
+      if (file && filesArr && filesArr.length > 0) {
+        return errorResult("Cannot combine file and files — use 'files' array for multiple files, or 'file' for a single file.");
+      }
       if (modes.length > 1) {
         return errorResult(`Cannot combine ${modes.join(" and ")} — each sets the clipboard differently. Use only one.`);
       }
@@ -146,24 +150,32 @@ return htmlStr`;
         if (parsed.error) return errorResult(parsed.error);
         return textResult(`Image copied to clipboard (${parsed.width}×${parsed.height})`);
       }
-      if (file) {
-        // Copy file reference to clipboard so Finder can paste it
+      // Multiple files: copy array of file paths to clipboard
+      const allFiles = filesArr && filesArr.length > 0 ? filesArr : (file ? [file] : null);
+      if (allFiles) {
+        const pathsJSON = JSON.stringify(allFiles);
         const script = `ObjC.import('AppKit');ObjC.import('Foundation');` +
-          `var pb=$.NSPasteboard.generalPasteboard;pb.clearContents();` +
-          `var path=${JSON.stringify(file)};` +
-          `if(path.startsWith('~'))path=ObjC.unwrap($.NSString.stringWithString(path).stringByExpandingTildeInPath);` +
-          `var url=$.NSURL.fileURLWithPath(path);` +
           `var fm=$.NSFileManager.defaultManager;` +
-          `if(!fm.fileExistsAtPath(path)){JSON.stringify({error:'File not found: '+path})}else{` +
-          `pb.writeObjectsForPasteboardWriting($.NSArray.arrayWithObject(url));` +
-          `JSON.stringify({ok:true,path:ObjC.unwrap($.NSString.stringWithString(path))})}`;
+          `var paths=${pathsJSON};` +
+          `var urls=[];var missing=[];` +
+          `for(var i=0;i<paths.length;i++){` +
+          `var p=paths[i];` +
+          `if(p.startsWith('~'))p=ObjC.unwrap($.NSString.stringWithString(p).stringByExpandingTildeInPath);` +
+          `if(!fm.fileExistsAtPath(p)){missing.push(p);}else{urls.push($.NSURL.fileURLWithPath(p));}}` +
+          `if(missing.length>0){JSON.stringify({error:'Files not found: '+missing.join(', ')})}else{` +
+          `var pb=$.NSPasteboard.generalPasteboard;pb.clearContents();` +
+          `var arr=$.NSMutableArray.alloc.init;` +
+          `for(var j=0;j<urls.length;j++)arr.addObject(urls[j]);` +
+          `pb.writeObjectsForPasteboardWriting(arr);` +
+          `JSON.stringify({ok:true,count:urls.length,paths:urls.map(u=>ObjC.unwrap(u.path))})}`;
         const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 5000 });
-        if (result.exitCode !== 0) return errorResult(`Failed to copy file: ${result.stderr}`);
+        if (result.exitCode !== 0) return errorResult(`Failed to copy files: ${result.stderr}`);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         let parsed: any;
         try { parsed = JSON.parse(result.stdout.trim()); } catch { return errorResult(`Failed to parse file copy result`); }
         if (parsed.error) return errorResult(parsed.error);
-        return textResult(`File copied to clipboard: ${parsed.path}`);
+        const label = parsed.count === 1 ? `File copied to clipboard: ${parsed.paths[0]}` : `${parsed.count} files copied to clipboard`;
+        return textResult(label);
       }
       if (!text) return errorResult("Either 'text', 'file', or 'image' is required");
       if (html) {
