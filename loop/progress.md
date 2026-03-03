@@ -900,8 +900,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1069 | management.ts + system.ts | **FIX**: remove duplicate navigate_system_pref; merge verify/verifyTimeout into comprehensive system.ts version (frontmost detection, AX best-match, cliclick, subsection/OmniParser). Net -51 lines |
 | 1070 | applescript.ts | **FEAT**: run_applescript `confirmText`/`confirmGoneText` — after script completes, poll AX tree until text APPEARS or DISAPPEARS. Completes confirmText/confirmGoneText coverage across ALL major interaction tools (AppleScript can trigger any UI change) |
 | 1071 | shell.ts | **FEAT**: run_shell `confirmText`/`confirmGoneText` — after command completes, poll AX tree until text APPEARS or DISAPPEARS. confirmApp targets specific app's AX tree. Completes confirmText/confirmGoneText across all shell+script tools |
+| 1072 | dialog.ts | **NEW TOOL**: `navigate_file_dialog` — navigate macOS file open/save dialogs to a path. Cmd+Shift+G → type path via clipboard → Return. Optional filename param for Save dialogs. Fills genuine gap: no tool previously handled file picker navigation |
 
-## Current Iteration: 1071
+## Current Iteration: 1072
 
 ## Key Lessons
 

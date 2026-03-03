@@ -3,6 +3,7 @@ import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { buildAXProcessLine } from "./ax-helpers.js";
+import { pbcopyText } from "../../utils/pbcopy.js";
 
 // Parse dismiss_sheet output lines into buttons and texts arrays
 function parseDismissOutput(lines: string[]): { buttons: string[]; texts: string[] } {
@@ -233,6 +234,97 @@ end tell`;
         ...(isDialog ? { dialog: true } : { sheet: true }),
         buttons, texts,
         hint: "Provide 'button' param or 'escape' to dismiss",
+      }), ...extra);
+    }
+  );
+
+  server.registerTool(
+    "navigate_file_dialog",
+    {
+      title: "Navigate File Dialog",
+      description:
+        "Navigate a macOS file open/save dialog to a specific path. " +
+        "Uses Cmd+Shift+G ('Go to the folder...') to jump to the target directory, " +
+        "then types the path and presses Return. Works in any standard file picker dialog (NSOpenPanel, NSSavePanel). " +
+        "For Save dialogs: if path ends with a filename, the directory portion navigates via Cmd+Shift+G and the filename portion is typed into the Save field. " +
+        "For Open dialogs: use path as the directory to navigate to. " +
+        "Use 'app' to target a specific app's dialog. " +
+        "Typical workflow: trigger File > Open / File > Save As in an app, wait for dialog, then call navigate_file_dialog.",
+      inputSchema: z.object({
+        path: z.string()
+          .describe("Path to navigate to. Can be a directory (e.g. '/Users/me/Documents') or a full file path for Save dialogs. ~ expansion supported."),
+        app: z.string().optional()
+          .describe("App name whose file dialog to target. If omitted, uses frontmost app."),
+        filename: z.string().optional()
+          .describe("Filename to type into the Save As field after navigating to the directory. Use when you want to separate the directory navigation from the filename entry."),
+        confirm: z.boolean().optional()
+          .describe("If true (default), press Return/Enter to confirm the path after typing. Set false to leave the dialog open for inspection."),
+        wait: z.number().optional()
+          .describe("Milliseconds to wait after navigating. Useful for slow file systems."),
+        screenshot: z.boolean().optional()
+          .describe("If true, capture a screenshot after navigating to verify the result."),
+      }),
+    },
+    async ({ path: filePath, app, filename, confirm: doConfirm = true, wait: waitMs, screenshot }) => {
+      // Expand ~ in path
+      const expandedPath = filePath.startsWith("~")
+        ? filePath.replace("~", process.env.HOME ?? "/Users/" + process.env.USER)
+        : filePath;
+
+      // Activate target app if specified
+      if (app) {
+        const activateScript = `tell application "System Events"\nset frontmost of process ${JSON.stringify(app)} to true\nend tell`;
+        await execCommand("/usr/bin/osascript", ["-e", activateScript], { timeout: 3000 });
+        await new Promise(r => setTimeout(r, 200));
+      }
+
+      // Press Cmd+Shift+G to open "Go to the folder..." panel
+      const gotoScript = `tell application "System Events"
+keystroke "g" using {command down, shift down}
+end tell`;
+      const gotoResult = await execCommand("/usr/bin/osascript", ["-e", gotoScript], { timeout: 5000 });
+      if (gotoResult.exitCode !== 0) {
+        return errorResult(`navigate_file_dialog: Failed to invoke Cmd+Shift+G: ${gotoResult.stderr}`);
+      }
+      await new Promise(r => setTimeout(r, 400));
+
+      // Type the path via clipboard (handles spaces, Unicode, special chars)
+      const pbcopyResult = await pbcopyText(expandedPath);
+      if (pbcopyResult.exitCode !== 0) {
+        return errorResult(`navigate_file_dialog: Failed to set clipboard: ${pbcopyResult.stderr}`);
+      }
+      const pasteScript = `tell application "System Events"
+keystroke "a" using command down
+keystroke "v" using command down
+${doConfirm ? "delay 0.2\nkey code 36" : ""}
+end tell`;
+      const pasteResult = await execCommand("/usr/bin/osascript", ["-e", pasteScript], { timeout: 5000 });
+      if (pasteResult.exitCode !== 0) {
+        return errorResult(`navigate_file_dialog: Failed to type path: ${pasteResult.stderr}`);
+      }
+      await new Promise(r => setTimeout(r, 300));
+
+      // Optionally type filename into Save field
+      let filenameTyped = false;
+      if (filename) {
+        const fnCopyResult = await pbcopyText(filename);
+        if (fnCopyResult.exitCode === 0) {
+          const fnScript = `tell application "System Events"
+keystroke "a" using command down
+keystroke "v" using command down
+end tell`;
+          await execCommand("/usr/bin/osascript", ["-e", fnScript], { timeout: 5000 });
+          filenameTyped = true;
+          await new Promise(r => setTimeout(r, 200));
+        }
+      }
+
+      const extra = await afterAction(waitMs, screenshot);
+      return textResult(JSON.stringify({
+        navigated: true,
+        path: expandedPath,
+        ...(filename && filenameTyped ? { filename } : {}),
+        confirmed: doConfirm,
       }), ...extra);
     }
   );
