@@ -326,16 +326,14 @@ for (var i = 0; i < procs.length; i++) {
 }
 JSON.stringify(result);
 `;
-      const result = await execCommand(
-        "/usr/bin/osascript",
-        ["-l", "JavaScript", "-e", script],
-        { timeout: 10000 }
-      );
+      // Parallelize: JXA window listing + screenshot (both read-only, independent)
+      const [result, extra] = await Promise.all([
+        execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 10000 }),
+        afterAction(undefined, screenshot),
+      ]);
       if (result.exitCode !== 0) {
         return errorResult(`Failed to list windows: ${result.stderr}`);
       }
-
-      const extra = await afterAction(undefined, screenshot);
       return textResult(result.stdout.trim(), ...extra);
     }
   );
