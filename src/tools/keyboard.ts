@@ -166,14 +166,17 @@ export function registerKeyboardTools(server: McpServer) {
           .optional()
           .describe("If true, capture a screenshot after typing and include it in the response."),
         fields: z.array(z.object({
-          field: z.string().describe("AX label/placeholder of the text field to target"),
+          field: z.string().optional().describe("AX label/placeholder of the text field to target. Either 'field' or 'at' must be provided per entry."),
+          at: z.object({
+            x: z.number(), y: z.number(),
+          }).optional().describe("Screen coordinates to click to focus this field. Use cx/cy from read_ui. Useful for web form fields with no AX label."),
           value: z.string().describe("Text to type into this field"),
           fieldIndex: z.number().optional().describe("0-based index when multiple fields share the same label"),
           clear: z.boolean().optional().describe("Clear this field before typing (Cmd+A). Overrides the global clear param for this field."),
           tab: z.boolean().optional().describe("Press Tab after this field to advance to the next. Overrides the global tab param for this field."),
           paste: z.boolean().optional().describe("Use clipboard paste for this field instead of keystrokes. Overrides global paste param."),
         })).optional()
-          .describe("Batch field filling: array of {field, value} objects. Each entry finds a named AX input field, clicks it, and types its value. Much faster than repeated type_text calls for multi-field forms. Cannot be combined with text, field, or at."),
+          .describe("Batch field filling: array of {field|at, value} objects. Each entry either finds a named AX input (field:'Label') or clicks screen coords (at:{x,y}), then types the value. Much faster than repeated type_text calls for multi-field forms."),
       }),
     },
     async ({ text, slowly, charDelay, submit, tab, clear, position, escape, app, field, fieldIndex, at, screenshotCoords, wait, paste, verify, returnValue, screenshot, fields }) => {
@@ -188,44 +191,53 @@ export function registerKeyboardTools(server: McpServer) {
         return errorResult("Cannot combine fields (batch mode) with field — each entry in fields has its own field name.");
       }
       if (fields && at) {
-        return errorResult("Cannot combine fields (batch mode) with at — each entry in fields uses its field name to locate the input.");
+        return errorResult("Cannot combine top-level 'at' with fields — each fields entry can have its own 'at' for coordinate-based targeting.");
       }
 
       // Batch field filling mode
       if (fields) {
+        // Validate each entry has field or at
+        for (const f of fields) {
+          if (!f.field && !f.at) return errorResult("Each fields entry requires either 'field' (AX label) or 'at' ({x,y} coordinates).");
+        }
         const batchAppWarn = await activateApp(app);
         const results: string[] = [];
         for (const f of fields) {
-          // Find field via AX API (cache-aware)
-          const ck = axClickCacheKey(app, f.field, false, undefined, undefined, "input", f.fieldIndex);
-          const cached = getAXCacheEntry(ck);
+          // Resolve click coordinates: per-field 'at' coords or AX label lookup
           let fcx: number, fcy: number;
-          if (cached) {
-            fcx = cached.rawCx; fcy = cached.rawCy;
+          if (f.at) {
+            fcx = f.at.x; fcy = f.at.y;
           } else {
-            const findScript = buildAXFindScript({
-              processLine: buildAXProcessLine(app),
-              text: f.field, roleFilter: "input", mode: "click", index: f.fieldIndex,
-            });
-            const fr = await execCommand("/usr/bin/osascript", ["-e", findScript], { timeout: 10000 });
-            if (fr.exitCode !== 0) return errorResult(`fields: cannot find field "${f.field}": ${fr.stderr}`);
-            const fLines = fr.stdout.trimEnd().split("\n");
-            if (fLines[0] === "SKIPPED") {
-              const count = parseInt(fLines[1], 10);
-              const samples = fLines.slice(2).join(", ");
-              return errorResult(`fields: field "${f.field}" index ${f.fieldIndex ?? 0} out of range — found ${count} matches: ${samples}`);
-            }
-            if (fLines[0] !== "FOUND" || fLines.length < 4) {
-              return errorResult(`fields: field "${f.field}" not found in ${app || "frontmost app"}`);
-            }
-            fcx = parseInt(fLines[2], 10); fcy = parseInt(fLines[3], 10);
-            if (fLines.length >= 10) {
-              setAXCacheEntry(ck, {
-                rawCx: fcx, rawCy: fcy,
-                ex: parseInt(fLines[4], 10), ey: parseInt(fLines[5], 10),
-                ew: parseInt(fLines[6], 10), eh: parseInt(fLines[7], 10),
-                role: fLines[8], enabled: fLines[9] !== "0", elText: fLines[1], ts: Date.now(),
+            // Find field via AX API (cache-aware)
+            const ck = axClickCacheKey(app, f.field!, false, undefined, undefined, "input", f.fieldIndex);
+            const cached = getAXCacheEntry(ck);
+            if (cached) {
+              fcx = cached.rawCx; fcy = cached.rawCy;
+            } else {
+              const findScript = buildAXFindScript({
+                processLine: buildAXProcessLine(app),
+                text: f.field!, roleFilter: "input", mode: "click", index: f.fieldIndex,
               });
+              const fr = await execCommand("/usr/bin/osascript", ["-e", findScript], { timeout: 10000 });
+              if (fr.exitCode !== 0) return errorResult(`fields: cannot find field "${f.field}": ${fr.stderr}`);
+              const fLines = fr.stdout.trimEnd().split("\n");
+              if (fLines[0] === "SKIPPED") {
+                const count = parseInt(fLines[1], 10);
+                const samples = fLines.slice(2).join(", ");
+                return errorResult(`fields: field "${f.field}" index ${f.fieldIndex ?? 0} out of range — found ${count} matches: ${samples}`);
+              }
+              if (fLines[0] !== "FOUND" || fLines.length < 4) {
+                return errorResult(`fields: field "${f.field}" not found in ${app || "frontmost app"}`);
+              }
+              fcx = parseInt(fLines[2], 10); fcy = parseInt(fLines[3], 10);
+              if (fLines.length >= 10) {
+                setAXCacheEntry(ck, {
+                  rawCx: fcx, rawCy: fcy,
+                  ex: parseInt(fLines[4], 10), ey: parseInt(fLines[5], 10),
+                  ew: parseInt(fLines[6], 10), eh: parseInt(fLines[7], 10),
+                  role: fLines[8], enabled: fLines[9] !== "0", elText: fLines[1], ts: Date.now(),
+                });
+              }
             }
           }
           // Click to focus
@@ -267,7 +279,8 @@ export function registerKeyboardTools(server: McpServer) {
             await new Promise(r => setTimeout(r, 30));
           }
           const preview = f.value.length > 40 ? f.value.slice(0, 40) + "…" : f.value;
-          results.push(`"${f.field}": "${preview}"`);
+          const fieldId = f.field ?? `(${fcx},${fcy})`;
+          results.push(`"${fieldId}": "${preview}"`);
         }
         if (submit) {
           await execCommand("/usr/bin/osascript", ["-e",
