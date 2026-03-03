@@ -235,9 +235,11 @@ export function registerNativeUITools(server: McpServer) {
           .describe("If true, take a screenshot before and after clicking and compare them. Returns {screenChanged:bool} indicating whether any visual change was detected. Uses pixel sampling — detects animations, redraws, popups, or state changes. Adds ~400ms overhead (two screencaptures + comparison)."),
         thenScroll: z.number().optional()
           .describe("After clicking, scroll this many lines at the element's screen position. Positive = scroll down, negative = scroll up. Useful after clicking an expand toggle (scroll down to see new items) or after selecting a row (scroll to center it). Fires a CGEvent scroll at the element center."),
+        thenReadAttr: z.string().optional()
+          .describe("After clicking, read this named AX attribute from the clicked element. Returns {thenReadAttr, thenReadAttrValue} in result. E.g. thenReadAttr:'AXValue' reads value after clicking a radio/checkbox; thenReadAttr:'AXURL' reads URL after clicking a link. Runs JXA hit-test at element center."),
       }),
     },
-    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, thenPressKeys, ifExists, thenClickText, thenClickExact, thenClickTimeout, verifyChange, thenScroll }) => {
+    async ({ app, text: textParam, texts, exact, regex: regexMatch, role: roleFilter, group, window: windowIndexRaw, windowTitle, index, modifiers, doubleClick, rightClick, tripleClick, offsetX, offsetY, scrollToVisible, verify, setChecked, count: clickCount, hoverOnly, holdDuration, waitEnabled, waitForGone, confirmText, confirmTextTimeout, near, nearText, nearTextExact, screenshotCoords, timeout: retryTimeout, wait, screenshot, fallbackToScreenParse, autoRetry, scrollUntilFound, scrollDirection, scrollStep, thenType, thenTypeSubmit, thenPress, thenPressKeys, ifExists, thenClickText, thenClickExact, thenClickTimeout, verifyChange, thenScroll, thenReadAttr: clickThenReadAttr }) => {
       let text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -841,6 +843,27 @@ end tell`;
         screenChanged = afterHash !== "" && afterHash !== beforeHash;
       }
 
+      // thenReadAttr: read named AX attribute of clicked element after all post-click steps
+      let clickThenReadAttrValue: string | null | undefined;
+      if (clickThenReadAttr !== undefined) {
+        const raCx = ew > 0 ? ex + Math.round(ew / 2) : cx - (offsetX ?? 0);
+        const raCy = eh > 0 ? ey + Math.round(eh / 2) : cy - (offsetY ?? 0);
+        const raName = JSON.stringify(clickThenReadAttr);
+        const raScript =
+          `ObjC.import('ApplicationServices');` +
+          `var s=$.AXUIElementCreateSystemWide();var r=Ref();` +
+          `$.AXUIElementCopyElementAtPosition(s,${raCx},${raCy},r);` +
+          `var h=r[0];if(!h){'NOEL'}else{` +
+          `var vR=Ref();var code=$.AXUIElementCopyAttributeValue(h,${raName},vR);` +
+          `if(code!==0){'ERR:'+code}else{` +
+          `var v=ObjC.unwrap(vR[0]);v===null||v===undefined?'NULL':String(v)}}`;
+        const raR = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", raScript], { timeout: 3000 });
+        if (raR.exitCode === 0) {
+          const raw = raR.stdout.trim();
+          clickThenReadAttrValue = raw === "NULL" ? null : (raw.startsWith("ERR:") || raw === "NOEL") ? undefined : raw;
+        }
+      }
+
       // Parallelize: post-click verify (direct AX hit-test at known coords) + afterAction (both independent reads)
       const verifyPromise = verify
         ? (async (): Promise<Record<string, unknown> | undefined> => {
@@ -896,6 +919,7 @@ end tell`;
         ...(thenPressedKeys !== undefined ? { thenPressedKeys } : {}),
         ...(thenClicked !== undefined ? { thenClicked } : {}),
         ...(thenScrolled !== undefined ? { thenScrolled } : {}),
+        ...(clickThenReadAttrValue !== undefined ? { thenReadAttr: clickThenReadAttr, thenReadAttrValue: clickThenReadAttrValue } : {}),
         ...(screenChanged !== undefined ? { screenChanged } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
         ...(appWarn ? { appWarning: appWarn.trim() } : {}),
