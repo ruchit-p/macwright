@@ -593,6 +593,14 @@ export function registerMouseTools(server: McpServer) {
           .describe("After hovering and waiting, press a sequence of named keys in order (80ms between each). E.g. thenPressKeys:['tab','return'] to navigate after hover-revealed focus. Cannot combine with thenClickText."),
         thenReadAttr: z.string().optional()
           .describe("After hovering and waiting, read the named AX attribute from the element at hover position via JXA hit-test. E.g. 'AXURL' for links, 'AXDocument' for file paths. Returns {thenReadAttr, thenReadAttrValue} in result."),
+        confirmText: z.string().optional()
+          .describe("After hovering and waiting, poll the AX tree until this text APPEARS — confirms the hover triggered an expected tooltip, popover, or menu. Returns confirmText:{confirmed:bool, confirmedAfterMs?:N} in result."),
+        confirmTextTimeout: z.number().optional()
+          .describe("Timeout in ms for confirmText polling (default 3000ms)."),
+        confirmGoneText: z.string().optional()
+          .describe("After hovering and waiting, poll the AX tree until this text DISAPPEARS — confirms the hover cleared a UI element. Inverse of confirmText. Returns confirmGoneText:{confirmGone:bool, confirmGoneAfterMs?:N} in result."),
+        confirmGoneTextTimeout: z.number().optional()
+          .describe("Timeout in ms for confirmGoneText polling (default 3000ms)."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after hovering to detect whether the UI changed (tooltip appeared, element highlighted, etc.). Returns screenChanged:bool in result. Adds ~400ms overhead."),
         windowRelative: z.boolean().optional()
@@ -604,7 +612,7 @@ export function registerMouseTools(server: McpServer) {
         app: appSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, near: hoverNear, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app, thenClickText, thenClickExact, thenClickTimeout, thenPressKeys, thenReadAttr: hoverThenReadAttr, verifyChange: hoverVerifyChange }) => {
+    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, near: hoverNear, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app, thenClickText, thenClickExact, thenClickTimeout, thenPressKeys, thenReadAttr: hoverThenReadAttr, confirmText: hoverConfirmText, confirmTextTimeout: hoverConfirmTextTimeout, confirmGoneText: hoverConfirmGoneText, confirmGoneTextTimeout: hoverConfirmGoneTextTimeout, verifyChange: hoverVerifyChange }) => {
       if (!hoverText && rawX === undefined) return errorResult("Provide x/y coordinates or text (AX element label) to hover over.");
       if (hoverNear && !hoverText) return errorResult("near requires text — it disambiguates when multiple AX elements share the same label. Without text, near has no effect.");
       if (hoverNear && !app) return errorResult("near requires app — the AX element lookup needs the app name to find candidates.");
@@ -616,6 +624,12 @@ export function registerMouseTools(server: McpServer) {
         return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
       }
       if (hoverText && !app) return errorResult("text requires app — provide the app name so the AX element can be found.");
+      if (hoverConfirmTextTimeout !== undefined && hoverConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText — provide the text to wait for after hovering.");
+      }
+      if (hoverConfirmGoneTextTimeout !== undefined && hoverConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText — provide the text to wait for disappearance after hovering.");
+      }
       if (windowIndexRaw !== undefined && windowTitle !== undefined) {
         return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
       }
@@ -777,6 +791,46 @@ export function registerMouseTools(server: McpServer) {
         hoverThenReadAttrValue = raw === "NULL" ? null : (raw.startsWith("ERR:") || raw === "NOEL") ? undefined : raw;
       }
 
+      // confirmText: poll AX tree until specified text APPEARS after hovering
+      let hoverConfirmInfo: { confirmed: boolean; confirmedAfterMs?: number } | undefined;
+      if (hoverConfirmText !== undefined) {
+        const confirmScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: hoverConfirmText, mode: "click",
+        });
+        const confirmDeadline = Date.now() + (hoverConfirmTextTimeout ?? 3000);
+        const confirmMs = Date.now();
+        hoverConfirmInfo = { confirmed: false };
+        while (Date.now() < confirmDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const cr = await execCommand("/usr/bin/osascript", ["-e", confirmScript], { timeout: 5000 });
+          if (cr.exitCode === 0 && cr.stdout.trimEnd().startsWith("FOUND")) {
+            hoverConfirmInfo = { confirmed: true, confirmedAfterMs: Date.now() - confirmMs };
+            break;
+          }
+        }
+      }
+
+      // confirmGoneText: poll AX tree until specified text DISAPPEARS after hovering
+      let hoverConfirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } | undefined;
+      if (hoverConfirmGoneText !== undefined) {
+        const confirmGoneScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: hoverConfirmGoneText, mode: "click",
+        });
+        const confirmGoneDeadline = Date.now() + (hoverConfirmGoneTextTimeout ?? 3000);
+        const confirmGoneMs = Date.now();
+        hoverConfirmGoneInfo = { confirmGone: false };
+        while (Date.now() < confirmGoneDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
+          if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
+            hoverConfirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
+            break;
+          }
+        }
+      }
+
       // Parallelize: axHitTest (if requested) + screenshot (both are read-only post-hover queries)
       const [hitData, extra] = await Promise.all([
         axRead ? axHitTest(hoverX, hoverY) : Promise.resolve(null),
@@ -794,7 +848,9 @@ export function registerMouseTools(server: McpServer) {
       const thenClickedNote = thenClicked ? `\nClicked: "${thenClicked}"` : "";
       const thenPressedNote = hoverThenPressedKeys ? `\nPressed keys: ${hoverThenPressedKeys.join(",")}` : "";
       const thenReadNote = hoverThenReadAttrValue !== undefined ? `\n${hoverThenReadAttr}: ${hoverThenReadAttrValue}` : "";
-      return textResult(`Hovered at ${locDesc} and waited ${hoverDelay}ms${warn}${axInfo}${thenClickedNote}${thenPressedNote}${thenReadNote}${hoverChangeNote}${axFoundNote}`, ...extra);
+      const confirmNote = hoverConfirmInfo ? `\nconfirmText: ${JSON.stringify(hoverConfirmInfo)}` : "";
+      const confirmGoneNote = hoverConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(hoverConfirmGoneInfo)}` : "";
+      return textResult(`Hovered at ${locDesc} and waited ${hoverDelay}ms${warn}${axInfo}${thenClickedNote}${thenPressedNote}${thenReadNote}${confirmNote}${confirmGoneNote}${hoverChangeNote}${axFoundNote}`, ...extra);
     }
   );
 

@@ -883,8 +883,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1055 | native-ui.ts | **FEAT**: ax_action `confirmGoneText`/`confirmGoneTextTimeout` — after action, poll AX tree until specified text DISAPPEARS. Inverse of confirmText. Returns {confirmGone:bool, confirmGoneAfterMs?:N}. Symmetric with ax_click confirmGoneText (loop-1054) | Phase 4 |
 
 | 1056 | menu.ts | **FEAT**: click_menu_item `confirmGoneText`/`confirmGoneTextTimeout` — after clicking, poll AX tree until text DISAPPEARS. Completes confirmGoneText triad (ax_click/ax_action/click_menu_item) | Phase 4 |
+| 1057 | system.ts | **FEAT**: wait_for_ui `confirmText`/`confirmGoneText` — after element found, poll for DIFFERENT text to APPEAR or DISAPPEAR. Completes post-condition verification pattern across all 4 major AX tools | Phase 4 |
 
-## Current Iteration: 1056
+## Current Iteration: 1057
 
 ## Key Lessons
 
