@@ -521,6 +521,12 @@ export function registerMouseTools(server: McpServer) {
         delay: z.number().optional().default(800).describe("Milliseconds to wait after hover for tooltip to appear. Default 800ms."),
         axRead: z.boolean().optional()
           .describe("If true, also read the AX element at hover position after waiting. Returns element role, title, and value alongside the screenshot."),
+        thenClickText: z.string().optional()
+          .describe("After hovering and waiting, click the AX element matching this text. Useful for hover-revealed menus, popovers, or tooltips with actionable buttons. Returns {thenClicked} in result."),
+        thenClickExact: z.boolean().optional()
+          .describe("If true, thenClickText uses exact match instead of substring."),
+        thenClickTimeout: z.number().optional()
+          .describe("Timeout in ms for thenClickText element lookup (default 2000ms)."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
         window: z.number().int().min(1).optional()
@@ -530,7 +536,7 @@ export function registerMouseTools(server: McpServer) {
         app: appSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app }) => {
+    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app, thenClickText, thenClickExact, thenClickTimeout }) => {
       if (!hoverText && rawX === undefined) return errorResult("Provide x/y coordinates or text (AX element label) to hover over.");
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
       if (windowRelative && !app) {
@@ -599,6 +605,24 @@ export function registerMouseTools(server: McpServer) {
       // Wait for tooltip/popover to appear
       await new Promise(r => setTimeout(r, hoverDelay));
 
+      // thenClickText: find and click an element that appeared after hovering
+      let thenClicked: string | undefined;
+      if (thenClickText !== undefined) {
+        const thenClickScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: thenClickText, exact: thenClickExact,
+          mode: "click",
+        });
+        const thenClickR = await axRetryLoop(thenClickScript, "hover_and_wait:thenClickText", { text: thenClickText, app, retryTimeout: thenClickTimeout ?? 2000 });
+        if ("error" in thenClickR) return thenClickR.error;
+        const tcLines = thenClickR.output.trimEnd().split("\n");
+        const tcCx = parseFloat(tcLines[2]), tcCy = parseFloat(tcLines[3]);
+        if (!isNaN(tcCx) && !isNaN(tcCy)) {
+          await execCommand("cliclick", [`c:${tcCx},${tcCy}`]);
+          thenClicked = tcLines[1] || thenClickText;
+        }
+      }
+
       // Parallelize: axHitTest (if requested) + screenshot (both are read-only post-hover queries)
       const [hitData, extra] = await Promise.all([
         axRead ? axHitTest(hoverX, hoverY) : Promise.resolve(null),
@@ -607,7 +631,8 @@ export function registerMouseTools(server: McpServer) {
       const axInfo = hitData ? `\nElement: ${JSON.stringify(hitData)}` : "";
       const warn = coordWarning(hoverX, hoverY, displays);
       const locDesc = hoverText ? `"${hoverText}" (${hoverX}, ${hoverY})` : `(${hoverX}, ${hoverY})`;
-      return textResult(`Hovered at ${locDesc} and waited ${hoverDelay}ms${warn}${axInfo}${axFoundNote}`, ...extra);
+      const thenClickedNote = thenClicked ? `\nClicked: "${thenClicked}"` : "";
+      return textResult(`Hovered at ${locDesc} and waited ${hoverDelay}ms${warn}${axInfo}${thenClickedNote}${axFoundNote}`, ...extra);
     }
   );
 
