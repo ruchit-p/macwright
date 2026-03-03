@@ -136,6 +136,8 @@ end tell`;
           .describe("Wait for element to have this specific value. For checkboxes: '1' (checked) or '0' (unchecked). For sliders/popups: the value string."),
         valueRegex: z.boolean().optional()
           .describe("If true, treat 'value' as a case-insensitive regex pattern to match against the element's current value (instead of exact equality). Use for partial value matching or format checks (e.g. value:'\\\\d{4}', valueRegex:true waits for any 4-digit value). Requires 'value'. Cannot combine with gone."),
+        valueContains: z.boolean().optional()
+          .describe("If true, check if the element's value CONTAINS the given value substring (case-insensitive), instead of exact equality. Simpler than valueRegex for plain substring checks. Requires 'value'. Cannot combine with gone or valueRegex."),
         timeout: z.number().optional().default(5000).describe("Max wait time in ms (default 5000)"),
         gone: z.boolean().optional().describe("If true, wait for the element to DISAPPEAR instead of appear"),
         pollInterval: z.number().int().min(100).max(5000).optional()
@@ -183,7 +185,7 @@ end tell`;
           .describe("If true, return {exists:false} instead of an error when the element is not found on timeout. Useful for non-blocking 'does this element exist?' checks: wait_for_ui(text:'Premium', timeout:500, optional:true) returns {exists:false} if not found. Cannot combine with gone (use gone without optional — absence IS the expected state)."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -223,6 +225,11 @@ end tell`;
       if (valueRegexFlag) {
         if (!expectedValue) return errorResult("valueRegex requires value — provide a regex pattern to match against the element's value.");
         if (gone) return errorResult("Cannot combine valueRegex and gone — gone waits for disappearance, not value matching.");
+        if (valueContainsFlag) return errorResult("Cannot combine valueRegex and valueContains — both modify value matching. Use one or the other.");
+      }
+      if (valueContainsFlag) {
+        if (!expectedValue) return errorResult("valueContains requires value — provide the substring to check for.");
+        if (gone) return errorResult("Cannot combine valueContains and gone — can't check value of a disappeared element.");
       }
       let expectedValueRe: RegExp | undefined;
       if (valueRegexFlag && expectedValue) {
@@ -401,10 +408,10 @@ ${(expectedValue && !valueRegexFlag) ? `set checkVal to ""
 try
 set checkVal to value of el as string
 end try
-if checkVal is ${JSON.stringify(expectedValue)} then` : ""}
+${valueContainsFlag ? `ignoring case\nif checkVal contains ${JSON.stringify(expectedValue)} then` : `if checkVal is ${JSON.stringify(expectedValue)} then`}` : ""}
 ${axElPropsAS}
 return "FOUND" & dlm & "" & dlm & r & posStr & dlm & elVal & dlm & elEn
-${(expectedValue && !valueRegexFlag) ? "end if" : ""}
+${(expectedValue && !valueRegexFlag) ? `end if${valueContainsFlag ? "\nend ignoring" : ""}` : ""}
 end if
 set matchIdx to matchIdx + 1
 end if
@@ -438,10 +445,10 @@ ${(expectedValue && !valueRegexFlag) ? `set checkVal to ""
 try
 set checkVal to value of el as string
 end try
-if checkVal is ${JSON.stringify(expectedValue)} then` : ""}
+${valueContainsFlag ? `ignoring case\nif checkVal contains ${JSON.stringify(expectedValue)} then` : `if checkVal is ${JSON.stringify(expectedValue)} then`}` : ""}
 ${axElPropsAS}
 return "FOUND" & dlm & elText & dlm & r & posStr & dlm & elVal & dlm & elEn
-${(expectedValue && !valueRegexFlag) ? "end if" : ""}
+${(expectedValue && !valueRegexFlag) ? `end if${valueContainsFlag ? "\nend ignoring" : ""}` : ""}
 end if
 set matchIdx to matchIdx + 1
 end if
@@ -468,7 +475,7 @@ end tell`;
           if (expectedValue) {
             const valIdx = parts.length >= 7 ? 6 : 2;
             const valStr = parts[valIdx] || "";
-            if (expectedValueRe ? !expectedValueRe.test(valStr) : valStr !== expectedValue) continue;
+            if (expectedValueRe ? !expectedValueRe.test(valStr) : valueContainsFlag ? !valStr.toLowerCase().includes(expectedValue.toLowerCase()) : valStr !== expectedValue) continue;
           }
           if (matchIdx === targetIdx) {
             return "FOUND\t" + line;
