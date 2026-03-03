@@ -444,8 +444,10 @@ export function registerMouseTools(server: McpServer) {
         "Useful for discovering tooltip text on native macOS UI elements (toolbar icons, status items, etc.). " +
         "Also useful for triggering hover states in native apps before reading with read_ui.",
       inputSchema: z.object({
-        x: z.number().describe("X coordinate in screen pixels"),
-        y: z.number().describe("Y coordinate in screen pixels"),
+        x: z.number().describe("X coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        y: z.number().describe("Y coordinate in screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
         delay: z.number().optional().default(800).describe("Milliseconds to wait after hover for tooltip to appear. Default 800ms."),
         axRead: z.boolean().optional()
           .describe("If true, also read the AX element at hover position after waiting. Returns element role, title, and value alongside the screenshot."),
@@ -454,12 +456,19 @@ export function registerMouseTools(server: McpServer) {
         app: appSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, delay: hoverDelay, axRead, windowRelative, app }) => {
-      const [appWarn, [x, y], displays] = await Promise.all([
+    async ({ x: rawX, y: rawY, screenshotCoords, delay: hoverDelay, axRead, windowRelative, app }) => {
+      if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
+      const [appWarn, [rx, ry], displays] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawX, rawY, app, windowRelative),
         getAllDisplayBounds(),
       ]);
+      let x = rx, y = ry;
+      if (screenshotCoords) {
+        const scale = displays[0].width / Math.min(displays[0].width, 1280);
+        x = Math.round(rawX * scale);
+        y = Math.round(rawY * scale);
+      }
       const moveResult = await execCommand("cliclick", [`m:${x},${y}`]);
       if (moveResult.exitCode !== 0) return errorResult(`Hover failed: ${moveResult.stderr}${appWarn}`);
 
@@ -486,8 +495,10 @@ export function registerMouseTools(server: McpServer) {
         "Returns app name, element role, title, value, enabled state, position, size, center (cx/cy), and available actions. " +
         "cx/cy are ready-to-use center coordinates for click(). Useful for understanding what's at a specific point on screen before clicking.",
       inputSchema: z.object({
-        x: z.number().describe("X coordinate in logical screen pixels"),
-        y: z.number().describe("Y coordinate in logical screen pixels"),
+        x: z.number().describe("X coordinate in logical screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        y: z.number().describe("Y coordinate in logical screen pixels (or screenshot pixels if screenshotCoords:true)"),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
         parent: z.boolean().optional()
           .describe("If true, also walk up the AX parent hierarchy (up to 5 levels). Shows role+title of each ancestor. Useful for understanding element context."),
         children: z.boolean().optional()
@@ -502,11 +513,19 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true, capture a screenshot alongside the element info."),
       }),
     },
-    async ({ x: rawX, y: rawY, parent, children, allAttributes, app, windowRelative, screenshot }) => {
-      const [appWarn, [x, y]] = await Promise.all([
+    async ({ x: rawX, y: rawY, screenshotCoords, parent, children, allAttributes, app, windowRelative, screenshot }) => {
+      if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
+      const [appWarn, [rx, ry], displays] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawX, rawY, app, windowRelative),
+        screenshotCoords ? getAllDisplayBounds() : Promise.resolve([] as DisplayBounds[]),
       ]);
+      let x = rx, y = ry;
+      if (screenshotCoords && displays.length > 0) {
+        const scale = displays[0].width / Math.min(displays[0].width, 1280);
+        x = Math.round(rawX * scale);
+        y = Math.round(rawY * scale);
+      }
       const axScript = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
         `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
         `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +

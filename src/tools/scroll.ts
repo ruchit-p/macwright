@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds } from "../utils/exec.js";
+import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, getAllDisplayBounds } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 
 export function registerScrollTools(server: McpServer) {
@@ -11,8 +11,10 @@ export function registerScrollTools(server: McpServer) {
       description:
         "Scroll at the specified screen coordinates. Positive amount scrolls down, negative scrolls up. Optionally scroll horizontally. Moves the mouse to the target position first, then performs the scroll. NOTE: The target app must be frontmost for scroll events to reach it — use focus_window or click first if needed. CGEvents scroll whatever element is under the cursor — use this to scroll custom overflow containers in web pages by aiming coordinates inside the scrollable div. For page-level (window) scrolling in Safari, prefer scroll_page. horizontalAmount may not move web scrollX since browsers intercept horizontal wheel events differently.",
       inputSchema: z.object({
-        x: z.number().optional().describe("X coordinate to scroll at. Optional when 'app' is provided (auto-aims at window center)."),
+        x: z.number().optional().describe("X coordinate to scroll at (screen pixels, or screenshot pixels if screenshotCoords:true). Optional when 'app' is provided (auto-aims at window center)."),
         y: z.number().optional().describe("Y coordinate to scroll at. Optional when 'app' is provided (auto-aims at window center)."),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, x/y are in screenshot pixel space and will be automatically scaled to logical screen coordinates."),
         amount: z
           .number()
           .optional()
@@ -55,20 +57,27 @@ export function registerScrollTools(server: McpServer) {
           .describe("If true, capture a screenshot after scrolling and include it in the response."),
       }),
     },
-    async ({ x: rawX, y: rawY, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot }) => {
+    async ({ x: rawX, y: rawY, screenshotCoords, amount: rawAmount, pages, horizontalAmount, smooth, modifiers, toTop, toBottom, toLeft, toRight, app, windowRelative, wait, screenshot }) => {
+      if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
       if (toTop && toBottom) return errorResult("Cannot use both toTop and toBottom.");
       if (toLeft && toRight) return errorResult("Cannot use both toLeft and toRight.");
       const amount = toTop ? -9999 : toBottom ? 9999 : rawAmount ?? (pages ? pages * 20 : 0);
       const needsBounds = app && (rawX === undefined || rawY === undefined);
-      const needsResolve = windowRelative && rawX !== undefined && rawY !== undefined;
-      // Parallelize: activateApp + getWindowBounds/resolveWindowRelative (independent)
-      const [appWarn, wb, resolved] = await Promise.all([
+      const needsResolve = !screenshotCoords && windowRelative && rawX !== undefined && rawY !== undefined;
+      // Parallelize: activateApp + getWindowBounds/resolveWindowRelative + display bounds (independent)
+      const [appWarn, wb, resolved, displays] = await Promise.all([
         activateApp(app),
         needsBounds ? getWindowBounds(app) : Promise.resolve(null),
         needsResolve ? resolveWindowRelative(rawX, rawY, app, windowRelative) : Promise.resolve(null),
+        screenshotCoords ? getAllDisplayBounds() : Promise.resolve(null),
       ]);
       let x = rawX;
       let y = rawY;
+      if (screenshotCoords && displays && displays.length > 0 && x !== undefined && y !== undefined) {
+        const scale = displays[0].width / Math.min(displays[0].width, 1280);
+        x = Math.round(x * scale);
+        y = Math.round(y * scale);
+      }
       if (wb) {
         x = x ?? (wb.x + Math.floor(wb.width / 2));
         y = y ?? (wb.y + Math.floor(wb.height / 2));
