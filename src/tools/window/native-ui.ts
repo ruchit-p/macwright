@@ -1040,6 +1040,30 @@ set end of foundKinds to "table"
 end repeat
 end try
 end if
+-- Deep fallback: scan first 500 elements for table/outline in any container
+if (count of foundEls) = 0 then
+try
+set allEls to entire contents of w
+set scanLimit to 500
+set scanIdx to 0
+repeat with el in allEls
+if scanIdx >= scanLimit then exit repeat
+set scanIdx to scanIdx + 1
+try
+set r to role of el as string
+if r is "AXOutline" or r is "AXTable" then
+set end of foundEls to el
+if r is "AXOutline" then
+set end of foundKinds to "outline"
+else
+set end of foundKinds to "table"
+end if
+exit repeat
+end if
+end try
+end repeat
+end try
+end if
 if (count of foundEls) = 0 then return "NOTABLE"
 set tableNum to ${tableIndex}
 if tableNum >= (count of foundEls) then return "INDEXERROR:" & (count of foundEls)
