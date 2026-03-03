@@ -859,8 +859,13 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1032 | read-ui.ts | **FEAT**: read_ui `clickResult` — after reading elements, click Nth match (0-based, default 0). Uses cx/cy. Returns {clicked:{text,role,cx,cy}} in output. Cannot combine with countOnly/compact/asTable/collectAll | Phase 3 |
 | 1033 | native-ui.ts | **FEAT**: ax_read_table `waitForRows`+`waitForRowsTimeout` — poll until totalRows >= N (default 10s). Re-runs osascript every 500ms. Returns waitedForRowsMs. Useful for lazy-loaded tables (Activity Monitor, etc.) | Phase 4 |
 | 1034 | keyboard.ts | **FEAT**: press_key `thenReadAttr` — after keypress, reads named AX attribute from globally focused element via JXA AXFocusedUIElement. Returns pkReadNote in result text. Cannot combine with focusedElement | Phase 5 |
+| 1035 | keyboard.ts | **FEAT**: press_key `verifyChange` — screen hash before/after keypress to detect UI changes. Returns screenChanged:bool. Adds ~400ms overhead. Cannot combine with sequence | Phase 4 |
+| 1036 | keyboard.ts | **FEAT**: type_text `verifyChange` — screen hash before/after typing to detect UI changes. Cannot combine with fields | Phase 4 |
+| 1037 | capture.ts + 3 files | **REFACTOR**: DRY `captureScreenHash` — extract shared helper to capture.ts, replace 4 inline snapHash functions in native-ui.ts/system.ts/keyboard.ts. Net -48 lines | Phase 5 |
+| 1038 | scroll.ts | **FEAT**: scroll `verifyChange` — screen hash before/after scroll to detect content changes. Cannot combine with smooth | Phase 4 |
+| 1039 | mouse.ts | **FEAT**: click `verifyChange` — screen hash before/after click to detect UI changes. Returns screenChanged:bool | Phase 4 |
 
-## Current Iteration: 1034
+## Current Iteration: 1039
 
 ## Key Lessons
 

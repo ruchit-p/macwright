@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../utils/exec.js";
-import { afterAction } from "../utils/capture.js";
+import { afterAction, captureScreenHash } from "../utils/capture.js";
 
 export function registerAppleScriptTools(server: McpServer) {
   server.registerTool(
@@ -28,11 +28,14 @@ export function registerAppleScriptTools(server: McpServer) {
           .describe("If true, send a macOS notification when the script completes. Shows success/error and elapsed time. Useful for long-running scripts."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after running the script."),
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after the script to detect whether the UI changed. Returns screenChanged:bool in result. Adds ~400ms overhead."),
       }),
     },
-    async ({ script, language, timeout, wait, notify, screenshot }) => {
+    async ({ script, language, timeout, wait, notify, screenshot, verifyChange }) => {
       const langFlag = language === "JavaScript" ? "JavaScript" : "AppleScript";
       const t0 = Date.now();
+      const asBeforeHash = verifyChange ? await captureScreenHash() : "";
       // execFile (no shell) — safe to pass multi-line scripts directly via -e
       // All other tools in the codebase pass multi-line AppleScript via -e without issues
       const args = langFlag === "JavaScript" ? ["-l", "JavaScript", "-e", script] : ["-e", script];
@@ -52,7 +55,13 @@ export function registerAppleScriptTools(server: McpServer) {
         : Promise.resolve();
       const [, extra] = await Promise.all([notifPromise, afterAction(wait, screenshot)]);
       const timingStr = elapsed >= 1000 ? ` (${(elapsed / 1000).toFixed(1)}s)` : "";
-      return textResult((result.stdout.trimEnd() || "(no output)") + timingStr, ...extra);
+      let asChangeNote = "";
+      if (verifyChange && asBeforeHash) {
+        await new Promise(r => setTimeout(r, 300));
+        const afterHash = await captureScreenHash();
+        asChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== asBeforeHash}`;
+      }
+      return textResult((result.stdout.trimEnd() || "(no output)") + timingStr + asChangeNote, ...extra);
     }
   );
 }
