@@ -268,11 +268,15 @@ set cy to (item 2 of p) + ((item 2 of s) div 2)
 return "OK" & lb & elText & lb & r & lb & elEnabled & lb & newVal & lb & (cx as string) & lb & (cy as string) & lb & (item 1 of p as string) & lb & (item 2 of p as string) & lb & (item 1 of s as string) & lb & (item 2 of s as string)`;
   const trackSamples = `set matchCount to matchCount + 1
 if (length of matchTexts) < 500 then
-set matchTexts to matchTexts & r & ": " & elText & lb
+set sampleText to elText
+if (length of sampleText) > 40 then set sampleText to (text 1 thru 40 of sampleText) & "..."
+set matchTexts to matchTexts & r & ": " & sampleText & lb
 end if`;
   const extraVars = `set matchCount to 0\nset matchTexts to ""\nset nearby to ""`;
   const trackNearby = `if (length of nearby) < 500 then
-set nearby to nearby & r & ": " & elText & lb
+set nearbyText to elText
+if (length of nearbyText) > 40 then set nearbyText to (text 1 thru 40 of nearbyText) & "..."
+set nearby to nearby & r & ": " & nearbyText & lb
 end if`;
   const notFoundReturn = `if matchCount > 0 then
 return "SKIPPED" & lb & (matchCount as string) & lb & matchTexts
