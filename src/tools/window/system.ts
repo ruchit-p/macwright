@@ -191,9 +191,11 @@ end tell`;
           .describe("After element is found, scroll N lines at its center coordinates (positive=down, negative=up). Uses CGEvent scroll. 80ms settle before+after. Returns {thenScrolled:N} in result. Cannot combine with gone or scrollUntilFound."),
         thenPressKeys: z.array(z.string()).optional()
           .describe("After wait condition is met, press a sequence of named keys in order (80ms between each). E.g. thenPressKeys:['tab','tab','return'] to advance through fields and confirm. Uses AX_KEY_CODES map (same as press_key). Cannot combine with thenPress (use one or the other)."),
+        verifyChange: z.boolean().optional()
+          .describe("Capture screenshot hash before polling starts and again after condition is met. Returns {screenChanged:bool} — true if any visible change occurred. Adds ~400ms overhead (2 screencapture calls). Useful to confirm that finding/losing an element actually changed visual UI state."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr, thenScroll, thenPressKeys }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndexRaw, windowTitle, exact, regex: regexMatch, index: matchIndex, value: expectedValue, valueRegex: valueRegexFlag, valueContains: valueContainsFlag, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, nearText, nearTextExact, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, scrollUntilFound, scrollDirection, scrollStep, screenshot, thenPress, allRequired, thenGone, optional: isOptional, thenFocus, thenReadAttr, thenScroll, thenPressKeys, verifyChange }) => {
       const text = textParam ?? "";
       // Resolve windowTitle → windowIndex if needed
       if (windowTitle !== undefined && windowIndexRaw !== undefined) {
@@ -323,6 +325,21 @@ end tell`;
       }
       const processName = app || "";
       const deadline = Date.now() + timeoutMs;
+
+      // verifyChange: capture before-hash
+      const wfuSnapHash = async (): Promise<string> => {
+        const tmpF = join(tmpdir(), `macwright-wfu-vc-${Date.now()}.jpg`);
+        try {
+          await execCommand("/usr/sbin/screencapture", ["-x", "-t", "jpg", tmpF], { timeout: 5000 });
+          const buf = await readFile(tmpF);
+          let h = buf.length;
+          const step = Math.max(1, Math.floor(buf.length / 256));
+          for (let i = 0; i < buf.length; i += step) h = (h * 31 + buf[i]) >>> 0;
+          return String(h);
+        } catch { return ""; }
+        finally { await unlink(tmpF).catch(() => {}); }
+      };
+      const beforeHash = verifyChange ? await wfuSnapHash() : "";
 
       // Validate regex early
       let re: RegExp | undefined;
@@ -661,6 +678,13 @@ end tell`;
                 await new Promise(r => setTimeout(r, 80));
               }
             }
+            // verifyChange: capture after-hash and compare
+            let goneScreenChanged: boolean | undefined;
+            if (verifyChange && beforeHash) {
+              await new Promise(r => setTimeout(r, 300));
+              const afterHash = await wfuSnapHash();
+              goneScreenChanged = afterHash !== "" && afterHash !== beforeHash;
+            }
             // Parallelize: notify + afterAction (both independent post-detection reads)
             const [, extra] = await Promise.all([
               notify ? execCommand("/usr/bin/osascript", ["-e",
@@ -668,7 +692,7 @@ end tell`;
               ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
               afterAction(thenClickText || thenPress !== undefined || thenPressKeys?.length ? 200 : undefined, screenshot),
             ]);
-            return textResult(`Element "${elementDesc}" is gone${app ? ` from ${app}` : ""}${thenClickedNote}${thenPress !== undefined ? ` (pressed ${thenPress})` : ""}${thenPressKeys?.length ? ` (pressed keys: ${thenPressKeys.join(",")})` : ""}`, ...extra);
+            return textResult(`Element "${elementDesc}" is gone${app ? ` from ${app}` : ""}${thenClickedNote}${thenPress !== undefined ? ` (pressed ${thenPress})` : ""}${thenPressKeys?.length ? ` (pressed keys: ${thenPressKeys.join(",")})` : ""}${goneScreenChanged !== undefined ? ` screenChanged:${goneScreenChanged}` : ""}`, ...extra);
           }
         } else {
           // Wait for element to appear — parse tab-delimited: FOUND\ttext\trole[\tx\ty\tw\th]
@@ -851,6 +875,12 @@ end tell`;
               await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", scrollScr], { timeout: 3000 });
               info.thenScrolled = thenScroll;
               await new Promise(r => setTimeout(r, 80));
+            }
+            // verifyChange: capture after-hash and compare
+            if (verifyChange && beforeHash) {
+              await new Promise(r => setTimeout(r, 300));
+              const afterHash = await wfuSnapHash();
+              info.screenChanged = afterHash !== "" && afterHash !== beforeHash;
             }
             // thenGone: second poll phase — wait for element to disappear after it was found
             if (thenGone !== undefined) {
