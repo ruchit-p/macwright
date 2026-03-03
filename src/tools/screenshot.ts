@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, textResult, errorResult, getAllDisplayBounds } from "../utils/exec.js";
+import { execCommand, textResult, errorResult, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
 import { axTextExtractAS, buildAXProcessLine } from "./window/ax-helpers.js";
 import { wakeDisplay } from "../utils/capture.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
@@ -181,10 +181,12 @@ export function registerScreenshotTools(server: McpServer) {
           .describe("Window index (1-based) when used with 'app'. Defaults to 1 (frontmost). Use list_windows(app:'name') to see all windows."),
         display: z.number().int().min(1).optional()
           .describe("Display number to capture (1=main, 2=secondary, etc.). Use get_screen_size to see available displays. Ignored if app or region params are set."),
-        x: z.number().optional().describe("Region capture: X origin (top-left)"),
-        y: z.number().optional().describe("Region capture: Y origin (top-left)"),
-        width: z.number().optional().describe("Region capture: width in pixels"),
-        height: z.number().optional().describe("Region capture: height in pixels"),
+        x: z.number().optional().describe("Region capture: X origin (top-left) in screen pixels"),
+        y: z.number().optional().describe("Region capture: Y origin (top-left) in screen pixels"),
+        width: z.number().optional().describe("Region capture: width in screen pixels"),
+        height: z.number().optional().describe("Region capture: height in screen pixels"),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, x/y/width/height region coords are in screenshot pixel coordinates (max 1280px wide) and will be auto-scaled to screen coordinates. Lets you crop using coords from a previous screenshot."),
         cursor: z.boolean().optional().describe("If true, include the mouse cursor in the screenshot. By default, cursor is hidden."),
         quality: z.number().int().min(1).max(100).optional()
           .describe("JPEG quality (1-100). Lower = smaller file, higher = better quality. Only applies to jpg format. Default: system default (~75)."),
@@ -194,7 +196,7 @@ export function registerScreenshotTools(server: McpServer) {
         tag: z.string().optional().describe("Label for this screenshot (e.g. 'before', 'after', 'step-3'). Included in response text for identification in multi-screenshot workflows."),
       }),
     },
-    async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, cursor, quality, grayscale, delay, tag }) => {
+    async ({ format, maxWidth, app, window: windowIndex, display, x, y, width, height, screenshotCoords, cursor, quality, grayscale, delay, tag }) => {
       // Validate partial region
       const regionParams = [x !== undefined, y !== undefined, width !== undefined, height !== undefined];
       if (regionParams.some(Boolean) && !regionParams.every(Boolean)) {
@@ -202,6 +204,15 @@ export function registerScreenshotTools(server: McpServer) {
       }
       if (app && display) {
         return errorResult("Cannot combine app and display — app auto-captures its window, display captures an entire screen.");
+      }
+      // Scale screenshot pixel coords to screen coords if requested
+      if (screenshotCoords && x !== undefined && y !== undefined && width !== undefined && height !== undefined) {
+        const displays = await getAllDisplayBounds();
+        const scale = getScreenshotScale(displays);
+        x = Math.round(x * scale);
+        y = Math.round(y * scale);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
       }
       const ext = format === "png" ? "png" : "jpg";
       const tmpFile = join(tmpdir(), `macwright-screenshot-${Date.now()}.${ext}`);
@@ -314,8 +325,10 @@ export function registerScreenshotTools(server: McpServer) {
           .describe("Display number to capture (1=main, 2=secondary, etc.). Returned coordinates are absolute screen coordinates. Use get_screen_size to see available displays. Ignored if app or region params are set."),
         x: z.number().optional().describe("Region capture: X origin (top-left) in screen pixels"),
         y: z.number().optional().describe("Region capture: Y origin (top-left) in screen pixels"),
-        width: z.number().optional().describe("Region capture: width in pixels"),
-        height: z.number().optional().describe("Region capture: height in pixels"),
+        width: z.number().optional().describe("Region capture: width in screen pixels"),
+        height: z.number().optional().describe("Region capture: height in screen pixels"),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, x/y/width/height region coords are in screenshot pixel coordinates (max 1280px wide) and will be auto-scaled to screen coordinates. Lets you zoom in on a region from a previous screenshot."),
         filter: z.enum(["all", "text", "icon", "interactive"]).optional().default("all")
           .describe("Filter elements: 'text' (OCR only), 'icon' (visual only), 'interactive' (clickable icons), 'all' (default)"),
         text: z.string().optional().describe("Filter elements by label text (case-insensitive substring match). Searches OCR labels, icon captions, and nearby text."),
@@ -327,7 +340,7 @@ export function registerScreenshotTools(server: McpServer) {
           .describe("If true, cross-reference visual elements with nearby AX (Accessibility API) labels. Adds 'axLabel' field to elements that have a matching AX label within 60px. Useful for SwiftUI controls that show up visually but lack AX labels."),
       }),
     },
-    async ({ app, window: windowIndex, display, x, y, width, height, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate }) => {
+    async ({ app, window: windowIndex, display, x, y, width, height, screenshotCoords, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate }) => {
       // Validate partial region — all 4 params must be provided together
       const regionParams = [x !== undefined, y !== undefined, width !== undefined, height !== undefined];
       if (regionParams.some(Boolean) && !regionParams.every(Boolean)) {
@@ -335,6 +348,15 @@ export function registerScreenshotTools(server: McpServer) {
       }
       if (app && display) {
         return errorResult("Cannot combine app and display — app auto-captures its window, display captures an entire screen.");
+      }
+      // Scale screenshot pixel coords to screen coords if requested
+      if (screenshotCoords && x !== undefined && y !== undefined && width !== undefined && height !== undefined) {
+        const displays = await getAllDisplayBounds();
+        const scale = getScreenshotScale(displays);
+        x = Math.round(x * scale);
+        y = Math.round(y * scale);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
       }
       const tmpFile = join(tmpdir(), `macwright-omni-${Date.now()}.jpg`);
       try {

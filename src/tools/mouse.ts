@@ -242,7 +242,8 @@ export function registerMouseTools(server: McpServer) {
       title: "Move Mouse",
       description:
         "Move the mouse cursor to the specified screen coordinates without clicking. " +
-        "Use dx/dy for relative movement from current position.",
+        "Use dx/dy for relative movement from current position. " +
+        "Use screenshotCoords:true to pass screenshot pixel coords for x/y (auto-scaled to screen coordinates).",
       inputSchema: z.object({
         x: z.number().optional().describe("Absolute X coordinate. Omit if using dx/dy."),
         y: z.number().optional().describe("Absolute Y coordinate. Omit if using dx/dy."),
@@ -254,11 +255,13 @@ export function registerMouseTools(server: McpServer) {
           .describe("Total duration in ms for smooth movement when 'steps' is provided. Default 300ms."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
+        screenshotCoords: z.boolean().optional()
+          .describe("If true, x/y are in screenshot pixel coordinates (max 1280px wide) and will be auto-scaled to screen coordinates. Mutually exclusive with windowRelative."),
         app: appSchema,
         ...afterActionSchema,
       }),
     },
-    async ({ x, y, dx, dy, steps, duration, windowRelative, app, wait, screenshot }) => {
+    async ({ x, y, dx, dy, steps, duration, windowRelative, screenshotCoords, app, wait, screenshot }) => {
       if (x === undefined && y === undefined && dx === undefined && dy === undefined) {
         return errorResult("Provide x/y (absolute) or dx/dy (relative) coordinates.");
       }
@@ -275,6 +278,11 @@ export function registerMouseTools(server: McpServer) {
       const [resolvedX, resolvedY] = await resolveWindowRelative(x ?? 0, y ?? 0, app, windowRelative && x !== undefined);
       let finalX = windowRelative && x !== undefined ? resolvedX : (x ?? 0);
       let finalY = windowRelative && y !== undefined ? resolvedY : (y ?? 0);
+      if (screenshotCoords && x !== undefined) {
+        const scale = getScreenshotScale(displays);
+        finalX = Math.round(x * scale);
+        finalY = Math.round((y ?? 0) * scale);
+      }
       // Read current position once if needed for dx/dy or smooth movement
       const needsCurrentPos = (dx !== undefined || dy !== undefined) || (steps && steps >= 2);
       const currentPos = needsCurrentPos ? await readMousePos() : null;
