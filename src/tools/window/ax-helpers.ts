@@ -494,6 +494,32 @@ end tell`;
   }
 }
 
+// Shared diagnostic: scan visible labeled elements in the AX tree.
+// Returns "\nVisible elements: role:\"text\", ..." or null if nothing found.
+// Used by ax_click and ax_action to show available elements when target not found.
+export async function axScanDiagnostic(opts: { app?: string; windowIndex?: number; group?: string }): Promise<string | null> {
+  const { app, windowIndex = 1, group } = opts;
+  const scope = group ? `${resolveGroupPath(group)} of w` : "w";
+  const script = `tell application "System Events"\n${buildAXProcessLine(app)}\ntell process targetProc\n` +
+    `set w to window ${windowIndex}\nset allEls to entire contents of ${scope}\n` +
+    `set dlm to ASCII character 9\nset lb to ASCII character 10\nset res to ""\nset cnt to 0\n` +
+    `repeat with el in allEls\nif cnt >= 15 then exit repeat\ntry\nset r to role of el as string\nset elText to ""\n` +
+    `${axTextExtractAS}\n` +
+    `if elText is not "" and elText is not missing value then\nset res to res & r & dlm & elText & lb\nset cnt to cnt + 1\nend if\nend try\nend repeat\n` +
+    `if cnt is 0 then return "EMPTY"\nreturn res\nend tell\nend tell`;
+  try {
+    const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+    if (result.exitCode !== 0 || !result.stdout.trim() || result.stdout.trim() === "EMPTY") return null;
+    const sample = result.stdout.trim().split("\n").filter(l => l).slice(0, 12).map(l => {
+      const tab = l.indexOf("\t");
+      const role = tab >= 0 ? l.slice(0, tab).replace(/^AX/, "").toLowerCase() : l;
+      const elText = tab >= 0 ? l.slice(tab + 1) : "";
+      return elText ? `${role}:"${elText}"` : role;
+    });
+    return `\nVisible elements: ${sample.join(", ")}`;
+  } catch { return null; }
+}
+
 // Shared helper: read the currently focused AX element's role, title, and value.
 // Used by type_text (returnValue) and press_key (focusedElement).
 export async function readFocusedElement(app?: string): Promise<{ role: string; title?: string; value?: string } | null> {
