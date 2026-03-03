@@ -56,9 +56,15 @@ export function registerWindowManagementTools(server: McpServer) {
           .boolean()
           .optional()
           .describe("If true, capture a screenshot after opening and include it in the response."),
+        confirmGoneText: z.string().optional()
+          .describe("After opening, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful for waiting out loading indicators: open app, wait for 'Loading...' or 'Connecting' to vanish."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText to disappear (default 5000). Requires confirmGoneText."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmGoneText. Defaults to the 'name' being opened. Use when the launched app triggers UI change in a different app."),
       }),
     },
-    async ({ name, path, url, background, newInstance, args: appArgs, display, waitForWindow, waitForElement, waitForElementTimeout, wait, screenshot }) => {
+    async ({ name, path, url, background, newInstance, args: appArgs, display, waitForWindow, waitForElement, waitForElementTimeout, wait, screenshot, confirmGoneText: openConfirmGoneText, confirmGoneTextTimeout: openConfirmGoneTextTimeout, confirmApp: openConfirmApp }) => {
       if (url && path) {
         return errorResult("Cannot combine url and path — open only accepts one target. Use url for web pages, path for files/folders.");
       }
@@ -117,9 +123,14 @@ export function registerWindowManagementTools(server: McpServer) {
         needRefetch ? getWindowInfo(name) : Promise.resolve(null),
       ]);
       if (refetchedInfo) winInfo = refetchedInfo;
+      // confirmGoneText: poll AX tree until specified text DISAPPEARS (e.g. loading indicator)
+      const openConfirmGoneInfo = openConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(openConfirmGoneText, { app: openConfirmApp ?? name, timeoutMs: openConfirmGoneTextTimeout ?? 5000 })
+        : undefined;
       const info: Record<string, unknown> = { opened: name, ...winInfo };
       if (display) info.display = display;
       if (waitedForElement) info.waitedForElement = waitedForElement;
+      if (openConfirmGoneInfo) info.confirmGoneText = openConfirmGoneInfo;
       return textResult(JSON.stringify(info), ...extra);
     }
   );
