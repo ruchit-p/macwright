@@ -23,7 +23,7 @@ export function registerReadUITool(server: McpServer) {
         "Input fields include placeholder and label. Sliders include min/max range. Checkboxes/radios/disclosures/tabs show checked/selected state. " +
         "Use 'role' filter to narrow results. Use 'text' filter for case-insensitive match (searches text, placeholder, and label). " +
         "Use 'sort' to order by visual position. Use 'group' to scope to toolbar/sidebar/content. " +
-        "Detects open sheets/dialogs and focused element. Great for native app automation without screenshots.",
+        "Detects open sheets/dialogs and focused element. When filters return 0 results, includes a 'hint' field with available elements — helps diagnose why nothing matched. Great for native app automation without screenshots.",
       inputSchema: z.object({
         app: z.string().optional().describe("App name (e.g. 'Finder', 'System Settings'). If omitted, uses frontmost app."),
         window: z.number().int().min(1).optional()
@@ -889,6 +889,38 @@ end tell`;
         output.dialog = { detected: true, buttons: dButtons, ...(textPart ? { message: textPart } : {}) };
       }
       if (roleFilter || textFilter || checkedFilter !== undefined || enabledFilter !== undefined || valueFilter || boundsFilter || nearFilter || interactiveOnly) output.totalUnfiltered = elements.length;
+
+      // Hint when filters yield no results — helps diagnose why
+      if (filtered.length === 0) {
+        const hasFilters = !!(roleFilter || textFilter || checkedFilter !== undefined || enabledFilter !== undefined || valueFilter || interactiveOnly);
+        if (elements.length === 0) {
+          output.hint = "AX tree returned no elements — app may use custom rendering (Electron, game engine, etc.). Try screen_parse for visual detection.";
+        } else if (hasFilters) {
+          if (roleFilter && !textFilter) {
+            // Show available roles when role filter returned nothing
+            const roleCounts: Record<string, number> = {};
+            for (const el of elements.slice(0, 100)) roleCounts[el.type] = (roleCounts[el.type] || 0) + 1;
+            const topRoles = Object.entries(roleCounts).sort((a, b) => b[1] - a[1]).slice(0, 6)
+              .map(([r, n]) => `${r}(${n})`).join(", ");
+            output.hint = `No "${roleFilter}" elements found. Available roles: ${topRoles}`;
+          } else if (textFilter) {
+            // Show sample texts for the filtered role (or all roles if no role filter)
+            const pool = roleFilter ? elements.filter(e => e.type === roleFilter) : elements;
+            const seen = new Set<string>();
+            const samples: string[] = [];
+            for (const el of pool.slice(0, 80)) {
+              const t = (el.text || el.placeholder || el.label || "").slice(0, 40);
+              if (t && !seen.has(t)) { seen.add(t); samples.push(`"${t}"`); }
+              if (samples.length >= 5) break;
+            }
+            const what = roleFilter ? `${roleFilter}s` : "elements";
+            output.hint = samples.length > 0
+              ? `No ${what} matching "${textFilter}". Available ${what}: ${samples.join(", ")}`
+              : `No ${what} matching "${textFilter}" found (${elements.length} total elements, none with matching text).`;
+          }
+        }
+      }
+
       const elapsed = Date.now() - t0;
       if (elapsed >= 500) output.elapsed = `${(elapsed / 1000).toFixed(1)}s`;
 
