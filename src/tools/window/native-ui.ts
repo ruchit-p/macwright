@@ -978,10 +978,11 @@ end tell`;
         clickRow: z.boolean().optional().describe("When findRow matches, single-click the row center. Returns {clicked:'single'} in result."),
         doubleClickRow: z.boolean().optional().describe("When findRow matches, double-click the row center (opens items in most apps). Returns {clicked:'double'} in result."),
         rightClickRow: z.boolean().optional().describe("When findRow matches, right-click the row center to open context menu. Returns {clicked:'right'} in result."),
+        scrollToRow: z.boolean().optional().describe("When findRow matches, scroll the table so the row becomes visible before returning coords/clicking. Use when the target row may be scrolled off-screen."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
       }),
     },
-    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, coords, findRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
+    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, coords, findRow, scrollToRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
       // Validate conflicting params
       const clickModes = [clickRow, doubleClickRow, rightClickRow].filter(Boolean).length;
       if (clickModes > 1) return errorResult("Cannot combine clickRow, doubleClickRow, rightClickRow — choose one click type.");
@@ -1127,6 +1128,11 @@ end if
 end ignoring
 end repeat
 if foundRowEl is missing value then return foundKind & lb & (totalRows as string) & lb & "ROWNOTFOUND"
+${scrollToRow ? `-- Scroll row into view before reading position
+try
+perform action "AXScrollToVisible" of foundRowEl
+delay 0.2
+end try` : ""}
 set rp to position of foundRowEl
 set rs to size of foundRowEl
 set rcx to (item 1 of rp) + ((item 1 of rs) div 2)
