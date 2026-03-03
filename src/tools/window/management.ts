@@ -143,6 +143,15 @@ export function registerWindowManagementTools(server: McpServer) {
           return errorResult(`Cannot combine hide with ${ignored.join(", ")} — hide makes the app invisible, other params are ignored.`);
         }
       }
+      if (pid && title) {
+        return errorResult("Cannot combine pid and title — pid activates the app by process ID (all windows); title would be silently ignored. To raise a specific window by title after pid-based focus, use a separate focus_window(app, title) call.");
+      }
+      if (pid && windowIndex) {
+        return errorResult("Cannot combine pid and window — pid activates the app by process ID (all windows); the window index would be silently ignored. Remove window, or activate by app name with the window index.");
+      }
+      if (title && windowIndex) {
+        return errorResult("Cannot combine title and window — they are mutually exclusive window selectors. Use title to find by title substring, or window to select by index (1-based).");
+      }
       // Hide the app instead of focusing
       if (hide) {
         const hideScript = `tell application "System Events" to set visible of process ${JSON.stringify(app)} to false`;
