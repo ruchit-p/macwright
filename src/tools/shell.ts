@@ -3,6 +3,7 @@ import { z } from "zod";
 import { spawn } from "node:child_process";
 import { execCommand, textResult, errorResult } from "../utils/exec.js";
 import { afterAction, captureScreenHash } from "../utils/capture.js";
+import { pollAXConfirmText, pollAXConfirmGoneText } from "./window/ax-helpers.js";
 
 function runCommand(
   command: string,
@@ -89,12 +90,28 @@ export function registerShellTools(server: McpServer) {
           .describe("If true, capture a screenshot after the command completes."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after the command to detect whether the UI changed. Returns screenChanged:bool in result. Adds ~400ms overhead. Cannot combine with background."),
+        confirmText: z.string().optional()
+          .describe("After the command completes, poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?}. Useful when shell commands trigger UI changes (notifications, dialogs). Cannot combine with background."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText to appear (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After the command completes, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Cannot combine with background."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to frontmost app."),
       }),
     },
-    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, retries, wait, notify, screenshot, verifyChange }) => {
+    async ({ command, shell: shellPath, cwd, timeout, input, env, background, maxOutput, tail, retries, wait, notify, screenshot, verifyChange, confirmText: shellConfirmText, confirmTextTimeout: shellConfirmTextTimeout, confirmGoneText: shellConfirmGoneText, confirmGoneTextTimeout: shellConfirmGoneTextTimeout, confirmApp }) => {
+      if (shellConfirmTextTimeout !== undefined && shellConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText.");
+      }
+      if (shellConfirmGoneTextTimeout !== undefined && shellConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
+      }
       // Validate background mode conflicts
       if (background) {
-        const ignored = [input && "input", retries && "retries", tail && "tail", maxOutput && "maxOutput", notify && "notify", wait && "wait", screenshot && "screenshot", verifyChange && "verifyChange"].filter(Boolean);
+        const ignored = [input && "input", retries && "retries", tail && "tail", maxOutput && "maxOutput", notify && "notify", wait && "wait", screenshot && "screenshot", verifyChange && "verifyChange", shellConfirmText && "confirmText", shellConfirmGoneText && "confirmGoneText"].filter(Boolean);
         if (ignored.length) {
           return errorResult(`background:true returns immediately — cannot use ${ignored.join(", ")} (they require waiting for output).`);
         }
@@ -171,7 +188,17 @@ export function registerShellTools(server: McpServer) {
         const afterHash = await captureScreenHash();
         shellChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== shellBeforeHash}`;
       }
-      return isError ? errorResult(text + shellChangeNote, ...extra) : textResult(text + shellChangeNote, ...extra);
+      // confirmText: poll AX tree until specified text APPEARS after command runs
+      const shellConfirmInfo = shellConfirmText !== undefined
+        ? await pollAXConfirmText(shellConfirmText, { app: confirmApp, timeoutMs: shellConfirmTextTimeout })
+        : undefined;
+      // confirmGoneText: poll AX tree until specified text DISAPPEARS after command runs
+      const shellConfirmGoneInfo = shellConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(shellConfirmGoneText, { app: confirmApp, timeoutMs: shellConfirmGoneTextTimeout })
+        : undefined;
+      const shellConfirmNote = shellConfirmInfo ? `\nconfirmText: ${JSON.stringify(shellConfirmInfo)}` : "";
+      const shellConfirmGoneNote = shellConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(shellConfirmGoneInfo)}` : "";
+      return isError ? errorResult(text + shellChangeNote + shellConfirmNote + shellConfirmGoneNote, ...extra) : textResult(text + shellChangeNote + shellConfirmNote + shellConfirmGoneNote, ...extra);
     }
   );
 }

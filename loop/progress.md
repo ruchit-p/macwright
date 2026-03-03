@@ -899,8 +899,9 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 
 | 1069 | management.ts + system.ts | **FIX**: remove duplicate navigate_system_pref; merge verify/verifyTimeout into comprehensive system.ts version (frontmost detection, AX best-match, cliclick, subsection/OmniParser). Net -51 lines |
 | 1070 | applescript.ts | **FEAT**: run_applescript `confirmText`/`confirmGoneText` — after script completes, poll AX tree until text APPEARS or DISAPPEARS. Completes confirmText/confirmGoneText coverage across ALL major interaction tools (AppleScript can trigger any UI change) |
+| 1071 | shell.ts | **FEAT**: run_shell `confirmText`/`confirmGoneText` — after command completes, poll AX tree until text APPEARS or DISAPPEARS. confirmApp targets specific app's AX tree. Completes confirmText/confirmGoneText across all shell+script tools |
 
-## Current Iteration: 1070
+## Current Iteration: 1071
 
 ## Key Lessons
 
