@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 786
+## Current Iteration: 800
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -624,8 +624,35 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 784 | native-ui.ts | **PERF**: ax_click verify uses direct JXA AX hit-test at known coords — replaces full tree traversal (~10x faster, ~50ms vs ~500ms) | Phase 5 |
 | 785 | exec.ts | **PERF**: getWindowBounds cached with 1s TTL — avoids repeated osascript spawns for windowRelative tool sequences (click, type, scroll, etc.) | Phase 5 |
 | 786 | ax-helpers.ts + native-ui.ts | **PERF**: ax_action waitEnabled merges pre-check into action script — saves 1 AX traversal in happy path (~500ms). ACTION_ERROR now includes elEnabled for disabled-state detection | Phase 5 |
+| 787 | applescript.ts | **SIMPLIFY**: run_applescript removes unnecessary temp file path — execFile is shell-free, -e handles multi-line scripts. Removes 4 unused imports + ~10ms of fs.writeFile/unlink overhead | Phase 5 |
+| 788 | keyboard.ts | **PERF**: type_text verify removes redundant 50ms JS wait after osascript — AppleScript `delay 0.1` already ensures clipboard is populated before script returns | Phase 5 |
+| 789 | management.ts | **PERF**: list_windows parallelizes JXA query + screenshot — both are read-only ops, saves ~500ms when screenshot:true | Phase 5 |
+| 790 | window-actions.ts | **PERF**: close_window save path merges 2 osascript calls into 1 (close + delay 0.3 + sheet-click) — eliminates setTimeout + extra spawn, saves ~100ms | Phase 5 |
+| 791 | window-actions.ts | **PERF**: quit_app save poll merges 2 osascript calls into 1 (buildQuitPollScript: click sheet button OR detect app-quit) — saves ~100ms per iteration, up to ~1s worst case | Phase 5 |
+| 792 | page-snapshot.ts | **PERF**: parallelize page_snapshot runSafariJS + screenshot — JS reads DOM without visual changes, saves ~500ms when screenshot:true | Phase 5 |
+| 793 | native-ui.ts | **PERF**: ax_click element position cache (2s TTL) — skip AX tree traversal on repeat calls to same element, saves ~200-500ms per subsequent click. Map key: app+text+exact+group+window+role+index | Phase 5 |
+| 794 | capture.ts | **PERF**: afterAction screenshots use explicit JPEG quality 75 (vs sips default ~85) — ~20% smaller files for every tool with screenshot:true. -s formatOptions 75 added to existing sips call, no extra spawn | Phase 5 |
+| 795 | management.ts | **PERF**: resize_window fullscreen + minimize/restore paths parallelize getWindowInfo with afterAction via Promise.all — saves ~200ms when screenshot:true since window info reads happen concurrently | Phase 5 |
+| 796 | ax-helpers.ts + native-ui.ts + system.ts | **PERF**: Move AX element cache to shared ax-helpers.ts; wait_for_ui now warms the cache when it finds an element — subsequent ax_click on same element skips AX tree traversal (~300ms saved per call in wait→click patterns) | Phase 5 |
+| 797 | keyboard.ts | **PERF**: type_text field detection uses shared AX cache — saves ~300ms on repeat type_text to same field; also cross-warms with ax_click (ax_click on input → type_text field=same text gets cache hit, and vice versa) | Phase 5 |
+| 798 | native-ui.ts | **FEAT**: ax_drag tool — find two AX elements by label, drag between their centers in one call (parallel lookups, cache-aware). Replaces read_ui×2 + drag with single tool call for drag-and-drop workflows | Phase 2 |
+| 799 | menu.ts | **PERF**: cache click_menu_item shortcutOnly results for session — shortcuts don't change during a session, so repeated shortcutOnly calls return instantly (0ms vs ~300ms per osascript spawn) | Phase 5 |
+| 800 | capture.ts | **FEAT**: afterAction screenshots include coordinate scale hint ("multiply by 1.35 (1280px → 1728px screen)") — uses cached getAllDisplayBounds() in parallel with sips, so no added latency. Eliminates need to calculate scale manually | Phase 5 |
+| 801 | mouse.ts | **FEAT**: `screenshotCoords` param on click/double_click/right_click/triple_click — pass screenshot pixel coords directly, auto-scaled to screen coords via `displays[0].width / min(width,1280)`. Mutually exclusive with windowRelative. No latency added (displays already fetched in parallel) | Phase 5 |
+| 802 | mouse.ts | **FEAT**: `screenshotCoords` on drag tool — scales startX/Y and endX/Y from screenshot pixels to screen coords. Updated coordWarning to mention `screenshotCoords:true` instead of manual formula | Phase 5 |
+| 803 | mouse.ts, scroll.ts | **FEAT**: `screenshotCoords` on hover_and_wait, inspect_element, scroll — complete coverage across all coordinate-input tools. inspect_element fetches displays only when needed (no overhead). scroll adds getAllDisplayBounds to parallel fetch when screenshotCoords=true | Phase 5 |
+| 804 | keyboard.ts | **FEAT**: `screenshotCoords` on type_text/press_key `at` param — screenshot pixel coords in the `at` object auto-scaled to screen coords. Fetches cached display bounds only when needed | Phase 5 |
+| 805 | exec.ts + 3 files | **DRY**: Extract `getScreenshotScale(displays)` shared helper to exec.ts — replaces 8 identical `displays[0].width / Math.min(displays[0].width, 1280)` computations across mouse/scroll/keyboard. Single place to adjust screenshot width if it changes | Phase 5 |
+| 806 | screen.ts | **FEAT**: `get_screen_size` includes `screenshotScale` field — numeric multiplier for screenshot-to-screen coordinate conversion. Computed from main display width without needing a screenshot | Phase 5 |
+| 807 | native-ui.ts | **FIX**: ax_drag intermediate steps use `dm:` (drag move with button held) instead of `m:` (regular mouse move) — was dropping the button and releasing the drag at the start position | Phase 4 |
+| 808 | native-ui.ts | **FEAT**: ax_drag `modifiers` param — Opt-drag (copy) and Cmd-drag (rearrange) support via buildCliclickArgs. Also adds modifiers to JSON result | Phase 5 |
+| 809 | read-ui.ts | **FEAT**: `screenshotCoords` on `read_ui` `bounds`/`near` filter params — scales bounding box and proximity point from screenshot pixels to screen pixels for spatial AX queries from screenshot regions | Phase 5 |
+| 810 | mouse.ts, screenshot.ts | **FEAT**: `screenshotCoords` on `move_mouse` (x/y), `screenshot` (region), and `screen_parse` (region) — completes screenshotCoords coverage across all coordinate-input tools. Now any screenshot pixel coord can be used directly in any tool | Phase 5 |
+| 811 | ax-helpers.ts, native-ui.ts | **FEAT**: `near` filter on `ax_click` — when multiple elements share the same label, picks the one closest to the given screen coordinate (radius default 300px). New `buildAXFindAllScript` in ax-helpers.ts collects all matching elements with positions. Supports `screenshotCoords:true` for near point | Phase 4 |
+| 812 | system.ts | **FEAT**: `wait_for_ui` optional text — role-only mode for waiting on any element of a role (e.g. `role:'progress', gone:true` waits for loading spinners to disappear). New `roleOnlyScript` skips text extraction entirely, matching AX elements with empty labels too | Phase 4 |
+| 813 | ax-helpers.ts, native-ui.ts | **FEAT**: `ax_click` optional text — role+near only mode (click closest button/checkbox to position without needing its label). `buildAXFindAllScript` updated to support role-only mode (no text filter). Validates text or near is required | Phase 4 |
 
-## Current Iteration: 780
+## Current Iteration: 813
 
 ## Key Lessons
 
