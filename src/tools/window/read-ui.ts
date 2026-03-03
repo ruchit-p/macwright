@@ -88,11 +88,14 @@ export function registerReadUITool(server: McpServer) {
       if (exactMatch && regexMatch) {
         return errorResult("Cannot combine exact and regex — regex already does pattern matching.");
       }
-      if (focusedOnly && (roleFilter || textFilter || groupScope || boundsFilter || nearFilter || interactiveOnly || countOnly)) {
-        return errorResult("focusedOnly returns only the focused element — cannot combine with role, text, group, bounds, near, interactiveOnly, or countOnly filters.");
+      if (focusedOnly && (roleFilter || textFilter || exactMatch || regexMatch || groupScope || boundsFilter || nearFilter || interactiveOnly || countOnly)) {
+        return errorResult("focusedOnly returns only the focused element — cannot combine with role, text, exact, regex, group, bounds, near, interactiveOnly, or countOnly filters.");
       }
       if (countOnly && (sort || offset !== undefined || compact)) {
         return errorResult("countOnly returns element counts only — cannot combine with sort, offset, or compact.");
+      }
+      if (screenshotCoords && !boundsFilter && !nearFilter) {
+        return errorResult("screenshotCoords requires 'bounds' or 'near' filter — it scales spatial filter coordinates from screenshot pixels to screen pixels. Provide bounds:{} or near:{} with screenshotCoords:true.");
       }
 
       // Scale bounds/near coords from screenshot pixels to screen pixels if requested
