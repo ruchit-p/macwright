@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
+import { execCommand, activateApp, textResult, errorResult, buildCliclickArgs, formatClipboard, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../utils/exec.js";
 import { afterAction } from "../utils/capture.js";
 import { pbcopyText } from "../utils/pbcopy.js";
 import { buildAXProcessLine, buildAXFindScript, axRetryLoop, readFocusedElement, axClickCacheKey, getAXCacheEntry, setAXCacheEntry, axScanDiagnostic } from "./window/ax-helpers.js";
@@ -247,10 +247,17 @@ export function registerKeyboardTools(server: McpServer) {
       if (at && !field) {
         let atX = at.x, atY = at.y;
         if (screenshotCoords) {
-          const displays = await getAllDisplayBounds();
-          const scale = getScreenshotScale(displays);
-          atX = Math.round(at.x * scale);
-          atY = Math.round(at.y * scale);
+          const wb = app ? await getWindowBounds(app) : null;
+          if (wb) {
+            const scale = wb.width / 1280;
+            atX = Math.round(wb.x + at.x * scale);
+            atY = Math.round(wb.y + at.y * scale);
+          } else {
+            const displays = await getAllDisplayBounds();
+            const scale = getScreenshotScale(displays);
+            atX = Math.round(at.x * scale);
+            atY = Math.round(at.y * scale);
+          }
         }
         await execCommand("cliclick", [`c:${atX},${atY}`]);
         await new Promise(r => setTimeout(r, 100)); // let focus settle
@@ -478,10 +485,17 @@ export function registerKeyboardTools(server: McpServer) {
         appWarn = await activateApp(app);
         let atX = at.x, atY = at.y;
         if (screenshotCoords) {
-          const displays = await getAllDisplayBounds();
-          const scale = getScreenshotScale(displays);
-          atX = Math.round(at.x * scale);
-          atY = Math.round(at.y * scale);
+          const wb = app ? await getWindowBounds(app) : null;
+          if (wb) {
+            const scale = wb.width / 1280;
+            atX = Math.round(wb.x + at.x * scale);
+            atY = Math.round(wb.y + at.y * scale);
+          } else {
+            const displays = await getAllDisplayBounds();
+            const scale = getScreenshotScale(displays);
+            atX = Math.round(at.x * scale);
+            atY = Math.round(at.y * scale);
+          }
         }
         await execCommand("cliclick", [`c:${atX},${atY}`]);
         await new Promise(r => setTimeout(r, 100));

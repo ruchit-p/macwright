@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 887
+## Current Iteration: 888
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -724,6 +724,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 883 | mouse.ts, scroll.ts | **DOCS**: Update descriptions — drag dx/dy cannot combine with screenshotCoords; scroll smooth/toTop/toBottom/toLeft/toRight cannot combine | Phase 5 |
 | 884 | ax-helpers.ts | **FIX**: resolveGroupPath sidebar used "splitter group" (AXSplitter divider bar = AS keyword, causes syntax error); sidebar→scroll area 1 of split group 1, content→scroll area 2 of split group 1 (correct left/right panes) | Phase 4 |
 | 884 | Phase 3 test | **VERIFY**: Open System Settings → navigate Wi‑Fi via native AX only (open_spotlight + ax_click). Both work without scripting. group:'sidebar' was broken (syntax error), now fixed | Phase 3 |
+| 888 | keyboard.ts | **FIX**: type_text/press_key `at` param with screenshotCoords+app now uses window-based scaling (win.x + ss_px × win.width/1280), consistent with all other coordinate tools | Phase 5 |
 | 887 | mouse.ts, scroll.ts | **FIX**: extend window-based screenshotCoords scaling to move_mouse, drag, hover_and_wait, inspect_element, scroll — all now use win.x + ss_px × (win.width/1280) when app specified; falls back to global scale if window bounds unavailable | Phase 5 |
 | 886 | mouse.ts | **FIX**: click/double_click/right_click/triple_click screenshotCoords+app used wrong global scale — now uses window-based scaling (screen_x = win.x + ss_x × win.width/1280). Before: (625,158,app:'Safari') → (844,213) wrong; After: → (630,243) correct. getWindowBounds() parallelized with activateApp. | Phase 5 |
 | 885 | Phase 3 tests | **VERIFY**: Finder file management (open Finder → Desktop via ax_click → Cmd+Shift+N new folder → type_text rename → Cmd+Delete trash). Web form (DuckDuckGo: safari_url → screenshot → click at computed screen coords → type_text → return → verified results). All native, no scripting. | Phase 3 |
