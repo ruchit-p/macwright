@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale, getWindowBounds } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
-import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry, buildAXFindAllScript, buildAXProcessLine, axScanDiagnostic } from "./ax-helpers.js";
+import { axRoleMap, axTextExtractAS, resolveGroupPath, axClickCacheKey, setAXCacheEntry, buildAXFindAllScript, buildAXProcessLine, axScanDiagnostic, buildAXFindScript, axRetryLoop } from "./ax-helpers.js";
 import { ensureOmniParser, omniParserRequest } from "../screenshot.js";
 
 // Static JXA scripts (hoisted — no template vars, avoids string reconstruction per call)
@@ -153,10 +153,14 @@ end tell`;
           .describe("After finding the element, click it and type this text. Combines wait + click + type in one call. Common for dialogs: wait for 'File name' field to appear, then type the filename. Cannot combine with gone."),
         submitAfter: z.boolean().optional()
           .describe("If true along with typeAfter, press Enter after typing to submit the text. Useful for dialog filename prompts."),
+        thenClickText: z.string().optional()
+          .describe("After the wait condition is met (element found OR element gone), click a DIFFERENT element by this text label. Useful for 'wait for loading to finish, then click Next' patterns. Cannot combine with typeAfter."),
+        thenClickExact: z.boolean().optional()
+          .describe("If true, thenClickText uses exact match. Default: substring."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after finding (or confirming gone)."),
       }),
     },
-    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, screenshot }) => {
+    async ({ text: textParam, texts, app, role, group, window: windowIndex, exact, regex: regexMatch, index: matchIndex, value: expectedValue, timeout: timeoutMs, gone, enabled: enabledFilter, clickAfter, near, screenshotCoords, pollInterval, notify, typeAfter, submitAfter, thenClickText, thenClickExact, screenshot }) => {
       const text = textParam ?? "";
       // Validate conflicting params
       if (!text && !texts?.length && !role) {
@@ -173,6 +177,12 @@ end tell`;
       }
       if (submitAfter && typeAfter === undefined) {
         return errorResult("submitAfter requires typeAfter — it presses Enter after typing. Provide typeAfter text.");
+      }
+      if (thenClickText && typeAfter !== undefined) {
+        return errorResult("Cannot combine thenClickText and typeAfter — use typeAfter to type into the found element, or thenClickText to click a different element afterward. Not both.");
+      }
+      if (thenClickText && clickAfter) {
+        return errorResult("Cannot combine thenClickText and clickAfter — clickAfter clicks the found element; thenClickText clicks a different element. Use one or the other.");
       }
       if (gone && expectedValue !== undefined) {
         return errorResult("Cannot combine gone and value — can't check the value of a disappeared element.");
@@ -459,14 +469,34 @@ end tell`;
         if (gone) {
           // Wait for element to disappear
           if (output === "NOTFOUND" || result.exitCode !== 0) {
+            // thenClickText: click a different element after condition is met
+            let thenClickedNote = "";
+            if (thenClickText) {
+              const thenScript = buildAXFindScript({
+                processLine: buildAXProcessLine(app),
+                text: thenClickText, exact: thenClickExact, mode: "click", group, window: windowIndex,
+              });
+              const thenResult = await axRetryLoop(thenScript, "wait_for_ui thenClickText", { text: thenClickText, app });
+              if ("error" in thenResult) {
+                thenClickedNote = ` (thenClickText "${thenClickText}" not found)`;
+              } else {
+                const tl = thenResult.output.split("\n");
+                const tcx = parseFloat(tl[2]), tcy = parseFloat(tl[3]);
+                if (!isNaN(tcx) && !isNaN(tcy)) {
+                  await activateApp(app);
+                  await execCommand("cliclick", [`c:${tcx},${tcy}`]);
+                  thenClickedNote = ` (clicked "${thenClickText}" at ${tcx},${tcy})`;
+                }
+              }
+            }
             // Parallelize: notify + afterAction (both independent post-detection reads)
             const [, extra] = await Promise.all([
               notify ? execCommand("/usr/bin/osascript", ["-e",
                 `display notification "Gone: ${elementDesc.replace(/"/g, '\\"')}" with title "wait_for_ui"`
               ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
-              afterAction(undefined, screenshot),
+              afterAction(thenClickText ? 200 : undefined, screenshot),
             ]);
-            return textResult(`Element "${elementDesc}" is gone${app ? ` from ${app}` : ""}`, ...extra);
+            return textResult(`Element "${elementDesc}" is gone${app ? ` from ${app}` : ""}${thenClickedNote}`, ...extra);
           }
         } else {
           // Wait for element to appear — parse tab-delimited: FOUND\ttext\trole[\tx\ty\tw\th]
@@ -564,13 +594,33 @@ end tell`;
               info.typed = typeAfter;
               if (submitAfter) info.submitted = true;
             }
+            // thenClickText: click a different element after element is found
+            if (thenClickText) {
+              const thenScript = buildAXFindScript({
+                processLine: buildAXProcessLine(app),
+                text: thenClickText, exact: thenClickExact, mode: "click", group, window: windowIndex,
+              });
+              const thenResult = await axRetryLoop(thenScript, "wait_for_ui thenClickText", { text: thenClickText, app });
+              if (!("error" in thenResult)) {
+                const tl = thenResult.output.split("\n");
+                const tcx = parseFloat(tl[2]), tcy = parseFloat(tl[3]);
+                if (!isNaN(tcx) && !isNaN(tcy)) {
+                  await activateApp(app);
+                  await execCommand("cliclick", [`c:${tcx},${tcy}`]);
+                  info.thenClicked = thenClickText;
+                  info.thenClickedAt = { x: tcx, y: tcy };
+                }
+              } else {
+                info.thenClickError = `"${thenClickText}" not found after wait condition met`;
+              }
+            }
             // Parallelize: notify + afterAction (both independent post-find reads)
-            // Use 300ms post-click delay when clickAfter/typeAfter+screenshot — let UI react before capture
+            // Use 300ms post-click delay when clickAfter/typeAfter/thenClickText+screenshot — let UI react before capture
             const [, extra] = await Promise.all([
               notify ? execCommand("/usr/bin/osascript", ["-e",
                 `display notification "Found: ${foundText.replace(/"/g, '\\"')}" with title "wait_for_ui"`
               ], { timeout: 3000 }).catch(() => {}) : Promise.resolve(),
-              afterAction((clickAfter || typeAfter !== undefined) && screenshot ? 300 : undefined, screenshot),
+              afterAction((clickAfter || typeAfter !== undefined || thenClickText) && screenshot ? 300 : undefined, screenshot),
             ]);
             return textResult(JSON.stringify(info), ...extra);
           }

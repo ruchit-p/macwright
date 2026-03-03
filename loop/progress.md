@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 929
+## Current Iteration: 930
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -1014,3 +1014,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 - **Task**: Update MEMORY.md with loops 924-927 new features
 - **Changes**: Updated tools count (71), ax_click description (autoRetry, nearText, fallbackToScreenParse), ax_action description (nearText), hover_and_wait (text+app), wait_for_change
 - **Commit**: `[loop-928] docs: update MEMORY.md with loops 924-927 features`
+
+### Iteration 929
+- **Task**: wait_for_ui `thenClickText` param — click different element after wait condition met
+- **Approach**: Added `thenClickText` + `thenClickExact` to wait_for_ui. After element found OR gone, clicks a different element by AX text. Useful for "wait for loading to finish, then click Next" workflows. Added buildAXFindScript + axRetryLoop imports to system.ts.
+- **Example**: `wait_for_ui(text:'Loading...', gone:true, thenClickText:'Continue', app:'App')` — waits for loading indicator to disappear, then clicks Continue.
+- **Result**: Build succeeded. Applied to both found and gone paths.
+- **Commit**: `[loop-929] feat: wait_for_ui thenClickText — click different element after wait condition met`
