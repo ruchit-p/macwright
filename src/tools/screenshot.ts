@@ -406,9 +406,13 @@ export function registerScreenshotTools(server: McpServer) {
           .describe("Crop the screenshot to the AX bounds of an element found by this label text. Runs a quick AX lookup, uses the element's bounding box as the region. Useful for focusing OmniParser on a specific UI section (toolbar, dialog, list). Cannot combine with x/y/width/height. Use cropPadding to add margin."),
         cropPadding: z.number().int().min(0).optional()
           .describe("Pixels of padding to add around the cropToElement bounds. Default 20px. Helps include border/shadow context around the target element."),
+        limit: z.number().int().min(1).optional()
+          .describe("Maximum number of elements to return after all filters are applied. Use with offset for pagination of large results. Example: limit:20 returns the first 20 elements."),
+        offset: z.number().int().min(0).optional()
+          .describe("Skip this many elements before returning results (0-based). Use with limit for pagination. Example: offset:20, limit:20 returns elements 21-40."),
       }),
     },
-    async ({ app, window: windowIndex, display, x, y, width, height, screenshotCoords, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate, clickAfter, rightClickAfter, doubleClickAfter, cropToElement, cropPadding }) => {
+    async ({ app, window: windowIndex, display, x, y, width, height, screenshotCoords, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate, clickAfter, rightClickAfter, doubleClickAfter, cropToElement, cropPadding, limit: elemLimit, offset: elemOffset }) => {
       // Validate partial region — all 4 params must be provided together
       const regionParams = [x !== undefined, y !== undefined, width !== undefined, height !== undefined];
       if (regionParams.some(Boolean) && !regionParams.every(Boolean)) {
@@ -668,6 +672,14 @@ export function registerScreenshotTools(server: McpServer) {
           }
         }
 
+        // Apply pagination (after clickAfter so click searches full filtered set)
+        const totalFiltered = elements.length;
+        if (elemOffset !== undefined || elemLimit !== undefined) {
+          const start = elemOffset ?? 0;
+          elements = elements.slice(start, elemLimit !== undefined ? start + elemLimit : undefined);
+        }
+        const paginated = elemOffset !== undefined || elemLimit !== undefined;
+
         // Group by type for summary
         const textCount = elements.filter((e) => e.type === "text").length;
         const iconCount = elements.filter((e) => e.type === "icon").length;
@@ -675,7 +687,9 @@ export function registerScreenshotTools(server: McpServer) {
         const output: Record<string, unknown> = {
           ...(tag ? { tag } : {}),
           elements,
-          total: elements.length,
+          total: paginated ? elements.length : elements.length,
+          ...(paginated ? { totalFiltered, offset: elemOffset ?? 0, ...(elemLimit ? { limit: elemLimit } : {}) } : {}),
+          ...(paginated && totalFiltered > (elemOffset ?? 0) + elements.length ? { note: `Showing ${(elemOffset ?? 0) + 1}-${(elemOffset ?? 0) + elements.length} of ${totalFiltered}. Use offset:${(elemOffset ?? 0) + elements.length} for next page.` } : {}),
           textElements: textCount,
           iconElements: iconCount,
           elapsed: result.elapsed,
