@@ -769,9 +769,11 @@ end tell`;
           .describe("Milliseconds to wait after action."),
         screenshot: z.boolean().optional()
           .describe("If true, capture a screenshot after the action."),
+        thenPress: z.string().optional()
+          .describe("After performing the action, press this named key. Named keys: return, tab, space, delete, esc, escape, fwd-delete, arrow-up, arrow-down, arrow-left, arrow-right, enter. Single characters also work. Useful for: press Return after setValue to confirm, press Escape to dismiss after a toggle, press Tab to advance focus after filling a field."),
       }),
     },
-    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot }) => {
+    async ({ app, text: textParam, exact, regex: regexMatch, action, value, pickIndex, count, role: roleFilter, group, window: windowIndex, index, timeout: retryTimeout, waitEnabled, waitForGone: axActionWaitForGone, near, nearText, nearTextExact, screenshotCoords, scrollUntilFound, scrollDirection, scrollStep, trackChange, waitForChange, wait, screenshot, thenPress }) => {
       const text = textParam ?? "";
       // Validate action-specific params
       if (!text && regexMatch) {
@@ -1312,6 +1314,16 @@ end tell`;
         if (!waitForChangeResult) waitForChangeResult = { changed: false, waitedMs: Date.now() - changeStartMs };
       }
 
+      // thenPress: press a named key after the action (e.g. Return to confirm setValue, Tab to advance focus)
+      let thenPressed: string | undefined;
+      if (thenPress !== undefined) {
+        await new Promise(r => setTimeout(r, 80));
+        const pressScript = buildPressKeyAS(thenPress, app ? `process ${JSON.stringify(app)}` : undefined);
+        await execCommand("/usr/bin/osascript", ["-e", pressScript], { timeout: 3000 });
+        thenPressed = thenPress;
+        await new Promise(r => setTimeout(r, 50));
+      }
+
       const extra = await afterAction(wait, screenshot);
       // Build result value based on element type and action
       const resultValue: Record<string, unknown> = {};
@@ -1350,6 +1362,7 @@ end tell`;
           waitForChange: waitForChangeResult,
         } : {}),
         ...(axActionScrollSteps > 0 ? { scrolledSteps: axActionScrollSteps } : {}),
+        ...(thenPressed !== undefined ? { thenPressed } : {}),
         ...(elapsed >= 500 ? { elapsed: `${(elapsed / 1000).toFixed(1)}s` } : {}),
       }), ...extra);
     }
