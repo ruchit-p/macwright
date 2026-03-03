@@ -404,10 +404,12 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true with 'app', all coordinates are relative to the app window's top-left corner."),
         modifiers: modifiersSchema,
         app: appSchema,
+        verifyChange: z.boolean().optional()
+          .describe("If true, captures a screen hash before and after the drag to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead."),
         ...afterActionSchema,
       }),
     },
-    async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, screenshotCoords, steps, duration, windowRelative, modifiers, app, wait, screenshot }) => {
+    async ({ startX: rawStartX, startY: rawStartY, endX: rawEndX, endY: rawEndY, dx, dy, screenshotCoords, steps, duration, windowRelative, modifiers, app, verifyChange, wait, screenshot }) => {
       if (screenshotCoords && windowRelative) {
         return errorResult("Cannot combine screenshotCoords with windowRelative — they are mutually exclusive coordinate modes.");
       }
@@ -423,6 +425,7 @@ export function registerMouseTools(server: McpServer) {
       if (screenshotCoords && (dx !== undefined || dy !== undefined)) {
         return errorResult("Cannot combine screenshotCoords with dx/dy — screenshotCoords scales startX/Y and endX/Y from screenshot pixels to screen coordinates, but dx/dy offsets are not scaled and remain in screen pixels. This creates a mixed coordinate space where the start is scaled but the offset is raw. Use endX/endY instead of dx/dy when using screenshotCoords (both will be scaled correctly), or drop screenshotCoords and compute all coordinates in screen pixels.");
       }
+      const dragBeforeHash = verifyChange ? await captureScreenHash() : "";
       const [appWarn, [rawResolvedStartX, rawResolvedStartY], displays, wbDrag] = await Promise.all([
         activateApp(app),
         resolveWindowRelative(rawStartX, rawStartY, app, windowRelative),
@@ -472,7 +475,13 @@ export function registerMouseTools(server: McpServer) {
       const extra = await afterAction(wait, screenshot);
       const warn = coordWarning(startX, startY, displays) || coordWarning(finalEndX, finalEndY, displays);
       const modStr = formatModifiers(modifiers);
-      return textResult(`Dragged from (${startX}, ${startY}) to (${finalEndX}, ${finalEndY})${modStr}${warn}${appWarn}`, ...extra);
+      let dragChangeNote = "";
+      if (verifyChange && dragBeforeHash) {
+        await new Promise(r => setTimeout(r, 300));
+        const afterHash = await captureScreenHash();
+        dragChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== dragBeforeHash}`;
+      }
+      return textResult(`Dragged from (${startX}, ${startY}) to (${finalEndX}, ${finalEndY})${modStr}${dragChangeNote}${warn}${appWarn}`, ...extra);
     }
   );
 
