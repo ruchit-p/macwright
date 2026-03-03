@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 974
+## Current Iteration: 975
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -813,6 +813,7 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 971 | system.ts | **FEAT**: wait_for_ui `allRequired` — wait until ALL texts[] appear simultaneously. Promise.all parallel checks per text. Returns {allFound:true, foundTexts:[...]}. Timeout reports missing texts. Cannot combine with gone/near/nearText/scrollUntilFound. Use for form-load verification | Phase 4 |
 | 972 | system.ts | **FEAT**: wait_for_ui `thenGone` — after element found (+ thenPress if set), second poll phase waits for disappearance. Returns {found:..., thenGone:{gone:bool, goneAfterMs:N}}. Monitors full loading lifecycle: appear+disappear in one call. Cannot combine with gone/clickAfter/typeAfter/thenClickText | Phase 4 |
 | 973 | read-ui.ts | **FEAT**: read_ui `valueRegex` — when true, treats valueFilter as regex pattern. Finds inputs/popups/sliders with values matching pattern (e.g. date-formatted, email-like). Validates regex at schema time. Cannot combine without valueFilter | Phase 5 |
+| 974 | native-ui.ts | **FEAT**: ax_action `pickRegex` — for action:'pick', treats value as regex pattern for locale-aware option selection. First runs listOptions to get all titles, finds first match, then picks by exact title. Reports available options on no match | Phase 5 |
 
 ## Key Lessons
 

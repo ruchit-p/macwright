@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, resolveWindowRelative, formatModifiers, textResult, errorResult, getWindowBounds, buildCliclickArgs, getAllDisplayBounds, getScreenshotScale, type DisplayBounds } from "../utils/exec.js";
 import { afterAction, afterActionSchema } from "../utils/capture.js";
-import { buildAXFindScript, buildAXProcessLine, axRetryLoop } from "./window/ax-helpers.js";
+import { buildAXFindScript, buildAXProcessLine, axRetryLoop, resolveWindowTitle } from "./window/ax-helpers.js";
 
 function coordWarning(x: number, y: number, displays: DisplayBounds[]): string {
   for (const d of displays) {
@@ -523,16 +523,29 @@ export function registerMouseTools(server: McpServer) {
           .describe("If true, also read the AX element at hover position after waiting. Returns element role, title, and value alongside the screenshot."),
         windowRelative: z.boolean().optional()
           .describe("If true with 'app', x/y are relative to the app window's top-left corner."),
+        window: z.number().int().min(1).optional()
+          .describe("Window index (1-based) to search for the element when using text+app lookup. Defaults to 1."),
+        windowTitle: z.string().optional()
+          .describe("Target window by title substring for text+app lookup. Cannot combine with window."),
         app: appSchema,
       }),
     },
-    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, app }) => {
+    async ({ x: rawX, y: rawY, text: hoverText, role: hoverRole, exact: hoverExact, timeout: hoverTimeout, screenshotCoords, delay: hoverDelay, axRead, windowRelative, window: windowIndexRaw, windowTitle, app }) => {
       if (!hoverText && rawX === undefined) return errorResult("Provide x/y coordinates or text (AX element label) to hover over.");
       if (screenshotCoords && windowRelative) return errorResult("Cannot combine screenshotCoords with windowRelative.");
       if (windowRelative && !app) {
         return errorResult("windowRelative requires app — x/y are interpreted relative to the app window's top-left corner. Without app, there is no window to resolve against and the coordinates would be treated as absolute screen coords.");
       }
       if (hoverText && !app) return errorResult("text requires app — provide the app name so the AX element can be found.");
+      if (windowIndexRaw !== undefined && windowTitle !== undefined) {
+        return errorResult("Cannot combine window and windowTitle — both specify the target window. Use one or the other.");
+      }
+      let windowIndex = windowIndexRaw;
+      if (windowTitle !== undefined) {
+        const resolved = await resolveWindowTitle(app, windowTitle);
+        if (resolved === null) return errorResult(`No window with title containing "${windowTitle}" found in ${app ?? "frontmost app"}.`);
+        windowIndex = resolved;
+      }
 
       // If text provided, find element via AX tree
       let hoverX = rawX ?? 0, hoverY = rawY ?? 0;
@@ -545,6 +558,7 @@ export function registerMouseTools(server: McpServer) {
           exact: hoverExact !== false,
           roleFilter: hoverRole,
           mode: "click",
+          window: windowIndex,
         });
         const found = await axRetryLoop(findScript, "hover_and_wait", { text: hoverText, app, retryTimeout: hoverTimeout });
         if ("error" in found) return found.error;
