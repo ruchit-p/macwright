@@ -897,7 +897,10 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 1067 | management.ts | **IMPROVE**: navigate_system_pref `verify`/`verifyTimeout` — after navigating, poll AX tree until verify text APPEARS to confirm section loaded. Better timing (1000ms cold-start vs 800ms). Returns {navigated, section, verify:{verified, verifiedAfterMs?}} | Phase 5 |
 | 1068 | ax-helpers.ts | **OPTIMIZE**: pollAXConfirmText/pollAXConfirmGoneText — quick first check at 50ms (then normal 300ms interval). Reduces latency for fast UI responses without adding overhead for slow ones. Min(50ms, pollInterval) for custom intervals | Phase 5 |
 
-## Current Iteration: 1068
+| 1069 | management.ts + system.ts | **FIX**: remove duplicate navigate_system_pref; merge verify/verifyTimeout into comprehensive system.ts version (frontmost detection, AX best-match, cliclick, subsection/OmniParser). Net -51 lines |
+| 1070 | applescript.ts | **FEAT**: run_applescript `confirmText`/`confirmGoneText` — after script completes, poll AX tree until text APPEARS or DISAPPEARS. Completes confirmText/confirmGoneText coverage across ALL major interaction tools (AppleScript can trigger any UI change) |
+
+## Current Iteration: 1070
 
 ## Key Lessons
 

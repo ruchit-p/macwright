@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, textResult, errorResult } from "../utils/exec.js";
 import { afterAction, captureScreenHash } from "../utils/capture.js";
+import { pollAXConfirmText, pollAXConfirmGoneText } from "./window/ax-helpers.js";
 
 export function registerAppleScriptTools(server: McpServer) {
   server.registerTool(
@@ -30,9 +31,25 @@ export function registerAppleScriptTools(server: McpServer) {
           .describe("If true, capture a screenshot after running the script."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after the script to detect whether the UI changed. Returns screenChanged:bool in result. Adds ~400ms overhead."),
+        confirmText: z.string().optional()
+          .describe("After the script completes, poll the AX tree until this text APPEARS (or timeout). Returns confirmText:{confirmed,confirmedAfterMs?}. Useful for scripts that trigger UI changes (e.g. open a dialog, show a notification). Not for web pages."),
+        confirmTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmText to appear (default 3000). Requires confirmText."),
+        confirmGoneText: z.string().optional()
+          .describe("After the script completes, poll the AX tree until this text DISAPPEARS (or timeout). Returns confirmGoneText:{confirmGone,confirmGoneAfterMs?}. Useful for confirming a dialog was dismissed."),
+        confirmGoneTextTimeout: z.number().int().min(100).optional()
+          .describe("Max ms to wait for confirmGoneText to disappear (default 3000). Requires confirmGoneText."),
+        confirmApp: z.string().optional()
+          .describe("App to poll AX tree in for confirmText/confirmGoneText. Defaults to frontmost app."),
       }),
     },
-    async ({ script, language, timeout, wait, notify, screenshot, verifyChange }) => {
+    async ({ script, language, timeout, wait, notify, screenshot, verifyChange, confirmText: asConfirmText, confirmTextTimeout: asConfirmTextTimeout, confirmGoneText: asConfirmGoneText, confirmGoneTextTimeout: asConfirmGoneTextTimeout, confirmApp }) => {
+      if (asConfirmTextTimeout !== undefined && asConfirmText === undefined) {
+        return errorResult("confirmTextTimeout requires confirmText.");
+      }
+      if (asConfirmGoneTextTimeout !== undefined && asConfirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText.");
+      }
       const langFlag = language === "JavaScript" ? "JavaScript" : "AppleScript";
       const t0 = Date.now();
       const asBeforeHash = verifyChange ? await captureScreenHash() : "";
@@ -61,7 +78,17 @@ export function registerAppleScriptTools(server: McpServer) {
         const afterHash = await captureScreenHash();
         asChangeNote = ` screenChanged:${afterHash !== "" && afterHash !== asBeforeHash}`;
       }
-      return textResult((result.stdout.trimEnd() || "(no output)") + timingStr + asChangeNote, ...extra);
+      // confirmText: poll AX tree until specified text APPEARS after script runs
+      const asConfirmInfo = asConfirmText !== undefined
+        ? await pollAXConfirmText(asConfirmText, { app: confirmApp, timeoutMs: asConfirmTextTimeout })
+        : undefined;
+      // confirmGoneText: poll AX tree until specified text DISAPPEARS after script runs
+      const asConfirmGoneInfo = asConfirmGoneText !== undefined
+        ? await pollAXConfirmGoneText(asConfirmGoneText, { app: confirmApp, timeoutMs: asConfirmGoneTextTimeout })
+        : undefined;
+      const asConfirmNote = asConfirmInfo ? `\nconfirmText: ${JSON.stringify(asConfirmInfo)}` : "";
+      const asConfirmGoneNote = asConfirmGoneInfo ? `\nconfirmGoneText: ${JSON.stringify(asConfirmGoneInfo)}` : "";
+      return textResult((result.stdout.trimEnd() || "(no output)") + timingStr + asChangeNote + asConfirmNote + asConfirmGoneNote, ...extra);
     }
   );
 }
