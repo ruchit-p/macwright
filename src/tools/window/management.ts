@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { homedir } from "node:os";
 import { execCommand, textResult, errorResult, formatClipboard } from "../../utils/exec.js";
 import { afterAction } from "../../utils/capture.js";
 import { getWindowInfo, moveWindowToDisplay, getDisplayVisibleArea, buildAXFindScript, buildAXProcessLine, axRetryLoop, pollAXConfirmText, pollAXConfirmGoneText } from "./ax-helpers.js";
@@ -68,7 +69,11 @@ export function registerWindowManagementTools(server: McpServer) {
       if (background) args.push("-g");
       if (newInstance) args.push("-n");
       if (url) args.push(url);
-      else if (path) args.push(path);
+      else if (path) {
+        // Expand ~ since execFile does not run through a shell
+        const expandedPath = path.startsWith("~/") ? homedir() + path.slice(1) : path === "~" ? homedir() : path;
+        args.push(expandedPath);
+      }
       if (appArgs?.length) { args.push("--args", ...appArgs); }
       const result = await execCommand("/usr/bin/open", args);
       if (result.exitCode !== 0) {
