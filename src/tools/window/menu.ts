@@ -170,11 +170,15 @@ export function registerMenuTools(server: McpServer) {
           .describe("After clicking, poll the AX tree until this text APPEARS — confirms the action triggered the expected response (e.g. a dialog, new panel, status change). Returns {confirmed:bool, confirmedAfterMs:N}. Only applies to click mode."),
         confirmTextTimeout: z.number().optional()
           .describe("Timeout in ms for confirmText polling (default 3000ms)."),
+        confirmGoneText: z.string().optional()
+          .describe("After clicking, poll the AX tree until this text DISAPPEARS — confirms the click dismissed/cleared a UI element. Inverse of confirmText. Returns {confirmGone:bool, confirmGoneAfterMs?:N}. Only applies to click mode."),
+        confirmGoneTextTimeout: z.number().optional()
+          .describe("Timeout in ms for confirmGoneText polling (default 3000ms)."),
         verifyChange: z.boolean().optional()
           .describe("If true, captures a screen hash before and after clicking the menu item to detect whether the UI changed. Returns screenChanged:bool. Adds ~400ms overhead. Only applies to click mode."),
       }),
     },
-    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot, allShortcuts, confirmText, confirmTextTimeout, verifyChange }) => {
+    async ({ app, menuPath, list: listMode, shortcutOnly, search, timeout: retryTimeout, wait, screenshot, allShortcuts, confirmText, confirmTextTimeout, confirmGoneText, confirmGoneTextTimeout, verifyChange }) => {
       // Validate mutually exclusive modes
       const modes = [search && "search", listMode && "list", shortcutOnly && "shortcutOnly", allShortcuts && "allShortcuts"].filter(Boolean);
       if (modes.length > 1) {
@@ -187,6 +191,13 @@ export function registerMenuTools(server: McpServer) {
       if (verifyChange && (listMode || shortcutOnly || allShortcuts)) {
         const mode = listMode ? "list" : shortcutOnly ? "shortcutOnly" : "allShortcuts";
         return errorResult(`verifyChange only applies to click mode — in '${mode}' mode no UI change occurs.`);
+      }
+      if (confirmGoneText !== undefined && (listMode || shortcutOnly || allShortcuts)) {
+        const mode = listMode ? "list" : shortcutOnly ? "shortcutOnly" : "allShortcuts";
+        return errorResult(`confirmGoneText only applies to click mode — in '${mode}' mode no UI change occurs.`);
+      }
+      if (confirmGoneTextTimeout !== undefined && confirmGoneText === undefined) {
+        return errorResult("confirmGoneTextTimeout requires confirmGoneText — provide the text to wait for disappearance after clicking.");
       }
       if (search && menuPath.length > 0) {
         return errorResult("Cannot combine search with a non-empty menuPath — search finds the item across all menus and ignores menuPath. Either use search alone, or use menuPath alone if you know the exact path.");
@@ -474,11 +485,32 @@ return output`);
         if (!confirmInfo) confirmInfo = { confirmed: false };
       }
 
+      // confirmGoneText: poll AX tree until specified text disappears (post-click verification)
+      let confirmGoneInfo: { confirmGone: boolean; confirmGoneAfterMs?: number } | undefined;
+      if (confirmGoneText !== undefined) {
+        const confirmGoneScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: confirmGoneText, mode: "click",
+        });
+        const confirmGoneDeadline = Date.now() + (confirmGoneTextTimeout ?? 3000);
+        const confirmGoneMs = Date.now();
+        while (Date.now() < confirmGoneDeadline) {
+          await new Promise(r => setTimeout(r, 300));
+          const cgr = await execCommand("/usr/bin/osascript", ["-e", confirmGoneScript], { timeout: 5000 });
+          if (cgr.exitCode !== 0 || !cgr.stdout.trimEnd().startsWith("FOUND")) {
+            confirmGoneInfo = { confirmGone: true, confirmGoneAfterMs: Date.now() - confirmGoneMs };
+            break;
+          }
+        }
+        if (!confirmGoneInfo) confirmGoneInfo = { confirmGone: false };
+      }
+
       const extra = await afterAction(wait, screenshot);
       const shortcut = result.stdout.trim();
       const info: Record<string, unknown> = { clicked: menuPath.join(" > ") };
       if (shortcut) info.shortcut = shortcut;
       if (confirmInfo) info.confirmText = confirmInfo;
+      if (confirmGoneInfo) info.confirmGoneText = confirmGoneInfo;
       if (verifyChange && menuBeforeHash) {
         await new Promise(r => setTimeout(r, 300));
         const afterHash = await captureScreenHash();
