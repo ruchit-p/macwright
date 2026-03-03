@@ -3,7 +3,7 @@
 ## Objective
 Use MacWright MCP tools directly to verify every tool works, build real workflows, then improve the source based on what you discover. Commit improvements. Quality ratchet: once a tool is verified working, it stays working.
 
-## Current Iteration: 900
+## Current Iteration: 905
 ## Phase: Resilience + Polish (Phase 4-5) - active
 
 ## Verified Tools (Phase A - complete)
@@ -740,6 +740,11 @@ screenshot, get_screen_size, get_frontmost_app, list_windows, click, move_mouse,
 | 898 | native-ui.ts | **FEAT**: new `ax_read_table` tool — reads AXTable or AXOutline row data as structured arrays. Supports Finder list view, Settings device lists, Mail lists, etc. Returns headers + rows with column values. | Phase 3 |
 | 899 | system.ts | **FEAT**: new `navigate_system_pref(section)` tool — opens System Settings, Cmd+F search, polls AX for matching button, clicks it. Falls back to Enter. Phase 5 high-level workflow. | Phase 5 |
 | 900 | system.ts | **FEAT**: wait_for_ui `typeAfter`+`submitAfter` — after finding element, click it and type text. Handles Unicode via clipboard. submitAfter presses Enter. Eliminates round trip for "dialog → type" pattern. | Phase 3 |
+| 905 | Phase 3 verify | **TEST**: Web navigation using only screenshot + click + scroll (no safari_url after initial load). Opened HN → screenshot → click story at screenshot coords → navigated to external site → dismissed cookie dialog at screenshot coords → scroll_page. All PASS. Phase 3 complete. | Phase 3 |
+| 904 | native-ui.ts | **FEAT**: ax_read_table `findRow`+`clickRow` — search ALL rows for case-insensitive text match, returns {rowIndex, cx, cy, cells}; clickRow clicks the center. Enables "find process X and click it" without reading all rows first. | Phase 3 |
+| 903 | native-ui.ts | **FEAT**: ax_read_table `coords:true` — each row becomes {cx, cy, cells:[...]} with center screen coordinates for direct click. No extra round trips needed. | Phase 3 |
+| 902 | native-ui.ts | **FEAT**: ax_read_table deep fallback — scan first 500 AX elements of window when scroll-area patterns fail. Finds Activity Monitor process list (450 rows, 6 cols). Bounded to prevent hanging on huge trees. | Phase 3 |
+| 901 | native-ui.ts | **FIX**: ax_read_table — remove extra `tell process targetProc` block (buildAXProcessLine already opens tell). Had 3 tell blocks but only 2 end tells → "Expected end of script" error. Tested loops 896-900 via test-tool.cjs: all PASS (ax_read_table returns Finder outline 21 rows, navigate_system_pref opened Displays, wait_for_ui typeAfter typed Privacy, type_text fields batch cleared+typed Display, type_text fieldIndex:0 typed Privacy) | Phase 4 |
 
 ## Key Lessons
 

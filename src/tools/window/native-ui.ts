@@ -974,17 +974,18 @@ end tell`;
         tableIndex: z.number().int().min(0).optional().describe("0-based index to select among multiple tables. Default 0 (first table)."),
         maxRows: z.number().int().min(1).max(500).optional().describe("Maximum rows to return (default 50). Increase for large lists."),
         coords: z.boolean().optional().describe("If true, include cx/cy center coordinates for each row. Useful for clicking specific rows after reading. Default false."),
-        findRow: z.string().optional().describe("Search ALL rows for one containing this text (case-insensitive). Returns the matching row with coords. Use with clickRow:true to click it. Much faster than reading all rows then searching client-side."),
-        clickRow: z.boolean().optional().describe("When findRow matches, click the row center after finding it. Returns {clicked:true} in result."),
+        findRow: z.string().optional().describe("Search ALL rows for one containing this text (case-insensitive). Returns the matching row with coords. Use with clickRow/doubleClickRow/rightClickRow to act on it."),
+        clickRow: z.boolean().optional().describe("When findRow matches, single-click the row center. Returns {clicked:'single'} in result."),
+        doubleClickRow: z.boolean().optional().describe("When findRow matches, double-click the row center (opens items in most apps). Returns {clicked:'double'} in result."),
+        rightClickRow: z.boolean().optional().describe("When findRow matches, right-click the row center to open context menu. Returns {clicked:'right'} in result."),
         screenshot: z.boolean().optional().describe("If true, capture a screenshot after reading."),
       }),
     },
-    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, coords, findRow, clickRow, screenshot }) => {
+    async ({ app, window: windowIndex = 1, tableIndex = 0, maxRows = 50, coords, findRow, clickRow, doubleClickRow, rightClickRow, screenshot }) => {
       // Validate conflicting params
-      if (findRow && clickRow === undefined && !coords) {
-        // default: include coords when findRow is used (user needs coords to act on the row)
-      }
-      if (clickRow && !findRow) return errorResult("clickRow requires findRow — specify the text to search for.");
+      const clickModes = [clickRow, doubleClickRow, rightClickRow].filter(Boolean).length;
+      if (clickModes > 1) return errorResult("Cannot combine clickRow, doubleClickRow, rightClickRow — choose one click type.");
+      if ((clickRow || doubleClickRow || rightClickRow) && !findRow) return errorResult("clickRow/doubleClickRow/rightClickRow require findRow — specify the text to search for.");
       const appWarn = await activateApp(app);
       const processLine = buildAXProcessLine(app);
       const script = `
@@ -1207,14 +1208,22 @@ end tell`;
         const rowIndex = parseInt(lines[5] || "0", 10);
         const cellLine = lines[6] || "";
         const parsedCells = cellLine.split("\t").map(s => s.trim()).filter((_, i, a) => i < a.length - 1 || a[i] !== "");
+        let clickedMode: string | undefined;
         if (clickRow) {
           await execCommand("/usr/local/bin/cliclick", [`c:${cx},${cy}`], { timeout: 3000 });
+          clickedMode = "single";
+        } else if (doubleClickRow) {
+          await execCommand("/usr/local/bin/cliclick", [`dc:${cx},${cy}`], { timeout: 3000 });
+          clickedMode = "double";
+        } else if (rightClickRow) {
+          await execCommand("/usr/local/bin/cliclick", [`rc:${cx},${cy}`], { timeout: 3000 });
+          clickedMode = "right";
         }
         const extra = await afterAction(undefined, screenshot);
         const result: Record<string, unknown> = {
           kind, totalRows, found: true, rowIndex,
           cx, cy, cells: parsedCells,
-          ...(clickRow ? { clicked: true } : {}),
+          ...(clickedMode ? { clicked: clickedMode } : {}),
           ...(appWarn ? { appWarning: appWarn.trim() } : {}),
         };
         return textResult(JSON.stringify(result, null, 2), ...extra);
