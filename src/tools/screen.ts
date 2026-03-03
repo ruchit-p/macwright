@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { execCommand, textResult, errorResult } from "../utils/exec.js";
+import { execCommand, textResult, errorResult, getScreenshotScale } from "../utils/exec.js";
 
 export function registerScreenTools(server: McpServer) {
   server.registerTool(
@@ -75,7 +75,15 @@ JSON.stringify(out);
         { timeout: 5000 }
       );
       if (result.exitCode !== 0) return errorResult(`Failed to get screen size: ${result.stderr}`);
-      return textResult(result.stdout.trim());
+      // Parse result and add screenshotScale (screenshot coord → screen coord multiplier)
+      try {
+        const parsed = JSON.parse(result.stdout.trim()) as Record<string, unknown>;
+        const mainW = (parsed.width as number) ?? ((parsed.displays as Array<{width: number}>)?.[0]?.width) ?? 1280;
+        parsed.screenshotScale = parseFloat(getScreenshotScale([{ x: 0, y: 0, width: mainW, height: 0 }]).toFixed(3));
+        return textResult(JSON.stringify(parsed));
+      } catch {
+        return textResult(result.stdout.trim());
+      }
     }
   );
 }
