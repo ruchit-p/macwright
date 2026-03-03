@@ -641,6 +641,8 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("AX text field label/placeholder to focus before pressing the key. Finds the input field via Accessibility API and clicks it. Useful for pressing Delete/Return/arrows in a named field without a separate ax_click call. Example: field:'Search' then key:'delete' clears the Search field."),
         fieldIndex: z.number().int().min(0).optional()
           .describe("0-based index when multiple fields share the same label/placeholder. field:'Name', fieldIndex:1 targets the second 'Name' field."),
+        fieldRole: z.string().optional()
+          .describe("AX role filter when searching for the field (default: 'input' matches all text inputs). Use 'search' for AXSearchField only, 'textarea' for AXTextArea, 'text' for AXTextField."),
         window: z.number().int().min(1).optional()
           .describe("Window index (1-based) to search for the field in. Defaults to 1 (frontmost window). Use when an app has multiple windows with the same field labels."),
         windowTitle: z.string().optional()
@@ -654,7 +656,7 @@ export function registerKeyboardTools(server: McpServer) {
           .describe("If true, the 'at' x/y coordinates are in screenshot pixel space and will be automatically scaled to screen coordinates. With 'app', uses window-based scaling (screen_x = window.x + ss_x × window.width/1280)."),
       }),
     },
-    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, window: windowIndexRaw, windowTitle, at, screenshotCoords }) => {
+    async ({ key: rawKey, sequence, modifiers: rawModifiers, app, count, delay: keyDelay, wait, screenshot, clipboard, focusedElement, field, fieldIndex, fieldRole, window: windowIndexRaw, windowTitle, at, screenshotCoords }) => {
       // Validate conflicting params before any side effects
       if (sequence && sequence.length > 0 && rawKey) {
         return errorResult("Cannot use both 'key' and 'sequence'. Use 'sequence' for multi-step combos, or 'key' for a single keypress.");
@@ -699,7 +701,8 @@ export function registerKeyboardTools(server: McpServer) {
       // Find and click a named AX field to focus it before keypress
       if (field) {
         appWarn = await activateApp(app);
-        const fieldCk = axClickCacheKey(app, field, false, undefined, windowIndex, "input", fieldIndex);
+        const effectivePKFieldRole = fieldRole ?? "input";
+        const fieldCk = axClickCacheKey(app, field, false, undefined, windowIndex, effectivePKFieldRole, fieldIndex);
         const cachedField = getAXCacheEntry(fieldCk);
         let cx: number, cy: number;
         if (cachedField) {
@@ -707,9 +710,9 @@ export function registerKeyboardTools(server: McpServer) {
         } else {
           const findScript = buildAXFindScript({
             processLine: buildAXProcessLine(app),
-            text: field, roleFilter: "input", mode: "click", index: fieldIndex, window: windowIndex,
+            text: field, roleFilter: effectivePKFieldRole, mode: "click", index: fieldIndex, window: windowIndex,
           });
-          const r = await axRetryLoop(findScript, "press_key", { text: field, roleFilter: "input", app, retryTimeout: 3000 });
+          const r = await axRetryLoop(findScript, "press_key", { text: field, roleFilter: effectivePKFieldRole, app, retryTimeout: 3000 });
           if ("error" in r) {
             const diagSuffix = await axScanDiagnostic({ app, searchText: field });
             if (diagSuffix) {
