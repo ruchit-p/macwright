@@ -7,7 +7,7 @@ import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
-import { axTextExtractAS, buildAXProcessLine } from "./window/ax-helpers.js";
+import { axTextExtractAS, buildAXProcessLine, buildAXFindScript } from "./window/ax-helpers.js";
 import { wakeDisplay } from "../utils/capture.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
 
@@ -366,9 +366,13 @@ export function registerScreenshotTools(server: McpServer) {
           .describe("After parsing, right-click the best matching element (like clickAfter but right-click). Useful for opening context menus on visually-detected elements. Returns 'clickedElement'."),
         doubleClickAfter: z.string().optional()
           .describe("After parsing, double-click the best matching element (like clickAfter but double-click). Useful for opening files/apps in Finder or activating items. Returns 'clickedElement'."),
+        cropToElement: z.string().optional()
+          .describe("Crop the screenshot to the AX bounds of an element found by this label text. Runs a quick AX lookup, uses the element's bounding box as the region. Useful for focusing OmniParser on a specific UI section (toolbar, dialog, list). Cannot combine with x/y/width/height. Use cropPadding to add margin."),
+        cropPadding: z.number().int().min(0).optional()
+          .describe("Pixels of padding to add around the cropToElement bounds. Default 20px. Helps include border/shadow context around the target element."),
       }),
     },
-    async ({ app, window: windowIndex, display, x, y, width, height, screenshotCoords, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate, clickAfter, rightClickAfter, doubleClickAfter }) => {
+    async ({ app, window: windowIndex, display, x, y, width, height, screenshotCoords, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate, clickAfter, rightClickAfter, doubleClickAfter, cropToElement, cropPadding }) => {
       // Validate partial region — all 4 params must be provided together
       const regionParams = [x !== undefined, y !== undefined, width !== undefined, height !== undefined];
       if (regionParams.some(Boolean) && !regionParams.every(Boolean)) {
@@ -388,6 +392,38 @@ export function registerScreenshotTools(server: McpServer) {
       }
       if (screenshotCoords && x === undefined) {
         return errorResult("screenshotCoords requires x/y/width/height region params — it scales screenshot pixel coords to screen coords for region capture.");
+      }
+      if (cropToElement !== undefined && x !== undefined) {
+        return errorResult("Cannot combine cropToElement with x/y/width/height region — cropToElement auto-sets the region from the AX element's bounds. Use one or the other.");
+      }
+      if (cropToElement !== undefined && display !== undefined) {
+        return errorResult("Cannot combine cropToElement with display — cropToElement captures the element's area, not a whole display.");
+      }
+      // cropToElement: find element via AX, use its bounds as region
+      if (cropToElement !== undefined) {
+        if (app) await activateApp(app);
+        const findScript = buildAXFindScript({
+          processLine: buildAXProcessLine(app),
+          text: cropToElement,
+          mode: "click",
+        });
+        const findResult = await execCommand("/usr/bin/osascript", ["-e", findScript], { timeout: 5000 });
+        if (findResult.exitCode !== 0 || !findResult.stdout.startsWith("FOUND")) {
+          return errorResult(`cropToElement: element "${cropToElement}" not found in ${app ?? "frontmost app"}.`);
+        }
+        const lines = findResult.stdout.trimEnd().split("\n");
+        const ex = parseInt(lines[3], 10), ey = parseInt(lines[4], 10);
+        const ew = parseInt(lines[5], 10), eh = parseInt(lines[6], 10);
+        if (isNaN(ex) || isNaN(ey) || isNaN(ew) || isNaN(eh)) {
+          return errorResult(`cropToElement: element "${cropToElement}" found but coordinates missing.`);
+        }
+        const pad = cropPadding ?? 20;
+        const displays = await getAllDisplayBounds();
+        const mainDisplay = displays[0] ?? { x: 0, y: 0, width: 1728, height: 952 };
+        x = Math.max(mainDisplay.x, ex - pad);
+        y = Math.max(mainDisplay.y, ey - pad);
+        width = Math.min(ew + pad * 2, mainDisplay.width - (x - mainDisplay.x));
+        height = Math.min(eh + pad * 2, mainDisplay.height - (y - mainDisplay.y));
       }
       // Scale screenshot pixel coords to screen coords if requested
       if (screenshotCoords && x !== undefined && y !== undefined && width !== undefined && height !== undefined) {
