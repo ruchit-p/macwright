@@ -1,0 +1,25 @@
+services:
+  # Run smoke tests in Xvfb
+  test:
+    build: .
+    command: >
+      bash -c "
+        Xvfb :99 -screen 0 1920x1080x24 -ac +extension GLX +render -noreset &
+        sleep 1 &&
+        eval $$(dbus-launch --sh-syntax) &&
+        npm test
+      "
+
+  # Interactive shell for debugging
+  shell:
+    build: .
+    command: >
+      bash -c "
+        Xvfb :99 -screen 0 1920x1080x24 -ac +extension GLX +render -noreset &
+        sleep 1 &&
+        eval $$(dbus-launch --sh-syntax) &&
+        echo 'Xvfb running on :99. Tools: xdotool, xclip, wmctrl, import, xterm' &&
+        bash
+      "
+    stdin_open: true
+    tty: true
