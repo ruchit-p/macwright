@@ -624,7 +624,24 @@ JSON.stringify(o);
       const extra = await afterAction(undefined, screenshot);
       let winInfo: Record<string, unknown> = {};
       try { winInfo = JSON.parse(result.stdout.trim()); } catch { /* use empty */ }
-      return textResult(JSON.stringify({ resized: app, requested: { x: cx, y: cy, width: cw, height: ch }, ...winInfo }), ...extra);
+      const requested = { x: cx, y: cy, width: cw, height: ch };
+      const actualBounds = winInfo.bounds as typeof requested | undefined;
+      const constrained = actualBounds !== undefined && (
+        actualBounds.x !== requested.x ||
+        actualBounds.y !== requested.y ||
+        actualBounds.width !== requested.width ||
+        actualBounds.height !== requested.height
+      );
+      const constraintInfo = constrained ? {
+        constrained: true,
+        delta: {
+          x: actualBounds.x - requested.x,
+          y: actualBounds.y - requested.y,
+          width: actualBounds.width - requested.width,
+          height: actualBounds.height - requested.height,
+        },
+      } : {};
+      return textResult(JSON.stringify({ resized: app, requested, ...constraintInfo, ...winInfo }), ...extra);
     }
   );
 
