@@ -499,22 +499,44 @@ JSON.stringify(result);
         const [extra, winInfo] = await Promise.all([afterAction(undefined, screenshot), getWindowInfo(app)]);
         return textResult(JSON.stringify({ fullscreen, app, ...winInfo }), ...extra);
       }
-      // Get current bounds + display info in parallel (both are independent osascript calls)
+      // Get current bounds + display info in parallel (both are independent osascript calls).
+      // Use System Events / Accessibility for bounds reads too: application-level
+      // `tell application ... to get bounds` can hang for Finder and non-scriptable apps.
+      const appJson = JSON.stringify(app);
       const needsBounds = x === undefined || y === undefined || width === undefined || height === undefined;
       const needsScreen = half || third || quarter || maximize || center;
+      const boundsScript = `
+var se = Application('System Events');
+var procs = se.applicationProcesses.whose({name: ${appJson}});
+if (procs.length === 0) throw new Error('No running process named ' + ${appJson});
+var p = procs[0];
+var wins = p.windows();
+if (wins.length < ${winIdx}) throw new Error('No window ${winIdx} for ' + ${appJson} + ' (windowCount=' + wins.length + ')');
+var w = wins[${winIdx - 1}];
+var pos = w.position();
+var size = w.size();
+JSON.stringify({x: pos[0], y: pos[1], width: size[0], height: size[1]});
+`;
       const [boundsResult, screenInfo] = await Promise.all([
         needsBounds
-          ? execCommand("/usr/bin/osascript", ["-e", `tell application ${JSON.stringify(app)} to get bounds of window ${winIdx}`], { timeout: 3000 })
+          ? execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", boundsScript], { timeout: 3000 })
           : Promise.resolve(null),
         needsScreen ? getDisplayVisibleArea(display ?? 1) : Promise.resolve(null),
       ]);
       let cx = x ?? 0, cy = y ?? 0, cw = width ?? 800, ch = height ?? 600;
-      if (boundsResult?.exitCode === 0) {
-        const [bx, by, bx2, by2] = boundsResult.stdout.trim().split(", ").map(Number);
-        if (x === undefined) cx = bx;
-        if (y === undefined) cy = by;
-        if (width === undefined) cw = bx2 - bx;
-        if (height === undefined) ch = by2 - by;
+      if (boundsResult) {
+        if (boundsResult.exitCode !== 0) {
+          return errorResult(`Failed to read current ${app} window bounds: ${(boundsResult.stderr || boundsResult.stdout).trim()}`);
+        }
+        try {
+          const currentBounds = JSON.parse(boundsResult.stdout.trim());
+          if (x === undefined) cx = currentBounds.x;
+          if (y === undefined) cy = currentBounds.y;
+          if (width === undefined) cw = currentBounds.width;
+          if (height === undefined) ch = currentBounds.height;
+        } catch {
+          return errorResult(`Failed to parse current ${app} window bounds: ${boundsResult.stdout.trim()}`);
+        }
       }
       if (x !== undefined) cx = x;
       if (y !== undefined) cy = y;
@@ -569,23 +591,57 @@ JSON.stringify(result);
         cx = Math.round(screenInfo.x + (screenInfo.w - cw) / 2);
         cy = Math.round(menuBarH + (screenInfo.h - ch) / 2);
       }
-      // Single JXA call: set bounds + read back verification info (pid, bundleId, title, actual bounds)
-      const appJson = JSON.stringify(app);
-      const jxaScript = `var a=Application(${appJson});a.windows[${winIdx - 1}].bounds={x:${cx},y:${cy},width:${cw},height:${ch}};` +
-        `var o={};try{var se=Application('System Events');var p=se.processes[${appJson}];` +
-        `o.pid=p.unixId();}catch(e){}try{o.bundleId=p.bundleIdentifier();}catch(e){}` +
-        `try{o.title=a.windows[${winIdx - 1}].name();}catch(e){}` +
-        `try{o.bounds=a.windows[${winIdx - 1}].bounds();}catch(e){}JSON.stringify(o);`;
+      // Use System Events / Accessibility for resizing instead of application-level JXA.
+      // Many apps (including Finder in common states, Electron apps, and non-scriptable apps)
+      // either do not expose a stable `Application(app).windows[n].bounds` setter or can hang
+      // when it is touched. AX position/size is the same reliable window source used by
+      // list_windows/focus_window and works across native apps for agent control.
+      const jxaScript = `
+var se = Application('System Events');
+var procs = se.applicationProcesses.whose({name: ${appJson}});
+if (procs.length === 0) throw new Error('No running process named ' + ${appJson});
+var p = procs[0];
+var wins = p.windows();
+if (wins.length < ${winIdx}) throw new Error('No window ${winIdx} for ' + ${appJson} + ' (windowCount=' + wins.length + ')');
+var w = wins[${winIdx - 1}];
+w.position = [${cx}, ${cy}];
+w.size = [${cw}, ${ch}];
+var pos = w.position();
+var size = w.size();
+var o = { bounds: { x: pos[0], y: pos[1], width: size[0], height: size[1] } };
+try { o.pid = p.unixId(); } catch(e) {}
+try { o.bundleId = p.bundleIdentifier(); } catch(e) {}
+try { o.title = w.name(); } catch(e) {}
+try { o.windowCount = wins.length; } catch(e) {}
+JSON.stringify(o);
+`;
       const result = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", jxaScript], {
         timeout: 5000,
       });
       if (result.exitCode !== 0) {
-        return errorResult(`Failed to resize ${app} window: ${result.stderr}`);
+        return errorResult(`Failed to resize ${app} window: ${(result.stderr || result.stdout).trim()}`);
       }
       const extra = await afterAction(undefined, screenshot);
       let winInfo: Record<string, unknown> = {};
       try { winInfo = JSON.parse(result.stdout.trim()); } catch { /* use empty */ }
-      return textResult(JSON.stringify({ resized: app, requested: { x: cx, y: cy, width: cw, height: ch }, ...winInfo }), ...extra);
+      const requested = { x: cx, y: cy, width: cw, height: ch };
+      const actualBounds = winInfo.bounds as typeof requested | undefined;
+      const constrained = actualBounds !== undefined && (
+        actualBounds.x !== requested.x ||
+        actualBounds.y !== requested.y ||
+        actualBounds.width !== requested.width ||
+        actualBounds.height !== requested.height
+      );
+      const constraintInfo = constrained ? {
+        constrained: true,
+        delta: {
+          x: actualBounds.x - requested.x,
+          y: actualBounds.y - requested.y,
+          width: actualBounds.width - requested.width,
+          height: actualBounds.height - requested.height,
+        },
+      } : {};
+      return textResult(JSON.stringify({ resized: app, requested, ...constraintInfo, ...winInfo }), ...extra);
     }
   );
 

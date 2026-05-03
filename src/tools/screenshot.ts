@@ -8,7 +8,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { execCommand, activateApp, textResult, errorResult, getAllDisplayBounds, getScreenshotScale } from "../utils/exec.js";
 import { axTextExtractAS, buildAXProcessLine, buildAXFindScript } from "./window/ax-helpers.js";
-import { wakeDisplay } from "../utils/capture.js";
+import { afterAction, captureScreenHash, wakeDisplay } from "../utils/capture.js";
 import { isScreenLocked } from "../utils/screen-lock.js";
 
 // OmniParser server config
@@ -412,9 +412,15 @@ export function registerScreenshotTools(server: McpServer) {
           .describe("Skip this many elements before returning results (0-based). Use with limit for pagination. Example: offset:20, limit:20 returns elements 21-40."),
         sortBy: z.enum(["score", "position", "position-x"]).optional()
           .describe("Sort returned elements. 'score': OmniParser detection order (default). 'position': top-to-bottom reading order (y first, then x). 'position-x': left-to-right column order (x first, then y). Applied after filters, before limit/offset."),
+        verifyChange: z.boolean().optional()
+          .describe("When using clickAfter/rightClickAfter/doubleClickAfter, capture a screen hash before and after the click and return screenChanged:true/false. This is screen-based verification and does not depend on Accessibility labels."),
+        waitAfterClick: z.number().int().min(0).max(30000).optional()
+          .describe("Milliseconds to wait after clickAfter/rightClickAfter/doubleClickAfter before verifyChange and/or screenshotAfterClick. Useful for animations, menus, and app transitions."),
+        screenshotAfterClick: z.boolean().optional()
+          .describe("When using clickAfter/rightClickAfter/doubleClickAfter, include a screenshot after the click. Useful for visual verification in apps with poor Accessibility support."),
       }),
     },
-    async ({ app, window: windowIndex, display, x, y, width, height, screenshotCoords, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate, clickAfter, rightClickAfter, doubleClickAfter, cropToElement, cropPadding, limit: elemLimit, offset: elemOffset, sortBy }) => {
+    async ({ app, window: windowIndex, display, x, y, width, height, screenshotCoords, filter, text: textFilter, minTextLength, screenshot: includeScreenshot, tag, timeout, axAnnotate, clickAfter, rightClickAfter, doubleClickAfter, cropToElement, cropPadding, limit: elemLimit, offset: elemOffset, sortBy, verifyChange, waitAfterClick, screenshotAfterClick }) => {
       // Validate partial region — all 4 params must be provided together
       const regionParams = [x !== undefined, y !== undefined, width !== undefined, height !== undefined];
       if (regionParams.some(Boolean) && !regionParams.every(Boolean)) {
@@ -434,6 +440,9 @@ export function registerScreenshotTools(server: McpServer) {
       }
       if (screenshotCoords && x === undefined) {
         return errorResult("screenshotCoords requires x/y/width/height region params — it scales screenshot pixel coords to screen coords for region capture.");
+      }
+      if ((verifyChange || waitAfterClick !== undefined || screenshotAfterClick) && !clickAfter && !rightClickAfter && !doubleClickAfter) {
+        return errorResult("verifyChange, waitAfterClick, and screenshotAfterClick require clickAfter, rightClickAfter, or doubleClickAfter — they verify the visual result of a screen-parse click.");
       }
       if (cropToElement !== undefined && x !== undefined) {
         return errorResult("Cannot combine cropToElement with x/y/width/height region — cropToElement auto-sets the region from the AX element's bounds. Use one or the other.");
@@ -648,6 +657,8 @@ export function registerScreenshotTools(server: McpServer) {
         const clickTarget = clickAfter ?? rightClickAfter ?? doubleClickAfter;
         let clickedElement: Record<string, unknown> | null = null;
         let clickWarning: string | undefined;
+        let clickScreenChanged: boolean | undefined;
+        let afterClickExtra: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];
         let actualClickX = 0, actualClickY = 0;
         if (clickMode && clickTarget) {
           if ([clickAfter, rightClickAfter, doubleClickAfter].filter(Boolean).length > 1) {
@@ -683,7 +694,21 @@ export function registerScreenshotTools(server: McpServer) {
               actualClickX = Math.round(b.x + b.width / 2);
               actualClickY = Math.round(b.y + b.height * 0.3);
             }
-            await execCommand("cliclick", [`${clickMode}:${actualClickX},${actualClickY}`]);
+            const beforeClickHash = verifyChange ? await captureScreenHash() : "";
+            const clickResult = await execCommand("cliclick", [`${clickMode}:${actualClickX},${actualClickY}`]);
+            if (clickResult.exitCode !== 0) {
+              return errorResult(`screen_parse ${clickMode} click failed: ${clickResult.stderr}`);
+            }
+            if (waitAfterClick !== undefined) {
+              await new Promise((r) => setTimeout(r, waitAfterClick));
+            }
+            if (verifyChange && beforeClickHash) {
+              const afterClickHash = await captureScreenHash();
+              clickScreenChanged = afterClickHash !== "" && afterClickHash !== beforeClickHash;
+            }
+            if (screenshotAfterClick) {
+              afterClickExtra = await afterAction(undefined, true);
+            }
           } else {
             clickWarning = `No element matching "${clickTarget}" found in parsed results (${elements.length} elements checked)`;
           }
@@ -715,7 +740,11 @@ export function registerScreenshotTools(server: McpServer) {
         if (hasRegion) output.region = app ? { app, x, y, width, height } : { x, y, width, height };
         if (displayBounds) output.display = { number: display, ...displayBounds };
         if (filter !== "all" || textFilter) output.totalUnfiltered = totalBefore;
-        if (clickedElement) output.clickedElement = { clickedAt: { x: actualClickX, y: actualClickY }, label: clickedElement.label ?? clickedElement.caption ?? clickedElement.nearbyText ?? clickedElement.axLabel };
+        if (clickedElement) output.clickedElement = {
+          clickedAt: { x: actualClickX, y: actualClickY },
+          label: clickedElement.label ?? clickedElement.caption ?? clickedElement.nearbyText ?? clickedElement.axLabel,
+          ...(clickScreenChanged !== undefined ? { screenChanged: clickScreenChanged } : {}),
+        };
         if (clickWarning) output.clickWarning = clickWarning;
 
         const content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];
@@ -727,6 +756,8 @@ export function registerScreenshotTools(server: McpServer) {
         if (result.annotatedImage) {
           content.push({ type: "image" as const, data: result.annotatedImage, mimeType: "image/png" });
         }
+        // Include post-click screenshot after parse/annotated images so callers can verify the final UI state.
+        content.push(...afterClickExtra);
         content.push({ type: "text" as const, text: JSON.stringify(output, null, 2) });
         return { content };
       } catch (e) {
