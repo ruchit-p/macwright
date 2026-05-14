@@ -69,8 +69,11 @@ function runTest() {
           done = true;
           const elapsed = Date.now() - start;
           const isError = j.result?.isError || j.error;
-          if (isError) {
-            console.log(`FAIL: ${toolName} (${elapsed}ms)`);
+          const outputText = JSON.stringify(j.result ?? j.error ?? "");
+          const hasInvalidObjectString = outputText.includes("[object Ref]") || outputText.includes("[object Object]");
+          if (isError || hasInvalidObjectString) {
+            const reason = hasInvalidObjectString ? "invalid object string in output" : "tool error";
+            console.log(`FAIL: ${toolName} (${elapsed}ms) - ${reason}`);
             failed++;
           } else {
             console.log(`PASS: ${toolName} (${elapsed}ms)`);

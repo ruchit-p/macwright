@@ -28,6 +28,31 @@ brew install cliclick
 
 Then grant **Accessibility** permission to your terminal in System Settings > Privacy & Security > Accessibility.
 
+## Configure with Hermes Agent
+
+MacWright works well as an on-demand MCP server for Hermes. For regular daily use, the lightest-weight pattern is to call it through `mcporter` when you need desktop control instead of loading all 72 MacWright tool schemas into every Hermes conversation.
+
+```bash
+# List tools and schemas
+npx -y mcporter list --stdio "node $(pwd)/dist/index.js" --name macwright --schema --output json
+
+# Call a tool
+npx -y mcporter call --stdio "node $(pwd)/dist/index.js" --name macwright get_screen_size --args '{}' --output json
+npx -y mcporter call --stdio "node $(pwd)/dist/index.js" --name macwright screenshot --args '{"format":"jpg","maxWidth":1280}' --output json
+```
+
+If you do want MacWright loaded as a native Hermes MCP server, add:
+
+```yaml
+mcp_servers:
+  macwright:
+    command: "node"
+    args: ["/absolute/path/to/macwright/dist/index.js"]
+    timeout: 30
+```
+
+Then restart Hermes so MCP tools are rediscovered.
+
 ## Configure with Claude Desktop
 
 Paste into `~/Library/Application Support/Claude/claude_desktop_config.json`:
@@ -49,8 +74,9 @@ Paste into `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 | Permission | Tools | How to Grant |
 |------------|-------|-------------|
-| Accessibility | click, type_text, press_key, drag, scroll, ax_click, read_ui | System Settings > Privacy & Security > Accessibility → add your terminal. `npm run setup` opens this page automatically. |
-| (none required) | screenshot, clipboard, windows, safari_url, applescript | Works out of the box |
+| Accessibility | click, type_text, press_key, drag, scroll, ax_click, read_ui, focus/resize window | System Settings > Privacy & Security > Accessibility → add your terminal/agent app. `npm run setup` opens this page automatically. |
+| Screen Recording | screenshot, screen_parse, screenshotAfterClick, wait_for_change, visual verification | System Settings > Privacy & Security > Screen Recording → add your terminal/agent app, then restart it. |
+| Input Monitoring / Automation prompts | Some keyboard events, Apple Events, and target-app control paths | macOS may prompt the first time a controlling app sends events or Apple Events to another app. Approve the prompt and restart the controlling app if needed. |
 | Safari > Allow JavaScript from Apple Events | safari_js tools | Safari > Settings > Advanced > enable developer features, then Safari > Develop > Allow JavaScript from Apple Events |
 
 ## Tools
@@ -553,10 +579,28 @@ src/
 ## Testing
 
 ```bash
-npm test   # runs smoke suite (22 non-Safari tools)
+npm run ci       # build + schema checks; safe for GitHub Actions
+npm test         # local smoke suite for real macOS desktop automation
+./setup.sh --doctor
 ```
 
-All tools verified on Apple Silicon Mac (M-series), screen resolution 1728x952. Safari-specific tools require "Allow JavaScript from Apple Events" in Safari developer settings.
+`npm test` intentionally exercises real mouse, keyboard, screenshot, clipboard, window, AppleScript, and shell tools, so run it on a Mac where you are comfortable letting the test briefly move/click the mouse. Safari-specific tools require "Allow JavaScript from Apple Events" in Safari developer settings.
+
+All tools verified locally on Apple Silicon Mac. The schema CI is designed to catch MCP registration/schema regressions without requiring GitHub Actions to grant macOS TCC permissions.
+
+## Release checklist
+
+Before making a public GitHub release:
+
+1. `npm run ci`
+2. `npm test`
+3. `./setup.sh --doctor`
+4. Dogfood a few real MCP calls through mcporter:
+   ```bash
+   npx -y mcporter call --stdio "node $(pwd)/dist/index.js" --name macwright get_screen_size --args '{}' --output json
+   npx -y mcporter call --stdio "node $(pwd)/dist/index.js" --name macwright screenshot --args '{"format":"jpg","maxWidth":800}' --output json
+   ```
+5. Confirm README install/config snippets match the current absolute path and tool behavior.
 
 ## Contributing
 
