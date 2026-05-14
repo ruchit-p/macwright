@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build-and-schema:
+    name: Build and MCP schema checks
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and schema test
+        run: npm run ci
+
+      - name: Verify package metadata
+        run: node -e "const p=require('./package.json'); for (const k of ['name','version','description','license','repository']) if (!p[k]) throw new Error('missing '+k); console.log(p.name, p.version)"

@@ -33,16 +33,23 @@ type AXHitInfo = { app?: string; role?: string; title?: string; value?: string; 
 async function axHitTest(x: number, y: number): Promise<AXHitInfo | null> {
   try {
     const script = `ObjC.import('AppKit');ObjC.import('ApplicationServices');` +
+      `function attr(el,name){var r=Ref();var err=$.AXUIElementCopyAttributeValue(el,name,r);` +
+      `if(err!==0||r[0]===undefined||r[0]===null)return undefined;` +
+      `var v=ObjC.unwrap(r[0]);` +
+      `if(v===null||v===undefined)return undefined;` +
+      `if(typeof v==='string'||typeof v==='number'||typeof v==='boolean')return String(v);` +
+      `if(v.js!==undefined&&(typeof v.js==='string'||typeof v.js==='number'||typeof v.js==='boolean'))return String(v.js);` +
+      `return undefined;}` +
       `var el=$.AXUIElementCreateSystemWide();var ref=Ref();` +
       `$.AXUIElementCopyElementAtPosition(el,${x},${y},ref);` +
       `var hit=ref[0];if(hit){var pid=Ref();$.AXUIElementGetPid(hit,pid);` +
       `var app=$.NSRunningApplication.runningApplicationWithProcessIdentifier(pid[0]);` +
       `var o={app:app.localizedName.js};` +
-      `var r=Ref();$.AXUIElementCopyAttributeValue(hit,$.kAXRoleAttribute,r);o.role=ObjC.unwrap(r[0])||'';` +
-      `var t=Ref();$.AXUIElementCopyAttributeValue(hit,$.kAXTitleAttribute,t);var tv=ObjC.unwrap(t[0]);if(tv)o.title=tv;` +
-      `var v=Ref();$.AXUIElementCopyAttributeValue(hit,$.kAXValueAttribute,v);var vv=ObjC.unwrap(v[0]);if(vv!==null&&vv!==undefined)o.value=String(vv);` +
-      `var d=Ref();$.AXUIElementCopyAttributeValue(hit,'AXDescription',d);var dd=ObjC.unwrap(d[0]);if(dd)o.description=dd;` +
-      `var h=Ref();$.AXUIElementCopyAttributeValue(hit,'AXHelp',h);var hh=ObjC.unwrap(h[0]);if(hh)o.help=hh;` +
+      `var role=attr(hit,$.kAXRoleAttribute);if(role)o.role=role;` +
+      `var title=attr(hit,$.kAXTitleAttribute);if(title)o.title=title;` +
+      `var value=attr(hit,$.kAXValueAttribute);if(value)o.value=value;` +
+      `var desc=attr(hit,'AXDescription');if(desc)o.description=desc;` +
+      `var help=attr(hit,'AXHelp');if(help)o.help=help;` +
       `JSON.stringify(o)}else{'null'}`;
     const r = await execCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout: 3000 });
     if (r.exitCode === 0 && r.stdout.trim() !== "null") return JSON.parse(r.stdout.trim());
