@@ -1,6 +1,8 @@
 # MacWright
 
-MCP server for macOS desktop control. 72 tools for screenshots, mouse, keyboard, scroll, clipboard, windows, native UI automation via Accessibility API, Safari browser automation, shell commands, and more — all tested on real hardware with measured timing.
+MacWright is an MCP server for reliable native macOS desktop control from AI agents. It exposes 72 tools for screenshots, mouse, keyboard, scroll, clipboard, window management, native UI automation via the Accessibility API, Safari browser automation, AppleScript, shell commands, and visual UI parsing.
+
+Use it when you want Hermes Agent, Claude Desktop, or another MCP client to operate a Mac like a careful power user: read the UI, choose the most semantic control path, act, and verify the result.
 
 ## Requirements
 
@@ -8,6 +10,18 @@ MCP server for macOS desktop control. 72 tools for screenshots, mouse, keyboard,
 - Node.js >= 18
 - [cliclick](https://github.com/BlueM/cliclick) (`brew install cliclick`)
 - Optional: [OmniParser](https://github.com/microsoft/OmniParser) server on port 8650 for `screen_parse`
+
+## How agents should use MacWright
+
+Prefer the highest-level reliable interface before falling back to coordinates:
+
+1. **Safari/web pages:** use `page_snapshot`, `find_element`, `click_element`, `fill_form`, and wait tools.
+2. **Native apps with Accessibility support:** use `read_ui`, then `ax_click` or `ax_action`.
+3. **Visual fallback:** use `screenshot` or `screen_parse`, then click/type with verification.
+4. **Raw input:** use mouse, keyboard, and clipboard tools only when semantic tools are unavailable.
+5. **Always verify:** use `wait_for_ui`, `wait_for_change`, `screenshot`, `screenshotAfterClick`, or `verifyChange` after important actions.
+
+Coordinates passed to mouse tools are **logical macOS screen coordinates**. If you are clicking based on a downscaled screenshot returned by MacWright, pass `screenshotCoords: true` so MacWright scales them back to logical screen coordinates.
 
 ## Installation
 
@@ -30,28 +44,20 @@ Then grant **Accessibility** permission to your terminal in System Settings > Pr
 
 ## Configure with Hermes Agent
 
-MacWright works well as an on-demand MCP server for Hermes. For regular daily use, the lightest-weight pattern is to call it through `mcporter` when you need desktop control instead of loading all 72 MacWright tool schemas into every Hermes conversation.
-
-```bash
-# List tools and schemas
-npx -y mcporter list --stdio "node $(pwd)/dist/index.js" --name macwright --schema --output json
-
-# Call a tool
-npx -y mcporter call --stdio "node $(pwd)/dist/index.js" --name macwright get_screen_size --args '{}' --output json
-npx -y mcporter call --stdio "node $(pwd)/dist/index.js" --name macwright screenshot --args '{"format":"jpg","maxWidth":1280}' --output json
-```
-
-If you do want MacWright loaded as a native Hermes MCP server, add:
+Add MacWright to `~/.hermes/config.yaml` and restart Hermes:
 
 ```yaml
 mcp_servers:
   macwright:
     command: "node"
     args: ["/absolute/path/to/macwright/dist/index.js"]
-    timeout: 30
+    timeout: 120
+    connect_timeout: 30
 ```
 
-Then restart Hermes so MCP tools are rediscovered.
+Then ask Hermes to use the `mcp_macwright_*` tools. On macOS, grant Accessibility and Screen Recording permissions to the app or service that launches Hermes/MacWright, then restart that app after changing permissions.
+
+`npm run setup` prints a ready-to-copy MCP config with the absolute `dist/index.js` path.
 
 ## Configure with Claude Desktop
 
@@ -72,12 +78,21 @@ Paste into `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ## Permissions
 
-| Permission | Tools | How to Grant |
-|------------|-------|-------------|
-| Accessibility | click, type_text, press_key, drag, scroll, ax_click, read_ui, focus/resize window | System Settings > Privacy & Security > Accessibility → add your terminal/agent app. `npm run setup` opens this page automatically. |
-| Screen Recording | screenshot, screen_parse, screenshotAfterClick, wait_for_change, visual verification | System Settings > Privacy & Security > Screen Recording → add your terminal/agent app, then restart it. |
-| Input Monitoring / Automation prompts | Some keyboard events, Apple Events, and target-app control paths | macOS may prompt the first time a controlling app sends events or Apple Events to another app. Approve the prompt and restart the controlling app if needed. |
-| Safari > Allow JavaScript from Apple Events | safari_js tools | Safari > Settings > Advanced > enable developer features, then Safari > Develop > Allow JavaScript from Apple Events |
+macOS privacy permissions are enforced by TCC and cannot be bypassed silently by scripts. Grant permissions to the **controlling app that launches MacWright**, for example Hermes runner, Claude Desktop, Terminal, iTerm, or Ghostty. Restart that app after changing permissions.
+
+| Permission | Needed for | How to grant |
+|------------|------------|--------------|
+| Accessibility | mouse, keyboard, scroll, drag, `read_ui`, `ax_click`, window focus/resize, System Events UI reads | System Settings > Privacy & Security > Accessibility |
+| Screen Recording | `screenshot`, `screen_parse`, `wait_for_change`, visual verification | System Settings > Privacy & Security > Screen Recording |
+| Automation prompts | AppleScript, System Events, app-specific control, Safari automation | macOS prompts when first used; approve the controlling app |
+| Input Monitoring | may be requested for keyboard/input events on some systems | System Settings > Privacy & Security > Input Monitoring |
+| Safari JavaScript from Apple Events | `safari_js` and DOM automation helpers | Safari > Settings > Advanced > enable developer features, then Safari > Develop > Allow JavaScript from Apple Events |
+
+Run `./setup.sh --doctor` to check the current controlling app. Run `./setup.sh --open-settings` to open the relevant Privacy panes.
+
+## Safety note
+
+MacWright can control your desktop and includes powerful tools such as `run_shell` and `run_applescript`. Treat it like local admin automation. Do not expose the stdio server over an unauthenticated network bridge, and only connect it to MCP clients you trust. See [SECURITY.md](SECURITY.md).
 
 ## Tools
 
@@ -579,28 +594,10 @@ src/
 ## Testing
 
 ```bash
-npm run ci       # build + schema checks; safe for GitHub Actions
-npm test         # local smoke suite for real macOS desktop automation
-./setup.sh --doctor
+npm test   # runs smoke suite (22 non-Safari tools)
 ```
 
-`npm test` intentionally exercises real mouse, keyboard, screenshot, clipboard, window, AppleScript, and shell tools, so run it on a Mac where you are comfortable letting the test briefly move/click the mouse. Safari-specific tools require "Allow JavaScript from Apple Events" in Safari developer settings.
-
-All tools verified locally on Apple Silicon Mac. The schema CI is designed to catch MCP registration/schema regressions without requiring GitHub Actions to grant macOS TCC permissions.
-
-## Release checklist
-
-Before making a public GitHub release:
-
-1. `npm run ci`
-2. `npm test`
-3. `./setup.sh --doctor`
-4. Dogfood a few real MCP calls through mcporter:
-   ```bash
-   npx -y mcporter call --stdio "node $(pwd)/dist/index.js" --name macwright get_screen_size --args '{}' --output json
-   npx -y mcporter call --stdio "node $(pwd)/dist/index.js" --name macwright screenshot --args '{"format":"jpg","maxWidth":800}' --output json
-   ```
-5. Confirm README install/config snippets match the current absolute path and tool behavior.
+All tools verified on Apple Silicon Mac (M-series), screen resolution 1728x952. Safari-specific tools require "Allow JavaScript from Apple Events" in Safari developer settings.
 
 ## Contributing
 

@@ -234,6 +234,7 @@ fi
 
 step "MCP configuration"
 cat <<JSON
+Claude Desktop / generic MCP clients:
 {
   "mcpServers": {
     "macwright": {
@@ -242,6 +243,14 @@ cat <<JSON
     }
   }
 }
+
+Hermes Agent (~/.hermes/config.yaml):
+mcp_servers:
+  macwright:
+    command: "node"
+    args: ["${SCRIPT_DIR}/dist/index.js"]
+    timeout: 120
+    connect_timeout: 30
 JSON
 
 echo ""

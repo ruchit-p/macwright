@@ -1,36 +1,30 @@
 # Security Policy
 
-MacWright is local-first macOS automation software. It does not require a hosted service, but it can control your desktop, read UI state, take screenshots, access the clipboard, and run shell commands when an MCP client invokes those tools.
+MacWright is powerful local automation software. It can move the mouse, type, read UI state, inspect the clipboard, run AppleScript, and execute shell commands.
 
-## Supported versions
+## Threat model
 
-Until the project reaches 1.0, security fixes target the latest `main` branch.
+MacWright is designed for local stdio MCP use by a trusted agent or MCP client on your Mac. Do not expose it over an unauthenticated network transport or connect it to untrusted model/tool-routing infrastructure.
 
-## Reporting a vulnerability
+## Permissions
 
-Please report security issues privately instead of opening a public issue with exploit details.
+macOS permissions must be granted manually to the controlling app that launches MacWright. This may be Terminal, iTerm, Ghostty, Claude Desktop, Hermes Agent, or another launcher. Required permissions depend on the tools you use:
 
-- Preferred: use GitHub private vulnerability reporting if it is enabled for this repository; otherwise email the maintainer listed in the GitHub profile for this repository.
-- Include: affected commit/version, macOS version, steps to reproduce, impact, and whether the issue requires local user approval/TCC permissions.
+- Accessibility for mouse, keyboard, window, and Accessibility API control.
+- Screen Recording for screenshots and visual verification.
+- Automation prompts for AppleScript/System Events/app control.
+- Input Monitoring may be requested by macOS for keyboard input.
 
-## Security model
+After changing permissions, restart the controlling app.
 
-MacWright assumes:
+## Reporting vulnerabilities
 
-- The user intentionally configured an MCP client to launch MacWright.
-- macOS TCC permissions are granted manually by the user to the controlling app.
-- MCP clients and models are trusted to request tools on the user's behalf.
+Please open a private GitHub security advisory if available, or contact the maintainer directly before public disclosure. Include reproduction steps, affected version/commit, and the expected impact.
 
-MacWright does not try to bypass macOS permissions. If Accessibility, Screen Recording, Automation, or Safari JavaScript-from-Apple-Events permissions are missing, tools should fail or return guidance rather than silently escalating.
+## Operational guidance
 
-## High-risk tools
-
-These tools can have broad local effects and should be exposed only to trusted MCP clients:
-
-- `run_shell`
-- `run_applescript`
-- Mouse/keyboard tools such as `click`, `type_text`, `press_key`, `drag`
-- Screenshot and screen parsing tools
-- Clipboard tools
-
-For safer deployments, configure your MCP client or agent policy to require approval before high-impact tool calls.
+- Connect only trusted MCP clients.
+- Review agent prompts before allowing destructive actions.
+- Avoid running MacWright with elevated privileges.
+- Do not store secrets in prompts, shell history, or MCP configuration.
+- Be especially careful with `run_shell`, `run_applescript`, clipboard tools, and file-dialog automation.

@@ -15,23 +15,48 @@ function runCommand(
     const child = spawn(shellBin, ["-c", command], {
       cwd: opts.cwd,
       env: opts.env ? { ...process.env, ...opts.env } : process.env,
+      detached: true,
     });
 
     let stdout = "";
     let stderr = "";
     let timedOut = false;
+    let settled = false;
+
+    const finish = (value: { stdout: string; stderr: string; exitCode: number; timedOut: boolean }) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
 
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill("SIGTERM");
+      try {
+        process.kill(-child.pid!, "SIGTERM");
+      } catch {
+        child.kill("SIGTERM");
+      }
+      setTimeout(() => {
+        try { process.kill(-child.pid!, "SIGKILL"); } catch { /* already exited */ }
+      }, 1000).unref();
+      finish({ stdout, stderr, exitCode: 124, timedOut });
     }, opts.timeout);
 
     child.stdout.on("data", (d: Buffer) => { stdout += d.toString(); });
     child.stderr.on("data", (d: Buffer) => { stderr += d.toString(); });
 
+    child.on("error", (err) => {
+      finish({
+        stdout,
+        stderr: `${stderr}${stderr ? "\n" : ""}Failed to start shell ${shellBin}: ${err.message}`,
+        exitCode: 127,
+        timedOut: false,
+      });
+    });
+
     child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({ stdout, stderr, exitCode: code ?? 1, timedOut });
+      finish({ stdout, stderr, exitCode: code ?? 1, timedOut });
     });
 
     if (opts.input !== undefined) {
@@ -142,7 +167,9 @@ export function registerShellTools(server: McpServer) {
       const shellBin = shellPath || "/bin/zsh";
       // Expand tilde in cwd (Node spawn does not expand ~ automatically)
       const resolvedCwd = cwd?.startsWith("~/") ? homedir() + cwd.slice(1) : cwd === "~" ? homedir() : cwd;
-      // Background mode: start process detached and return PID immediately
+      // Background mode: start process detached and return PID immediately.
+      // Wait one event-loop turn so spawn errors (for example, missing shell) can be
+      // reported as MCP errors instead of becoming unhandled ChildProcess errors.
       if (background) {
         const child = spawn(shellBin, ["-c", command], {
           cwd: resolvedCwd,
@@ -150,6 +177,19 @@ export function registerShellTools(server: McpServer) {
           detached: true,
           stdio: "ignore",
         });
+        const spawnError = await new Promise<Error | null>((resolve) => {
+          let settled = false;
+          const finish = (err: Error | null) => {
+            if (settled) return;
+            settled = true;
+            resolve(err);
+          };
+          child.once("error", finish);
+          setImmediate(() => finish(null));
+        });
+        if (spawnError) {
+          return errorResult(`Failed to start background shell ${shellBin}: ${spawnError.message}`);
+        }
         child.unref();
         return textResult(JSON.stringify({ background: true, pid: child.pid, command }));
       }
