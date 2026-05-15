@@ -42,6 +42,10 @@ npx -y mcporter call --stdio "node $(pwd)/dist/index.js" --name macwright resize
 npx -y mcporter call --stdio "node $(pwd)/dist/index.js" --name macwright resize_window --args '{"app":"DefinitelyNotARealAppXYZ","x":1}' --output json
 ```
 
+## Community standards
+
+By participating in this project, you agree to follow the `CODE_OF_CONDUCT.md`.
+
 ## Coding guidelines
 
 - Keep changes surgical and easy to review.
