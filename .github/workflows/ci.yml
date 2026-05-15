@@ -18,15 +18,7 @@ jobs:
       - run: npm run build
       - run: npm run test:schema
 
-  macos-native-smoke:
-    runs-on: macos-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm run test:macos-smoke
+  # Native desktop smoke tests are intentionally not run in GitHub-hosted CI.
+  # They require macOS TCC approvals (Accessibility, Screen Recording, input
+  # automation) that Actions runners cannot grant reliably. Run locally before
+  # releases with: npm run test:macos-smoke && ./setup.sh --doctor
