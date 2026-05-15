@@ -1,7 +1,7 @@
 torch
 torchvision
 easyocr
-transformers>=4.45,<5
+transformers>=5.8.1,<6
 ultralytics==8.3.70
 supervision==0.18.0
 opencv-python
