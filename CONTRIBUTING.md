@@ -39,3 +39,7 @@ Please include:
 - Commands run and results.
 - Whether native macOS smoke testing was performed.
 - Screenshots or logs for UI behavior changes when useful.
+
+## Community standards
+
+By participating in this project, you agree to follow the `CODE_OF_CONDUCT.md`.
