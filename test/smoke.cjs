@@ -4,6 +4,11 @@
 const { spawn } = require("child_process");
 const path = require("path");
 
+if (process.platform !== "darwin" && process.env.MACWRIGHT_RUN_NATIVE_SMOKE !== "1") {
+  console.log("SKIP: native smoke tests require macOS permissions. Run `npm run test:macos-smoke` on a configured Mac.");
+  process.exit(0);
+}
+
 const TOOLS = [
   // Core
   ["screenshot", {}],

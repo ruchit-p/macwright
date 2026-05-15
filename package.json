@@ -1,7 +1,7 @@
 {
   "name": "macwright",
   "version": "0.1.0",
-  "description": "MCP server for macOS desktop control",
+  "description": "MCP server for reliable native macOS desktop control from AI agents",
   "license": "MIT",
   "author": "Ruchit Patel",
   "repository": {
@@ -12,9 +12,12 @@
     "mcp",
     "macos",
     "automation",
+    "desktop-control",
     "accessibility",
     "safari",
-    "applescript"
+    "applescript",
+    "ai-agents",
+    "hermes-agent"
   ],
   "engines": {
     "node": ">=18"
@@ -28,11 +31,13 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "setup": "bash setup.sh",
-    "test": "node test/smoke.cjs",
-    "test:schema": "node test/screen-parse-schema.cjs",
-    "ci": "npm run build && npm run test:schema",
+    "test": "npm run test:schema && npm run test:smoke",
     "omniparser:setup": "cd omniparser && ./setup.sh",
-    "omniparser:start": "cd omniparser && ./start.sh"
+    "omniparser:start": "cd omniparser && ./start.sh",
+    "test:schema": "node test/schema.cjs",
+    "test:smoke": "node test/smoke.cjs",
+    "test:macos-smoke": "MACWRIGHT_RUN_NATIVE_SMOKE=1 node test/smoke.cjs",
+    "prepack": "npm run build && npm run test:schema"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
@@ -41,5 +46,27 @@
   "devDependencies": {
     "@types/node": "^22.13.4",
     "typescript": "^5.7.3"
-  }
+  },
+  "homepage": "https://github.com/ruchit-p/macwright#readme",
+  "bugs": {
+    "url": "https://github.com/ruchit-p/macwright/issues"
+  },
+  "packageManager": "npm@10.9.4",
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "setup.sh",
+    "omniparser/README.md",
+    "omniparser/server.py",
+    "omniparser/start.sh",
+    "omniparser/setup.sh",
+    "omniparser/requirements.txt",
+    "omniparser/util/"
+  ]
 }
