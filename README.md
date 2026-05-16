@@ -4,6 +4,17 @@ MacWright is an MCP server for reliable native macOS desktop control from AI age
 
 Use it when you want Hermes Agent, Claude Desktop, or another MCP client to operate a Mac like a careful power user: read the UI, choose the most semantic control path, act, and verify the result.
 
+## Demo
+
+[Watch the MacWright demo](Macwright%20Demo.mp4) to see MacWright control a real macOS desktop through MCP.
+
+The demo shows the core workflow MacWright is built for:
+
+- Inspecting the live screen and native app state.
+- Choosing actions through semantic UI tools before falling back to coordinates.
+- Driving mouse, keyboard, window, and app interactions on macOS.
+- Verifying changes after actions instead of assuming the desktop responded.
+
 ## Requirements
 
 - macOS (tested on Apple Silicon)
