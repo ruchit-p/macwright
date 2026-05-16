@@ -1,4 +1,5 @@
 import { execFile as execFileCb } from "node:child_process";
+import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFileCb);
@@ -118,13 +119,28 @@ export function getScreenshotScale(displays: DisplayBounds[]): number {
   return w / Math.min(w, 1280);
 }
 
+const COMMAND_FALLBACK_PATHS: Record<string, string[]> = {
+  cliclick: ["/opt/homebrew/bin/cliclick", "/usr/local/bin/cliclick"],
+};
+
+function resolveCommandPath(cmd: string): string {
+  if (cmd.includes("/")) return cmd;
+  const fallbacks = COMMAND_FALLBACK_PATHS[cmd];
+  if (!fallbacks) return cmd;
+  for (const candidate of fallbacks) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return cmd;
+}
+
 export async function execCommand(
   cmd: string,
   args: string[],
   opts?: { timeout?: number }
 ) {
+  const resolvedCmd = resolveCommandPath(cmd);
   try {
-    const { stdout, stderr } = await execFileAsync(cmd, args, {
+    const { stdout, stderr } = await execFileAsync(resolvedCmd, args, {
       timeout: opts?.timeout ?? 10000,
       maxBuffer: 50 * 1024 * 1024,
     });

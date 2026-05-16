@@ -51,10 +51,38 @@ open_privacy_pane() {
   open "x-apple.systempreferences:com.apple.preference.security?$pane" >/dev/null 2>&1 || true
 }
 
-check_command() {
+find_cmd() {
   local cmd="$1"
   if command -v "$cmd" >/dev/null 2>&1; then
-    ok "$cmd found: $(command -v "$cmd")"
+    command -v "$cmd"
+    return 0
+  fi
+  case "$cmd" in
+    brew)
+      for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+        if [ -x "$candidate" ]; then
+          echo "$candidate"
+          return 0
+        fi
+      done
+      ;;
+    cliclick)
+      for candidate in /opt/homebrew/bin/cliclick /usr/local/bin/cliclick; do
+        if [ -x "$candidate" ]; then
+          echo "$candidate"
+          return 0
+        fi
+      done
+      ;;
+  esac
+  return 1
+}
+
+check_command() {
+  local cmd="$1"
+  local path
+  if path="$(find_cmd "$cmd")"; then
+    ok "$cmd found: $path"
     return 0
   fi
   fail "$cmd not found"
@@ -93,12 +121,14 @@ check_screen_recording() {
 }
 
 check_mouse_keyboard() {
-  if ! command -v cliclick >/dev/null 2>&1; then
+  local cliclick_bin
+  if ! cliclick_bin="$(find_cmd cliclick)"; then
     fail "cliclick missing; mouse/keyboard primitives unavailable"
+    info "Install with: brew install cliclick"
     return 1
   fi
-  if cliclick p: >/dev/null 2>&1; then
-    ok "cliclick can read mouse position"
+  if "$cliclick_bin" p: >/dev/null 2>&1; then
+    ok "cliclick can read mouse position: $cliclick_bin"
     return 0
   fi
   fail "cliclick failed; Accessibility permission is likely missing"
@@ -185,16 +215,23 @@ cd "$SCRIPT_DIR"
 
 if [ "$MODE" != "doctor" ]; then
   step "Dependency setup"
-  if command -v cliclick >/dev/null 2>&1; then
-    ok "cliclick is installed"
+  cliclick_bin=""
+  if cliclick_bin="$(find_cmd cliclick)"; then
+    ok "cliclick is installed: $cliclick_bin"
   else
     warn "cliclick not found; installing via Homebrew"
-    if ! command -v brew >/dev/null 2>&1; then
+    brew_bin=""
+    if ! brew_bin="$(find_cmd brew)"; then
       fail "Homebrew not found. Install it first: https://brew.sh"
       exit 1
     fi
-    brew install cliclick
-    ok "cliclick installed"
+    "$brew_bin" install cliclick
+    if cliclick_bin="$(find_cmd cliclick)"; then
+      ok "cliclick installed: $cliclick_bin"
+    else
+      fail "cliclick install completed but binary was not found in PATH, /opt/homebrew/bin, or /usr/local/bin"
+      exit 1
+    fi
   fi
 
   if ! command -v node >/dev/null 2>&1; then
