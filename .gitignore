@@ -1,0 +1,22 @@
+node_modules/
+dist/
+*.tsbuildinfo
+last-screenshot.*
+omniparser/.venv/
+omniparser/weights/
+omniparser/__pycache__/
+omniparser/util/__pycache__/
+dogfood-output/
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
+
+# Claude Code local config
+.claude/*.local.md
+.mcp.json
+
+# Local scratch files
+scratch/

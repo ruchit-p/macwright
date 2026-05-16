@@ -1,0 +1,377 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { execCommand, textResult, errorResult } from "../../utils/exec.js";
+import { afterAction } from "../../utils/capture.js";
+import { SAFARI_NOT_RUNNING_MSG, SAFARI_JS_BLOCKED_MSG, isSafariNotRunning, runSafariJS, waitForPageReady, getCurrentPageUrl, getPageNav } from "./helpers.js";
+
+// Auto-dismiss blocker (context menu/dialog/sheet) and retry on empty stderr.
+// Many Safari JS operations fail silently when blocked — Escape dismisses the blocker.
+async function retryOnBlocker(script: string): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  let result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+  if (result.exitCode !== 0 && !result.stderr.trim()) {
+    await execCommand("/usr/bin/osascript", ["-e", `tell application "System Events" to key code 53`], { timeout: 2000 });
+    await new Promise(r => setTimeout(r, 300));
+    result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: 5000 });
+  }
+  return result;
+}
+
+// Shared handler for back/forward/reload — all follow the same pattern
+async function safariNavAction(
+  jsCode: string, label: string, failMsg: string,
+  waitUntil: "load" | "domcontentloaded" | undefined, wait: number | undefined, screenshot: boolean | undefined,
+  trackPrevUrl: boolean,
+) {
+  let prevUrl: string | undefined;
+  if (trackPrevUrl && waitUntil) {
+    const pu = await runSafariJS("location.href", 1000);
+    if (pu.exitCode === 0) prevUrl = pu.stdout.trim();
+  }
+  const script = `tell application "Safari"\ndo JavaScript "${jsCode}" in current tab of window 1\nactivate\nend tell`;
+  const result = await retryOnBlocker(script);
+  if (result.exitCode !== 0) {
+    if (isSafariNotRunning(result.stderr)) return errorResult(SAFARI_NOT_RUNNING_MSG);
+    return errorResult(`${failMsg}: ${result.stderr.trim() || "Safari may be blocked by a context menu, dialog, or sheet. Try dismiss_sheet or press Escape."}`);
+  }
+  const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 100, prevUrl) : "";
+  // Parallelize: getPageNav + afterAction (both read-only after navigation completes)
+  const [nav, extra] = await Promise.all([getPageNav(), afterAction(wait, screenshot)]);
+  const urlStr = nav ? ` ${label === "Page reloaded" ? "" : "to "}${nav.url} "${nav.title}"${nav.h1 ? ` (h1: ${nav.h1})` : ""}` : "";
+  return textResult(`${label}${urlStr}${waitInfo}`, ...extra);
+}
+
+export function registerSafariNavigationTools(server: McpServer) {
+  server.registerTool(
+    "safari_url",
+    {
+      title: "Safari Navigate",
+      description:
+        "Navigate Safari to a URL or get the current URL. Much more reliable than clicking the address bar. Works without Accessibility permissions. Auto-opens Safari if not running.",
+      inputSchema: z.object({
+        url: z
+          .string()
+          .optional()
+          .describe(
+            "URL to navigate to. If omitted, returns the current URL."
+          ),
+        waitUntil: z
+          .enum(["load", "domcontentloaded"])
+          .optional()
+          .describe("Wait for page to reach this state before returning. 'load' waits for full page load (readyState=complete), 'domcontentloaded' waits for DOM ready (readyState!=loading). More reliable than fixed 'wait' ms."),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after navigating (and after waitUntil if specified). Useful for letting the page load before the next action."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after navigating and include it in the response."),
+      }),
+    },
+    async ({ url, waitUntil, wait, screenshot }) => {
+      if (waitUntil && !url) {
+        return errorResult("waitUntil requires url — it waits for a page to load after navigation. Without url, safari_url just reads the current URL and there is nothing to wait for.");
+      }
+      if (url) {
+        // Capture current URL before navigating (for reliable navigation-start detection)
+        let prevUrl: string | undefined;
+        if (waitUntil) {
+          const prevCheck = await runSafariJS("location.href", 1000);
+          if (prevCheck.exitCode === 0) prevUrl = prevCheck.stdout.trim();
+        }
+        const escapedUrl = url.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        // Navigate and bring Safari to front (so screenshots show Safari, not the calling app)
+        const script = `tell application "Safari"
+set URL of current tab of window 1 to "${escapedUrl}"
+activate
+end tell`;
+        let result = await retryOnBlocker(script);
+        if (result.exitCode !== 0) {
+          if (isSafariNotRunning(result.stderr)) {
+            // Auto-launch Safari and retry
+            await execCommand("open", ["-a", "Safari"], { timeout: 5000 });
+            await new Promise((r) => setTimeout(r, 2000));
+            result = await retryOnBlocker(script);
+          }
+          if (result.exitCode !== 0) {
+            const errDetail = result.stderr.trim() || "Safari may be blocked by a dialog or sheet. Try dismiss_sheet or press Escape.";
+            return errorResult(`Failed to navigate: ${errDetail}`);
+          }
+        }
+        // Wait for navigation to start (AppleScript set URL is async — readyState may still be
+        // "complete" from old page). Pass previousUrl so phase 1 also checks URL change,
+        // which reliably detects cross-origin navigation start (DNS+TLS can delay readyState change).
+        const waitInfo = waitUntil ? await waitForPageReady(waitUntil, 150, prevUrl) : "";
+        // Parallelize: getPageNav + afterAction (both read-only after navigation completes)
+        const [navInfo, extra] = await Promise.all([
+          waitUntil ? getPageNav() : Promise.resolve(null),
+          afterAction(wait, screenshot),
+        ]);
+        let finalUrl = url;
+        let titleStr = "";
+        if (navInfo) { finalUrl = navInfo.url; titleStr = navInfo.title ? ` "${navInfo.title}"` : ""; if (navInfo.h1) titleStr += ` (h1: ${navInfo.h1})`; }
+        return textResult(`Navigated to: ${finalUrl}${titleStr}${waitInfo}`, ...extra);
+      }
+
+      // Get current URL + title + h1
+      const nav = await getPageNav();
+      if (nav) {
+        const h1Str = nav.h1 ? ` (h1: ${nav.h1})` : "";
+        return textResult(`${nav.url} "${nav.title}"${h1Str}`);
+      }
+      // Fallback to AppleScript if JS fails
+      const script =
+        'tell application "Safari" to get URL of current tab of window 1';
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], {
+        timeout: 5000,
+      });
+      if (result.exitCode !== 0) {
+        return errorResult(`Failed to get URL: ${result.stderr}`);
+      }
+      return textResult(result.stdout.trim());
+    }
+  );
+
+  server.registerTool(
+    "safari_navigate_back",
+    {
+      title: "Safari Navigate Back",
+      description: "Go back to the previous page in the Safari history. Equivalent to clicking the back button or pressing Cmd+[.",
+      inputSchema: z.object({
+        waitUntil: z.enum(["load", "domcontentloaded"]).optional().describe("Wait for page to reach this state after navigating back."),
+        wait: z.number().optional().describe("Milliseconds to wait after navigating. Useful for page load."),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot after navigating."),
+      }),
+    },
+    async ({ waitUntil, wait, screenshot }) => {
+      return safariNavAction("history.back()", "Navigated back", "Navigate back failed", waitUntil, wait, screenshot, true);
+    }
+  );
+
+  server.registerTool(
+    "safari_navigate_forward",
+    {
+      title: "Safari Navigate Forward",
+      description: "Go forward in the Safari history. Equivalent to clicking the forward button or pressing Cmd+].",
+      inputSchema: z.object({
+        waitUntil: z.enum(["load", "domcontentloaded"]).optional().describe("Wait for page to reach this state after navigating forward."),
+        wait: z.number().optional().describe("Milliseconds to wait after navigating. Useful for page load."),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot after navigating."),
+      }),
+    },
+    async ({ waitUntil, wait, screenshot }) => {
+      return safariNavAction("history.forward()", "Navigated forward", "Navigate forward failed", waitUntil, wait, screenshot, true);
+    }
+  );
+
+  server.registerTool(
+    "safari_reload",
+    {
+      title: "Safari Reload",
+      description: "Reload the current Safari page. Equivalent to pressing Cmd+R. Useful after making changes or waiting for dynamic content.",
+      inputSchema: z.object({
+        waitUntil: z
+          .enum(["load", "domcontentloaded"])
+          .optional()
+          .describe("Wait for page to reach this state after reload. 'load' = readyState complete, 'domcontentloaded' = DOM ready."),
+        wait: z.number().optional().describe("Milliseconds to wait after reloading (and after waitUntil if specified). Useful for page load."),
+        screenshot: z.boolean().optional().describe("If true, capture a screenshot after reloading."),
+      }),
+    },
+    async ({ waitUntil, wait, screenshot }) => {
+      return safariNavAction("location.reload()", "Page reloaded", "Reload failed", waitUntil, wait, screenshot, false);
+    }
+  );
+
+  server.registerTool(
+    "safari_js",
+    {
+      title: "Safari Execute JavaScript",
+      description:
+        "Execute JavaScript in the current Safari tab and return the result. Powerful for reading page content, filling forms, clicking elements, or extracting data. No Accessibility permissions needed. REQUIRES: Safari Develop menu enabled, then Develop > Developer Settings > Allow JavaScript from Apple Events (macOS Sonoma+). If you get a permission error, use run_applescript to open Developer Settings via the Develop menu. Code can be a single expression (`document.title`), multi-statement code (`var x = 5; x + 10` — returns last expression), or multi-line with return statements — top-level `return` is auto-wrapped in an IIFE. For complex code, use `(function() { ... return value; })()` pattern explicitly. Supports `await` — async code is automatically detected and polled for completion (e.g. `await fetch(url).then(r => r.json())`).",
+      inputSchema: z.object({
+        code: z.string().describe("JavaScript code to execute in the page"),
+        iframe: z.string().optional().describe("CSS selector of an iframe to execute code inside (e.g. '#mce_0_ifr', 'iframe[name=\"editor\"]'). Code runs in the iframe's context where document/window refer to the iframe's document/window. Only works for same-origin iframes."),
+        timeout: z.number().optional().describe("Max execution time in milliseconds. Default 15000 (15s). Increase for slow API calls or heavy computations."),
+        wait: z
+          .number()
+          .optional()
+          .describe("Milliseconds to wait after executing. Useful for letting the page react to DOM changes."),
+        screenshot: z
+          .boolean()
+          .optional()
+          .describe("If true, capture a screenshot after executing and include it in the response."),
+      }),
+    },
+    async ({ code, iframe, timeout: jsTimeout, wait, screenshot }) => {
+      const trimmed = code.trim();
+      // Wrap in try/catch so runtime exceptions are surfaced instead of returning empty.
+      // Two paths: code with explicit `return` needs inner IIFE; expressions use `return (CODE)`.
+      // Smart result serializer: JSON for objects/arrays, String for primitives, error prefix for exceptions
+      const ser = `function __s(v){if(v===undefined)return"(no return value)";if(v===null||typeof v==="boolean"||typeof v==="number")return String(v);if(typeof v==="string")return v||'""';try{return JSON.stringify(v)}catch(e2){return String(v)}}`;
+      // Detect top-level `return` (not inside nested functions/arrow functions/brackets)
+      // by tracking brace depth — `return` at depth 0 means the code needs IIFE wrapping
+      // Shared scanner: iterates s, skipping strings/comments/nested braces,
+      // and calls cb(char, index, s) at each top-level (depth 0) position.
+      // cb can return true to short-circuit (scanTopLevel returns true).
+      function scanTopLevel(s: string, cb: (ch: string, i: number, s: string) => boolean | void): boolean {
+        let depth = 0;
+        for (let i = 0; i < s.length; i++) {
+          const ch = s[i];
+          if (ch === "{" || ch === "(" || ch === "[") { depth++; continue; }
+          if (ch === "}" || ch === ")" || ch === "]") { depth--; continue; }
+          if (depth === 0 && cb(ch, i, s)) return true;
+          // Skip strings
+          if (ch === "'") { i++; while (i < s.length && s[i] !== "'") { if (s[i] === "\\") i++; i++; } continue; }
+          if (ch === "`") { i++; while (i < s.length && s[i] !== "`") { if (s[i] === "\\") i++; i++; } continue; }
+          if (ch === '"') { i++; while (i < s.length && s[i] !== '"') { if (s[i] === "\\") i++; i++; } continue; }
+          // Skip comments
+          if (ch === "/" && i + 1 < s.length && s[i + 1] === "/") { i += 2; while (i < s.length && s[i] !== "\n") i++; continue; }
+          if (ch === "/" && i + 1 < s.length && s[i + 1] === "*") { i += 2; while (i < s.length && !(s[i] === "*" && i + 1 < s.length && s[i + 1] === "/")) i++; i++; continue; }
+        }
+        return false;
+      }
+      const hasReturn = scanTopLevel(trimmed, (_ch, i, s) => !!s.slice(i).match(/^return[\s;(]/)) && !/^\s*\(function/.test(trimmed);
+      // Early validation: await inside iframe is unsupported — async polling uses main document's
+      // window.__sjsR, which is inaccessible from an iframe's contentWindow context.
+      if (iframe && scanTopLevel(trimmed, (_ch, i, s) => !!s.slice(i).match(/^await[\s(]/))) {
+        return errorResult("Cannot use await with iframe — async JavaScript is not supported in iframe context. The async polling mechanism stores results in the main document's window.__sjsR, which is not accessible from inside the iframe. Remove await and use synchronous code, or execute the async code without iframe in the main document.");
+      }
+      // Detect multi-statement code: has top-level semicolons (not just inside strings/braces).
+      // Single expressions like `document.title` work as `return __s(expr)`, but
+      // `var x = 5; x + 10` becomes SyntaxError when wrapped that way.
+      // For multi-statement code, split at last top-level semicolon and return the tail expr.
+      let _lastSemiPos = -1;
+      scanTopLevel(trimmed, (ch, i) => { if (ch === ";") _lastSemiPos = i; });
+      // Strip leading comments from a string (line comments // and block comments /**/)
+      function stripLeadingComments(s: string): string {
+        let r = s;
+        while (true) {
+          r = r.trimStart();
+          if (r.startsWith("//")) { const nl = r.indexOf("\n"); r = nl < 0 ? "" : r.slice(nl + 1); continue; }
+          if (r.startsWith("/*")) { const end = r.indexOf("*/"); r = end < 0 ? "" : r.slice(end + 2); continue; }
+          break;
+        }
+        return r;
+      }
+      const lastSemi = hasReturn ? -1 : _lastSemiPos;
+      // Detect statement-level code that can't be wrapped as `return __s(CODE)`:
+      // 1. Has top-level semicolons (multi-statement like `var x = 5; x + 10`)
+      // 2. Starts with a statement keyword (bare `var x = {a:1}`, `if(...){}`, `for(...){}`)
+      const startsWithStmt = /^(var|let|const|if|for|while|do|switch|try|throw|class|function)\b/.test(trimmed);
+      const isStatement = !hasReturn && (lastSemi >= 0 || startsWithStmt);
+      let processedCode: string;
+      if (iframe) {
+        // Execute code inside an iframe's contentWindow context (same-origin only)
+        const iframeSel = JSON.stringify(iframe);
+        let iframeBody: string;
+        if (hasReturn) {
+          iframeBody = trimmed;
+        } else if (isStatement && lastSemi >= 0) {
+          const stmts = trimmed.slice(0, lastSemi + 1);
+          const rawTail = trimmed.slice(lastSemi + 1);
+          const tail = stripLeadingComments(rawTail);
+          iframeBody = tail ? `${stmts}${rawTail.slice(0, rawTail.length - tail.length)}return ${tail}` : `${stmts}`;
+        } else if (isStatement) {
+          iframeBody = trimmed;
+        } else {
+          iframeBody = `return ${trimmed}`;
+        }
+        const codeStr = JSON.stringify(iframeBody);
+        processedCode = `(function(){${ser};try{var f=document.querySelector(${iframeSel});if(!f)return"__safari_js_error__: iframe not found: "+${iframeSel};var w=f.contentWindow;if(!w)return"__safari_js_error__: cannot access iframe (cross-origin?)";var fn=new w.Function(${codeStr});return __s(fn())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
+      } else if (isStatement) {
+        // Statement-level code: split at last top-level semicolon and return the tail expr.
+        // "var x = 5; x + 10" → "var x = 5; return __s(x + 10)"
+        // "var x = 5; // comment\nx + 10" → strip comment from tail → "var x = 5; // comment\nreturn __s(x + 10)"
+        // "var x = {a: 1}" (no semi) → "var x = {a: 1}; return __s(void 0)"
+        let body: string;
+        if (lastSemi >= 0) {
+          const stmts = trimmed.slice(0, lastSemi + 1);
+          const rawTail = trimmed.slice(lastSemi + 1);
+          const tail = stripLeadingComments(rawTail);
+          body = tail ? `${stmts}${rawTail.slice(0, rawTail.length - tail.length)}return __s(${tail})` : `${stmts}return __s(void 0)`;
+        } else {
+          // Bare statement without semicolons — execute and return void 0
+          body = `${trimmed};return __s(void 0)`;
+        }
+        processedCode = `(function(){${ser};try{${body}}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
+      } else {
+        processedCode = hasReturn
+          ? `(function(){${ser};try{return __s((function(){${trimmed}})())}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`
+          : `(function(){${ser};try{return __s(${trimmed})}catch(e){return"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})()`;
+      }
+      // Detect top-level `await` — needs async execution with polling pattern
+      // Note: async + iframe not supported (polling uses main document's window.__sjsR)
+      const hasAwait = !iframe && scanTopLevel(trimmed, (_ch, i, s) => !!s.slice(i).match(/^await[\s(]/));
+
+      const effectiveTimeout = jsTimeout || 15000;
+      let script: string;
+
+      if (hasAwait) {
+        // Async path: wrap code in async IIFE, store result in global, poll from AppleScript.
+        // The `do JavaScript` call returns immediately (Promise → {}), then we poll.
+        const asyncSer = ser;
+        // Build the async body: if user code has `return`, wrap in async inner fn;
+        // if multi-statement, auto-return last expression; otherwise wrap as expression
+        let asyncBody: string;
+        if (hasReturn) {
+          asyncBody = `return __s(await (async function(){${trimmed}})())`;
+        } else if (isStatement && lastSemi >= 0) {
+          const stmts = trimmed.slice(0, lastSemi + 1);
+          const rawTail = trimmed.slice(lastSemi + 1);
+          const tail = stripLeadingComments(rawTail);
+          asyncBody = tail ? `${stmts}${rawTail.slice(0, rawTail.length - tail.length)}return __s(await (${tail}))` : `${stmts}return __s(void 0)`;
+        } else if (isStatement) {
+          asyncBody = `${trimmed};return __s(void 0)`;
+        } else {
+          asyncBody = `return __s(await (${trimmed}))`;
+        }
+        const asyncCode = `(function(){${asyncSer};window.__sjsR=undefined;(async function(){${asyncBody}})().then(function(r){window.__sjsR={v:r}}).catch(function(e){window.__sjsR={e:"__safari_js_error__: "+(e&&e.message?e.message:String(e))}})})()`;
+        const escapedStart = asyncCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        const pollCode = `(function(){var r=window.__sjsR;if(r===undefined)return"__pending__";delete window.__sjsR;return r.e||r.v})()`;
+        const escapedPoll = pollCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        // AppleScript: start async, then poll every 100ms until result or timeout
+        const pollCount = Math.max(10, Math.floor(effectiveTimeout / 100));
+        script = `try\ntell application "Safari"\ndo JavaScript "${escapedStart}" in current tab of window 1\nrepeat ${pollCount} times\ndelay 0.1\nset r to do JavaScript "${escapedPoll}" in current tab of window 1\nif r is not "__pending__" then return r\nend repeat\nreturn "__safari_js_error__: async operation timed out after ${effectiveTimeout}ms"\nend tell\non error errMsg\nreturn "__safari_js_error__: " & errMsg\nend try`;
+      } else {
+        // Sync path: existing approach
+        // Use AppleScript try/on error to catch SyntaxErrors that bypass JS-level try/catch.
+        // Normal runSafariJS returns empty stdout + exit 0 for SyntaxErrors, producing "(no output)".
+        const escaped = processedCode.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        script = `try\ntell application "Safari" to do JavaScript "${escaped}" in current tab of window 1\non error errMsg\nreturn "__safari_js_error__: " & errMsg\nend try`;
+      }
+
+      const t0 = Date.now();
+      // For async path, give execCommand extra headroom so AppleScript can return its own
+      // "async operation timed out" error message before exec kills the process.
+      const execTimeout = hasAwait ? effectiveTimeout + 3000 : effectiveTimeout;
+      const result = await execCommand("/usr/bin/osascript", ["-e", script], { timeout: execTimeout });
+      if (result.exitCode !== 0) {
+        const stderr = result.stderr;
+        let message: string;
+        if (result.timedOut || (stderr.trim() === "" && result.exitCode !== 0)) {
+          const elapsedMs = Date.now() - t0;
+          const pageUrl = await getCurrentPageUrl();
+          message = `JavaScript timed out after ${elapsedMs}ms. The code took too long to execute. Increase the timeout param or simplify the code.${pageUrl ? ` (on ${pageUrl})` : ""}`;
+        } else if (stderr.includes("Allow JavaScript from Apple Events")) {
+          message = SAFARI_JS_BLOCKED_MSG;
+        } else if (isSafariNotRunning(stderr)) {
+          message = SAFARI_NOT_RUNNING_MSG;
+        } else {
+          const pageUrl = await getCurrentPageUrl();
+          message = `JavaScript error: ${stderr}${pageUrl ? ` (on ${pageUrl})` : ""}`;
+        }
+        return errorResult(message);
+      }
+      const output = result.stdout.trim();
+      if (output.startsWith("__safari_js_error__: ")) {
+        const pageUrl = await getCurrentPageUrl();
+        return errorResult(`JavaScript error: ${output.slice(21)}${pageUrl ? ` (on ${pageUrl})` : ""}`);
+      }
+      const elapsed = Date.now() - t0;
+      const extra = await afterAction(wait, screenshot);
+      const timingSuffix = elapsed >= 1000 ? ` (${(elapsed / 1000).toFixed(1)}s)` : "";
+      return textResult((output || "(no output)") + timingSuffix, ...extra);
+    }
+  );
+}
