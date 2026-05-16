@@ -6,7 +6,7 @@ Use it when you want Hermes Agent, Claude Desktop, or another MCP client to oper
 
 ## Demo
 
-<video src="Macwright%20Demo.mp4" controls width="100%" title="MacWright demo"></video>
+https://github.com/user-attachments/assets/6c7caa1f-9a31-463c-8192-ec9dbf36d9ef
 
 The demo shows MacWright control a real macOS desktop through MCP.
 
