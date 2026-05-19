@@ -2,12 +2,12 @@ torch
 torchvision
 easyocr
 transformers>=4.45,<5
-ultralytics==8.3.70
-supervision==0.18.0
+ultralytics==8.4.51
+supervision==0.28.0
 opencv-python
 opencv-python-headless
 numpy
 accelerate
 timm
-einops==0.8.0
+einops==0.8.2
 openai
